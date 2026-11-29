@@ -677,16 +677,22 @@ void main() {
             as RenderRepaintBoundary;
         final image = await boundary.toImage(pixelRatio: 1.0);
         final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-        if (byteData != null) {
-          final outputDirPath = Platform.environment['VISUAL_REVIEW_DIR'] ??
-              r'C:\Users\UT011618\.gemini\antigravity\brain\de91d71c-7ce1-49c6-87ac-8cd74422ed98\visual_review';
-          final dir = Directory(outputDirPath);
-          if (!dir.existsSync()) {
-            dir.createSync(recursive: true);
-          }
-          File('${dir.path}/$fileName')
-              .writeAsBytesSync(byteData.buffer.asUint8List());
-        }
+        expect(byteData, isNotNull, reason: 'PNG encoding failed for $fileName.');
+        final configuredOutputDir = Platform.environment['VISUAL_REVIEW_DIR'];
+        final outputDirPath = configuredOutputDir != null &&
+                configuredOutputDir.trim().isNotEmpty
+            ? configuredOutputDir
+            : '${Directory.current.path}/build/test_artifacts/screenshots/module_profile_setup';
+        final dir = Directory(outputDirPath)..createSync(recursive: true);
+        final outputFile = File('${dir.path}/$fileName');
+        outputFile.writeAsBytesSync(
+          byteData!.buffer.asUint8List(),
+          flush: true,
+        );
+        expect(outputFile.existsSync(), isTrue,
+            reason: 'Screenshot was not written: ${outputFile.path}');
+        expect(outputFile.lengthSync(), greaterThan(0),
+            reason: 'Screenshot is empty: ${outputFile.path}');
       });
 
       tester.view.resetPhysicalSize();
