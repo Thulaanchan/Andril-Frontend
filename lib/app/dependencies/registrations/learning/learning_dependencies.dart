@@ -202,6 +202,9 @@ class LearningDependenciesScope {
       repository: const LearningGrowthRepository(),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
+      currentProfileId: '',
+      currentAccountId: '',
+      profileRepository: profileRepository,
     );
   }
 
@@ -216,6 +219,9 @@ class LearningDependenciesScope {
       repository: const LearningGrowthRepository(),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
+      currentProfileId: '',
+      currentAccountId: '',
+      profileRepository: profileRepository,
     );
   }
 

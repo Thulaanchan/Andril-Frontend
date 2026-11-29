@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../../../../../core/security/session/session_controller.dart';
 import '../../domain/entities/learning_topic_gap.dart';
 import '../../domain/repositories/i_learning_growth_repository.dart';
+import '../../../profile/domain/entities/learning_profile.dart';
+import '../../../profile/domain/repositories/profile_repository.dart';
 
 enum TopicGapViewStatus {
   initial,
@@ -27,7 +29,9 @@ class LearningTopicGapViewModel extends ChangeNotifier {
   final SessionController? sessionController;
   final bool isLearningActivated;
   final String gapId;
-  final String currentProfileId;
+  String currentProfileId;
+  String currentAccountId;
+  final ProfileRepository? profileRepository;
 
   VoidCallback? _unregisterSessionClearer;
 
@@ -36,6 +40,7 @@ class LearningTopicGapViewModel extends ChangeNotifier {
   String? _errorMessage;
   int _requestEpoch = 0;
   bool _disposed = false;
+  bool _revoked = false;
 
   LearningTopicGapViewModel({
     required this.repository,
@@ -43,6 +48,8 @@ class LearningTopicGapViewModel extends ChangeNotifier {
     this.isLearningActivated = false,
     this.gapId = 'gap_flutter_state',
     this.currentProfileId = 'current_learner_prof',
+    this.profileRepository,
+    this.currentAccountId = '',
     LearningTopicGap? initialGap,
   }) : _topicGap = initialGap {
     if (initialGap != null) {
@@ -82,16 +89,29 @@ class LearningTopicGapViewModel extends ChangeNotifier {
       return;
     }
 
+    _topicGap = null;
     _status = TopicGapViewStatus.loading;
     _errorMessage = null;
     notifyListeners();
 
     final currentEpoch = ++_requestEpoch;
-
     try {
+      final profiles = profileRepository;
+      if (profiles != null) {
+        final result = await profiles.getProfile();
+        if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
+        if (result is! ProfileSuccess<LearningProfile> ||
+            !result.data.isActivated) {
+          _onSessionCleared();
+          return;
+        }
+        currentProfileId = result.data.profileId;
+        currentAccountId = result.data.accountId;
+      }
+
       final result = await repository.getTopicGapById(gapId);
 
-      if (_disposed || currentEpoch != _requestEpoch) return;
+      if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
 
       if (result.failureType == LearningGrowthFailureType.serviceUnavailable) {
         _status = TopicGapViewStatus.unavailableService;
@@ -102,6 +122,7 @@ class LearningTopicGapViewModel extends ChangeNotifier {
       }
 
       if (result.failureType == LearningGrowthFailureType.accessDenied) {
+        _onSessionCleared();
         _status = TopicGapViewStatus.accessDenied;
         _errorMessage = result.errorMessage;
         notifyListeners();
@@ -120,7 +141,13 @@ class LearningTopicGapViewModel extends ChangeNotifier {
       if (gap == null) {
         _status = TopicGapViewStatus.empty;
         _errorMessage = 'No explanation found for this topic.';
-      } else if (!gap.isSufficientEvidence) {
+      } else if (!gap.isPrivate ||
+          gap.learningProfileId != currentProfileId ||
+          (currentAccountId.isNotEmpty && gap.accountId != currentAccountId)) {
+        _onSessionCleared();
+        return;
+      } else if (!gap.isSufficientEvidence ||
+          gap.reviewedEvidenceTitles.isEmpty) {
         _topicGap = gap;
         _status = TopicGapViewStatus.insufficientEvidence;
       } else {
@@ -129,7 +156,7 @@ class LearningTopicGapViewModel extends ChangeNotifier {
       }
       notifyListeners();
     } catch (e) {
-      if (_disposed || currentEpoch != _requestEpoch) return;
+      if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
       _status = TopicGapViewStatus.error;
       _errorMessage =
           'An unexpected error occurred while loading topic gap explanation.';
@@ -138,6 +165,7 @@ class LearningTopicGapViewModel extends ChangeNotifier {
   }
 
   bool _isAuthorized() {
+    if (_disposed || _revoked) return false;
     final session = sessionController;
     if (session != null && session.phase != SessionPhase.signedIn) {
       return false;
@@ -146,6 +174,12 @@ class LearningTopicGapViewModel extends ChangeNotifier {
   }
 
   void _onSessionCleared() {
+    if (_disposed) return;
+    _revoked = true;
+    if (profileRepository != null) {
+      currentProfileId = '';
+      currentAccountId = '';
+    }
     _topicGap = null;
     _status = TopicGapViewStatus.accessDenied;
     _errorMessage = null;
@@ -161,6 +195,8 @@ class LearningTopicGapViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
+    _onSessionCleared();
     _disposed = true;
     _unregisterSessionClearer?.call();
     sessionController?.removeListener(_onSessionStateChanged);

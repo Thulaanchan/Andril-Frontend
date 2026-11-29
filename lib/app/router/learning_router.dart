@@ -209,12 +209,16 @@ GoRouter createLearningRouter({
             path: 'topic-gap',
             name: 'learning-growth-topic-gap',
             builder: (context, state) {
-              final gapId =
-                  state.uri.queryParameters['gapId'] ?? 'gap_flutter_state';
+              final gapId = state.uri.queryParameters['gapId']?.trim() ?? '';
               return TopicGapExplanationScreen(
                 viewModel: LearningTopicGapViewModel(
                   repository: const LearningGrowthRepository(),
                   gapId: gapId,
+                  sessionController: dependencies?.sessionController,
+                  profileRepository: dependencies?.profileRepository,
+                  currentProfileId: '',
+                  currentAccountId: '',
+                  isLearningActivated: accessPolicy.isLearningActivated,
                 ),
                 onBack: () => context.canPop()
                     ? context.pop()
