@@ -34,6 +34,9 @@ class AndrilHobbiesScaffold extends StatelessWidget {
   /// Nominal wave header height when [showWave] is true.
   final double waveHeight;
 
+  /// Optional bottom navigation bar displayed at the bottom of the scaffold.
+  final Widget? bottomNavigationBar;
+
   /// Creates an [AndrilHobbiesScaffold].
   const AndrilHobbiesScaffold({
     super.key,
@@ -42,6 +45,7 @@ class AndrilHobbiesScaffold extends StatelessWidget {
     this.showWave = true,
     this.actions,
     this.waveHeight = TealWavePainter.defaultWaveHeight,
+    this.bottomNavigationBar,
   });
 
   @override
@@ -56,6 +60,7 @@ class AndrilHobbiesScaffold extends StatelessWidget {
           return Scaffold(
             backgroundColor: theme.scaffoldBackgroundColor,
             extendBodyBehindAppBar: false,
+            bottomNavigationBar: bottomNavigationBar,
             appBar: hasAppBar
                 ? AppBar(
                     title: title != null

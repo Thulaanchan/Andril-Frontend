@@ -13,7 +13,10 @@ import 'package:andril_mobile/features/hobbies/gallery/domain/repositories/hobbi
 import 'package:andril_mobile/features/hobbies/gallery/domain/usecases/get_hobbies_gallery_media_usecase.dart';
 import 'package:andril_mobile/features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import 'package:andril_mobile/features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
+import 'package:andril_mobile/features/hobbies/home/screens/hobbies_home_screen.dart';
+import 'package:andril_mobile/features/hobbies/home/widgets/hobbies_xp_card.dart';
 import 'package:andril_mobile/features/hobbies/presentation/screens/hobbies_gallery_screen.dart';
+import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_bottom_nav_bar.dart';
 
 /// Test access policy implementation for verifying static route guards.
 class _TestHobbiesAccessPolicy implements HobbiesAccessPolicy {
@@ -157,9 +160,12 @@ void main() {
 
       expect(
           router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
-      expect(find.text('Hobbies Home'), findsOneWidget);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+      expect(find.text('Andril'), findsOneWidget);
       final galleryCardFinder =
           find.byKey(const Key('hobbies_home_gallery_card'));
+      await tester.ensureVisible(galleryCardFinder);
+      await tester.pumpAndSettle();
       expect(galleryCardFinder, findsOneWidget);
 
       // Tap on the Photo Gallery card
@@ -202,7 +208,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Navigate to gallery via push from Hobbies Home
-      await tester.tap(find.byKey(const Key('hobbies_home_gallery_card')));
+      final galleryCardFinder =
+          find.byKey(const Key('hobbies_home_gallery_card'));
+      await tester.ensureVisible(galleryCardFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(galleryCardFinder);
       await tester.pumpAndSettle();
 
       // Verify Gallery opens successfully
@@ -226,7 +236,8 @@ void main() {
       // Verify tapping BackButton returns to Hobbies Home
       expect(
           router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
-      expect(find.text('Hobbies Home'), findsOneWidget);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+      expect(find.text('Andril'), findsOneWidget);
 
       // Verify Gallery Binding and previous Gallery media are removed
       expect(find.byType(HobbiesGalleryBinding), findsNothing);
@@ -520,7 +531,8 @@ void main() {
       // Resolves to Hobbies Home
       expect(
           router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
-      expect(find.text('Hobbies Home'), findsOneWidget);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+      expect(find.text('Andril'), findsOneWidget);
     });
 
     // -------------------------------------------------------------------------
@@ -748,6 +760,488 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Ceramic Glazing Workshop'), findsNothing);
       expect(find.text('Welcome to Hobbies'), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 18. Hero Banner Slide 3 Gallery entry navigates to Gallery
+    // -------------------------------------------------------------------------
+    testWidgets('18. Hero Banner Slide 3 Gallery entry navigates to Gallery',
+        (WidgetTester tester) async {
+      final fakeRepo =
+          _FakeHobbiesGalleryRepository(media: <HobbiesMedia>[testItem1]);
+      final useCase = GetHobbiesGalleryMediaUseCase(fakeRepo);
+
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+        galleryViewModelBuilder: () => HobbiesGalleryViewModel(useCase),
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // Perform genuine horizontal swipe gestures on the Hero Banner PageView to reach Slide 3
+      final pageViewFinder =
+          find.byKey(const Key('hobbies_hero_banner_page_view'));
+      await tester.ensureVisible(pageViewFinder);
+      await tester.pumpAndSettle();
+
+      final Size pageSize = tester.getSize(pageViewFinder);
+      final Offset center = tester.getCenter(pageViewFinder);
+
+      // Slide 1 -> Slide 2
+      await tester.dragFrom(center, Offset(-(pageSize.width * 0.70), 0.0));
+      await tester.pumpAndSettle();
+
+      // Slide 2 -> Slide 3
+      await tester.dragFrom(center, Offset(-(pageSize.width * 0.70), 0.0));
+      await tester.pumpAndSettle();
+
+      // Find Slide 3 CTA button and tap it
+      final bannerGalleryBtn =
+          find.byKey(const Key('hobbies_hero_banner_gallery_btn'));
+      await tester.ensureVisible(bannerGalleryBtn);
+      await tester.pumpAndSettle();
+      expect(bannerGalleryBtn, findsOneWidget);
+      await tester.tap(bannerGalleryBtn);
+      await tester.pumpAndSettle();
+
+      // Verify Gallery is opened
+      final bindingFinder = find.byType(HobbiesGalleryBinding);
+      expect(bindingFinder, findsOneWidget);
+      expect(find.text('Ceramic Glazing Workshop'), findsOneWidget);
+
+      // Verify pop returns to Home
+      expect(router.canPop(), isTrue);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 19. Bottom Gallery Entry Card navigates to Gallery
+    // -------------------------------------------------------------------------
+    testWidgets('19. Bottom Gallery Entry Card navigates to Gallery',
+        (WidgetTester tester) async {
+      final fakeRepo =
+          _FakeHobbiesGalleryRepository(media: <HobbiesMedia>[testItem1]);
+      final useCase = GetHobbiesGalleryMediaUseCase(fakeRepo);
+
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+        galleryViewModelBuilder: () => HobbiesGalleryViewModel(useCase),
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // Scroll down to ensure bottom gallery entry card is visible
+      final entryCardFinder =
+          find.byKey(const Key('hobbies_home_gallery_entry_card'));
+      await tester.ensureVisible(entryCardFinder);
+      await tester.pumpAndSettle();
+
+      expect(entryCardFinder, findsOneWidget);
+      await tester.tap(entryCardFinder);
+      await tester.pumpAndSettle();
+
+      // Verify Gallery is opened
+      final bindingFinder = find.byType(HobbiesGalleryBinding);
+      expect(bindingFinder, findsOneWidget);
+      expect(find.text('Ceramic Glazing Workshop'), findsOneWidget);
+
+      // Verify pop returns to Home
+      expect(router.canPop(), isTrue);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 20. Reactive logout while Home is open immediately removes protected content
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '20. Reactive logout while Home is open immediately removes protected content',
+        (WidgetTester tester) async {
+      final reactivePolicy = _MutableReactiveHobbiesAccessPolicy(
+        isAuthenticated: true,
+        isHobbiesActivated: true,
+      );
+
+      final router = createHobbiesRouter(
+        accessPolicy: reactivePolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // Session revoked
+      reactivePolicy.setAuthenticated(false);
+      await tester.pumpAndSettle();
+
+      // Redirected to Welcome and Home is removed
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.welcome);
+      expect(find.byType(HobbiesHomeScreen), findsNothing);
+      expect(find.text('Welcome to Hobbies'), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 21. Reactive Hobbies deactivation while Home is open immediately invalidates access
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '21. Reactive Hobbies deactivation while Home is open immediately invalidates access',
+        (WidgetTester tester) async {
+      final reactivePolicy = _MutableReactiveHobbiesAccessPolicy(
+        isAuthenticated: true,
+        isHobbiesActivated: true,
+      );
+
+      final router = createHobbiesRouter(
+        accessPolicy: reactivePolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // Module deactivated
+      reactivePolicy.setHobbiesActivated(false);
+      await tester.pumpAndSettle();
+
+      // Redirected to Access Denied and Home is removed
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.accessDenied);
+      expect(find.byType(HobbiesHomeScreen), findsNothing);
+      expect(find.text('Hobbies Profile Inactive'), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 22. Unsupported Home actions do not trigger navigation
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '22. Unsupported Home actions (notifications, connections, diary, map, explore, xp) do not trigger navigation',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // 1. Tap disabled notification bell
+      final notificationBtn =
+          find.byKey(const Key('hobbies_app_header_notifications_button'));
+      expect(notificationBtn, findsOneWidget);
+      await tester.tap(notificationBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // 2. Tap disabled Hero Banner Slide 1 Explore CTA
+      final exploreBtn =
+          find.byKey(const Key('hobbies_hero_banner_explore_btn'));
+      expect(exploreBtn, findsOneWidget);
+      await tester.ensureVisible(exploreBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(exploreBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // 3. Tap disabled XP card (found via verified production InkWell key)
+      final xpCard = find.byKey(const Key('hobbies_xp_card_inkwell'));
+      expect(xpCard, findsOneWidget);
+      await tester.ensureVisible(xpCard);
+      await tester.pumpAndSettle();
+
+      final Semantics xpSemantics = tester.widget<Semantics>(
+        find
+            .descendant(
+              of: find.byType(HobbiesXpCard),
+              matching: find.byType(Semantics),
+            )
+            .first,
+      );
+      expect(xpSemantics.properties.enabled, isFalse);
+      expect(xpSemantics.properties.button, isFalse);
+
+      await tester.tap(xpCard);
+      await tester.pumpAndSettle();
+
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // 4. Tap disabled Connections quick action card
+      final connectionsCard =
+          find.byKey(const Key('hobbies_quick_action_connections_card'));
+      expect(connectionsCard, findsOneWidget);
+      await tester.ensureVisible(connectionsCard);
+      await tester.pumpAndSettle();
+
+      final Semantics connectionsSemantics = tester.widget<Semantics>(
+        find
+            .descendant(
+              of: connectionsCard,
+              matching: find.byType(Semantics),
+            )
+            .first,
+      );
+      expect(connectionsSemantics.properties.enabled, isFalse);
+
+      await tester.tap(connectionsCard);
+      await tester.pumpAndSettle();
+
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // 5. Tap disabled Diary quick action card
+      final diaryCard =
+          find.byKey(const Key('hobbies_quick_action_diary_card'));
+      expect(diaryCard, findsOneWidget);
+      await tester.ensureVisible(diaryCard);
+      await tester.pumpAndSettle();
+
+      final Semantics diarySemantics = tester.widget<Semantics>(
+        find
+            .descendant(
+              of: diaryCard,
+              matching: find.byType(Semantics),
+            )
+            .first,
+      );
+      expect(diarySemantics.properties.enabled, isFalse);
+
+      await tester.tap(diaryCard);
+      await tester.pumpAndSettle();
+
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // 6. Tap disabled Map quick action card
+      final mapCard = find.byKey(const Key('hobbies_quick_action_map_card'));
+      expect(mapCard, findsOneWidget);
+      await tester.ensureVisible(mapCard);
+      await tester.pumpAndSettle();
+
+      final Semantics mapSemantics = tester.widget<Semantics>(
+        find
+            .descendant(
+              of: mapCard,
+              matching: find.byType(Semantics),
+            )
+            .first,
+      );
+      expect(mapSemantics.properties.enabled, isFalse);
+
+      await tester.tap(mapCard);
+      await tester.pumpAndSettle();
+
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+      expect(router.canPop(), isFalse);
+
+      // 7. Verify intentionally absent action controls in default unrouted state
+      expect(
+          find.byKey(const Key('hobbies_home_explore_see_all')), findsNothing);
+      expect(find.byKey(const Key('hobbies_recommended_people_see_all')),
+          findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 23. No duplicate Gallery entry keys across Home screen
+    // -------------------------------------------------------------------------
+    testWidgets('23. No duplicate Gallery entry keys across Home screen',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      // Swipe Hero Banner PageView to Slide 3 using genuine swipe gestures
+      // so Slide 3 Gallery CTA is rendered into the active widget tree
+      final pageViewFinder =
+          find.byKey(const Key('hobbies_hero_banner_page_view'));
+      await tester.ensureVisible(pageViewFinder);
+      await tester.pumpAndSettle();
+
+      final Size pageSize = tester.getSize(pageViewFinder);
+      final Offset center = tester.getCenter(pageViewFinder);
+
+      // Slide 1 -> Slide 2
+      await tester.dragFrom(center, Offset(-(pageSize.width * 0.70), 0.0));
+      await tester.pumpAndSettle();
+
+      // Slide 2 -> Slide 3
+      await tester.dragFrom(center, Offset(-(pageSize.width * 0.70), 0.0));
+      await tester.pumpAndSettle();
+
+      // Verify each of the three distinct Gallery entry keys appears exactly once
+      expect(
+          find.byKey(const Key('hobbies_home_gallery_card')), findsOneWidget);
+      expect(find.byKey(const Key('hobbies_hero_banner_gallery_btn')),
+          findsOneWidget);
+      expect(find.byKey(const Key('hobbies_home_gallery_entry_card')),
+          findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 24. Integrated Home route renders bottom navigation with Home selected
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '24. Integrated Home route renders exactly one HobbiesBottomNavBar with Home selected',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+      expect(find.byType(HobbiesBottomNavBar), findsOneWidget);
+      expect(find.byKey(HobbiesBottomNavBar.rootKey), findsOneWidget);
+
+      final Semantics homeTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.home.key));
+      expect(homeTab.properties.selected, isTrue);
+
+      final Semantics clubsTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.clubs.key));
+      expect(clubsTab.properties.selected, isFalse);
+      expect(clubsTab.properties.enabled, isFalse);
+    });
+
+    // -------------------------------------------------------------------------
+    // 25. Gallery navigation hides/covers Home bottom navigation bar
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '25. Navigating to Gallery route hides or covers the Home bottom navigation bar',
+        (WidgetTester tester) async {
+      final fakeRepo =
+          _FakeHobbiesGalleryRepository(media: <HobbiesMedia>[testItem1]);
+      final useCase = GetHobbiesGalleryMediaUseCase(fakeRepo);
+
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+        galleryViewModelBuilder: () => HobbiesGalleryViewModel(useCase),
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesBottomNavBar), findsOneWidget);
+
+      // Navigate to Gallery via Home Quick Action Gallery card
+      final galleryCard = find.byKey(const Key('hobbies_home_gallery_card'));
+      await tester.ensureVisible(galleryCard);
+      await tester.pumpAndSettle();
+      await tester.tap(galleryCard);
+      await tester.pumpAndSettle();
+
+      // Verify Gallery destination is mounted via its binding (context.push())
+      expect(find.byType(HobbiesGalleryBinding), findsOneWidget);
+      expect(find.text('Ceramic Glazing Workshop'), findsOneWidget);
+      expect(router.canPop(), isTrue);
+
+      // Bottom navigation bar must not be visible while Gallery is active
+      expect(find.byType(HobbiesBottomNavBar), findsNothing);
+
+      // Pop back to Home
+      router.pop();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+      expect(find.byType(HobbiesBottomNavBar), findsOneWidget);
+
+      // Home tab remains selected after returning from Gallery
+      final Semantics restoredHomeTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.home.key));
+      expect(restoredHomeTab.properties.selected, isTrue);
+
+      // All four unavailable tabs remain disabled
+      for (final HobbiesNavTab tab
+          in HobbiesNavTab.values.where((t) => t != HobbiesNavTab.home)) {
+        final Semantics tabSemantics =
+            tester.widget<Semantics>(find.byKey(tab.key));
+        expect(tabSemantics.properties.enabled, isFalse,
+            reason: '${tab.label} tab must remain disabled after Gallery pop');
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // 26. Logout or deactivation evicts protected Home content and bottom navigation
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '26. Reactive logout or deactivation removes Home and BottomNavBar from tree',
+        (WidgetTester tester) async {
+      final reactivePolicy = _MutableReactiveHobbiesAccessPolicy(
+        isAuthenticated: true,
+        isHobbiesActivated: true,
+      );
+
+      final router = createHobbiesRouter(
+        accessPolicy: reactivePolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+      expect(find.byType(HobbiesBottomNavBar), findsOneWidget);
+
+      // Trigger logout
+      reactivePolicy.setAuthenticated(false);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.welcome);
+      expect(find.byType(HobbiesHomeScreen), findsNothing);
+      expect(find.byType(HobbiesBottomNavBar), findsNothing);
+
+      // Re-authenticate and deactivate hobbies
+      reactivePolicy.setAuthenticated(true);
+      await tester.pumpAndSettle();
+
+      router.go(HobbiesRoutes.home);
+      await tester.pumpAndSettle();
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+      expect(find.byType(HobbiesBottomNavBar), findsOneWidget);
+
+      reactivePolicy.setHobbiesActivated(false);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.accessDenied);
+      expect(find.byType(HobbiesHomeScreen), findsNothing);
+      expect(find.byType(HobbiesBottomNavBar), findsNothing);
     });
   });
 }

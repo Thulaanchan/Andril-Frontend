@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
+import '../../features/hobbies/home/screens/hobbies_home_screen.dart';
 import '../../features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
 import '../themes/hobbies/hobbies_colors.dart';
 import '../themes/hobbies/hobbies_theme.dart';
@@ -96,8 +97,8 @@ GoRouter createHobbiesRouter({
         path: HobbiesRoutes.home,
         name: 'hobbies-home',
         builder: (BuildContext context, GoRouterState state) =>
-            _HobbiesHomeScreen(
-          onOpenGallery: () => context.push(HobbiesRoutes.gallery),
+            HobbiesHomeScreen(
+          onGalleryTap: () => context.push(HobbiesRoutes.gallery),
         ),
       ),
       GoRoute(
@@ -293,89 +294,6 @@ class _HobbiesAccessDeniedScreen extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Provisional route-integration UI: Authorized Hobbies Home screen providing entry point into Gallery.
-class _HobbiesHomeScreen extends StatelessWidget {
-  final VoidCallback onOpenGallery;
-
-  const _HobbiesHomeScreen({
-    required this.onOpenGallery,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AndrilHobbiesScaffold(
-      title: 'Hobbies Home',
-      showWave: true,
-      body: ListView(
-        padding: const EdgeInsets.all(16.0),
-        children: <Widget>[
-          Card(
-            key: const Key('hobbies_home_gallery_card'),
-            color: HobbiesTheme.cardSurface,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16.0),
-              side: const BorderSide(
-                color: Color(0xFFD1FAE5),
-                width: 1.0,
-              ),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16.0),
-              onTap: onOpenGallery,
-              child: Padding(
-                padding: const EdgeInsets.all(20.0),
-                child: Row(
-                  children: <Widget>[
-                    Container(
-                      width: 48.0,
-                      height: 48.0,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCFCE7),
-                        borderRadius: BorderRadius.circular(12.0),
-                      ),
-                      child: const Icon(
-                        Icons.photo_library_outlined,
-                        color: HobbiesColors.primary,
-                        size: 26.0,
-                      ),
-                    ),
-                    const SizedBox(width: 16.0),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            'Photo Gallery',
-                            style: HobbiesTypography.sectionTitle.copyWith(
-                              color: HobbiesTheme.textDark,
-                            ),
-                          ),
-                          const SizedBox(height: 4.0),
-                          Text(
-                            'Manage and showcase your hobby moments',
-                            style: HobbiesTypography.caption.copyWith(
-                              color: HobbiesTheme.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: HobbiesColors.primary,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
