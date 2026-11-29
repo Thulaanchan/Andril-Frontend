@@ -102,6 +102,7 @@ class LearningDependenciesScope {
 
   /// The active session controller if bound.
   SessionController? get sessionController => _sessionController;
+  AndrilApiClient? get diaryApiClient => _isDisposed ? null : _apiClient;
 
   /// The application configuration if supplied.
   AppConfig? get appConfig => _appConfig;

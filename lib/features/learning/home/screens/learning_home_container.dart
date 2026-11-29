@@ -185,6 +185,12 @@ class _LearningHomeContainerState extends State<LearningHomeContainer> {
         onTap: () => context.go('/learning/growth'),
       ),
       LearningHomeActionItem(
+        id: 'action_private_diary',
+        title: 'Private Diary',
+        icon: Icons.book_outlined,
+        onTap: () => context.go('/learning/diary'),
+      ),
+      LearningHomeActionItem(
         id: 'action_mentorship',
         title: 'Mentorship',
         icon: Icons.psychology_rounded,

@@ -260,6 +260,39 @@ class AndrilApiClient {
         RegExp('^/api/learning/portfolios/$id/projects/$id\$').hasMatch(path);
   }
 
+  /// Fixed Learning Diary inventory; dates are literal ISO calendar values.
+  Future<Map<String, Object?>?> requestLearningDiary(
+      String method, BackendSession session,
+      {required String date, String? through, Object? body}) async {
+    bool valid(String value) {
+      if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return false;
+      final parsed = DateTime.tryParse(value);
+      return parsed != null &&
+          parsed.toIso8601String().substring(0, 10) == value;
+    }
+
+    if (!valid(date) ||
+        !['GET', 'POST', 'PUT', 'DELETE'].contains(method) ||
+        (through != null &&
+            (method != 'GET' ||
+                !valid(through) ||
+                through.compareTo(date) < 0))) {
+      throw ArgumentError('Unsupported Learning Diary operation.');
+    }
+    final path =
+        through == null ? '/api/learning/diary/$date' : '/api/learning/diary';
+    final sent = await _send(method, path, session,
+        body: body,
+        query: through == null ? null : {'from': date, 'through': through});
+    if (sent.response.statusCode == 404 && method == 'GET' && through == null)
+      return null;
+    if (sent.response.statusCode == 200 &&
+        method != 'GET' &&
+        (sent.response.data == null || sent.response.data!.isEmpty))
+      return const {};
+    return _interpret(path, sent.response, isMeEndpoint: false);
+  }
+
   Future<Map<String, Object?>> _sendAndInterpret(
       String method, String path, BackendSession session,
       {required bool isMeEndpoint,
@@ -304,7 +337,9 @@ class AndrilApiClient {
 
   Future<({Response<String> response, BackendCredential credential})> _send(
       String method, String path, BackendSession session,
-      {Object? body, Map<String, String>? headers}) async {
+      {Object? body,
+      Map<String, String>? headers,
+      Map<String, String>? query}) async {
     _credential(session);
     final dispatch = _Dispatch(session);
     Response<String> response;
@@ -319,7 +354,7 @@ class AndrilApiClient {
         requestHeaders['Content-Type'] = 'application/json';
       }
       response = await _dio.requestUri<String>(
-        _origin.replace(path: path),
+        _origin.replace(path: path, queryParameters: query),
         data: data,
         options: Options(
           method: method,
