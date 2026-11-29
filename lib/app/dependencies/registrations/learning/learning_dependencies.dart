@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../../../features/learning/documents/learning_document_repository.dart';
 
 import '../../../../core/constants/app_config.dart';
 import '../../../../core/network/api_client/andril_api_client.dart';
@@ -42,6 +43,7 @@ class LearningDependenciesScope {
   // Lazily initialized service instances
   ILearningRemoteDataSource? _remoteDataSource;
   ILearningSetupRepository? _setupRepository;
+  LearningDocumentRepository? _documents;
   LearningSetupReadController? _setupReadController;
   ProfileRepository? _profileRepository;
   ILearningCvImportRemoteDataSource? _cvImportRemoteDataSource;
@@ -132,6 +134,15 @@ class LearningDependenciesScope {
     if (repository == null || session == null) return null;
     return _setupReadController ??= LearningSetupReadController(
         repository: repository, sessionController: session);
+  }
+
+  LearningDocumentRepository? get documents {
+    if (_isDisposed) return null;
+    final api = _apiClient;
+    final session = _sessionController;
+    if (api == null || session == null) return null;
+    return _documents ??= LearningDocumentRepository(
+        api, session, LearningCvImportRemoteDataSource(api));
   }
 
   /// Authoritative repository for Learning profile projection.
@@ -286,6 +297,8 @@ class LearningDependenciesScope {
     _remoteDataSource = null;
     _setupReadController?.dispose();
     _setupReadController = null;
+    _documents?.dispose();
+    _documents = null;
     _setupRepository = null;
     _profileRepository = null;
     _cvImportRemoteDataSource = null;
