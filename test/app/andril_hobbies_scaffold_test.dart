@@ -470,5 +470,21 @@ void main() {
       expect(scaffoldTheme.colorScheme.primary, isNot(sharedCorePrimary));
       expect(scaffoldTheme.colorScheme.primary, HobbiesColors.primary);
     });
+
+    testWidgets('20. optional bottomNavigationBar is rendered when provided',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: AndrilHobbiesScaffold(
+            bottomNavigationBar: Text('Bottom Nav Bar Element'),
+            body: SizedBox(),
+          ),
+        ),
+      );
+
+      expect(find.text('Bottom Nav Bar Element'), findsOneWidget);
+      final Scaffold scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.bottomNavigationBar, isNotNull);
+    });
   });
 }
