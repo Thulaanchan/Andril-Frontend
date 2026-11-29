@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:andril_mobile/features/learning/growth_mentorship/data/repositories/learning_growth_repository.dart';
 import 'package:andril_mobile/features/learning/growth_mentorship/domain/entities/learning_growth_evidence.dart';
+
 import 'package:andril_mobile/features/learning/growth_mentorship/domain/repositories/i_learning_growth_repository.dart';
 
 void main() {
@@ -68,11 +69,11 @@ void main() {
       repository = const LearningGrowthRepository(isBackendActivated: true);
     });
 
-    test('getGrowthSummary succeeds with default summary', () async {
+    test('activation flag cannot fabricate a successful summary', () async {
       final result = await repository.getGrowthSummary();
-      expect(result.isSuccess, isTrue);
-      expect(result.data, isNotNull);
-      expect(result.data!.totalEvidenceCount, 0);
+      expect(result.isFailure, isTrue);
+      expect(result.failureType, LearningGrowthFailureType.serviceUnavailable);
+      expect(result.data, isNull);
     });
 
     test('getEvidenceById rejects empty id with validation error', () async {
@@ -82,11 +83,11 @@ void main() {
       expect(result.errorMessage, contains('cannot be empty'));
     });
 
-    test('getEvidenceById returns notFound for non-existent evidence',
+    test('getEvidenceById remains unavailable without a remote adapter',
         () async {
       final result = await repository.getEvidenceById('missing_id');
       expect(result.isFailure, isTrue);
-      expect(result.failureType, LearningGrowthFailureType.notFound);
+      expect(result.failureType, LearningGrowthFailureType.serviceUnavailable);
     });
 
     test('recordSelfReportedEvidence rejects blank title or description',
@@ -106,7 +107,8 @@ void main() {
       expect(result2.failureType, LearningGrowthFailureType.validationError);
     });
 
-    test('recordSelfReportedEvidence succeeds with valid inputs', () async {
+    test('valid evidence cannot fabricate persistence without a remote adapter',
+        () async {
       final result = await repository.recordSelfReportedEvidence(
         title: 'Architecture Refactor',
         description: 'Applied Clean Architecture in Learning module',
@@ -115,16 +117,9 @@ void main() {
         sourceReference: 'Personal Project',
       );
 
-      expect(result.isSuccess, isTrue);
-      expect(result.data, isNotNull);
-      final ev = result.data!;
-      expect(ev.title, 'Architecture Refactor');
-      expect(ev.description, 'Applied Clean Architecture in Learning module');
-      expect(ev.kind, LearningEvidenceKind.selfReported);
-      expect(ev.isPrivate, isTrue);
-      expect(ev.module, 'learning');
-      expect(ev.skillIds, ['flutter', 'clean_arch']);
-      expect(ev.sourceReference, 'Personal Project');
+      expect(result.isFailure, isTrue);
+      expect(result.data, isNull);
+      expect(result.failureType, LearningGrowthFailureType.serviceUnavailable);
     });
   });
 }

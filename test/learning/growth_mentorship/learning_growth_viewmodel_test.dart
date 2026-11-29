@@ -163,6 +163,8 @@ void main() {
       sessionController.setPhase(SessionPhase.signedOut);
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -176,6 +178,8 @@ void main() {
 
     test('denies access when learning profile is not activated', () async {
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: false,
@@ -189,12 +193,14 @@ void main() {
     test('session state change to signed out revokes private state', () async {
       final ev = LearningGrowthEvidence(
         id: 'ev_1',
-        accountId: 'acc',
-        learningProfileId: 'prof',
+        accountId: 'acc_01',
+        learningProfileId: 'prof_01',
         title: 'Test Evidence',
         description: 'Desc',
       );
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -213,12 +219,14 @@ void main() {
     test('direct trigger of private state clearer clears all private data', () {
       final ev = LearningGrowthEvidence(
         id: 'ev_1',
-        accountId: 'acc',
-        learningProfileId: 'prof',
+        accountId: 'acc_01',
+        learningProfileId: 'prof_01',
         title: 'Test Evidence',
         description: 'Desc',
       );
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -240,6 +248,8 @@ void main() {
       repository.isBackendActivated = false;
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -258,6 +268,8 @@ void main() {
       repository.failureType = LearningGrowthFailureType.unknown;
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -273,6 +285,8 @@ void main() {
       repository.skillsList = [];
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -288,8 +302,8 @@ void main() {
     test('transitions to ready when evidence exists', () async {
       final ev = LearningGrowthEvidence(
         id: 'ev_1',
-        accountId: 'acc',
-        learningProfileId: 'prof',
+        accountId: 'acc_01',
+        learningProfileId: 'prof_01',
         kind: LearningEvidenceKind.verified,
         title: 'Clean Architecture Test',
         description: 'Verified unit test',
@@ -305,6 +319,8 @@ void main() {
       repository.skillsList = [skill];
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -324,6 +340,8 @@ void main() {
       final completer2 = Completer<void>();
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -339,8 +357,8 @@ void main() {
       repository.evidenceList = [
         LearningGrowthEvidence(
           id: 'ev_fresh',
-          accountId: 'acc',
-          learningProfileId: 'prof',
+          accountId: 'acc_01',
+          learningProfileId: 'prof_01',
           title: 'Fresh Evidence',
           description: 'Desc',
         ),
@@ -363,6 +381,8 @@ void main() {
   group('LearningGrowthViewModel - Tabs, Filters, and Actions', () {
     test('switches tabs and notifies listeners', () {
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -386,8 +406,8 @@ void main() {
     test('filters evidence by kind and search query', () {
       final evVerified = LearningGrowthEvidence(
         id: 'ev_1',
-        accountId: 'acc',
-        learningProfileId: 'prof',
+        accountId: 'acc_01',
+        learningProfileId: 'prof_01',
         kind: LearningEvidenceKind.verified,
         title: 'Flutter Verification',
         description: 'Verified assessment',
@@ -395,8 +415,8 @@ void main() {
       );
       final evSelf = LearningGrowthEvidence(
         id: 'ev_2',
-        accountId: 'acc',
-        learningProfileId: 'prof',
+        accountId: 'acc_01',
+        learningProfileId: 'prof_01',
         kind: LearningEvidenceKind.selfReported,
         title: 'Dart Practice',
         description: 'Self-guided study',
@@ -404,6 +424,8 @@ void main() {
       );
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -448,6 +470,8 @@ void main() {
       );
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -476,6 +500,8 @@ void main() {
       );
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -508,6 +534,8 @@ void main() {
     test('rejects recordSelfReportedEvidence when title or desc is empty',
         () async {
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,

@@ -1127,6 +1127,8 @@ class _MyGrowthDashboardScreenState extends State<MyGrowthDashboardScreen>
                   sessionController: widget.viewModel.sessionController,
                   isLearningActivated: widget.viewModel.isLearningActivated,
                   currentProfileId: widget.viewModel.currentProfileId,
+                  currentAccountId: widget.viewModel.currentAccountId,
+                  profileRepository: widget.viewModel.profileRepository,
                 );
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -1209,6 +1211,8 @@ class _MyGrowthDashboardScreenState extends State<MyGrowthDashboardScreen>
                   sessionController: widget.viewModel.sessionController,
                   isLearningActivated: widget.viewModel.isLearningActivated,
                   currentProfileId: widget.viewModel.currentProfileId,
+                  currentAccountId: widget.viewModel.currentAccountId,
+                  profileRepository: widget.viewModel.profileRepository,
                   currentDisplayName: widget.viewModel.currentDisplayName,
                 );
                 Navigator.of(context).push(

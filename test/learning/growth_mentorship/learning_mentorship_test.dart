@@ -895,12 +895,15 @@ void main() {
         mentor: mentor,
         specialtyTopics: const ['Dart Concurrency'],
       );
+      repository.offers = [offer];
       final vm = LearningMentorshipViewModel(
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
-        currentProfileId: 'prof_learner',
+        currentProfileId: 'prof_learner_1',
+        currentAccountId: 'acc_learner_1',
       );
+      await vm.initialize();
       bool successCalled = false;
 
       await tester.pumpWidget(
@@ -951,6 +954,11 @@ void main() {
 
       expect(successCalled, isTrue);
       expect(vm.pendingRequestsCount, 1);
+      expect(vm.pendingRequests.single.offer.id, offer.id);
+      expect(vm.pendingRequests.single.mentor, mentor);
+      expect(vm.pendingRequests.single.learner.learningProfileId,
+          'prof_learner_1');
+      expect(repository.mentorships.single.id, vm.pendingRequests.single.id);
     });
 
     testWidgets(

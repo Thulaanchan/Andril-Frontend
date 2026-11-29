@@ -206,6 +206,8 @@ void main() {
   group('MyGrowthDashboardScreen - Presentation States', () {
     testWidgets('displays loading indicator initially', (tester) async {
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -218,6 +220,8 @@ void main() {
     testWidgets('displays access denied when unauthorized', (tester) async {
       sessionController.setPhase(SessionPhase.signedOut);
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -233,6 +237,8 @@ void main() {
     testWidgets('displays unavailable state with retry action', (tester) async {
       repository.isBackendActivated = false;
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -259,6 +265,8 @@ void main() {
       repository.shouldFail = true;
       repository.errorMessage = 'Network failure';
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -282,6 +290,8 @@ void main() {
       repository.evidenceList = [];
       repository.skillsList = [];
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -303,6 +313,8 @@ void main() {
       repository.skillsList = [sampleSkill1, sampleSkill2];
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -339,6 +351,8 @@ void main() {
       repository.skillsList = [sampleSkill2];
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -373,6 +387,8 @@ void main() {
       repository.skillsList = [sampleSkill1, sampleSkill2];
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -430,6 +446,8 @@ void main() {
       repository.skillsList = [sampleSkill2];
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -474,6 +492,8 @@ void main() {
       repository.skillsList = [sampleSkill1, sampleSkill2];
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -500,6 +520,8 @@ void main() {
       repository.skillsList = [sampleSkill1];
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -537,6 +559,8 @@ void main() {
         repository.skillsList = [sampleSkill1, sampleSkill2];
 
         final vm = LearningGrowthViewModel(
+          currentProfileId: 'prof_01',
+          currentAccountId: 'acc_01',
           repository: repository,
           sessionController: sessionController,
           isLearningActivated: true,
@@ -577,6 +601,8 @@ void main() {
       repository.skillsList = [sampleSkill1, sampleSkill2];
 
       final vm = LearningGrowthViewModel(
+        currentProfileId: 'prof_01',
+        currentAccountId: 'acc_01',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,

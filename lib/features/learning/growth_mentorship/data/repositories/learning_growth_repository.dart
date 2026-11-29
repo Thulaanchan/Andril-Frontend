@@ -25,7 +25,9 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
         failureType: LearningGrowthFailureType.serviceUnavailable,
       );
     }
-    return const LearningGrowthResult.success(LearningGrowthSummary());
+    return const LearningGrowthResult.failure(
+        errorMessage: LearningGrowthEvidence.disconnectedNotice,
+        failureType: LearningGrowthFailureType.serviceUnavailable);
   }
 
   @override
@@ -39,7 +41,9 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
         failureType: LearningGrowthFailureType.serviceUnavailable,
       );
     }
-    return const LearningGrowthResult.success(<LearningGrowthEvidence>[]);
+    return const LearningGrowthResult.failure(
+        errorMessage: LearningGrowthEvidence.disconnectedNotice,
+        failureType: LearningGrowthFailureType.serviceUnavailable);
   }
 
   @override
@@ -60,8 +64,8 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
       );
     }
     return const LearningGrowthResult.failure(
-      errorMessage: 'Evidence record not found.',
-      failureType: LearningGrowthFailureType.notFound,
+      errorMessage: LearningGrowthEvidence.disconnectedNotice,
+      failureType: LearningGrowthFailureType.serviceUnavailable,
     );
   }
 
@@ -74,7 +78,9 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
         failureType: LearningGrowthFailureType.serviceUnavailable,
       );
     }
-    return const LearningGrowthResult.success(<LearningTrackedSkill>[]);
+    return const LearningGrowthResult.failure(
+        errorMessage: LearningGrowthEvidence.disconnectedNotice,
+        failureType: LearningGrowthFailureType.serviceUnavailable);
   }
 
   @override
@@ -101,17 +107,9 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
       );
     }
 
-    final newEvidence = LearningGrowthEvidence.recordSelfReport(
-      id: 'ev_${DateTime.now().millisecondsSinceEpoch}',
-      accountId: 'current_acc',
-      learningProfileId: 'current_prof',
-      title: cleanTitle,
-      description: cleanDesc,
-      skillIds: skillIds,
-      skillNames: skillNames,
-      sourceReference: sourceReference,
-    );
-    return LearningGrowthResult.success(newEvidence);
+    return const LearningGrowthResult.failure(
+        errorMessage: LearningGrowthEvidence.disconnectedNotice,
+        failureType: LearningGrowthFailureType.serviceUnavailable);
   }
 
   @override
@@ -122,7 +120,9 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
         failureType: LearningGrowthFailureType.serviceUnavailable,
       );
     }
-    return const LearningGrowthResult.success(<LearningTopicGap>[]);
+    return const LearningGrowthResult.failure(
+        errorMessage: LearningGrowthEvidence.disconnectedNotice,
+        failureType: LearningGrowthFailureType.serviceUnavailable);
   }
 
   @override
@@ -143,8 +143,8 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
       );
     }
     return const LearningGrowthResult.failure(
-      errorMessage: 'Topic gap record not found.',
-      failureType: LearningGrowthFailureType.notFound,
+      errorMessage: LearningGrowthEvidence.disconnectedNotice,
+      failureType: LearningGrowthFailureType.serviceUnavailable,
     );
   }
 
@@ -157,7 +157,9 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
         failureType: LearningGrowthFailureType.serviceUnavailable,
       );
     }
-    return const LearningGrowthResult.success(<LearningMentorshipOffer>[]);
+    return const LearningGrowthResult.failure(
+        errorMessage: LearningGrowthEvidence.disconnectedNotice,
+        failureType: LearningGrowthFailureType.serviceUnavailable);
   }
 
   @override
@@ -169,7 +171,9 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
         failureType: LearningGrowthFailureType.serviceUnavailable,
       );
     }
-    return const LearningGrowthResult.success(<LearningMentorship>[]);
+    return const LearningGrowthResult.failure(
+        errorMessage: LearningGrowthEvidence.disconnectedNotice,
+        failureType: LearningGrowthFailureType.serviceUnavailable);
   }
 
   @override
@@ -192,26 +196,9 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
         failureType: LearningGrowthFailureType.validationError,
       );
     }
-    final dummyOffer = LearningMentorshipOffer(
-      id: offerId,
-      mentor: LearningMentorshipParticipant(
-        accountId: 'acc_dummy_mentor',
-        learningProfileId: 'prof_dummy_mentor',
-        displayName: 'Volunteer Mentor',
-      ),
-    );
-    final mentorship = LearningMentorship.request(
-      id: 'mentorship_${DateTime.now().millisecondsSinceEpoch}',
-      learner: LearningMentorshipParticipant(
-        accountId: 'acc_dummy_learner',
-        learningProfileId: 'prof_dummy_learner',
-        displayName: 'Current Learner',
-      ),
-      offer: dummyOffer,
-      learningGoal: cleanGoal,
-      message: cleanMsg,
-    );
-    return LearningGrowthResult.success(mentorship);
+    return const LearningGrowthResult.failure(
+        errorMessage: LearningGrowthEvidence.disconnectedNotice,
+        failureType: LearningGrowthFailureType.serviceUnavailable);
   }
 
   @override
@@ -225,8 +212,8 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
       );
     }
     return const LearningGrowthResult.failure(
-      errorMessage: 'Mentorship record not found.',
-      failureType: LearningGrowthFailureType.notFound,
+      errorMessage: LearningGrowthEvidence.disconnectedNotice,
+      failureType: LearningGrowthFailureType.serviceUnavailable,
     );
   }
 
@@ -241,8 +228,8 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
       );
     }
     return const LearningGrowthResult.failure(
-      errorMessage: 'Mentorship record not found.',
-      failureType: LearningGrowthFailureType.notFound,
+      errorMessage: LearningGrowthEvidence.disconnectedNotice,
+      failureType: LearningGrowthFailureType.serviceUnavailable,
     );
   }
 
@@ -257,8 +244,8 @@ class LearningGrowthRepository implements ILearningGrowthRepository {
       );
     }
     return const LearningGrowthResult.failure(
-      errorMessage: 'Mentorship record not found.',
-      failureType: LearningGrowthFailureType.notFound,
+      errorMessage: LearningGrowthEvidence.disconnectedNotice,
+      failureType: LearningGrowthFailureType.serviceUnavailable,
     );
   }
 }
