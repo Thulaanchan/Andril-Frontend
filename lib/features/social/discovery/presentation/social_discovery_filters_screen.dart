@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'social_discovery_scaffold.dart';
+import '../../../../app/themes/social/social_prototype_theme.dart';
 
 import '../../../../app/themes/social/social_theme.dart';
 import '../../interests_preferences/domain/social_preferences_model.dart';
@@ -41,7 +43,8 @@ class _SocialDiscoveryFiltersScreenState
   @override
   void initState() {
     super.initState();
-    _initializeFromModel(widget.initialFilters ?? const SocialPreferencesModel.empty());
+    _initializeFromModel(
+        widget.initialFilters ?? const SocialPreferencesModel.empty());
   }
 
   void _initializeFromModel(SocialPreferencesModel model) {
@@ -75,11 +78,13 @@ class _SocialDiscoveryFiltersScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SocialDiscoveryScaffold(
+      title: 'Discovery Filters',
+      subtitle: 'Make discovery work for you.',
       backgroundColor: AndrilSocialColors.cream,
       appBar: AppBar(
         backgroundColor: AndrilSocialColors.cream,
-        foregroundColor: AndrilSocialColors.ink,
+        foregroundColor: SocialPrototypeColors.textPrimary,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),
@@ -91,7 +96,7 @@ class _SocialDiscoveryFiltersScreenState
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: AndrilSocialColors.ink,
+            color: SocialPrototypeColors.textPrimary,
           ),
         ),
         actions: [
@@ -116,45 +121,23 @@ class _SocialDiscoveryFiltersScreenState
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 20.0, vertical: 12.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Show Me Scope Section
-                    _buildSectionHeader('Show Me'),
-                    const SizedBox(height: 10),
-                    _buildShowMeSelector(),
-                    const SizedBox(height: 24),
-
-                    // Age Range Slider Section
-                    _buildSectionHeader(
-                      'Age Range',
-                      trailing: '${_ageRange.start.round()} - ${_ageRange.end.round()}',
-                    ),
-                    const SizedBox(height: 8),
-                    _buildAgeRangeSlider(),
-                    const SizedBox(height: 24),
-
-                    // Maximum Distance Slider Section
-                    _buildSectionHeader(
-                      'Maximum Distance',
-                      trailing: '${_distanceKm.round()} km',
-                    ),
-                    const SizedBox(height: 8),
-                    _buildDistanceSlider(),
-                    const SizedBox(height: 24),
-
-                    // Relationship Goals Section
-                    _buildSectionHeader('Looking For'),
-                    const SizedBox(height: 10),
-                    _buildRelationshipGoals(),
-                    const SizedBox(height: 24),
-
-                    // Languages Section
-                    _buildSectionHeader('Languages'),
-                    const SizedBox(height: 10),
-                    _buildLanguages(),
-                    const SizedBox(height: 24),
+                    _prototypeFilterCard(
+                        'Age Range',
+                        '${_ageRange.start.round()} - ${_ageRange.end.round()}',
+                        _buildAgeRangeSlider()),
+                    _prototypeFilterCard('Maximum Distance',
+                        '${_distanceKm.round()} km', _buildDistanceSlider()),
+                    _prototypeFilterCard('Looking For',
+                        _selectedGoals.join(', '), _buildRelationshipGoals()),
+                    _prototypeFilterCard(
+                        'Show Me', _showMe, _buildShowMeSelector()),
+                    _prototypeFilterCard('Languages',
+                        _selectedLanguages.join(', '), _buildLanguages()),
                   ],
                 ),
               ),
@@ -184,7 +167,7 @@ class _SocialDiscoveryFiltersScreenState
                     backgroundColor: AndrilSocialColors.royalPurple,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(26),
                     ),
                     elevation: 0,
                   ),
@@ -204,6 +187,24 @@ class _SocialDiscoveryFiltersScreenState
     );
   }
 
+  Widget _prototypeFilterCard(String title, String value, Widget control) {
+    if (['Looking For', 'Show Me', 'Languages'].contains(title))
+      return SocialPrototypeDisclosure(
+          title: title, value: value, child: control);
+    return Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: SocialPrototypeColors.borderLight)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _buildSectionHeader(title, trailing: value),
+          const SizedBox(height: 8),
+          control
+        ]));
+  }
+
   Widget _buildSectionHeader(String title, {String? trailing}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -213,18 +214,19 @@ class _SocialDiscoveryFiltersScreenState
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
-            color: AndrilSocialColors.ink,
+            color: SocialPrototypeColors.textPrimary,
           ),
         ),
         if (trailing != null)
-          Text(
+          Flexible(
+              child: Text(
             trailing,
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: AndrilSocialColors.royalPurple,
             ),
-          ),
+          )),
       ],
     );
   }
@@ -243,7 +245,9 @@ class _SocialDiscoveryFiltersScreenState
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? Colors.white : AndrilSocialColors.ink,
+                    color: isSelected
+                        ? Colors.white
+                        : SocialPrototypeColors.textPrimary,
                   ),
                 ),
               ),
@@ -255,7 +259,7 @@ class _SocialDiscoveryFiltersScreenState
                 side: BorderSide(
                   color: isSelected
                       ? AndrilSocialColors.royalPurple
-                      : AndrilSocialColors.border,
+                      : SocialPrototypeColors.borderLight,
                 ),
               ),
               onSelected: (_) {
@@ -275,26 +279,33 @@ class _SocialDiscoveryFiltersScreenState
       padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AndrilSocialColors.border),
+        borderRadius: BorderRadius.circular(26),
       ),
-      child: RangeSlider(
-        values: _ageRange,
-        min: 18.0,
-        max: 80.0,
-        divisions: 62,
-        activeColor: AndrilSocialColors.royalPurple,
-        inactiveColor: AndrilSocialColors.border,
-        labels: RangeLabels(
-          '${_ageRange.start.round()}',
-          '${_ageRange.end.round()}',
-        ),
-        onChanged: (values) {
-          setState(() {
-            _ageRange = values;
-          });
-        },
-      ),
+      child: SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+              thumbColor: SocialPrototypeColors.copperAccent,
+              activeTrackColor: AndrilSocialColors.royalPurple,
+              inactiveTrackColor: SocialPrototypeColors.borderLight,
+              rangeThumbShape:
+                  const RoundRangeSliderThumbShape(enabledThumbRadius: 9),
+              trackHeight: 4,
+              inactiveTickMarkColor: Colors.transparent,
+              activeTickMarkColor: Colors.transparent),
+          child: RangeSlider(
+            values: _ageRange,
+            min: 18.0,
+            max: 80.0,
+            divisions: 62,
+            labels: RangeLabels(
+              '${_ageRange.start.round()}',
+              '${_ageRange.end.round()}',
+            ),
+            onChanged: (values) {
+              setState(() {
+                _ageRange = values;
+              });
+            },
+          )),
     );
   }
 
@@ -303,23 +314,29 @@ class _SocialDiscoveryFiltersScreenState
       padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AndrilSocialColors.border),
+        borderRadius: BorderRadius.circular(26),
       ),
-      child: Slider(
-        value: _distanceKm,
-        min: 5.0,
-        max: 100.0,
-        divisions: 19,
-        activeColor: AndrilSocialColors.royalPurple,
-        inactiveColor: AndrilSocialColors.border,
-        label: '${_distanceKm.round()} km',
-        onChanged: (value) {
-          setState(() {
-            _distanceKm = value;
-          });
-        },
-      ),
+      child: SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+              thumbColor: SocialPrototypeColors.copperAccent,
+              activeTrackColor: AndrilSocialColors.royalPurple,
+              inactiveTrackColor: SocialPrototypeColors.borderLight,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+              trackHeight: 4,
+              inactiveTickMarkColor: Colors.transparent,
+              activeTickMarkColor: Colors.transparent),
+          child: Slider(
+            value: _distanceKm,
+            min: 5.0,
+            max: 100.0,
+            divisions: 19,
+            label: '${_distanceKm.round()} km',
+            onChanged: (value) {
+              setState(() {
+                _distanceKm = value;
+              });
+            },
+          )),
     );
   }
 
@@ -335,7 +352,8 @@ class _SocialDiscoveryFiltersScreenState
             style: TextStyle(
               fontSize: 13,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              color: isSelected ? Colors.white : AndrilSocialColors.ink,
+              color:
+                  isSelected ? Colors.white : SocialPrototypeColors.textPrimary,
             ),
           ),
           selected: isSelected,
@@ -343,11 +361,11 @@ class _SocialDiscoveryFiltersScreenState
           backgroundColor: Colors.white,
           checkmarkColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(26),
             side: BorderSide(
               color: isSelected
                   ? AndrilSocialColors.royalPurple
-                  : AndrilSocialColors.border,
+                  : SocialPrototypeColors.borderLight,
             ),
           ),
           onSelected: (selected) {
@@ -376,7 +394,8 @@ class _SocialDiscoveryFiltersScreenState
             style: TextStyle(
               fontSize: 13,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              color: isSelected ? Colors.white : AndrilSocialColors.ink,
+              color:
+                  isSelected ? Colors.white : SocialPrototypeColors.textPrimary,
             ),
           ),
           selected: isSelected,
@@ -384,11 +403,11 @@ class _SocialDiscoveryFiltersScreenState
           backgroundColor: Colors.white,
           checkmarkColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(26),
             side: BorderSide(
               color: isSelected
                   ? AndrilSocialColors.royalPurple
-                  : AndrilSocialColors.border,
+                  : SocialPrototypeColors.borderLight,
             ),
           ),
           onSelected: (selected) {
