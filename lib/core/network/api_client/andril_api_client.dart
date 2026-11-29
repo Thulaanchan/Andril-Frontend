@@ -157,6 +157,109 @@ class AndrilApiClient {
         isMeEndpoint: false, body: body, headers: headers);
   }
 
+  /// Fixed inventory-owned private document operations. No arbitrary URLs,
+  /// owner/module arguments, credential override, redirects or write retries.
+  Future<Map<String, Object?>> requestLearningDocument(
+      String method, String path, BackendSession session,
+      {Object? body}) async {
+    if (!_documentRoute(method, path, output: false)) {
+      throw ArgumentError('Unsupported private Learning document operation.');
+    }
+    if (method == 'GET') {
+      return _sendAndInterpret(method, path, session, isMeEndpoint: false);
+    }
+    final sent = await _send(method, path, session, body: body);
+    if (sent.response.statusCode == 200 &&
+        (sent.response.data == null || sent.response.data!.isEmpty)) {
+      return const {};
+    }
+    return _interpret(path, sent.response, isMeEndpoint: false);
+  }
+
+  Future<Uint8List> readLearningDocumentOutput(
+      String path, BackendSession session,
+      {required bool pdf}) async {
+    if (!_documentRoute('GET', path, output: true) ||
+        (pdf ? !path.endsWith('/pdf') : !path.endsWith('/preview'))) {
+      throw ArgumentError('Unsupported private Learning output operation.');
+    }
+    _credential(session);
+    final dispatch = _Dispatch(session);
+    Response<List<int>> response;
+    try {
+      response = await _dio.requestUri<List<int>>(_origin.replace(path: path),
+          options: Options(
+              method: 'GET',
+              responseType: ResponseType.bytes,
+              headers: {'Accept': pdf ? 'application/pdf' : 'text/html'},
+              extra: {_Dispatch.key: dispatch},
+              validateStatus: (_) => true,
+              followRedirects: false,
+              maxRedirects: 0));
+    } catch (_) {
+      _credential(session);
+      throw const HandoffFailure(HandoffIssue.unavailable);
+    }
+    _credential(session);
+    final type = response.headers['content-type'];
+    final media = type?.length == 1
+        ? type!.single.split(';').first.trim().toLowerCase()
+        : null;
+    final bytes = response.data;
+    if (response.statusCode == 200 &&
+        media == (pdf ? 'application/pdf' : 'text/html') &&
+        bytes != null &&
+        bytes.isNotEmpty) {
+      if (pdf &&
+          (bytes.length < 5 ||
+              ascii.decode(bytes.take(5).toList(), allowInvalid: true) !=
+                  '%PDF-')) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+      return Uint8List.fromList(bytes);
+    }
+    // Status mapping remains the same sanitized boundary; never return error bytes.
+    _interpret(
+        path,
+        Response<String>(
+            requestOptions: response.requestOptions,
+            statusCode: response.statusCode,
+            headers: response.headers,
+            data: bytes == null
+                ? null
+                : utf8.decode(bytes, allowMalformed: true)),
+        isMeEndpoint: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
+  static bool _documentRoute(String method, String path,
+      {required bool output}) {
+    const id =
+        r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+    if (path.contains('00000000-0000-0000-0000-000000000000')) return false;
+    if (output)
+      return method == 'GET' &&
+          RegExp('^/api/learning/(cvs/$id/(preview|pdf)|portfolios/$id/preview)\$')
+              .hasMatch(path);
+    if (RegExp(r'^/api/learning/(cvs|portfolios)$').hasMatch(path))
+      return method == 'GET' || method == 'POST';
+    if (RegExp('^/api/learning/(cvs|portfolios)/$id\$').hasMatch(path)) {
+      return method == 'GET' ||
+          (method == 'DELETE' && path.startsWith('/api/learning/portfolios/'));
+    }
+    if (RegExp('^/api/learning/cvs/$id/(template|contact-consent)\$')
+        .hasMatch(path)) return method == 'PUT';
+    if (RegExp(
+            '^/api/learning/cvs/$id/sections/(PersonalInformation|ProfessionalSummary|Education|WorkExperience|Skills|Projects|CertificationsAndAchievements)/structured\$')
+        .hasMatch(path)) return method == 'POST';
+    if (RegExp('^/api/learning/portfolios/$id/(template|project-order)\$')
+        .hasMatch(path)) return method == 'PUT';
+    if (RegExp('^/api/learning/portfolios/$id/projects\$').hasMatch(path))
+      return method == 'POST';
+    return method == 'PUT' &&
+        RegExp('^/api/learning/portfolios/$id/projects/$id\$').hasMatch(path);
+  }
+
   Future<Map<String, Object?>> _sendAndInterpret(
       String method, String path, BackendSession session,
       {required bool isMeEndpoint,

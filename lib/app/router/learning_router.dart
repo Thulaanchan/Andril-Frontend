@@ -15,8 +15,8 @@ import '../../features/learning/connections/data/repositories/learning_connectio
 import '../../features/learning/connections/presentation/screens/learning_connections_screen.dart';
 import '../../features/learning/connections/presentation/viewmodels/learning_connections_viewmodel.dart';
 import '../../features/learning/connections/presentation/widgets/send_connection_request_dialog.dart';
-import '../../features/learning/cv_maker/presentation/screens/cv_editor_screen.dart';
-import '../../features/learning/cv_maker/presentation/screens/cv_template_selection_preview_screen.dart';
+import '../../features/learning/documents/learning_document_repository.dart';
+import '../../features/learning/documents/learning_documents_screen.dart';
 import '../../features/learning/discovery/data/repositories/learning_discovery_repository.dart';
 import '../../features/learning/discovery/domain/entities/learning_partner_candidate.dart';
 import '../../features/learning/discovery/presentation/screens/learning_partner_explorer_screen.dart';
@@ -35,9 +35,6 @@ import '../../features/learning/pacts/presentation/screens/learning_pacts_hub_sc
 import '../../features/learning/pacts/presentation/screens/learning_pact_progress_screen.dart';
 import '../../features/learning/pacts/presentation/screens/propose_pact_flow_screen.dart';
 import '../../features/learning/pacts/presentation/viewmodels/learning_pacts_viewmodel.dart';
-import '../../features/learning/portfolio_maker/domain/models/portfolio_models.dart';
-import '../../features/learning/portfolio_maker/presentation/screens/portfolio_editor_screen.dart';
-import '../../features/learning/portfolio_maker/presentation/screens/portfolio_template_selection_preview_screen.dart';
 import '../../features/learning/profile/screens/learning_onboarding_screen.dart';
 import '../../features/learning/profile/screens/learning_profile_screen.dart';
 import '../../features/learning/profile/screens/learning_welcome_screen.dart';
@@ -242,45 +239,31 @@ GoRouter createLearningRouter({
       GoRoute(
         path: '/learning/cv-maker',
         name: 'learning-cv-maker',
-        builder: (context, state) => CvEditorScreen(
-          onPreview: (draft) =>
-              context.go('/learning/cv-maker/preview', extra: draft),
-        ),
+        builder: (context, state) => LearningDocumentsScreen(
+            kind: LearningDocumentKind.cv, repository: dependencies?.documents),
         routes: [
           GoRoute(
             path: 'preview',
             name: 'learning-cv-maker-preview',
-            builder: (context, state) {
-              final draft = state.extra is CvDraftData
-                  ? state.extra as CvDraftData
-                  : CvDraftData.empty();
-              return CvTemplateSelectionPreviewScreen(
-                initialDraft: draft,
-              );
-            },
+            builder: (context, state) => LearningDocumentsScreen(
+                kind: LearningDocumentKind.cv,
+                repository: dependencies?.documents),
           ),
         ],
       ),
       GoRoute(
         path: '/learning/portfolio-maker',
         name: 'learning-portfolio-maker',
-        builder: (context, state) => PortfolioEditorScreen(
-          onPreviewPortfolio: (portfolio) =>
-              context.go('/learning/portfolio-maker/preview', extra: portfolio),
-        ),
+        builder: (context, state) => LearningDocumentsScreen(
+            kind: LearningDocumentKind.portfolio,
+            repository: dependencies?.documents),
         routes: [
           GoRoute(
             path: 'preview',
             name: 'learning-portfolio-maker-preview',
-            builder: (context, state) {
-              final portfolio = state.extra is LearningPortfolio
-                  ? state.extra as LearningPortfolio
-                  : LearningPortfolio.empty(
-                      ownerLearningProfileId: 'preview_user');
-              return PortfolioTemplateSelectionPreviewScreen(
-                initialPortfolio: portfolio,
-              );
-            },
+            builder: (context, state) => LearningDocumentsScreen(
+                kind: LearningDocumentKind.portfolio,
+                repository: dependencies?.documents),
           ),
         ],
       ),
