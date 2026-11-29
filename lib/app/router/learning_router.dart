@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../features/common/diary/presentation/screens/learning_private_diary_route.dart';
 
 import '../../core/security/session/session_controller.dart';
 import '../../features/common/chat/domain/module_config.dart';
@@ -192,6 +193,15 @@ GoRouter createLearningRouter({
             ),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/learning/diary',
+        name: 'learning-diary',
+        builder: (context, state) => LearningPrivateDiaryRoute(
+          api: dependencies?.diaryApiClient,
+          session: dependencies?.sessionController,
+          profiles: dependencies?.profileRepository,
+        ),
       ),
       GoRoute(
         path: '/learning/growth',

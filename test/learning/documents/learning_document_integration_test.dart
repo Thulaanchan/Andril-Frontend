@@ -233,10 +233,7 @@ void main() {
       'unreviewed or already-dispatched import intent cannot be confirmed or replayed',
       () async {
     const unreviewed = ProjectImportReviewResult(
-        reviewId: reviewId,
-        portfolioId: portfolioId,
-        cvId: cvId,
-        projects: []);
+        reviewId: reviewId, portfolioId: portfolioId, cvId: cvId, projects: []);
     await expectLater(repo.confirm(unreviewed), throwsA(isA<HandoffFailure>()));
     expect(http.calls, isEmpty);
     http.reply = (r) => r.path.endsWith('/reviews')

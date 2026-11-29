@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import '../../data/learning_diary_repository.dart';
+import '../../../../../core/network/api_client/andril_api_client.dart';
 
 import 'package:andril_mobile/app/themes/learning/learning_colors.dart';
 import 'package:andril_mobile/features/common/diary/domain/diary_models.dart';
@@ -46,6 +48,7 @@ class PrivateDiaryScreen extends StatefulWidget {
 
   /// Optional custom app bar. Defaults to [AndrilModuleAppBar] with Learning branding.
   final PreferredSizeWidget? appBar;
+  final LearningDiaryRepository? repository;
 
   const PrivateDiaryScreen({
     super.key,
@@ -59,6 +62,7 @@ class PrivateDiaryScreen extends StatefulWidget {
     this.isLoading = false,
     this.isAccessDenied = false,
     this.appBar,
+    this.repository,
   });
 
   @override
@@ -87,11 +91,152 @@ class _PrivateDiaryScreenState extends State<PrivateDiaryScreen> {
   // Banner status messages
   String? _statusBannerMessage;
   String? _errorBannerMessage;
+  bool _remoteBusy = false;
+  bool _remoteDenied = false;
+  bool _remoteReady = false;
+  final Set<String> _savedDates = {};
+  int _epoch = 0;
+  VoidCallback? _unregister;
 
   @override
   void initState() {
     super.initState();
     _initializeDateAndEntry();
+    _unregister =
+        widget.repository?.session.registerPrivateStateClearer(_revoke);
+    if (widget.repository != null) _readRemote();
+  }
+
+  void _revoke() {
+    ++_epoch;
+    _entriesByDateKey.clear();
+    _savedDates.clear();
+    _reflectionTitleController.clear();
+    _reflectionBodyController.clear();
+    _planTitleController.clear();
+    _planDescController.clear();
+    if (mounted)
+      setState(() {
+        _remoteDenied = true;
+        _remoteBusy = false;
+        _remoteReady = false;
+        _statusBannerMessage = null;
+        _errorBannerMessage = null;
+      });
+  }
+
+  @override
+  void didUpdateWidget(PrivateDiaryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentUserId != widget.currentUserId ||
+        oldWidget.ownerModuleProfileId != widget.ownerModuleProfileId ||
+        oldWidget.module != widget.module ||
+        widget.isAccessDenied ||
+        oldWidget.repository != widget.repository) {
+      _revoke();
+    }
+  }
+
+  Future<void> _readRemote() async {
+    final repo = widget.repository;
+    if (repo == null || _remoteDenied) return;
+    final epoch = ++_epoch;
+    setState(() {
+      _remoteBusy = true;
+      _remoteReady = false;
+    });
+    try {
+      final entry = await repo.read(_selectedDate);
+      final dates = await repo.calendar(
+          DateTime.utc(_selectedDate.year, _selectedDate.month, 1),
+          DateTime.utc(_selectedDate.year, _selectedDate.month + 1, 0));
+      if (!mounted || epoch != _epoch) return;
+      setState(() {
+        _savedDates.addAll(dates.map(_dateKey));
+        final key = _dateKey(_selectedDate);
+        if (entry != null) {
+          _entriesByDateKey[key] = entry;
+          _savedDates.add(key);
+        } else {
+          _entriesByDateKey.remove(key);
+          _savedDates.remove(key);
+        }
+        _syncReflectionControllers();
+        _remoteReady = true;
+        _statusBannerMessage = entry == null
+            ? 'No saved entry for this date.'
+            : 'Private entry loaded from server.';
+        _errorBannerMessage = null;
+      });
+    } catch (error) {
+      if (!mounted || epoch != _epoch) return;
+      if (error is HandoffFailure &&
+          [
+            HandoffIssue.forbidden,
+            HandoffIssue.sessionChanged,
+            HandoffIssue.reauthenticationRequired
+          ].contains(error.issue)) {
+        _revoke();
+        return;
+      }
+      setState(() => _errorBannerMessage =
+          'Private Diary is unavailable. No saved data is assumed.');
+    } finally {
+      if (mounted && epoch == _epoch) setState(() => _remoteBusy = false);
+    }
+  }
+
+  Future<void> _writeRemote({bool delete = false}) async {
+    final repo = widget.repository;
+    if (repo == null || !_remoteReady || _remoteBusy || _remoteDenied) return;
+    final entry = _currentEntry;
+    if (delete) {
+      final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+                  title: const Text('Delete this private daily entry?'),
+                  content: const Text(
+                      'This explicitly deletes the saved entry for the selected date.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(c, false),
+                        child: const Text('Cancel')),
+                    TextButton(
+                        onPressed: () => Navigator.pop(c, true),
+                        child: const Text('Delete'))
+                  ]));
+      if (confirmed != true || !mounted || _remoteDenied) return;
+    }
+    final epoch = ++_epoch;
+    setState(() => _remoteBusy = true);
+    try {
+      if (delete) {
+        await repo.delete(entry.date);
+      } else {
+        await repo.save(entry,
+            exists: _savedDates.contains(_dateKey(entry.date)));
+      }
+      if (!mounted || epoch != _epoch) return;
+      await _readRemote();
+    } catch (error) {
+      if (!mounted || epoch != _epoch) return;
+      if (error is HandoffFailure &&
+          [
+            HandoffIssue.forbidden,
+            HandoffIssue.sessionChanged,
+            HandoffIssue.reauthenticationRequired
+          ].contains(error.issue)) {
+        _revoke();
+        return;
+      }
+      setState(() {
+        _remoteReady = false;
+        _errorBannerMessage =
+            'Diary change was not confirmed. Refresh before another write.';
+      });
+    } finally {
+      if (mounted && epoch == _epoch) setState(() => _remoteBusy = false);
+    }
   }
 
   void _initializeDateAndEntry() {
@@ -138,6 +283,8 @@ class _PrivateDiaryScreenState extends State<PrivateDiaryScreen> {
 
   @override
   void dispose() {
+    ++_epoch;
+    _unregister?.call();
     _reflectionTitleController.dispose();
     _reflectionBodyController.dispose();
     _planTitleController.dispose();
@@ -161,6 +308,7 @@ class _PrivateDiaryScreenState extends State<PrivateDiaryScreen> {
       _syncReflectionControllers();
     });
     widget.onDateChanged?.call(_selectedDate);
+    if (widget.repository != null) _readRemote();
   }
 
   void _handlePrevDay() {
@@ -363,6 +511,10 @@ class _PrivateDiaryScreenState extends State<PrivateDiaryScreen> {
   // ===========================================================================
 
   void _handleSaveDraft() {
+    if (widget.repository != null) {
+      _writeRemote();
+      return;
+    }
     final entry = _currentEntry;
     setState(() {
       _statusBannerMessage =
@@ -377,6 +529,7 @@ class _PrivateDiaryScreenState extends State<PrivateDiaryScreen> {
   // ===========================================================================
 
   bool get _hasAccess {
+    if (_remoteDenied) return false;
     if (widget.isAccessDenied) return false;
     if (widget.currentUserId.trim().isEmpty) return false;
     if (widget.currentUserId != widget.ownerModuleProfileId) return false;
@@ -398,11 +551,24 @@ class _PrivateDiaryScreenState extends State<PrivateDiaryScreen> {
             badgeColor: LearningColors.primary,
           ),
       body: SafeArea(
-        child: widget.isLoading
+        child: widget.isLoading || _remoteBusy
             ? _buildLoadingState()
             : !_hasAccess
                 ? _buildAccessDeniedState()
-                : _buildDiaryContent(),
+                : Column(children: [
+                    if (widget.repository != null)
+                      Row(children: [
+                        TextButton(
+                            onPressed: _readRemote,
+                            child: const Text('Refresh saved entry')),
+                        if (_remoteReady &&
+                            _savedDates.contains(_dateKey(_selectedDate)))
+                          TextButton(
+                              onPressed: () => _writeRemote(delete: true),
+                              child: const Text('Delete saved entry')),
+                      ]),
+                    Expanded(child: _buildDiaryContent()),
+                  ]),
       ),
     );
   }
@@ -990,7 +1156,9 @@ class _PrivateDiaryScreenState extends State<PrivateDiaryScreen> {
             key: Key('plan_checkbox_${plan.id}'),
             value: plan.isCompleted,
             activeColor: LearningColors.primary,
-            onChanged: (_) => _handleTogglePlan(plan.id),
+            onChanged: widget.repository != null
+                ? null
+                : (_) => _handleTogglePlan(plan.id),
           ),
           const SizedBox(width: 6.0),
           Expanded(
@@ -1054,9 +1222,9 @@ class _PrivateDiaryScreenState extends State<PrivateDiaryScreen> {
       child: ElevatedButton.icon(
         key: const Key('save_diary_draft_button'),
         icon: const Icon(Icons.save_outlined),
-        label: const Text(
-          'Save Diary Draft',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        label: Text(
+          widget.repository == null ? 'Save Diary Draft' : 'Save private entry',
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: LearningColors.primary,
@@ -1066,7 +1234,9 @@ class _PrivateDiaryScreenState extends State<PrivateDiaryScreen> {
             borderRadius: BorderRadius.circular(12.0),
           ),
         ),
-        onPressed: _handleSaveDraft,
+        onPressed: widget.repository != null && !_remoteReady
+            ? null
+            : _handleSaveDraft,
       ),
     );
   }
