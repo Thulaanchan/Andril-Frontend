@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'social_discovery_scaffold.dart';
 
 import '../../../../app/themes/social/social_theme.dart';
 
@@ -28,7 +29,8 @@ class SocialPhotoViewerScreen extends StatefulWidget {
   });
 
   @override
-  State<SocialPhotoViewerScreen> createState() => _SocialPhotoViewerScreenState();
+  State<SocialPhotoViewerScreen> createState() =>
+      _SocialPhotoViewerScreenState();
 }
 
 class _SocialPhotoViewerScreenState extends State<SocialPhotoViewerScreen> {
@@ -73,11 +75,15 @@ class _SocialPhotoViewerScreenState extends State<SocialPhotoViewerScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.lock_outline_rounded, size: 48, color: Colors.white70),
+                Icon(Icons.lock_outline_rounded,
+                    size: 48, color: Colors.white70),
                 SizedBox(height: 16),
                 Text(
                   'Access Denied',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white),
                 ),
                 SizedBox(height: 8),
                 Text(
@@ -110,11 +116,15 @@ class _SocialPhotoViewerScreenState extends State<SocialPhotoViewerScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.photo_library_outlined, size: 48, color: Colors.white70),
+                Icon(Icons.photo_library_outlined,
+                    size: 48, color: Colors.white70),
                 SizedBox(height: 16),
                 Text(
                   'No Photos to Display',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white),
                 ),
               ],
             ),
@@ -123,7 +133,45 @@ class _SocialPhotoViewerScreenState extends State<SocialPhotoViewerScreen> {
       );
     }
 
-    return Scaffold(
+    return SocialDiscoveryScaffold(
+      leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: widget.onClose ?? () => Navigator.of(context).maybePop()),
+      title: 'Photo Viewer',
+      subtitle: 'A closer view of a permitted photo.',
+      mediaHeight: 380,
+      footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: 24),
+        Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+                color: Colors.white, borderRadius: BorderRadius.circular(14)),
+            child: const Row(children: [
+              Icon(Icons.shield_outlined,
+                  color: AndrilSocialColors.royalPurple, size: 20),
+              SizedBox(width: 12),
+              Expanded(
+                  child: Text(
+                      'This photo remains subject to member privacy settings.',
+                      style: TextStyle(fontSize: 12)))
+            ])),
+        const SizedBox(height: 36),
+        SizedBox(
+            height: 54,
+            child: ElevatedButton(
+                onPressed:
+                    widget.onClose ?? () => Navigator.of(context).maybePop(),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: AndrilSocialColors.royalPurple,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16))),
+                child: const Text('Back to Profile',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)))),
+        const SizedBox(height: 16)
+      ]),
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Stack(
@@ -142,10 +190,10 @@ class _SocialPhotoViewerScreenState extends State<SocialPhotoViewerScreen> {
                 return InteractiveViewer(
                   minScale: 1.0,
                   maxScale: 3.5,
-                  child: Center(
+                  child: SizedBox.expand(
                     child: Image.network(
                       url,
-                      fit: BoxFit.contain,
+                      fit: BoxFit.cover,
                       loadingBuilder: (context, child, loadingProgress) {
                         if (loadingProgress == null) return child;
                         return const Center(
@@ -160,11 +208,13 @@ class _SocialPhotoViewerScreenState extends State<SocialPhotoViewerScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.broken_image_rounded, size: 48, color: Colors.white38),
+                              Icon(Icons.broken_image_rounded,
+                                  size: 48, color: Colors.white38),
                               SizedBox(height: 12),
                               Text(
                                 'Unable to load photo',
-                                style: TextStyle(color: Colors.white60, fontSize: 14),
+                                style: TextStyle(
+                                    color: Colors.white60, fontSize: 14),
                               ),
                             ],
                           ),
@@ -187,13 +237,16 @@ class _SocialPhotoViewerScreenState extends State<SocialPhotoViewerScreen> {
                   CircleAvatar(
                     backgroundColor: Colors.black54,
                     child: IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Colors.white, size: 22),
+                      icon: const Icon(Icons.close_rounded,
+                          color: Colors.white, size: 22),
                       tooltip: 'Close',
-                      onPressed: widget.onClose ?? () => Navigator.of(context).maybePop(),
+                      onPressed: widget.onClose ??
+                          () => Navigator.of(context).maybePop(),
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     decoration: BoxDecoration(
                       color: Colors.black54,
                       borderRadius: BorderRadius.circular(20),
@@ -219,7 +272,8 @@ class _SocialPhotoViewerScreenState extends State<SocialPhotoViewerScreen> {
               right: 16,
               child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
                     color: Colors.black54,
                     borderRadius: BorderRadius.circular(20),
