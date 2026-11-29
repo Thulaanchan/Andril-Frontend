@@ -17,6 +17,7 @@ import '../../../../features/learning/pacts/presentation/viewmodels/learning_pac
 import '../../../../features/learning/portfolio_maker/data/services/learning_cv_import_api_adapter.dart';
 import '../../../../features/learning/portfolio_maker/data/services/portfolio_cv_import_service.dart';
 import '../../../../features/learning/portfolio_maker/domain/services/i_portfolio_cv_import_service.dart';
+import '../../../../features/learning/profile/viewmodels/learning_setup_read_controller.dart';
 import '../../../../features/learning/profile/data/datasources/learning_remote_data_source.dart';
 import '../../../../features/learning/profile/data/repositories/learning_profile_api_repository.dart';
 import '../../../../features/learning/profile/data/repositories/learning_setup_api_repository.dart';
@@ -41,6 +42,7 @@ class LearningDependenciesScope {
   // Lazily initialized service instances
   ILearningRemoteDataSource? _remoteDataSource;
   ILearningSetupRepository? _setupRepository;
+  LearningSetupReadController? _setupReadController;
   ProfileRepository? _profileRepository;
   ILearningCvImportRemoteDataSource? _cvImportRemoteDataSource;
   IPortfolioCvImportService? _portfolioCvImportService;
@@ -120,6 +122,16 @@ class LearningDependenciesScope {
       sessionController: session,
       remoteDataSource: remote,
     );
+  }
+
+  /// Initial setup reads do not require a Home/completion grant.
+  LearningSetupReadController? get setupReadController {
+    if (_isDisposed) return null;
+    final repository = setupRepository;
+    final session = _sessionController;
+    if (repository == null || session == null) return null;
+    return _setupReadController ??= LearningSetupReadController(
+        repository: repository, sessionController: session);
   }
 
   /// Authoritative repository for Learning profile projection.
@@ -272,6 +284,8 @@ class LearningDependenciesScope {
     }
 
     _remoteDataSource = null;
+    _setupReadController?.dispose();
+    _setupReadController = null;
     _setupRepository = null;
     _profileRepository = null;
     _cvImportRemoteDataSource = null;
