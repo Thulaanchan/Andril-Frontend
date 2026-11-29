@@ -11,7 +11,8 @@ import 'package:andril_mobile/features/social/discovery/presentation/social_save
 import 'package:andril_mobile/features/social/interests_preferences/domain/social_preferences_model.dart';
 import 'package:andril_mobile/features/social/likes_matches/domain/authorization/social_access_boundary.dart';
 
-class FakeScreenSessionController extends ChangeNotifier implements SessionController {
+class FakeScreenSessionController extends ChangeNotifier
+    implements SessionController {
   SessionPhase _stubPhase;
   final String? _subject;
   final Set<VoidCallback> _clearers = {};
@@ -60,8 +61,8 @@ class FakeScreenDiscoveryRepository implements ISocialDiscoveryRepository {
   FakeScreenDiscoveryRepository({
     DiscoveryResult<List<SocialCandidate>>? exploreResult,
     DiscoveryResult<SocialInterestResult>? interestResult,
-  })  : exploreResult = exploreResult ??
-            const DiscoveryResult.success(<SocialCandidate>[]),
+  })  : exploreResult =
+            exploreResult ?? const DiscoveryResult.success(<SocialCandidate>[]),
         interestResult = interestResult ??
             const DiscoveryResult.success(
               SocialInterestResult(
@@ -84,7 +85,8 @@ class FakeScreenDiscoveryRepository implements ISocialDiscoveryRepository {
     required String targetProfileId,
     required bool isPositive,
   }) async {
-    recordCalls.add({'targetProfileId': targetProfileId, 'isPositive': isPositive});
+    recordCalls
+        .add({'targetProfileId': targetProfileId, 'isPositive': isPositive});
     return interestResult;
   }
 }
@@ -111,7 +113,9 @@ SocialCandidate _fixtureCandidate({
 
 void main() {
   group('S09 Discover People Screen Tests (M5-FE-DISCOVERY-QA-01)', () {
-    testWidgets('renders S09 candidate card and action buttons without overflow at 400x800', (tester) async {
+    testWidgets(
+        'renders S09 candidate card and action buttons without overflow at 400x800',
+        (tester) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -124,7 +128,8 @@ void main() {
       final vm = SocialDiscoveryViewModel(
         repository: repo,
         sessionController: session,
-        accessEvidence: SocialAccessEvidence.authorized(userId: 'user_test_subject'),
+        accessEvidence:
+            SocialAccessEvidence.authorized(userId: 'user_test_subject'),
       );
       await vm.initialize();
 
@@ -142,10 +147,12 @@ void main() {
       expect(find.text('Networking'), findsOneWidget);
       expect(find.byIcon(Icons.close_rounded), findsOneWidget);
       expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.tune_rounded), findsNWidgets(2));
     });
 
-    testWidgets('renders cleanly on compact screen 360x640 at TextScaler 1.0 without overflow', (tester) async {
+    testWidgets(
+        'renders cleanly on compact screen 360x640 at TextScaler 1.0 without overflow',
+        (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -158,7 +165,8 @@ void main() {
       final vm = SocialDiscoveryViewModel(
         repository: repo,
         sessionController: session,
-        accessEvidence: SocialAccessEvidence.authorized(userId: 'user_test_subject'),
+        accessEvidence:
+            SocialAccessEvidence.authorized(userId: 'user_test_subject'),
       );
       await vm.initialize();
 
@@ -173,7 +181,9 @@ void main() {
       expect(find.text('Amara K., 24'), findsOneWidget);
     });
 
-    testWidgets('renders cleanly on standard mobile 400x800 with accessibility scaling (1.3) without overflow', (tester) async {
+    testWidgets(
+        'renders cleanly on standard mobile 400x800 with accessibility scaling (1.3) without overflow',
+        (tester) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -186,7 +196,8 @@ void main() {
       final vm = SocialDiscoveryViewModel(
         repository: repo,
         sessionController: session,
-        accessEvidence: SocialAccessEvidence.authorized(userId: 'user_test_subject'),
+        accessEvidence:
+            SocialAccessEvidence.authorized(userId: 'user_test_subject'),
       );
       await vm.initialize();
 
@@ -220,7 +231,8 @@ void main() {
       final vm = SocialDiscoveryViewModel(
         repository: repo,
         sessionController: session,
-        accessEvidence: SocialAccessEvidence.authorized(userId: 'user_test_subject'),
+        accessEvidence:
+            SocialAccessEvidence.authorized(userId: 'user_test_subject'),
       );
       await vm.initialize();
 
@@ -235,7 +247,8 @@ void main() {
       expect(find.text('Amara K., 24'), findsOneWidget);
     });
 
-    testWidgets('tapping Pass and Like dispatches directional actions', (tester) async {
+    testWidgets('tapping Pass and Like dispatches directional actions',
+        (tester) async {
       final candidate = _fixtureCandidate();
       final repo = FakeScreenDiscoveryRepository(
         exploreResult: DiscoveryResult.success([candidate]),
@@ -244,7 +257,8 @@ void main() {
       final vm = SocialDiscoveryViewModel(
         repository: repo,
         sessionController: session,
-        accessEvidence: SocialAccessEvidence.authorized(userId: 'user_test_subject'),
+        accessEvidence:
+            SocialAccessEvidence.authorized(userId: 'user_test_subject'),
       );
       await vm.initialize();
 
@@ -281,10 +295,12 @@ void main() {
       expect(find.text('Access Restricted'), findsOneWidget);
     });
 
-    testWidgets('renders service unavailable view when backend is dormant', (tester) async {
+    testWidgets('renders service unavailable view when backend is dormant',
+        (tester) async {
       final repo = FakeScreenDiscoveryRepository(
         exploreResult: const DiscoveryResult.failure(
-          errorMessage: 'Social discovery service is currently preparing and unavailable.',
+          errorMessage:
+              'Social discovery service is currently preparing and unavailable.',
           failureType: DiscoveryFailureType.serviceUnavailable,
         ),
       );
@@ -292,7 +308,8 @@ void main() {
       final vm = SocialDiscoveryViewModel(
         repository: repo,
         sessionController: session,
-        accessEvidence: SocialAccessEvidence.authorized(userId: 'user_test_subject'),
+        accessEvidence:
+            SocialAccessEvidence.authorized(userId: 'user_test_subject'),
       );
       await vm.initialize();
 
@@ -309,7 +326,8 @@ void main() {
   });
 
   group('S10 Member Profile Screen Tests (M5-FE-DISCOVERY-QA-01)', () {
-    testWidgets('renders S10 member profile sections and details at 400x800', (tester) async {
+    testWidgets('renders S10 member profile sections and details at 400x800',
+        (tester) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -351,7 +369,8 @@ void main() {
       expect(reportTapped, isTrue);
     });
 
-    testWidgets('renders cleanly on small screen 320x640 at TextScaler 1.3', (tester) async {
+    testWidgets('renders cleanly on small screen 320x640 at TextScaler 1.3',
+        (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -377,7 +396,8 @@ void main() {
   });
 
   group('S14 Discovery Filters Screen Tests (M5-FE-DISCOVERY-QA-01)', () {
-    testWidgets('renders filter controls and dispatches applied draft', (tester) async {
+    testWidgets('renders filter controls and dispatches applied draft',
+        (tester) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -415,7 +435,8 @@ void main() {
       expect(appliedDraft!.maxDistanceKm, greaterThan(0));
     });
 
-    testWidgets('renders cleanly on tablet 800x1200 at TextScaler 1.3', (tester) async {
+    testWidgets('renders cleanly on tablet 800x1200 at TextScaler 1.3',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -445,7 +466,8 @@ void main() {
   });
 
   group('S15 Saved Profiles Screen Tests (M5-FE-DISCOVERY-QA-01)', () {
-    testWidgets('renders saved profiles grid and handles remove action', (tester) async {
+    testWidgets('renders saved profiles grid and handles remove action',
+        (tester) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -466,7 +488,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Saved Profiles'), findsOneWidget);
       expect(find.text('Amara K., 24'), findsOneWidget);
-      expect(find.text('Bookmarks are retained during your active session.'), findsOneWidget);
+      expect(find.text('Bookmarks are retained during your active session.'),
+          findsOneWidget);
 
       // Tap remove bookmark button
       await tester.tap(find.byIcon(Icons.bookmark_remove_rounded));
@@ -475,7 +498,8 @@ void main() {
       expect(removedCandidate?.id, 'cand_01');
     });
 
-    testWidgets('renders empty view when zero saved profiles exist', (tester) async {
+    testWidgets('renders empty view when zero saved profiles exist',
+        (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: SocialSavedProfilesScreen(savedProfiles: []),
@@ -486,7 +510,8 @@ void main() {
       expect(find.text('No Saved Profiles Yet'), findsOneWidget);
     });
 
-    testWidgets('renders cleanly on small screen 320x640 at TextScaler 1.3', (tester) async {
+    testWidgets('renders cleanly on small screen 320x640 at TextScaler 1.3',
+        (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
