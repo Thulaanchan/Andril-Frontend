@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../domain/models/profile_submission_result.dart';
 import '../../domain/models/profile_creation_config.dart';
 import '../viewmodels/module_profile_viewmodel.dart';
 import '../widgets/profile_creation_layout.dart';
@@ -24,6 +25,7 @@ class HobbiesProfileScreen extends StatefulWidget {
     required this.onContinue,
     this.onPickProfilePhoto,
     this.onAddGalleryPhoto,
+    this.onOpenPreferences,
   });
 
   final ModuleProfileViewModel? viewModel;
@@ -31,6 +33,7 @@ class HobbiesProfileScreen extends StatefulWidget {
   final VoidCallback onContinue;
   final VoidCallback? onPickProfilePhoto;
   final VoidCallback? onAddGalleryPhoto;
+  final Future<bool> Function(ProfileSubmissionResult)? onOpenPreferences;
 
   @override
   State<HobbiesProfileScreen> createState() => _HobbiesProfileScreenState();
@@ -52,6 +55,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
       );
       _isInternallyOwned = true;
     }
+    _viewModel.loadLocations();
   }
 
   @override
@@ -91,6 +95,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
           viewModel: _viewModel,
           onBack: widget.onBack,
           onContinue: widget.onContinue,
+          onOpenPreferences: widget.onOpenPreferences,
           onPickProfilePhoto: _handlePickProfilePhoto,
           onAddGalleryPhoto: _handleAddGalleryPhoto,
         );

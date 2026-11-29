@@ -7,7 +7,8 @@ import '../../domain/repositories/module_profile_repository.dart';
 /// - Rejects all save requests safely
 /// - Never fabricates face verification or persistence success
 /// - Prevents unauthorized module lifecycle progression
-class UnconfiguredModuleProfileRepository implements ModuleProfileRepository {
+class UnconfiguredModuleProfileRepository
+    implements ModuleProfileRepository, DisplayNameAvailabilityChecker {
   const UnconfiguredModuleProfileRepository();
 
   @override
@@ -25,5 +26,11 @@ class UnconfiguredModuleProfileRepository implements ModuleProfileRepository {
   @override
   Future<ModuleProfileDraft?> getProfile(String moduleId) async {
     return null;
+  }
+
+  @override
+  Future<bool> checkDisplayNameAvailability(
+      String moduleId, String displayName) async {
+    throw StateError('Display-name availability is unconfigured.');
   }
 }

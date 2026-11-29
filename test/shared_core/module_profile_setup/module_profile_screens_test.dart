@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
+import 'package:image/image.dart' as img;
+import 'package:andril_mobile/shared_core/module_profile_setup/data/services/profile_photo_processor_service_impl.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +39,7 @@ void main() {
 
       final mockRepo = MockModuleProfileRepository();
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
         repository: mockRepo,
       );
@@ -116,6 +119,7 @@ void main() {
         (tester) async {
       final mockRepo = MockModuleProfileRepository();
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
         repository: mockRepo,
       );
@@ -167,6 +171,7 @@ void main() {
 
       final mockRepo = MockModuleProfileRepository();
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.hobbies(),
         repository: mockRepo,
       );
@@ -191,7 +196,8 @@ void main() {
       );
       expect(find.text('Enter your Hobbies display name'), findsOneWidget);
       expect(
-        find.text('Unique within Hobbies; different from your other identities.'),
+        find.text(
+            'Unique within Hobbies; different from your other identities.'),
         findsOneWidget,
       );
       expect(find.text('My Hobby Photos (Optional)'), findsOneWidget);
@@ -207,14 +213,20 @@ void main() {
   });
 
   group('Screen 16 – Create Your Social Profile Tests', () {
-    testWidgets('renders all finalized visual elements and enforces photo requirement',
+    testWidgets(
+        'renders all finalized visual elements and enforces photo requirement',
         (tester) async {
       tester.view.physicalSize = const Size(412 * 2.0, 915 * 2.0);
       tester.view.devicePixelRatio = 2.0;
 
       final mockRepo = MockModuleProfileRepository(shouldVerifyFace: false);
+      final output = Directory.systemTemp.createTempSync('m2_photo_output_');
+      addTearDown(() => output.deleteSync(recursive: true));
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.social(),
+        photoProcessorService:
+            ProfilePhotoProcessorServiceImpl(tempDirectory: output),
         repository: mockRepo,
         isSocialAuthorizedByServer: true,
       );
@@ -274,6 +286,26 @@ void main() {
       // Verify that no face verification was triggered
       expect(mockRepo.faceVerificationCount, equals(0));
 
+      // A raw path cannot satisfy the processed-photo requirement.
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+      expect(continueTapped, isFalse);
+      expect(mockRepo.saveCount, 0);
+      expect(
+          find.text(
+              'Select and process a valid main profile photo for Social.'),
+          findsOneWidget);
+
+      // Process a synthetic fixture through the existing pipeline without face verification.
+      final directory =
+          Directory.systemTemp.createTempSync('m2_social_widget_');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final source = File('${directory.path}/source.jpg')
+        ..writeAsBytesSync(img.encodeJpg(img.Image(width: 300, height: 300)));
+      await tester.runAsync(() => vm.pickProfilePhoto(directPath: source.path));
+      await tester.pumpAndSettle();
+
       // Resubmit — succeeds without automated face verification
       await tester.ensureVisible(saveBtn);
       await tester.tap(saveBtn);
@@ -281,7 +313,8 @@ void main() {
       expect(continueTapped, isTrue);
       expect(mockRepo.saveCount, equals(1));
       expect(mockRepo.savedDrafts.first.displayName, equals('Jordan River'));
-      expect(mockRepo.savedDrafts.first.profilePhotoPath, equals('path/to/clear_photo.jpg'));
+      expect(mockRepo.savedDrafts.first.profilePhotoPath,
+          equals(vm.profilePhotoPath));
       expect(mockRepo.faceVerificationCount, equals(0));
 
       tester.view.resetPhysicalSize();
@@ -292,6 +325,7 @@ void main() {
         (tester) async {
       final mockRepo = MockModuleProfileRepository();
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.social(),
         repository: mockRepo,
         isSocialAuthorizedByServer: false, // Ineligible under 18
@@ -321,7 +355,8 @@ void main() {
 
       expect(continueTapped, isFalse);
       expect(
-        find.textContaining('Social is restricted to members aged 18 and older'),
+        find.textContaining(
+            'Social is restricted to members aged 18 and older'),
         findsOneWidget,
       );
       expect(mockRepo.saveCount, equals(0));
@@ -331,18 +366,21 @@ void main() {
   group('ModuleProfileViewModel Unit & Isolation Tests', () {
     test('enforces 100-character presentation limit on About Me', () {
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
       );
 
       final longBio = 'A' * 150;
       vm.setAboutMe(longBio);
 
-      expect(vm.aboutMe.length, equals(100));
-      expect(vm.aboutMeCharCount, equals(100));
+      expect(vm.aboutMe, equals(longBio));
+      expect(vm.aboutMeError, isNotNull);
+      expect(vm.aboutMeCharCount, equals(150));
     });
 
     test('prevents adding more than 3 gallery photos', () {
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.hobbies(),
       );
 
@@ -365,6 +403,7 @@ void main() {
         delay: const Duration(milliseconds: 100),
       );
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
         repository: mockRepo,
       );
@@ -383,6 +422,7 @@ void main() {
     test('handles repository failure gracefully', () async {
       final mockRepo = MockModuleProfileRepository(shouldSucceed: false);
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
         repository: mockRepo,
       );
@@ -396,9 +436,11 @@ void main() {
 
     test('enforces strict cross-module profile state isolation', () {
       final vmLearning = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
       );
       final vmHobbies = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.hobbies(),
       );
 
@@ -413,6 +455,7 @@ void main() {
 
     test('reset clears draft on logout or account switching', () {
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
       );
 
@@ -430,7 +473,9 @@ void main() {
       expect(vm.profilePhotoPath, isNull);
     });
 
-    test('default runtime uses UnconfiguredModuleProfileRepository and fails closed', () async {
+    test(
+        'default runtime uses UnconfiguredModuleProfileRepository and fails closed',
+        () async {
       const unconfigured = UnconfiguredModuleProfileRepository();
       const draft = ModuleProfileDraft(
         moduleId: 'learning',
@@ -460,7 +505,8 @@ void main() {
       profileRepo = MockModuleProfileRepository();
     });
 
-    testWidgets('navigates from Learning Welcome (Screen 11) to Learning Profile (Screen 12) and supports Back',
+    testWidgets(
+        'navigates from Learning Welcome (Screen 11) to Learning Profile (Screen 12) and supports Back',
         (tester) async {
       tester.view.physicalSize = const Size(412 * 2.0, 915 * 2.0);
       tester.view.devicePixelRatio = 2.0;
@@ -471,6 +517,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: OnboardingFlowCoordinator(
+            profileSetupAccess: testProfileAccess,
+            openModulePreferences: (module, route) async =>
+                route == '/$module/preferences',
             initialStep: 10, // Screen 11 – Learning Welcome
             authRepository: authRepo,
             eligibilityRepository: eligRepo,
@@ -520,13 +569,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(completedModule, equals('learning'));
-      expect(onboardingFinished, isTrue);
+      // Profile handoff does not complete Preferences or authorize a module home.
+      expect(onboardingFinished, isFalse);
 
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
 
-    testWidgets('ModuleProfileScreen factory creates correct screen for module id',
+    testWidgets(
+        'ModuleProfileScreen factory creates correct screen for module id',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(

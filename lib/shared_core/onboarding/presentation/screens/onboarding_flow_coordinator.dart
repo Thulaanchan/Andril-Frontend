@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import '../../../../core/security/session/session_controller.dart';
+import '../../../module_profile_setup/domain/models/profile_setup_access.dart';
 import '../../../authentication/data/repositories/unconfigured_auth_repository.dart';
 import '../../../authentication/domain/entities/auth_user.dart';
 import '../../../authentication/domain/repositories/onboarding_auth_repository.dart';
@@ -86,6 +89,9 @@ class OnboardingFlowCoordinator extends StatefulWidget {
     this.eligibilityRepository,
     this.starterModuleRepository,
     this.moduleProfileRepository,
+    this.profileSetupAccess,
+    this.sessionController,
+    this.openModulePreferences,
     this.initialVerificationEmail,
     this.recoveryToken,
     this.isSocialAuthorizedByServer = true,
@@ -107,6 +113,10 @@ class OnboardingFlowCoordinator extends StatefulWidget {
   final EligibilityRepository? eligibilityRepository;
   final StarterModuleRepository? starterModuleRepository;
   final ModuleProfileRepository? moduleProfileRepository;
+  final ProfileSetupAccess? profileSetupAccess;
+  final SessionController? sessionController;
+  final Future<bool> Function(String moduleId, String route)?
+      openModulePreferences;
   final String? initialVerificationEmail;
   final String? recoveryToken;
   final bool isSocialAuthorizedByServer;
@@ -202,8 +212,8 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
         widget.languageRepository ?? SharedPrefsLanguagePreferenceRepository();
     _authRepository =
         widget.authRepository ?? const UnconfiguredAuthRepository();
-    _eligibilityRepository =
-        widget.eligibilityRepository ?? const UnconfiguredEligibilityRepository();
+    _eligibilityRepository = widget.eligibilityRepository ??
+        const UnconfiguredEligibilityRepository();
     _starterModuleRepository = widget.starterModuleRepository ??
         const UnconfiguredStarterModuleRepository();
     _moduleProfileRepository = widget.moduleProfileRepository ??
@@ -212,14 +222,20 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
     _learningProfileViewModel = ModuleProfileViewModel(
       config: ProfileCreationConfig.learning(),
       repository: _moduleProfileRepository,
+      access: widget.isRecoveryOnlySession ? null : widget.profileSetupAccess,
+      sessionController: widget.sessionController,
     );
     _hobbiesProfileViewModel = ModuleProfileViewModel(
       config: ProfileCreationConfig.hobbies(),
       repository: _moduleProfileRepository,
+      access: widget.isRecoveryOnlySession ? null : widget.profileSetupAccess,
+      sessionController: widget.sessionController,
     );
     _socialProfileViewModel = ModuleProfileViewModel(
       config: ProfileCreationConfig.social(),
       repository: _moduleProfileRepository,
+      access: widget.isRecoveryOnlySession ? null : widget.profileSetupAccess,
+      sessionController: widget.sessionController,
       isSocialAuthorizedByServer: widget.isSocialAuthorizedByServer,
     );
 
@@ -240,6 +256,23 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
 
     if (_currentStep == 0) {
       _checkSavedLanguage();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant OnboardingFlowCoordinator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profileSetupAccess != widget.profileSetupAccess ||
+        oldWidget.isRecoveryOnlySession != widget.isRecoveryOnlySession) {
+      for (final vm in [
+        _learningProfileViewModel,
+        _hobbiesProfileViewModel,
+        _socialProfileViewModel
+      ]) {
+        vm.setAccess(
+            widget.isRecoveryOnlySession ? null : widget.profileSetupAccess);
+      }
+      if (widget.isRecoveryOnlySession) _currentStep = 7;
     }
   }
 
@@ -416,7 +449,7 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
 
   void _handleProfileCreationCompleted(String moduleId) {
     widget.onProfileCreationCompleted?.call(moduleId);
-    widget.onOnboardingCompleted?.call('preferences_$moduleId');
+    // Profile acceptance does not establish Preferences completion or activation.
   }
 
   @override
@@ -424,6 +457,7 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
     return Localizations.override(
       context: context,
       locale: Locale(_selectedLanguageCode),
+      delegates: GlobalMaterialLocalizations.delegates,
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 350),
         switchInCurve: Curves.easeInOut,
@@ -539,6 +573,24 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
           viewModel: _learningProfileViewModel,
           onBack: _backToLearningWelcome,
           onContinue: () => _handleProfileCreationCompleted('learning'),
+          onOpenPreferences: (result) async {
+            final open = widget.openModulePreferences;
+            if (!mounted ||
+                widget.isRecoveryOnlySession ||
+                open == null ||
+                result.nextRoute == null) return false;
+            final access = widget.profileSetupAccess;
+            final session = widget.sessionController?.backendSession;
+            final opened = await open('learning', result.nextRoute!);
+            if (!mounted ||
+                !opened ||
+                widget.isRecoveryOnlySession ||
+                access != widget.profileSetupAccess ||
+                session != widget.sessionController?.backendSession)
+              return false;
+            _handleProfileCreationCompleted('learning');
+            return true;
+          },
         );
       case 14:
         return HobbiesProfileScreen(
@@ -546,6 +598,24 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
           viewModel: _hobbiesProfileViewModel,
           onBack: _backToHobbiesWelcome,
           onContinue: () => _handleProfileCreationCompleted('hobbies'),
+          onOpenPreferences: (result) async {
+            final open = widget.openModulePreferences;
+            if (!mounted ||
+                widget.isRecoveryOnlySession ||
+                open == null ||
+                result.nextRoute == null) return false;
+            final access = widget.profileSetupAccess;
+            final session = widget.sessionController?.backendSession;
+            final opened = await open('hobbies', result.nextRoute!);
+            if (!mounted ||
+                !opened ||
+                widget.isRecoveryOnlySession ||
+                access != widget.profileSetupAccess ||
+                session != widget.sessionController?.backendSession)
+              return false;
+            _handleProfileCreationCompleted('hobbies');
+            return true;
+          },
         );
       case 15:
         return SocialProfileScreen(
@@ -554,6 +624,24 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
           isSocialAuthorizedByServer: widget.isSocialAuthorizedByServer,
           onBack: _backToSocialWelcome,
           onContinue: () => _handleProfileCreationCompleted('social'),
+          onOpenPreferences: (result) async {
+            final open = widget.openModulePreferences;
+            if (!mounted ||
+                widget.isRecoveryOnlySession ||
+                open == null ||
+                result.nextRoute == null) return false;
+            final access = widget.profileSetupAccess;
+            final session = widget.sessionController?.backendSession;
+            final opened = await open('social', result.nextRoute!);
+            if (!mounted ||
+                !opened ||
+                widget.isRecoveryOnlySession ||
+                access != widget.profileSetupAccess ||
+                session != widget.sessionController?.backendSession)
+              return false;
+            _handleProfileCreationCompleted('social');
+            return true;
+          },
         );
       default:
         return WelcomeScreen(
