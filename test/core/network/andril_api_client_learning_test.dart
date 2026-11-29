@@ -80,6 +80,30 @@ TypeMatcher<HandoffFailure> _issue(HandoffIssue issue) =>
     isA<HandoffFailure>().having((e) => e.issue, 'issue', issue);
 
 void main() {
+  test(
+      'dynamic Learning paths reject unapproved verbs, modules and traversal before dispatch',
+      () async {
+    final harness = await _setup();
+    for (final path in [
+      '/api/v1/learning/private-diary',
+      '/api/v1/account/profiles/learning-foreign',
+      '/api/v1/learning/setup/goals/../foreign',
+      '/api/v1/learning/setup/goals/00000000-0000-0000-0000-000000000000',
+      '/api/v1/learning/cv-imports/11111111-1111-1111-1111-111111111111/confirm?owner=foreign',
+    ]) {
+      expect(
+          () => harness.api.requestLearningPath(
+              'POST', path, harness.session.backendSession!),
+          throwsArgumentError);
+    }
+    expect(
+        () => harness.api.requestLearningPath(
+            'GET',
+            '/api/v1/learning/cv-imports/11111111-1111-1111-1111-111111111111/confirm',
+            harness.session.backendSession!),
+        throwsArgumentError);
+    expect(harness.http.calls, isEmpty);
+  });
   test('requestLearning setup GET succeeds and decodes JSON response',
       () async {
     final harness = await _setup();

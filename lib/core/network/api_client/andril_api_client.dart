@@ -20,7 +20,8 @@ enum SocialEndpoint {
   activeQuestionnaire('GET', '/api/v1/social/questionnaires/active'),
   profile('GET', '/api/v1/account/profiles/social'),
   updateProfile('PUT', '/api/v1/account/profiles/social'),
-  submitQuestionnaireResponse('POST', '/api/v1/social/questionnaires/responses'),
+  submitQuestionnaireResponse(
+      'POST', '/api/v1/social/questionnaires/responses'),
   myQuestionnaireResponse('GET', '/api/v1/social/questionnaires/responses/me');
 
   const SocialEndpoint(this.method, this.path);
@@ -124,8 +125,7 @@ class AndrilApiClient {
           isMeEndpoint: endpoint == AccountEndpoint.me);
 
   Future<Map<String, Object?>> requestSocial(
-          SocialEndpoint endpoint, BackendSession session,
-          {Object? body}) =>
+          SocialEndpoint endpoint, BackendSession session, {Object? body}) =>
       _sendAndInterpret(endpoint.method, endpoint.path, session,
           isMeEndpoint: false, body: body);
 
@@ -138,9 +138,20 @@ class AndrilApiClient {
   Future<Map<String, Object?>> requestLearningPath(
       String method, String path, BackendSession session,
       {Object? body, Map<String, String>? headers}) {
-    if (!path.startsWith('/api/v1/learning/') &&
-        !path.startsWith('/api/v1/account/profiles/learning')) {
-      throw ArgumentError('Path must be an approved learning path: ' + path);
+    // Dynamic identifiers select only existing approved resource operations. A
+    // Learning prefix is not permission for arbitrary paths, queries or traversal.
+    const id =
+        r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+    final goal =
+        RegExp('^/api/v1/learning/setup/goals/($id)\$').firstMatch(path);
+    final review =
+        RegExp('^/api/v1/learning/cv-imports/($id)/confirm\$').firstMatch(path);
+    final selected = goal?.group(1) ?? review?.group(1);
+    if (selected == null ||
+        selected == '00000000-0000-0000-0000-000000000000' ||
+        !((goal != null && (method == 'PUT' || method == 'DELETE')) ||
+            (review != null && method == 'POST'))) {
+      throw ArgumentError('Unsupported Learning resource operation.');
     }
     return _sendAndInterpret(method, path, session,
         isMeEndpoint: false, body: body, headers: headers);
@@ -245,7 +256,8 @@ class AndrilApiClient {
       case 400:
         throw HandoffFailure(HandoffIssue.badRequest, statusCode: status);
       case 401:
-        throw HandoffFailure(HandoffIssue.reauthenticationRequired, statusCode: status);
+        throw HandoffFailure(HandoffIssue.reauthenticationRequired,
+            statusCode: status);
       case 403:
         throw HandoffFailure(
             problem && json?['title'] == 'Email confirmation required'
@@ -256,7 +268,8 @@ class AndrilApiClient {
         if (isMeEndpoint &&
             problem &&
             json?['title'] == 'Account not initialized') {
-          throw HandoffFailure(HandoffIssue.accountNotInitialized, statusCode: status);
+          throw HandoffFailure(HandoffIssue.accountNotInitialized,
+              statusCode: status);
         }
         throw HandoffFailure(HandoffIssue.unavailable, statusCode: status);
       case 409:

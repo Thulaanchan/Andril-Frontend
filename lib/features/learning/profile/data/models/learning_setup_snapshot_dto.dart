@@ -22,7 +22,7 @@ class LearningGoalItemDto {
     }
     return LearningGoalItemDto(
       goalId: id.trim(),
-      text: text.trim(),
+      text: text,
     );
   }
 
@@ -67,38 +67,36 @@ class LearningSetupSnapshotDto {
     final learningList = json['learningSkills'] ?? json['learning_skills'];
     final goalsList = json['goals'];
 
-    final teaching = <String>[];
-    if (teachingList is List) {
-      for (final item in teachingList) {
-        if (item is String && item.trim().isNotEmpty) {
-          teaching.add(item.trim());
+    List<String> skills(Object? value) {
+      if (value is! List)
+        throw const FormatException('Incomplete setup response');
+      final result = <String>[];
+      for (final item in value) {
+        if (item is! String || item.trim().isEmpty || result.contains(item)) {
+          throw const FormatException('Invalid setup response');
         }
+        result.add(item);
       }
+      return result;
     }
 
-    final learning = <String>[];
-    if (learningList is List) {
-      for (final item in learningList) {
-        if (item is String && item.trim().isNotEmpty) {
-          learning.add(item.trim());
-        }
-      }
-    }
-
+    final teaching = skills(teachingList);
+    final learning = skills(learningList);
+    if (goalsList is! List)
+      throw const FormatException('Incomplete setup response');
     final parsedGoals = <LearningGoalItemDto>[];
-    if (goalsList is List) {
-      for (final item in goalsList) {
-        if (item is Map<String, dynamic>) {
-          parsedGoals.add(LearningGoalItemDto.fromJson(item));
-        } else if (item is Map) {
-          parsedGoals.add(LearningGoalItemDto.fromJson(
-              item.map((k, v) => MapEntry(k.toString(), v))));
-        }
-      }
+    final goalIds = <String>{};
+    for (final item in goalsList) {
+      if (item is! Map<String, dynamic>)
+        throw const FormatException('Invalid setup response');
+      final goal = LearningGoalItemDto.fromJson(item);
+      if (!goalIds.add(goal.goalId))
+        throw const FormatException('Invalid setup response');
+      parsedGoals.add(goal);
     }
 
     return LearningSetupSnapshotDto(
-      revision: revision.trim(),
+      revision: revision,
       teachingSkills: List.unmodifiable(teaching),
       learningSkills: List.unmodifiable(learning),
       goals: List.unmodifiable(parsedGoals),

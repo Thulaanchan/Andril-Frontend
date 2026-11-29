@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../app/themes/learning/learning_colors.dart';
 import '../../../shared/presentation/widgets/andril_module_app_bar.dart';
 import '../viewmodels/learning_onboarding_viewmodel.dart';
+import '../viewmodels/learning_setup_read_controller.dart';
+import '../widgets/learning_saved_setup_panel.dart';
 import '../widgets/onboarding_step_basics_widget.dart';
 import '../widgets/onboarding_step_goals_widget.dart';
 import '../widgets/onboarding_step_learn_widget.dart';
@@ -28,6 +30,7 @@ import '../widgets/onboarding_step_share_widget.dart';
 class LearningOnboardingScreen extends StatefulWidget {
   /// Optional pre-configured ViewModel. If null, an internal instance is created and owned.
   final LearningOnboardingViewModel? viewModel;
+  final LearningSetupReadController? setupReadController;
 
   /// Optional injected suggested skills catalogue for Steps 2 and 3.
   final List<String>? availableSkills;
@@ -45,6 +48,7 @@ class LearningOnboardingScreen extends StatefulWidget {
   const LearningOnboardingScreen({
     super.key,
     this.viewModel,
+    this.setupReadController,
     this.availableSkills,
     this.availableGoals,
     this.onExit,
@@ -171,6 +175,8 @@ class _LearningOnboardingScreenState extends State<LearningOnboardingScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.setupReadController case final controller?)
+                LearningSavedSetupPanel(controller: controller),
               _buildProgressHeader(),
               const Divider(height: 1, color: Color(0xFFE2E8F0)),
               Expanded(

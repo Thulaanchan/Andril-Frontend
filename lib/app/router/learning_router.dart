@@ -130,6 +130,7 @@ GoRouter createLearningRouter({
         name: 'learning-onboarding',
         builder: (context, state) => LearningOnboardingScreen(
           viewModel: dependencies?.onboardingViewModel,
+          setupReadController: dependencies?.setupReadController,
           onExit: () => context.go('/learning/welcome'),
         ),
       ),
