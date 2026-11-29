@@ -91,20 +91,24 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
     final double imgH = _imageSize!.height;
 
     // Viewport-to-image scale ratio
-    final double displayedW = imgW >= imgH ? viewportSide * (imgW / imgH) : viewportSide;
-    final double displayedH = imgH >= imgW ? viewportSide * (imgH / imgW) : viewportSide;
+    final double displayedW =
+        imgW >= imgH ? viewportSide * (imgW / imgH) : viewportSide;
+    final double displayedH =
+        imgH >= imgW ? viewportSide * (imgH / imgW) : viewportSide;
 
     final double effectiveScale = scale <= 0 ? 1.0 : scale;
 
     final double normX = (-tx / (displayedW * effectiveScale)).clamp(0.0, 1.0);
     final double normY = (-ty / (displayedH * effectiveScale)).clamp(0.0, 1.0);
-    final double normSide = (viewportSide / (math.min(displayedW, displayedH) * effectiveScale))
-        .clamp(0.1, 1.0);
+    final double normSide =
+        (viewportSide / (math.min(displayedW, displayedH) * effectiveScale))
+            .clamp(0.1, 1.0);
 
     final double cropX = (normX * imgW).clamp(0.0, imgW - 50.0);
     final double cropY = (normY * imgH).clamp(0.0, imgH - 50.0);
     final double maxSide = math.min(imgW - cropX, imgH - cropY);
-    final double cropSide = math.max(50.0, math.min(normSide * math.min(imgW, imgH), maxSide));
+    final double cropSide =
+        math.max(50.0, math.min(normSide * math.min(imgW, imgH), maxSide));
 
     final cropRect = Rect.fromLTWH(cropX, cropY, cropSide, cropSide);
     Navigator.of(context).pop(cropRect);
@@ -144,7 +148,8 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
                 children: [
                   // Subtitle Instructions
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24.0, vertical: 8.0),
                     child: Text(
                       l10n.cropPhotoSubtitle,
                       style: const TextStyle(
@@ -169,7 +174,8 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
                               transformationController: _transformController,
                               minScale: 1.0,
                               maxScale: 4.0,
-                              boundaryMargin: const EdgeInsets.all(double.infinity),
+                              boundaryMargin:
+                                  const EdgeInsets.all(double.infinity),
                               child: Image.file(
                                 widget.imageFile,
                                 fit: BoxFit.contain,
@@ -212,6 +218,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
                         Expanded(
                           child: M2PrimaryButton(
                             text: l10n.confirmCrop,
+                            showArrow: false,
                             onPressed: () => _confirmCrop(viewportSide),
                           ),
                         ),
@@ -239,12 +246,15 @@ class _GridOverlayPainter extends CustomPainter {
     final double twoThirdsH = oneThirdH * 2.0;
 
     // Vertical grid lines
-    canvas.drawLine(Offset(oneThirdW, 0), Offset(oneThirdW, size.height), paint);
-    canvas.drawLine(Offset(twoThirdsW, 0), Offset(twoThirdsW, size.height), paint);
+    canvas.drawLine(
+        Offset(oneThirdW, 0), Offset(oneThirdW, size.height), paint);
+    canvas.drawLine(
+        Offset(twoThirdsW, 0), Offset(twoThirdsW, size.height), paint);
 
     // Horizontal grid lines
     canvas.drawLine(Offset(0, oneThirdH), Offset(size.width, oneThirdH), paint);
-    canvas.drawLine(Offset(0, twoThirdsH), Offset(size.width, twoThirdsH), paint);
+    canvas.drawLine(
+        Offset(0, twoThirdsH), Offset(size.width, twoThirdsH), paint);
   }
 
   @override

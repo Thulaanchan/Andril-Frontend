@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'profile_draft_text_input.dart';
 
 /// Reusable multiline "About Me" input component with live character counter.
 ///
@@ -15,6 +15,7 @@ class ProfileAboutMeField extends StatelessWidget {
     this.maxLength = 100,
     required this.primaryColor,
     required this.onChanged,
+    this.errorText,
   });
 
   final String placeholder;
@@ -22,6 +23,7 @@ class ProfileAboutMeField extends StatelessWidget {
   final int maxLength;
   final Color primaryColor;
   final ValueChanged<String> onChanged;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +44,7 @@ class ProfileAboutMeField extends StatelessWidget {
               ),
             ),
             Text(
-              '${initialValue.length}/$maxLength',
+              '${initialValue.characters.length}/$maxLength',
               style: const TextStyle(
                 fontSize: 12,
                 color: Color(0xFF94A3B8),
@@ -54,10 +56,9 @@ class ProfileAboutMeField extends StatelessWidget {
         const SizedBox(height: 8),
 
         // Multiline Text Field
-        TextFormField(
-          initialValue: initialValue,
+        ProfileDraftTextInput(
+          value: initialValue,
           onChanged: onChanged,
-          inputFormatters: [LengthLimitingTextInputFormatter(maxLength)],
           maxLines: 4,
           minLines: 3,
           style: const TextStyle(
@@ -66,6 +67,7 @@ class ProfileAboutMeField extends StatelessWidget {
             height: 1.4,
           ),
           decoration: InputDecoration(
+            errorText: errorText,
             hintText: placeholder,
             hintStyle: const TextStyle(
               fontSize: 14,
