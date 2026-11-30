@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'social_profile_prototype.dart';
 import '../viewmodels/social_profile_draft.dart';
 import '../viewmodels/social_profile_management_viewmodel.dart';
 
@@ -23,7 +24,8 @@ class SocialEditProfileScreen extends StatefulWidget {
   });
 
   @override
-  State<SocialEditProfileScreen> createState() => _SocialEditProfileScreenState();
+  State<SocialEditProfileScreen> createState() =>
+      _SocialEditProfileScreenState();
 }
 
 class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
@@ -33,8 +35,10 @@ class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.viewModel.draft.displayName);
-    _bioController = TextEditingController(text: widget.viewModel.draft.bio ?? '');
+    _nameController =
+        TextEditingController(text: widget.viewModel.draft.displayName);
+    _bioController =
+        TextEditingController(text: widget.viewModel.draft.bio ?? '');
     widget.viewModel.addListener(_onViewModelChanged);
 
     _nameController.addListener(() {
@@ -68,16 +72,41 @@ class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = SocialProfilePresentation.theme;
     final vm = widget.viewModel;
 
-    final nameError = vm.draft.displayName.isNotEmpty && vm.draft.displayNameError != null
-        ? vm.draft.displayNameError
-        : null;
+    final nameError =
+        vm.draft.displayName.isNotEmpty && vm.draft.displayNameError != null
+            ? vm.draft.displayNameError
+            : null;
 
     final bioError = vm.draft.bio != null && vm.draft.bioError != null
         ? vm.draft.bioError
         : null;
+
+    final saveAction = Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: FilledButton(
+        key: const Key('save_profile_button'),
+        onPressed: vm.canSave
+            ? () async {
+                final success = await vm.saveProfile();
+                if (success && mounted) {
+                  widget.onSaved?.call();
+                  Navigator.of(context).maybePop();
+                }
+              }
+            : null,
+        child: vm.isSaving
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: Colors.white),
+              )
+            : const Text('Save Changes'),
+      ),
+    );
 
     return PopScope(
       canPop: !vm.hasUnsavedChanges,
@@ -86,7 +115,9 @@ class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
           _confirmDiscard(context, vm);
         }
       },
-      child: Scaffold(
+      child: SocialDiscoveryScaffold(
+        title: 'Edit Social Profile',
+        subtitle: 'Keep your purpose-specific profile current.',
         appBar: AppBar(
           title: const Text('Edit Profile'),
           leading: IconButton(
@@ -101,38 +132,16 @@ class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
               }
             },
           ),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilledButton(
-                key: const Key('save_profile_button'),
-                onPressed: vm.canSave
-                    ? () async {
-                        final success = await vm.saveProfile();
-                        if (success && mounted) {
-                          widget.onSaved?.call();
-                          Navigator.of(context).maybePop();
-                        }
-                      }
-                    : null,
-                child: vm.isSaving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('Save'),
-              ),
-            ),
-          ],
         ),
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
               return SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight - 32),
+                  constraints:
+                      BoxConstraints(minHeight: constraints.maxHeight - 32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -142,11 +151,12 @@ class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: theme.colorScheme.errorContainer,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text(
                             vm.errorMessage!,
-                            style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                            style: TextStyle(
+                                color: theme.colorScheme.onErrorContainer),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -154,7 +164,8 @@ class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
                       // Display Name Field
                       Text(
                         'Display Name',
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 6),
                       TextField(
@@ -162,17 +173,22 @@ class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
                         controller: _nameController,
                         maxLength: SocialProfileDraft.maxDisplayNameLength,
                         decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white,
                           hintText: 'Enter your name or nickname',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16)),
                           errorText: nameError,
-                          counterText: '${_nameController.text.characters.length}/${SocialProfileDraft.maxDisplayNameLength}',
+                          counterText:
+                              '${_nameController.text.characters.length}/${SocialProfileDraft.maxDisplayNameLength}',
                         ),
                       ),
                       const SizedBox(height: 16),
                       // Biography Field
                       Text(
                         'About Me',
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 6),
                       TextField(
@@ -181,10 +197,15 @@ class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
                         maxLines: 4,
                         maxLength: SocialProfileDraft.maxBioLength,
                         decoration: InputDecoration(
-                          hintText: 'Share a little about yourself, your hobbies, and what you are looking for...',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          filled: true,
+                          fillColor: Colors.white,
+                          hintText:
+                              'Share a little about yourself, your hobbies, and what you are looking for...',
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16)),
                           errorText: bioError,
-                          counterText: '${_bioController.text.characters.length}/${SocialProfileDraft.maxBioLength}',
+                          counterText:
+                              '${_bioController.text.characters.length}/${SocialProfileDraft.maxBioLength}',
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -192,14 +213,17 @@ class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest.withAlpha(128),
+                          color: const Color(0xFFF4ECFF),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: theme.colorScheme.outlineVariant.withAlpha(64)),
+                          border: Border.all(
+                              color: theme.colorScheme.outlineVariant
+                                  .withAlpha(64)),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.privacy_tip_outlined, size: 20, color: theme.colorScheme.primary),
+                            Icon(Icons.privacy_tip_outlined,
+                                size: 20, color: theme.colorScheme.primary),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
@@ -212,6 +236,11 @@ class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 28),
+                      SizedBox(
+                          width: double.infinity,
+                          height: 56,
+                          child: saveAction),
                     ],
                   ),
                 ),
@@ -223,12 +252,14 @@ class _SocialEditProfileScreenState extends State<SocialEditProfileScreen> {
     );
   }
 
-  void _confirmDiscard(BuildContext context, SocialProfileManagementViewModel vm) {
+  void _confirmDiscard(
+      BuildContext context, SocialProfileManagementViewModel vm) {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: const Text('Discard Changes?'),
-        content: const Text('You have unsaved changes. Are you sure you want to discard them?'),
+        content: const Text(
+            'You have unsaved changes. Are you sure you want to discard them?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
