@@ -407,50 +407,46 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
 
     if (filtered.isEmpty) {
       if (_searchQuery.isNotEmpty) {
-        return const Center(
-          key: Key('hobbies_connections_no_results'),
-          child: Padding(
-            padding: EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Icon(Icons.search_off_rounded, size: 40.0, color: HobbiesTheme.textSecondary),
-                SizedBox(height: 12.0),
-                Text(
-                  'No Connections Found',
-                  style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
-                ),
-                SizedBox(height: 6.0),
-                Text(
-                  'Try searching with different keywords.',
-                  style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
-      return const Center(
-        key: Key('hobbies_connections_empty_state'),
-        child: Padding(
-          padding: EdgeInsets.all(24.0),
-          child: Column(
+        return _buildScrollablePlaceholder(
+          key: const Key('hobbies_connections_no_results'),
+          child: const Column(
             mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(Icons.people_outline_rounded, size: 40.0, color: Color(0xFF0F766E)),
+              Icon(Icons.search_off_rounded, size: 40.0, color: HobbiesTheme.textSecondary),
               SizedBox(height: 12.0),
               Text(
-                'No Connections Yet',
+                'No Connections Found',
                 style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
               ),
               SizedBox(height: 6.0),
               Text(
-                'Discover fellow hobbyists and connect to share moments.',
-                textAlign: TextAlign.center,
+                'Try searching with different keywords.',
                 style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
               ),
             ],
           ),
+        );
+      }
+      return _buildScrollablePlaceholder(
+        key: const Key('hobbies_connections_empty_state'),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.people_outline_rounded, size: 40.0, color: Color(0xFF0F766E)),
+            SizedBox(height: 12.0),
+            Text(
+              'No Connections Yet',
+              style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
+            ),
+            SizedBox(height: 6.0),
+            Text(
+              'Discover fellow hobbyists and connect to share moments.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
+            ),
+          ],
         ),
       );
     }
@@ -508,27 +504,25 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
     final incoming = _incomingRequests;
 
     if (incoming.isEmpty) {
-      return const Center(
-        key: Key('hobbies_connections_received_empty_state'),
-        child: Padding(
-          padding: EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Icon(Icons.inbox_outlined, size: 40.0, color: Color(0xFF0F766E)),
-              SizedBox(height: 12.0),
-              Text(
-                'No Pending Requests',
-                style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
-              ),
-              SizedBox(height: 6.0),
-              Text(
-                'When other creators ask to connect with you, they will appear here.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
-              ),
-            ],
-          ),
+      return _buildScrollablePlaceholder(
+        key: const Key('hobbies_connections_received_empty_state'),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.inbox_outlined, size: 40.0, color: Color(0xFF0F766E)),
+            SizedBox(height: 12.0),
+            Text(
+              'No Pending Requests',
+              style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
+            ),
+            SizedBox(height: 6.0),
+            Text(
+              'When other creators ask to connect with you, they will appear here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
+            ),
+          ],
         ),
       );
     }
@@ -606,27 +600,25 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
     final outgoing = _outgoingRequests;
 
     if (outgoing.isEmpty) {
-      return const Center(
-        key: Key('hobbies_connections_sent_empty_state'),
-        child: Padding(
-          padding: EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Icon(Icons.send_outlined, size: 40.0, color: Color(0xFF0F766E)),
-              SizedBox(height: 12.0),
-              Text(
-                'No Outgoing Requests',
-                style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
-              ),
-              SizedBox(height: 6.0),
-              Text(
-                'You do not have any pending connection requests waiting for response.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
-              ),
-            ],
-          ),
+      return _buildScrollablePlaceholder(
+        key: const Key('hobbies_connections_sent_empty_state'),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.send_outlined, size: 40.0, color: Color(0xFF0F766E)),
+            SizedBox(height: 12.0),
+            Text(
+              'No Outgoing Requests',
+              style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
+            ),
+            SizedBox(height: 6.0),
+            Text(
+              'You do not have any pending connection requests waiting for response.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
+            ),
+          ],
         ),
       );
     }
@@ -678,85 +670,104 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
     );
   }
 
+  Widget _buildScrollablePlaceholder({
+    required Key key,
+    required Widget child,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          key: key,
+          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildTabUnavailableState(String title) {
     final String keyPrefix = title.toLowerCase().replaceAll(' ', '_');
-    return Center(
+    return _buildScrollablePlaceholder(
       key: Key('hobbies_connections_${keyPrefix}_unavailable_state'),
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Container(
-              width: 56.0,
-              height: 56.0,
-              decoration: const BoxDecoration(
-                color: Color(0xFFE6FAF4),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.sync_problem_rounded, color: Color(0xFF0F766E), size: 28.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 56.0,
+            height: 56.0,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE6FAF4),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: 14.0),
-            Text(
-              '$title Service Pending',
-              style: const TextStyle(
-                fontSize: 16.0,
-                fontWeight: FontWeight.w700,
-                color: HobbiesTheme.textDark,
-              ),
+            child: const Icon(Icons.sync_problem_rounded, color: Color(0xFF0F766E), size: 28.0),
+          ),
+          const SizedBox(height: 14.0),
+          Text(
+            '$title Service Pending',
+            style: const TextStyle(
+              fontSize: 16.0,
+              fontWeight: FontWeight.w700,
+              color: HobbiesTheme.textDark,
             ),
-            const SizedBox(height: 6.0),
-            Text(
-              'Authorized $title data is currently unavailable. Please check back later.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13.0,
-                color: HobbiesTheme.textSecondary,
-              ),
+          ),
+          const SizedBox(height: 6.0),
+          Text(
+            'Authorized $title data is currently unavailable. Please check back later.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13.0,
+              color: HobbiesTheme.textSecondary,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildIntegrationPendingState() {
-    return Center(
+    return _buildScrollablePlaceholder(
       key: const Key('hobbies_connections_pending_state'),
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Container(
-              width: 64.0,
-              height: 64.0,
-              decoration: const BoxDecoration(
-                color: Color(0xFFE6FAF4),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.people_outline_rounded, color: Color(0xFF0F766E), size: 32.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 64.0,
+            height: 64.0,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE6FAF4),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: 16.0),
-            const Text(
-              'Connections Integration Pending',
-              style: TextStyle(
-                fontSize: 17.0,
-                fontWeight: FontWeight.w700,
-                color: HobbiesTheme.textDark,
-              ),
+            child: const Icon(Icons.people_outline_rounded, color: Color(0xFF0F766E), size: 32.0),
+          ),
+          const SizedBox(height: 16.0),
+          const Text(
+            'Connections Integration Pending',
+            style: TextStyle(
+              fontSize: 17.0,
+              fontWeight: FontWeight.w700,
+              color: HobbiesTheme.textDark,
             ),
-            const SizedBox(height: 6.0),
-            const Text(
-              'Hobbies connection lifecycle and backend matching services are pending deployment. Please check back later.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13.0,
-                color: HobbiesTheme.textSecondary,
-              ),
+          ),
+          const SizedBox(height: 6.0),
+          const Text(
+            'Hobbies connection lifecycle and backend matching services are pending deployment. Please check back later.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13.0,
+              color: HobbiesTheme.textSecondary,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -797,61 +808,58 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
   }
 
   Widget _buildErrorState() {
-    return Center(
+    return _buildScrollablePlaceholder(
       key: const Key('hobbies_connections_error_banner'),
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 40.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 40.0),
+          const SizedBox(height: 12.0),
+          Text(
+            widget.errorMessage ?? 'Unable to load connections',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 15.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
+          ),
+          if (widget.onRetry != null) ...[
             const SizedBox(height: 12.0),
-            Text(
-              widget.errorMessage ?? 'Unable to load connections',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 15.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
-            ),
-            const SizedBox(height: 12.0),
-            if (widget.onRetry != null)
-              OutlinedButton(
-                key: const Key('hobbies_connections_retry_button'),
-                onPressed: widget.onRetry,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF064E3B),
-                  side: const BorderSide(color: Color(0xFF064E3B)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-                ),
-                child: const Text('Try Again'),
+            OutlinedButton(
+              key: const Key('hobbies_connections_retry_button'),
+              onPressed: widget.onRetry,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF064E3B),
+                side: const BorderSide(color: Color(0xFF064E3B)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
               ),
+              child: const Text('Try Again'),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
 
   Widget _buildAccessDeniedState() {
-    return const Center(
-      key: Key('hobbies_connections_access_denied'),
-      child: Padding(
-        padding: EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Icon(Icons.lock_outline_rounded, size: 48.0, color: Color(0xFF475569)),
-            SizedBox(height: 12.0),
-            Text(
-              'Connections Access Restricted',
-              style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w800, color: HobbiesTheme.textDark),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: 6.0),
-            Text(
-              'Community connections are currently restricted for your profile.',
-              style: TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+    return _buildScrollablePlaceholder(
+      key: const Key('hobbies_connections_access_denied'),
+      child: const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.lock_outline_rounded, size: 48.0, color: Color(0xFF475569)),
+          SizedBox(height: 12.0),
+          Text(
+            'Connections Access Restricted',
+            style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w800, color: HobbiesTheme.textDark),
+            textAlign: TextAlign.center,
+          ),
+          SizedBox(height: 6.0),
+          Text(
+            'Community connections are currently restricted for your profile.',
+            style: TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
+            textAlign: TextAlign.center,
+          ),
+        ],
       ),
     );
   }

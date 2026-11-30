@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
 import 'package:andril_mobile/features/hobbies/connections/domain/entities/hobbies_connection.dart';
 import 'package:andril_mobile/features/hobbies/connections/domain/entities/hobbies_connection_request.dart';
 import 'package:andril_mobile/features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
@@ -667,6 +668,63 @@ void main() {
       expect(find.text('Tharushi Fernando'), findsNothing);
       expect(find.byKey(const Key('hobbies_connections_received_requests_unavailable_state')),
           findsOneWidget);
+    });
+
+    testWidgets('20. Responsive compact viewport regression renders empty states without overflow (D05)',
+        (WidgetTester tester) async {
+      final viewports = [
+        const Size(320, 568),
+        const Size(390, 844),
+        const Size(412, 915),
+      ];
+
+      for (final vp in viewports) {
+        tester.view.physicalSize = Size(vp.width * 2, vp.height * 2);
+        tester.view.devicePixelRatio = 2.0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: HobbiesTheme.lightTheme,
+            home: HobbiesConnectionsScreen(
+              key: ValueKey('connections_screen_${vp.width}_${vp.height}'),
+              initialConnections: const [],
+              initialRequests: const [],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Zero RenderFlex overflow on Connected tab
+        expect(tester.takeException(), isNull,
+            reason: 'RenderFlex overflow detected on Connected tab at ${vp.width}x${vp.height}');
+
+        // Tab 0: Connected empty state
+        expect(find.byKey(const Key('hobbies_connections_empty_state')), findsOneWidget);
+        expect(find.text('No Connections Yet'), findsOneWidget);
+        expect(
+          find.text('Discover fellow hobbyists and connect to share moments.'),
+          findsOneWidget,
+        );
+
+        // Tab 1: Received empty state
+        await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull,
+            reason: 'RenderFlex overflow detected on Received tab at ${vp.width}x${vp.height}');
+        expect(find.byKey(const Key('hobbies_connections_received_empty_state')), findsOneWidget);
+        expect(find.text('No Pending Requests'), findsOneWidget);
+
+        // Tab 2: Sent empty state
+        await tester.tap(find.byKey(const Key('hobbies_connections_tab_2')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull,
+            reason: 'RenderFlex overflow detected on Sent tab at ${vp.width}x${vp.height}');
+        expect(find.byKey(const Key('hobbies_connections_sent_empty_state')), findsOneWidget);
+        expect(find.text('No Outgoing Requests'), findsOneWidget);
+      }
+
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
     });
   });
 }
