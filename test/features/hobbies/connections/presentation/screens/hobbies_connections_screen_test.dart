@@ -114,6 +114,13 @@ void main() {
 
     testWidgets('3. Renders tab selector and connected list when data is supplied',
         (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800 * 2, 1200 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       await tester.pumpWidget(
         const MaterialApp(
           home: HobbiesConnectionsScreen(
@@ -134,6 +141,7 @@ void main() {
       expect(find.byKey(const Key('hobbies_connections_list')), findsOneWidget);
       expect(find.text('Arjun Perera'), findsOneWidget);
       expect(find.text('Nivetha Raj'), findsOneWidget);
+      expect(find.text('Dilan Silva'), findsOneWidget);
       expect(find.text('Great workshop yesterday!'), findsOneWidget);
     });
 
@@ -187,6 +195,13 @@ void main() {
 
     testWidgets('6. Search query filters connected peers dynamically',
         (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800 * 2, 1200 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       await tester.pumpWidget(
         const MaterialApp(
           home: HobbiesConnectionsScreen(
@@ -213,6 +228,7 @@ void main() {
 
       expect(find.text('Arjun Perera'), findsOneWidget);
       expect(find.text('Nivetha Raj'), findsOneWidget);
+      expect(find.text('Dilan Silva'), findsOneWidget);
     });
 
     testWidgets('7. Search with no matches renders no-results placeholder',
@@ -437,6 +453,220 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(selectedTab, equals(HobbiesNavTab.explore));
+    });
+
+    testWidgets('15. Action buttons and card tap are disabled with null callbacks (D03)',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: HobbiesConnectionsScreen(
+            initialConnections: testConnections,
+            initialRequests: testRequests,
+            // All callbacks null
+            onChatTap: null,
+            onConnectionTap: null,
+            onAcceptRequestTap: null,
+            onDeclineRequestTap: null,
+            onCancelRequestTap: null,
+          ),
+        ),
+      );
+
+      // 1. Connected Tab: Chat button and Card disabled
+      final chatBtnFinder = find.byKey(const Key('hobbies_connection_chat_btn_conn_01'));
+      expect(chatBtnFinder, findsOneWidget);
+      final FilledButton chatBtn = tester.widget<FilledButton>(chatBtnFinder);
+      expect(chatBtn.onPressed, isNull);
+
+      final Semantics chatSemantics = tester.widget<Semantics>(
+        find.ancestor(of: chatBtnFinder, matching: find.byType(Semantics)).first,
+      );
+      expect(chatSemantics.properties.enabled, isFalse);
+
+      final cardFinder = find.byKey(const Key('hobbies_connection_card_conn_01'));
+      final Semantics cardSemantics = tester.widget<Semantics>(
+        find.descendant(of: cardFinder, matching: find.byType(Semantics)).first,
+      );
+      expect(cardSemantics.properties.enabled, isFalse);
+
+      // 2. Switch to Received Tab: Accept and Decline buttons disabled
+      await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
+      await tester.pumpAndSettle();
+
+      final acceptBtnFinder = find.byKey(const Key('hobbies_connection_accept_btn_req_01'));
+      final FilledButton acceptBtn = tester.widget<FilledButton>(acceptBtnFinder);
+      expect(acceptBtn.onPressed, isNull);
+
+      final Semantics acceptSemantics = tester.widget<Semantics>(
+        find.ancestor(of: acceptBtnFinder, matching: find.byType(Semantics)).first,
+      );
+      expect(acceptSemantics.properties.enabled, isFalse);
+
+      final declineBtnFinder = find.byKey(const Key('hobbies_connection_decline_btn_req_01'));
+      final OutlinedButton declineBtn = tester.widget<OutlinedButton>(declineBtnFinder);
+      expect(declineBtn.onPressed, isNull);
+
+      final Semantics declineSemantics = tester.widget<Semantics>(
+        find.ancestor(of: declineBtnFinder, matching: find.byType(Semantics)).first,
+      );
+      expect(declineSemantics.properties.enabled, isFalse);
+
+      // 3. Switch to Sent Tab: Cancel Request button disabled
+      await tester.tap(find.byKey(const Key('hobbies_connections_tab_2')));
+      await tester.pumpAndSettle();
+
+      final cancelBtnFinder = find.byKey(const Key('hobbies_connection_cancel_btn_req_02'));
+      final OutlinedButton cancelBtn = tester.widget<OutlinedButton>(cancelBtnFinder);
+      expect(cancelBtn.onPressed, isNull);
+
+      final Semantics cancelSemantics = tester.widget<Semantics>(
+        find.ancestor(of: cancelBtnFinder, matching: find.byType(Semantics)).first,
+      );
+      expect(cancelSemantics.properties.enabled, isFalse);
+    });
+
+    testWidgets('16. Authorized empty data renders truthful empty presentation (D04)',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: HobbiesConnectionsScreen(
+            initialConnections: <HobbiesConnection>[],
+            initialRequests: <HobbiesConnectionRequest>[],
+          ),
+        ),
+      );
+
+      // Does NOT render integration pending state when data is authorized empty
+      expect(find.byKey(const Key('hobbies_connections_pending_state')), findsNothing);
+      expect(find.byKey(const Key('hobbies_connections_tab_0')), findsOneWidget);
+
+      // Tab 0: Empty connections
+      expect(find.byKey(const Key('hobbies_connections_empty_state')), findsOneWidget);
+      expect(find.text('No Connections Yet'), findsOneWidget);
+
+      // Tab 1: Empty received requests
+      await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hobbies_connections_received_empty_state')), findsOneWidget);
+      expect(find.text('No Pending Requests'), findsOneWidget);
+
+      // Tab 2: Empty sent requests
+      await tester.tap(find.byKey(const Key('hobbies_connections_tab_2')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hobbies_connections_sent_empty_state')), findsOneWidget);
+      expect(find.text('No Outgoing Requests'), findsOneWidget);
+    });
+
+    testWidgets('17. Partial data availability renders truthful tab states without fabricated counts (D04)',
+        (WidgetTester tester) async {
+      // Connections provided, Requests null
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: HobbiesConnectionsScreen(
+            initialConnections: testConnections,
+            initialRequests: null,
+          ),
+        ),
+      );
+
+      // Connected tab shows cards
+      expect(find.text('Arjun Perera'), findsOneWidget);
+
+      // Switch to Received tab (requests unavailable)
+      await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('hobbies_connections_received_requests_unavailable_state')),
+          findsOneWidget);
+      expect(find.text('Received Requests Service Pending'), findsOneWidget);
+      expect(find.byKey(const Key('hobbies_connections_received_empty_state')), findsNothing);
+
+      // Switch to Sent tab (requests unavailable)
+      await tester.tap(find.byKey(const Key('hobbies_connections_tab_2')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('hobbies_connections_sent_requests_unavailable_state')),
+          findsOneWidget);
+      expect(find.text('Sent Requests Service Pending'), findsOneWidget);
+      expect(find.byKey(const Key('hobbies_connections_sent_empty_state')), findsNothing);
+    });
+
+    testWidgets('18. Action button taps do not cause optimistic relationship mutations (P-05)',
+        (WidgetTester tester) async {
+      String? tappedChatUser;
+      String? acceptedReq;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HobbiesConnectionsScreen(
+            initialConnections: testConnections,
+            initialRequests: testRequests,
+            onChatTap: (id) => tappedChatUser = id,
+            onAcceptRequestTap: (id) => acceptedReq = id,
+          ),
+        ),
+      );
+
+      // Tap chat
+      await tester.tap(find.byKey(const Key('hobbies_connection_chat_btn_conn_01')));
+      await tester.pumpAndSettle();
+      expect(tappedChatUser, equals('user_01'));
+      // Profile remains in tree without mutation
+      expect(find.text('Arjun Perera'), findsOneWidget);
+
+      // Tap accept on Received
+      await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('hobbies_connection_accept_btn_req_01')));
+      await tester.pumpAndSettle();
+      expect(acceptedReq, equals('req_01'));
+      // Request remains in tree without fake optimistic disappearance
+      expect(find.text('Tharushi Fernando'), findsOneWidget);
+    });
+
+    testWidgets('19. Reactive withdrawal of requests immediately purges cards (fail-closed)',
+        (WidgetTester tester) async {
+      List<HobbiesConnectionRequest>? dynamicRequests = testRequests;
+
+      await tester.pumpWidget(
+        StatefulBuilder(
+          builder: (context, setState) {
+            return MaterialApp(
+              home: Scaffold(
+                body: Column(
+                  children: [
+                    TextButton(
+                      key: const Key('withdraw_requests_btn'),
+                      onPressed: () => setState(() => dynamicRequests = null),
+                      child: const Text('Withdraw Requests'),
+                    ),
+                    Expanded(
+                      child: HobbiesConnectionsScreen(
+                        initialConnections: testConnections,
+                        initialRequests: dynamicRequests,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+
+      // Go to Received tab
+      await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Tharushi Fernando'), findsOneWidget);
+
+      // Withdraw requests
+      await tester.tap(find.byKey(const Key('withdraw_requests_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tharushi Fernando'), findsNothing);
+      expect(find.byKey(const Key('hobbies_connections_received_requests_unavailable_state')),
+          findsOneWidget);
     });
   });
 }
