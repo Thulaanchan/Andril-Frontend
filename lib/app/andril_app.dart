@@ -6,6 +6,7 @@ import '../core/network/api_client/andril_api_client.dart';
 import '../core/security/session/session_controller.dart';
 import '../shared_core/account/account_handoff_controller.dart';
 import '../shared_core/onboarding/presentation/screens/onboarding_flow_coordinator.dart';
+import '../shared_core/settings/navigation/settings_navigation.dart';
 import 'bootstrap/scaffold_home.dart';
 import 'dependencies/supabase_bootstrap.dart';
 import 'themes/learning/learning_theme.dart';
@@ -109,6 +110,7 @@ class _AndrilAppState extends State<AndrilApp> {
           useMaterial3: true,
         ),
         home: widget.unauthenticatedHome,
+        onGenerateRoute: SettingsRoutes.onGenerateRoute,
         builder: _gate,
       );
     } else {

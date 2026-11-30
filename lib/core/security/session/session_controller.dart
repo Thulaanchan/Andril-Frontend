@@ -48,11 +48,14 @@ abstract interface class BackendSessionSource {
 
 class BackendCredential {
   const BackendCredential(this.subject, this.accessToken,
-      {required this.emailConfirmed});
+      {required this.emailConfirmed, this.expiresAtUtc});
 
   final String subject;
   final String accessToken;
   final bool emailConfirmed;
+
+  /// Provider-reported expiry. Missing evidence cannot authorize settings.
+  final DateTime? expiresAtUtc;
 
   @override
   String toString() => 'BackendCredential(redacted)';

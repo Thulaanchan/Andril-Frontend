@@ -69,6 +69,10 @@ class SupabaseSessionSource implements SessionSource, BackendSessionSource {
   BackendCredential _credential(Session session) {
     final confirmedAt = session.user.emailConfirmedAt;
     return BackendCredential(session.user.id, session.accessToken,
+        expiresAtUtc: session.expiresAt == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(session.expiresAt! * 1000,
+                isUtc: true),
         emailConfirmed: confirmedAt != null &&
             DateTime.tryParse(confirmedAt) != null &&
             session.user.isAnonymous != true);
