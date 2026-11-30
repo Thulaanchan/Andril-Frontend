@@ -931,7 +931,7 @@ void main() {
     // 22. Unsupported Home actions do not trigger navigation
     // -------------------------------------------------------------------------
     testWidgets(
-        '22. Unsupported Home actions (notifications, connections, diary, map, explore, xp) do not trigger navigation',
+        '22. Unsupported Home actions (notifications, connections, diary, map, xp) do not trigger navigation',
         (WidgetTester tester) async {
       final router = createHobbiesRouter(
         accessPolicy: authorizedPolicy,
@@ -954,20 +954,7 @@ void main() {
           router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
-      // 2. Tap disabled Hero Banner Slide 1 Explore CTA
-      final exploreBtn =
-          find.byKey(const Key('hobbies_hero_banner_explore_btn'));
-      expect(exploreBtn, findsOneWidget);
-      await tester.ensureVisible(exploreBtn);
-      await tester.pumpAndSettle();
-      await tester.tap(exploreBtn);
-      await tester.pumpAndSettle();
-
-      expect(
-          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
-      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
-
-      // 3. Tap disabled XP card (found via verified production InkWell key)
+      // 2. Tap disabled XP card (found via verified production InkWell key)
       final xpCard = find.byKey(const Key('hobbies_xp_card_inkwell'));
       expect(xpCard, findsOneWidget);
       await tester.ensureVisible(xpCard);
@@ -991,7 +978,7 @@ void main() {
           router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
-      // 4. Tap disabled Connections quick action card
+      // 3. Tap disabled Connections quick action card
       final connectionsCard =
           find.byKey(const Key('hobbies_quick_action_connections_card'));
       expect(connectionsCard, findsOneWidget);
@@ -1015,7 +1002,7 @@ void main() {
           router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
-      // 5. Tap disabled Diary quick action card
+      // 4. Tap disabled Diary quick action card
       final diaryCard =
           find.byKey(const Key('hobbies_quick_action_diary_card'));
       expect(diaryCard, findsOneWidget);
@@ -1039,7 +1026,7 @@ void main() {
           router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
-      // 6. Tap disabled Map quick action card
+      // 5. Tap disabled Map quick action card
       final mapCard = find.byKey(const Key('hobbies_quick_action_map_card'));
       expect(mapCard, findsOneWidget);
       await tester.ensureVisible(mapCard);
@@ -1062,12 +1049,6 @@ void main() {
           router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
       expect(router.canPop(), isFalse);
-
-      // 7. Verify intentionally absent action controls in default unrouted state
-      expect(
-          find.byKey(const Key('hobbies_home_explore_see_all')), findsNothing);
-      expect(find.byKey(const Key('hobbies_recommended_people_see_all')),
-          findsNothing);
     });
 
     // -------------------------------------------------------------------------
@@ -1132,10 +1113,25 @@ void main() {
           tester.widget<Semantics>(find.byKey(HobbiesNavTab.home.key));
       expect(homeTab.properties.selected, isTrue);
 
+      final Semantics exploreTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.explore.key));
+      expect(exploreTab.properties.selected, isFalse);
+      expect(exploreTab.properties.enabled, isTrue);
+
       final Semantics clubsTab =
           tester.widget<Semantics>(find.byKey(HobbiesNavTab.clubs.key));
       expect(clubsTab.properties.selected, isFalse);
       expect(clubsTab.properties.enabled, isFalse);
+
+      final Semantics chatTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.chat.key));
+      expect(chatTab.properties.selected, isFalse);
+      expect(chatTab.properties.enabled, isFalse);
+
+      final Semantics profileTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.profile.key));
+      expect(profileTab.properties.selected, isFalse);
+      expect(profileTab.properties.enabled, isFalse);
     });
 
     // -------------------------------------------------------------------------
@@ -1186,9 +1182,17 @@ void main() {
           tester.widget<Semantics>(find.byKey(HobbiesNavTab.home.key));
       expect(restoredHomeTab.properties.selected, isTrue);
 
-      // All four unavailable tabs remain disabled
-      for (final HobbiesNavTab tab
-          in HobbiesNavTab.values.where((t) => t != HobbiesNavTab.home)) {
+      // Explore tab remains enabled
+      final Semantics exploreTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.explore.key));
+      expect(exploreTab.properties.enabled, isTrue);
+
+      // Three remaining unavailable tabs remain disabled
+      for (final HobbiesNavTab tab in const <HobbiesNavTab>[
+        HobbiesNavTab.clubs,
+        HobbiesNavTab.chat,
+        HobbiesNavTab.profile,
+      ]) {
         final Semantics tabSemantics =
             tester.widget<Semantics>(find.byKey(tab.key));
         expect(tabSemantics.properties.enabled, isFalse,
@@ -1320,6 +1324,225 @@ void main() {
       expect(unactivatedRouter.routeInformationProvider.value.uri.path,
           HobbiesRoutes.accessDenied);
       expect(find.byType(HobbiesPeopleDiscoveryScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 29. Home Hero Banner Explore button navigates to /hobbies/people
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '29. Home Hero Banner Explore button navigates to HobbiesRoutes.peopleDiscovery',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      final exploreBtn =
+          find.byKey(const Key('hobbies_hero_banner_explore_btn'));
+      await tester.ensureVisible(exploreBtn);
+      await tester.pumpAndSettle();
+      expect(exploreBtn, findsOneWidget);
+
+      await tester.tap(exploreBtn);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.peopleDiscovery);
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsOneWidget);
+      expect(find.byType(HobbiesHomeScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 30. Home Explore section header See all navigates to /hobbies/people
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '30. Home Explore section header See all navigates to HobbiesRoutes.peopleDiscovery',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      final seeAllBtn =
+          find.byKey(const Key('hobbies_home_explore_see_all'));
+      await tester.ensureVisible(seeAllBtn);
+      await tester.pumpAndSettle();
+      expect(seeAllBtn, findsOneWidget);
+
+      await tester.tap(seeAllBtn);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.peopleDiscovery);
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 31. Home Bottom Navigation Explore tab navigates to /hobbies/people
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '31. Home Bottom Navigation Explore tab navigates to HobbiesRoutes.peopleDiscovery',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      final exploreTabFinder = find.byKey(HobbiesNavTab.explore.key);
+      expect(exploreTabFinder, findsOneWidget);
+
+      await tester.tap(exploreTabFinder);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.peopleDiscovery);
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 32. People Discovery Bottom Navigation Home tab returns to /hobbies/home
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '32. People Discovery Bottom Navigation Home tab returns to HobbiesRoutes.home',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.peopleDiscovery,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsOneWidget);
+
+      final homeTabFinder = find.byKey(HobbiesNavTab.home.key);
+      expect(homeTabFinder, findsOneWidget);
+
+      await tester.tap(homeTabFinder);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.home);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 33. Repeated selection of active bottom navigation tab does not duplicate routes
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '33. Repeated selection of active bottom navigation tab safely no-ops',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // Tap Home while on Home
+      await tester.tap(find.byKey(HobbiesNavTab.home.key));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.home);
+
+      // Navigate to Discovery
+      await tester.tap(find.byKey(HobbiesNavTab.explore.key));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.peopleDiscovery);
+
+      // Tap Explore while on Discovery
+      await tester.tap(find.byKey(HobbiesNavTab.explore.key));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.peopleDiscovery);
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 34. Home Recommended People See all navigates to /hobbies/people
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '34. Home Recommended People See all navigates to HobbiesRoutes.peopleDiscovery',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      final seeAllRecBtn =
+          find.byKey(const Key('hobbies_recommended_people_see_all'));
+      await tester.ensureVisible(seeAllRecBtn);
+      await tester.pumpAndSettle();
+      expect(seeAllRecBtn, findsOneWidget);
+
+      await tester.tap(seeAllRecBtn);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.peopleDiscovery);
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 35. People Discovery renders bottom navigation bar with Explore selected
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '35. People Discovery renders bottom navigation bar with Explore selected and Home enabled',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.peopleDiscovery,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsOneWidget);
+      expect(find.byType(HobbiesBottomNavBar), findsOneWidget);
+
+      final Semantics exploreTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.explore.key));
+      expect(exploreTab.properties.selected, isTrue);
+
+      final Semantics homeTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.home.key));
+      expect(homeTab.properties.selected, isFalse);
+      expect(homeTab.properties.enabled, isTrue);
+
+      for (final HobbiesNavTab tab in const <HobbiesNavTab>[
+        HobbiesNavTab.clubs,
+        HobbiesNavTab.chat,
+        HobbiesNavTab.profile,
+      ]) {
+        final Semantics tabSemantics =
+            tester.widget<Semantics>(find.byKey(tab.key));
+        expect(tabSemantics.properties.enabled, isFalse,
+            reason: '${tab.label} tab must be disabled on Discovery');
+      }
     });
   });
 }

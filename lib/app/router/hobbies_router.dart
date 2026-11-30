@@ -6,6 +6,7 @@ import '../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_v
 import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
 import '../../features/hobbies/home/screens/hobbies_home_screen.dart';
 import '../../features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
+import '../../features/hobbies/presentation/widgets/hobbies_bottom_nav_bar.dart';
 import '../themes/hobbies/hobbies_colors.dart';
 import '../themes/hobbies/hobbies_theme.dart';
 import '../themes/hobbies/hobbies_typography.dart';
@@ -101,6 +102,18 @@ GoRouter createHobbiesRouter({
         builder: (BuildContext context, GoRouterState state) =>
             HobbiesHomeScreen(
           onGalleryTap: () => context.push(HobbiesRoutes.gallery),
+          onExploreTap: () => context.go(HobbiesRoutes.peopleDiscovery),
+          onSeeAllRecommendationsTap: () =>
+              context.go(HobbiesRoutes.peopleDiscovery),
+          onNavTabSelected: (HobbiesNavTab tab) {
+            if (tab == HobbiesNavTab.explore) {
+              context.go(HobbiesRoutes.peopleDiscovery);
+            }
+          },
+          availableNavTabs: const <HobbiesNavTab>{
+            HobbiesNavTab.home,
+            HobbiesNavTab.explore,
+          },
         ),
       ),
       GoRoute(
@@ -109,6 +122,15 @@ GoRouter createHobbiesRouter({
         builder: (BuildContext context, GoRouterState state) =>
             HobbiesPeopleDiscoveryScreen(
           onBackTap: () => context.go(HobbiesRoutes.home),
+          onTabSelected: (HobbiesNavTab tab) {
+            if (tab == HobbiesNavTab.home) {
+              context.go(HobbiesRoutes.home);
+            }
+          },
+          availableNavTabs: const <HobbiesNavTab>{
+            HobbiesNavTab.home,
+            HobbiesNavTab.explore,
+          },
         ),
       ),
       GoRoute(

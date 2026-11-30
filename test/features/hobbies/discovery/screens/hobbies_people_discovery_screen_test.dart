@@ -1,5 +1,6 @@
 import 'package:andril_mobile/features/hobbies/discovery/domain/entities/hobbies_discovery_person.dart';
 import 'package:andril_mobile/features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
+import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_bottom_nav_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -269,6 +270,36 @@ void main() {
 
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+    });
+
+    testWidgets('renders bottom navigation bar with Explore selected and invokes onTabSelected',
+        (WidgetTester tester) async {
+      HobbiesNavTab? selectedTab;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HobbiesPeopleDiscoveryScreen(
+            initialPeople: testPeople,
+            onTabSelected: (tab) => selectedTab = tab,
+          ),
+        ),
+      );
+
+      expect(find.byType(HobbiesBottomNavBar), findsOneWidget);
+
+      final Semantics exploreTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.explore.key));
+      expect(exploreTab.properties.selected, isTrue);
+
+      final Semantics homeTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.home.key));
+      expect(homeTab.properties.selected, isFalse);
+      expect(homeTab.properties.enabled, isTrue);
+
+      await tester.tap(find.byKey(HobbiesNavTab.home.key));
+      await tester.pumpAndSettle();
+
+      expect(selectedTab, equals(HobbiesNavTab.home));
     });
   });
 }
