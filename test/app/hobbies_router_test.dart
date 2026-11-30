@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:andril_mobile/app/router/hobbies_router.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
+import 'package:andril_mobile/features/hobbies/clubs/presentation/screens/hobbies_clubs_discovery_screen.dart';
 import 'package:andril_mobile/features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
 import 'package:andril_mobile/features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
 import 'package:andril_mobile/features/hobbies/gallery/domain/entities/hobbies_media.dart';
@@ -1717,6 +1718,161 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path,
           HobbiesRoutes.welcome);
       expect(find.byType(HobbiesConnectionsScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 43. Direct navigation to /hobbies/clubs for authorized user
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '43. Direct navigation to /hobbies/clubs renders clubs screen for authenticated and activated user',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        initialLocation: HobbiesRoutes.clubs,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.clubs);
+      expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 44. Direct navigation to /hobbies/clubs fails closed for unauthenticated
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '44. Direct navigation to /hobbies/clubs fails closed to welcome for unauthenticated user',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: false,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.clubs,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.welcome);
+      expect(find.byType(HobbiesClubsDiscoveryScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 45. Direct navigation to /hobbies/clubs fails closed for unactivated
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '45. Direct navigation to /hobbies/clubs fails closed to access denied for unactivated user',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.clubs,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.accessDenied);
+      expect(find.byType(HobbiesClubsDiscoveryScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 46. Reactive session revocation while on /hobbies/clubs
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '46. Reactive session revocation while on /hobbies/clubs redirects to welcome',
+        (WidgetTester tester) async {
+      final policy = _MutableReactiveHobbiesAccessPolicy(
+        isAuthenticated: true,
+        isHobbiesActivated: true,
+      );
+
+      final router = createHobbiesRouter(
+        accessPolicy: policy,
+        initialLocation: HobbiesRoutes.clubs,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.clubs);
+      expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
+
+      policy.setAuthenticated(false);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.welcome);
+      expect(find.byType(HobbiesClubsDiscoveryScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 47. Clubs screen Back button returns to /hobbies/home
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '47. Clubs screen Back button returns to /hobbies/home',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        initialLocation: HobbiesRoutes.clubs,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.clubs);
+      expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('hobbies_clubs_back_button')));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.home);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 48. Clubs screen bottom navigation bar switches tabs
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '48. Clubs screen bottom navigation bar switches tabs to explore and home',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        initialLocation: HobbiesRoutes.clubs,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.clubs);
+
+      // Tap Explore tab
+      await tester.tap(find.byKey(HobbiesNavTab.explore.key));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.peopleDiscovery);
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsOneWidget);
     });
   });
 }

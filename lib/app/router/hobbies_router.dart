@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/hobbies/clubs/presentation/screens/hobbies_clubs_discovery_screen.dart';
 import '../../features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
 import '../../features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
 import '../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
@@ -45,6 +46,7 @@ abstract final class HobbiesRoutes {
   static const String gallery = '/hobbies/gallery';
   static const String peopleDiscovery = '/hobbies/people';
   static const String connections = '/hobbies/connections';
+  static const String clubs = '/hobbies/clubs';
 }
 
 /// Creates and configures the standalone [GoRouter] instance for the Hobbies module.
@@ -111,6 +113,8 @@ GoRouter createHobbiesRouter({
           onNavTabSelected: (HobbiesNavTab tab) {
             if (tab == HobbiesNavTab.explore) {
               context.go(HobbiesRoutes.peopleDiscovery);
+            } else if (tab == HobbiesNavTab.clubs) {
+              context.go(HobbiesRoutes.clubs);
             }
           },
           availableNavTabs: const <HobbiesNavTab>{
@@ -129,6 +133,8 @@ GoRouter createHobbiesRouter({
           onTabSelected: (HobbiesNavTab tab) {
             if (tab == HobbiesNavTab.home) {
               context.go(HobbiesRoutes.home);
+            } else if (tab == HobbiesNavTab.clubs) {
+              context.go(HobbiesRoutes.clubs);
             }
           },
           availableNavTabs: const <HobbiesNavTab>{
@@ -148,11 +154,34 @@ GoRouter createHobbiesRouter({
               context.go(HobbiesRoutes.peopleDiscovery);
             } else if (tab == HobbiesNavTab.home) {
               context.go(HobbiesRoutes.home);
+            } else if (tab == HobbiesNavTab.clubs) {
+              context.go(HobbiesRoutes.clubs);
             }
           },
           availableNavTabs: const <HobbiesNavTab>{
             HobbiesNavTab.home,
             HobbiesNavTab.explore,
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.clubs,
+        name: 'hobbies-clubs',
+        builder: (BuildContext context, GoRouterState state) =>
+            HobbiesClubsDiscoveryScreen(
+          onBackTap: () => context.go(HobbiesRoutes.home),
+          onTabSelected: (HobbiesNavTab tab) {
+            if (tab == HobbiesNavTab.home) {
+              context.go(HobbiesRoutes.home);
+            } else if (tab == HobbiesNavTab.explore) {
+              context.go(HobbiesRoutes.peopleDiscovery);
+            }
+          },
+          currentTab: HobbiesNavTab.clubs,
+          availableNavTabs: const <HobbiesNavTab>{
+            HobbiesNavTab.home,
+            HobbiesNavTab.explore,
+            HobbiesNavTab.clubs,
           },
         ),
       ),
