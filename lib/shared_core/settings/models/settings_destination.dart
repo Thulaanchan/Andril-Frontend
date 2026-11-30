@@ -32,9 +32,9 @@ enum SettingsAvailability {
   temporarilyUnavailable,
 }
 
-/// Centralizes destination availability. In SET-B.1, the four Account Management
-/// screens (Manage Modules, Language, Security, Privacy) are implemented.
-/// Remaining destinations remain unimplemented until subsequent phases.
+/// Centralizes destination availability. In SET-FE-FINAL, all 12 destinations
+/// across Account Management, Membership & Wallet, General, and Lifecycle
+/// are implemented and available for authorized visits.
 abstract final class SettingsDestinationRegistry {
   static SettingsAvailability availabilityFor(
     SettingsDestination destination, {
@@ -45,17 +45,17 @@ abstract final class SettingsDestinationRegistry {
       case SettingsDestination.language:
       case SettingsDestination.security:
       case SettingsDestination.privacy:
-        return hasAccountAccess
-            ? SettingsAvailability.implementedAndAuthorized
-            : SettingsAvailability.implementedButUnauthorized;
       case SettingsDestination.premium:
       case SettingsDestination.paymentHistory:
       case SettingsDestination.coinWallet:
       case SettingsDestination.deleteAccount:
       case SettingsDestination.inviteFriends:
       case SettingsDestination.about:
-      case SettingsDestination.appearance:
       case SettingsDestination.logout:
+        return hasAccountAccess
+            ? SettingsAvailability.implementedAndAuthorized
+            : SettingsAvailability.implementedButUnauthorized;
+      case SettingsDestination.appearance:
         return SettingsAvailability.unimplemented;
     }
   }

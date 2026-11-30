@@ -24,6 +24,13 @@ void main() {
       SettingsDestination.language,
       SettingsDestination.security,
       SettingsDestination.privacy,
+      SettingsDestination.premium,
+      SettingsDestination.paymentHistory,
+      SettingsDestination.coinWallet,
+      SettingsDestination.deleteAccount,
+      SettingsDestination.inviteFriends,
+      SettingsDestination.about,
+      SettingsDestination.logout,
     };
 
     for (final destination in SettingsDestination.values) {

@@ -6,6 +6,7 @@ import '../localization/settings_localizations.dart';
 import '../models/settings_destination.dart';
 import '../navigation/settings_navigation.dart';
 import '../viewmodels/settings_access_controller.dart';
+import '../widgets/logout_confirmation_dialog.dart';
 import '../widgets/settings_components.dart';
 
 class MainAccountSettingsScreen extends StatefulWidget {
@@ -57,6 +58,17 @@ class _MainAccountSettingsScreenState extends State<MainAccountSettingsScreen> {
         ..showSnackBar(SnackBar(
             content: Text(strings.unavailable),
             behavior: SnackBarBehavior.floating));
+      return;
+    }
+
+    if (destination == SettingsDestination.logout) {
+      LogoutConfirmationDialog.show(
+        context,
+        strings: strings,
+        onConfirm: () {
+          Navigator.of(context).maybePop();
+        },
+      );
       return;
     }
 

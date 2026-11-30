@@ -157,13 +157,6 @@ void main() {
     await pumpScreen(tester);
     const unimplemented = [
       SettingsDestination.appearance,
-      SettingsDestination.premium,
-      SettingsDestination.paymentHistory,
-      SettingsDestination.coinWallet,
-      SettingsDestination.inviteFriends,
-      SettingsDestination.about,
-      SettingsDestination.logout,
-      SettingsDestination.deleteAccount,
     ];
     for (final destination in unimplemented) {
       final tile = find.byKey(ValueKey(destination.id));
@@ -299,7 +292,7 @@ void main() {
       (tester) async {
     expect(
         SettingsRoutes.onGenerateRoute(
-            const RouteSettings(name: '/settings/wallet')),
+            const RouteSettings(name: '/settings/unknown')),
         isNull);
     await tester.pumpWidget(MaterialApp(
         home: Builder(

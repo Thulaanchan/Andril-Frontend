@@ -4,9 +4,15 @@ import 'package:provider/provider.dart';
 import '../../../core/security/session/session_controller.dart';
 import '../../language_selection/domain/models/app_language.dart';
 import '../models/settings_destination.dart';
+import '../screens/about_andril_screen.dart';
+import '../screens/coin_wallet_screen.dart';
+import '../screens/delete_account_screen.dart';
+import '../screens/invite_friends_screen.dart';
 import '../screens/language_settings_screen.dart';
 import '../screens/main_account_settings_screen.dart';
 import '../screens/manage_modules_screen.dart';
+import '../screens/payment_history_screen.dart';
+import '../screens/premium_membership_screen.dart';
 import '../screens/privacy_settings_screen.dart';
 import '../screens/security_settings_screen.dart';
 import '../viewmodels/settings_access_controller.dart';
@@ -19,6 +25,12 @@ abstract final class SettingsRoutes {
   static const language = '/settings/language';
   static const security = '/settings/security';
   static const privacy = '/settings/privacy';
+  static const premium = '/settings/premium';
+  static const paymentHistory = '/settings/payment-history';
+  static const coinWallet = '/settings/wallet';
+  static const deleteAccount = '/settings/delete-account';
+  static const inviteFriends = '/settings/invite-friends';
+  static const about = '/settings/about';
 
   static String? routeForDestination(SettingsDestination destination) =>
       switch (destination) {
@@ -26,6 +38,12 @@ abstract final class SettingsRoutes {
         SettingsDestination.language => language,
         SettingsDestination.security => security,
         SettingsDestination.privacy => privacy,
+        SettingsDestination.premium => premium,
+        SettingsDestination.paymentHistory => paymentHistory,
+        SettingsDestination.coinWallet => coinWallet,
+        SettingsDestination.deleteAccount => deleteAccount,
+        SettingsDestination.inviteFriends => inviteFriends,
+        SettingsDestination.about => about,
         _ => null,
       };
 
@@ -69,6 +87,48 @@ abstract final class SettingsRoutes {
       privacy => MaterialPageRoute<void>(
           settings: settings,
           builder: (context) => PrivacySettingsScreen(
+            session: session ?? context.read<SessionController?>(),
+            language: appLanguage,
+          ),
+        ),
+      premium => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => PremiumMembershipScreen(
+            session: session ?? context.read<SessionController?>(),
+            language: appLanguage,
+          ),
+        ),
+      paymentHistory => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => PaymentHistoryScreen(
+            session: session ?? context.read<SessionController?>(),
+            language: appLanguage,
+          ),
+        ),
+      coinWallet => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => CoinWalletScreen(
+            session: session ?? context.read<SessionController?>(),
+            language: appLanguage,
+          ),
+        ),
+      deleteAccount => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => DeleteAccountScreen(
+            session: session ?? context.read<SessionController?>(),
+            language: appLanguage,
+          ),
+        ),
+      inviteFriends => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => InviteFriendsScreen(
+            session: session ?? context.read<SessionController?>(),
+            language: appLanguage,
+          ),
+        ),
+      about => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => AboutAndrilScreen(
             session: session ?? context.read<SessionController?>(),
             language: appLanguage,
           ),
