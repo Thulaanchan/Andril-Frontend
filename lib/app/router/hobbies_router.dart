@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
 import '../../features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
 import '../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
@@ -43,6 +44,7 @@ abstract final class HobbiesRoutes {
   static const String home = '/hobbies/home';
   static const String gallery = '/hobbies/gallery';
   static const String peopleDiscovery = '/hobbies/people';
+  static const String connections = '/hobbies/connections';
 }
 
 /// Creates and configures the standalone [GoRouter] instance for the Hobbies module.
@@ -105,6 +107,7 @@ GoRouter createHobbiesRouter({
           onExploreTap: () => context.go(HobbiesRoutes.peopleDiscovery),
           onSeeAllRecommendationsTap: () =>
               context.go(HobbiesRoutes.peopleDiscovery),
+          onConnectionsTap: () => context.go(HobbiesRoutes.connections),
           onNavTabSelected: (HobbiesNavTab tab) {
             if (tab == HobbiesNavTab.explore) {
               context.go(HobbiesRoutes.peopleDiscovery);
@@ -122,8 +125,28 @@ GoRouter createHobbiesRouter({
         builder: (BuildContext context, GoRouterState state) =>
             HobbiesPeopleDiscoveryScreen(
           onBackTap: () => context.go(HobbiesRoutes.home),
+          onConnectionsTap: () => context.go(HobbiesRoutes.connections),
           onTabSelected: (HobbiesNavTab tab) {
             if (tab == HobbiesNavTab.home) {
+              context.go(HobbiesRoutes.home);
+            }
+          },
+          availableNavTabs: const <HobbiesNavTab>{
+            HobbiesNavTab.home,
+            HobbiesNavTab.explore,
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.connections,
+        name: 'hobbies-connections',
+        builder: (BuildContext context, GoRouterState state) =>
+            HobbiesConnectionsScreen(
+          onBackTap: () => context.go(HobbiesRoutes.home),
+          onTabSelected: (HobbiesNavTab tab) {
+            if (tab == HobbiesNavTab.explore) {
+              context.go(HobbiesRoutes.peopleDiscovery);
+            } else if (tab == HobbiesNavTab.home) {
               context.go(HobbiesRoutes.home);
             }
           },

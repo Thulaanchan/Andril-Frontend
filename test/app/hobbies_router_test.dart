@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:andril_mobile/app/router/hobbies_router.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
+import 'package:andril_mobile/features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
 import 'package:andril_mobile/features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
 import 'package:andril_mobile/features/hobbies/gallery/domain/entities/hobbies_media.dart';
 import 'package:andril_mobile/features/hobbies/gallery/domain/repositories/hobbies_gallery_repository.dart';
@@ -931,7 +932,7 @@ void main() {
     // 22. Unsupported Home actions do not trigger navigation
     // -------------------------------------------------------------------------
     testWidgets(
-        '22. Unsupported Home actions (notifications, connections, diary, map, xp) do not trigger navigation',
+        '22. Unsupported Home actions (notifications, diary, map, xp) do not trigger navigation',
         (WidgetTester tester) async {
       final router = createHobbiesRouter(
         accessPolicy: authorizedPolicy,
@@ -978,31 +979,7 @@ void main() {
           router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
-      // 3. Tap disabled Connections quick action card
-      final connectionsCard =
-          find.byKey(const Key('hobbies_quick_action_connections_card'));
-      expect(connectionsCard, findsOneWidget);
-      await tester.ensureVisible(connectionsCard);
-      await tester.pumpAndSettle();
-
-      final Semantics connectionsSemantics = tester.widget<Semantics>(
-        find
-            .descendant(
-              of: connectionsCard,
-              matching: find.byType(Semantics),
-            )
-            .first,
-      );
-      expect(connectionsSemantics.properties.enabled, isFalse);
-
-      await tester.tap(connectionsCard);
-      await tester.pumpAndSettle();
-
-      expect(
-          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
-      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
-
-      // 4. Tap disabled Diary quick action card
+      // 3. Tap disabled Diary quick action card
       final diaryCard =
           find.byKey(const Key('hobbies_quick_action_diary_card'));
       expect(diaryCard, findsOneWidget);
@@ -1543,6 +1520,203 @@ void main() {
         expect(tabSemantics.properties.enabled, isFalse,
             reason: '${tab.label} tab must be disabled on Discovery');
       }
+    });
+
+    // -------------------------------------------------------------------------
+    // 36. Home Connections quick action card navigates to /hobbies/connections
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '36. Home Connections quick action card navigates to /hobbies/connections',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      final connectionsCard =
+          find.byKey(const Key('hobbies_quick_action_connections_card'));
+      expect(connectionsCard, findsOneWidget);
+      await tester.ensureVisible(connectionsCard);
+      await tester.pumpAndSettle();
+
+      final Semantics connectionsSemantics = tester.widget<Semantics>(
+        find
+            .descendant(
+              of: connectionsCard,
+              matching: find.byType(Semantics),
+            )
+            .first,
+      );
+      expect(connectionsSemantics.properties.enabled, isTrue);
+
+      await tester.tap(connectionsCard);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.connections);
+      expect(find.byType(HobbiesConnectionsScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 37. People Discovery Connections segment navigates to /hobbies/connections
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '37. People Discovery Connections segment navigates to /hobbies/connections',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.peopleDiscovery,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsOneWidget);
+
+      final segmentConnections =
+          find.byKey(const Key('hobbies_discovery_segment_1'));
+      expect(segmentConnections, findsOneWidget);
+
+      await tester.tap(segmentConnections);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.connections);
+      expect(find.byType(HobbiesConnectionsScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 38. Connections screen Back button returns to /hobbies/home
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '38. Connections screen Back button returns to /hobbies/home',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.connections,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesConnectionsScreen), findsOneWidget);
+
+      final backBtn =
+          find.byKey(const Key('hobbies_connections_back_button'));
+      expect(backBtn, findsOneWidget);
+
+      await tester.tap(backBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 39. Connections screen bottom navigation bar switches tabs
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '39. Connections screen bottom navigation bar switches tabs',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.connections,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesConnectionsScreen), findsOneWidget);
+      expect(find.byType(HobbiesBottomNavBar), findsOneWidget);
+
+      // Tap Explore tab
+      await tester.tap(find.byKey(HobbiesNavTab.explore.key));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.peopleDiscovery);
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 40. Direct navigation to /hobbies/connections fails closed for unauthenticated
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '40. Direct navigation to /hobbies/connections fails closed to welcome for unauthenticated user',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: false,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.connections,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.welcome);
+      expect(find.byType(HobbiesConnectionsScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 41. Direct navigation to /hobbies/connections fails closed for unactivated
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '41. Direct navigation to /hobbies/connections fails closed to access denied for unactivated user',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.connections,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.accessDenied);
+      expect(find.byType(HobbiesConnectionsScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 42. Reactive session revocation while on /hobbies/connections
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '42. Reactive session revocation while on /hobbies/connections redirects to welcome',
+        (WidgetTester tester) async {
+      final policy = _MutableReactiveHobbiesAccessPolicy(
+        isAuthenticated: true,
+        isHobbiesActivated: true,
+      );
+
+      final router = createHobbiesRouter(
+        accessPolicy: policy,
+        initialLocation: HobbiesRoutes.connections,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.connections);
+      expect(find.byType(HobbiesConnectionsScreen), findsOneWidget);
+
+      policy.setAuthenticated(false);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.welcome);
+      expect(find.byType(HobbiesConnectionsScreen), findsNothing);
     });
   });
 }

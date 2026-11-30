@@ -301,5 +301,28 @@ void main() {
 
       expect(selectedTab, equals(HobbiesNavTab.home));
     });
+
+    testWidgets('tapping Connections segment tab invokes onConnectionsTap',
+        (WidgetTester tester) async {
+      bool connectionsTapped = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HobbiesPeopleDiscoveryScreen(
+            initialPeople: testPeople,
+            onConnectionsTap: () => connectionsTapped = true,
+          ),
+        ),
+      );
+
+      final segmentConnections =
+          find.byKey(const Key('hobbies_discovery_segment_1'));
+      expect(segmentConnections, findsOneWidget);
+
+      await tester.tap(segmentConnections);
+      await tester.pumpAndSettle();
+
+      expect(connectionsTapped, isTrue);
+    });
   });
 }
