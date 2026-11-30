@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'social_profile_prototype.dart';
 import '../viewmodels/social_profile_management_viewmodel.dart';
 
 /// Presentation screen for viewing the caller's private Social profile (S20 My Social Profile).
@@ -57,10 +58,10 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = SocialProfilePresentation.theme;
     final vm = widget.viewModel;
 
-    return Scaffold(
+    return SocialDiscoveryScaffold(
       appBar: AppBar(
         title: const Text('My Profile'),
         actions: [
@@ -73,7 +74,8 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',
-            onPressed: vm.isLoading ? null : () => vm.loadProfile(refresh: true),
+            onPressed:
+                vm.isLoading ? null : () => vm.loadProfile(refresh: true),
           ),
         ],
       ),
@@ -105,7 +107,7 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight - 32),
             child: Column(
@@ -113,19 +115,18 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
                 // Avatar & Name Card
                 _buildProfileHeader(profile, theme),
                 const SizedBox(height: 20),
-                // Edit Profile Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton.icon(
+                const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Your account controls',
+                        style: TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w700))),
+                const SizedBox(height: 12),
+                SocialProfileControlTile(
                     key: const Key('edit_profile_button'),
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text('Edit Profile'),
-                    onPressed: widget.onEditProfile,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Personality Assessment Entry Card
+                    title: 'Edit Profile',
+                    icon: Icons.edit_outlined,
+                    onTap: widget.onEditProfile),
+                const SizedBox(height: 10),
                 _buildPersonalityEntryCard(theme),
                 const SizedBox(height: 20),
                 // Bio & Details Section
@@ -139,81 +140,85 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
   }
 
   Widget _buildProfileHeader(dynamic profile, ThemeData theme) {
-    return Column(
-      children: [
-        Stack(
-          alignment: Alignment.bottomRight,
-          children: [
-            CircleAvatar(
-              radius: 54,
-              backgroundColor: theme.colorScheme.primaryContainer,
-              child: const Icon(Icons.person, size: 54),
-            ),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                shape: BoxShape.circle,
-                border: Border.all(color: theme.colorScheme.surface, width: 2),
-              ),
-              child: const Icon(Icons.lock, size: 14, color: Colors.white),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              profile.displayName.isNotEmpty ? profile.displayName : 'Social Member',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withAlpha(128),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            'Private Profile',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ],
-    );
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: .05),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4))
+              ]),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const AspectRatio(
+                aspectRatio: 16 / 10,
+                child: ColoredBox(
+                    color: Color(0xFFF9EDE5),
+                    child: Center(
+                        child: Icon(Icons.person,
+                            size: 72,
+                            color: SocialPrototypeColors.primaryPurple)))),
+            Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Expanded(
+                            child: Text(
+                                profile.displayName.isNotEmpty
+                                    ? profile.displayName
+                                    : 'Social Member',
+                                style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    color: SocialPrototypeColors.textPrimary,
+                                    letterSpacing: -.3))),
+                        Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 6),
+                            decoration: BoxDecoration(
+                                color: const Color(0xFFFFDECC),
+                                borderRadius: BorderRadius.circular(999)),
+                            child: const Text('Social',
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color:
+                                        SocialPrototypeColors.primaryPurple)))
+                      ]),
+                      const SizedBox(height: 6),
+                      const Text('Private Profile',
+                          style: TextStyle(
+                              fontSize: 14.5,
+                              color: SocialPrototypeColors.textMuted)),
+                    ])),
+          ])),
+      const SizedBox(height: 16),
+      const SocialProfileSurface(
+          radius: 20,
+          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Profile visibility',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            SizedBox(height: 3),
+            Text('Manage your identity and permissions',
+                style: TextStyle(
+                    fontSize: 13, color: SocialPrototypeColors.textMuted))
+          ])),
+    ]);
   }
 
-  Widget _buildPersonalityEntryCard(ThemeData theme) {
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(16),
-        leading: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer.withAlpha(128),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(Icons.psychology_outlined, color: theme.colorScheme.primary),
-        ),
-        title: const Text(
-          'Personality Quiz',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: const Text('Discover compatible matches based on shared lifestyle.'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: widget.onTakePersonalityQuiz,
-      ),
-    );
-  }
+  Widget _buildPersonalityEntryCard(ThemeData theme) =>
+      SocialProfileControlTile(
+          title: 'Personality Quiz',
+          icon: Icons.psychology_outlined,
+          onTap: widget.onTakePersonalityQuiz);
 
   Widget _buildBioCard(dynamic profile, ThemeData theme) {
     final bioText = profile.bio as String?;
@@ -221,7 +226,7 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withAlpha(128),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -249,7 +254,8 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
     );
   }
 
-  Widget _buildAccessDeniedState(ThemeData theme, SocialProfileManagementViewModel vm) {
+  Widget _buildAccessDeniedState(
+      ThemeData theme, SocialProfileManagementViewModel vm) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -261,7 +267,8 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
             Text('Access Restricted', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
-              vm.errorMessage ?? 'Adult eligibility verification and Social opt-in are required.',
+              vm.errorMessage ??
+                  'Adult eligibility verification and Social opt-in are required.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -275,7 +282,8 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
     );
   }
 
-  Widget _buildErrorState(ThemeData theme, SocialProfileManagementViewModel vm) {
+  Widget _buildErrorState(
+      ThemeData theme, SocialProfileManagementViewModel vm) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -286,7 +294,8 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
             const SizedBox(height: 16),
             Text('Failed to Load Profile', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(vm.errorMessage ?? 'An unexpected error occurred.', textAlign: TextAlign.center),
+            Text(vm.errorMessage ?? 'An unexpected error occurred.',
+                textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => vm.loadProfile(refresh: true),
