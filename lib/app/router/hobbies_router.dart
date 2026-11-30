@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
 import '../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
 import '../../features/hobbies/home/screens/hobbies_home_screen.dart';
@@ -40,6 +41,7 @@ abstract final class HobbiesRoutes {
   static const String accessDenied = '/hobbies/access-denied';
   static const String home = '/hobbies/home';
   static const String gallery = '/hobbies/gallery';
+  static const String peopleDiscovery = '/hobbies/people';
 }
 
 /// Creates and configures the standalone [GoRouter] instance for the Hobbies module.
@@ -99,6 +101,14 @@ GoRouter createHobbiesRouter({
         builder: (BuildContext context, GoRouterState state) =>
             HobbiesHomeScreen(
           onGalleryTap: () => context.push(HobbiesRoutes.gallery),
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.peopleDiscovery,
+        name: 'hobbies-people-discovery',
+        builder: (BuildContext context, GoRouterState state) =>
+            HobbiesPeopleDiscoveryScreen(
+          onBackTap: () => context.go(HobbiesRoutes.home),
         ),
       ),
       GoRoute(

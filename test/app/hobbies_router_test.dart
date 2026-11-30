@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:andril_mobile/app/router/hobbies_router.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
+import 'package:andril_mobile/features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
 import 'package:andril_mobile/features/hobbies/gallery/domain/entities/hobbies_media.dart';
 import 'package:andril_mobile/features/hobbies/gallery/domain/repositories/hobbies_gallery_repository.dart';
 import 'package:andril_mobile/features/hobbies/gallery/domain/usecases/get_hobbies_gallery_media_usecase.dart';
@@ -1242,6 +1243,83 @@ void main() {
           HobbiesRoutes.accessDenied);
       expect(find.byType(HobbiesHomeScreen), findsNothing);
       expect(find.byType(HobbiesBottomNavBar), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 27. Navigation to /hobbies/people resolves HobbiesPeopleDiscoveryScreen
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '27. Authorized navigation to HobbiesRoutes.peopleDiscovery opens discovery screen',
+        (WidgetTester tester) async {
+      const accessPolicy = _TestHobbiesAccessPolicy(
+        isAuthenticated: true,
+        isHobbiesActivated: true,
+      );
+
+      final router = createHobbiesRouter(
+        accessPolicy: accessPolicy,
+        initialLocation: HobbiesRoutes.home,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // Navigate to /hobbies/people
+      router.go(HobbiesRoutes.peopleDiscovery);
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.peopleDiscovery);
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsOneWidget);
+
+      // Tap back button
+      await tester.tap(find.byKey(const Key('hobbies_discovery_back_button')));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.home);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 28. Unauthorized access to /hobbies/people fails closed
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '28. Unauthorized access to HobbiesRoutes.peopleDiscovery fails closed',
+        (WidgetTester tester) async {
+      // Unauthenticated
+      final unauthRouter = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: false,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.peopleDiscovery,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(unauthRouter));
+      await tester.pumpAndSettle();
+
+      expect(unauthRouter.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.welcome);
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsNothing);
+
+      // Authenticated but unactivated
+      final unactivatedRouter = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.peopleDiscovery,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(unactivatedRouter));
+      await tester.pumpAndSettle();
+
+      expect(unactivatedRouter.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.accessDenied);
+      expect(find.byType(HobbiesPeopleDiscoveryScreen), findsNothing);
     });
   });
 }
