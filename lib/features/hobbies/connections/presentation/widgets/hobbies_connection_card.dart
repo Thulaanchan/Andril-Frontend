@@ -68,6 +68,8 @@ class HobbiesConnectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
+      button: onTap != null,
+      enabled: onTap != null,
       label: '$displayName, $primaryHobby creator in $city',
       child: Container(
         margin: const EdgeInsets.only(bottom: 12.0),

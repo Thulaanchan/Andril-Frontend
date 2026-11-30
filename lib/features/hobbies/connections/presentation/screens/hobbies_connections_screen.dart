@@ -166,8 +166,8 @@ class HobbiesConnectionsScreen extends StatefulWidget {
 
 class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
   late final TextEditingController _searchController;
-  late List<HobbiesConnection> _connections;
-  late List<HobbiesConnectionRequest> _requests;
+  List<HobbiesConnection>? _connections;
+  List<HobbiesConnectionRequest>? _requests;
   int _selectedTabIndex = 0; // 0 = Connected, 1 = Received, 2 = Sent
   String _searchQuery = '';
 
@@ -175,18 +175,18 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
   void initState() {
     super.initState();
     _searchController = TextEditingController();
-    _connections = widget.initialConnections ?? const <HobbiesConnection>[];
-    _requests = widget.initialRequests ?? const <HobbiesConnectionRequest>[];
+    _connections = widget.initialConnections;
+    _requests = widget.initialRequests;
   }
 
   @override
   void didUpdateWidget(HobbiesConnectionsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialConnections != oldWidget.initialConnections) {
-      _connections = widget.initialConnections ?? const <HobbiesConnection>[];
+      _connections = widget.initialConnections;
     }
     if (widget.initialRequests != oldWidget.initialRequests) {
-      _requests = widget.initialRequests ?? const <HobbiesConnectionRequest>[];
+      _requests = widget.initialRequests;
     }
   }
 
@@ -196,23 +196,36 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
     super.dispose();
   }
 
+  bool get _isConnectionsAvailable => _connections != null;
+  bool get _isRequestsAvailable => _requests != null;
+  bool get _isAnyDataAvailable => _isConnectionsAvailable || _isRequestsAvailable;
+
   List<HobbiesConnection> get _filteredConnections {
+    if (_connections == null) return const <HobbiesConnection>[];
     final query = _searchQuery.trim().toLowerCase();
     if (query.isEmpty) {
-      return _connections;
+      return _connections!;
     }
-    return _connections.where((conn) {
+    return _connections!.where((conn) {
       return conn.displayName.toLowerCase().contains(query) ||
           conn.primaryHobby.toLowerCase().contains(query) ||
           conn.city.toLowerCase().contains(query);
     }).toList();
   }
 
-  List<HobbiesConnectionRequest> get _incomingRequests =>
-      _requests.where((r) => r.direction == HobbiesConnectionRequestDirection.incoming).toList();
+  List<HobbiesConnectionRequest> get _incomingRequests {
+    if (_requests == null) return const <HobbiesConnectionRequest>[];
+    return _requests!
+        .where((r) => r.direction == HobbiesConnectionRequestDirection.incoming)
+        .toList();
+  }
 
-  List<HobbiesConnectionRequest> get _outgoingRequests =>
-      _requests.where((r) => r.direction == HobbiesConnectionRequestDirection.outgoing).toList();
+  List<HobbiesConnectionRequest> get _outgoingRequests {
+    if (_requests == null) return const <HobbiesConnectionRequest>[];
+    return _requests!
+        .where((r) => r.direction == HobbiesConnectionRequestDirection.outgoing)
+        .toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -298,10 +311,8 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
   }
 
   Widget _buildReadyContent() {
-    final bool hasData = _connections.isNotEmpty || _requests.isNotEmpty;
-
-    // Truthful integration-pending state when no connection service/data provided
-    if (!hasData) {
+    // Truthful integration-pending state when both connection data sources are unavailable
+    if (!_isAnyDataAvailable) {
       return _buildIntegrationPendingState();
     }
 
@@ -313,12 +324,12 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
           HobbiesConnectionsTabSelector(
             selectedIndex: _selectedTabIndex,
             onTabChanged: (index) => setState(() => _selectedTabIndex = index),
-            connectedCount: _connections.length,
-            receivedCount: _incomingRequests.length,
-            sentCount: _outgoingRequests.length,
+            connectedCount: _connections?.length,
+            receivedCount: _isRequestsAvailable ? _incomingRequests.length : null,
+            sentCount: _isRequestsAvailable ? _outgoingRequests.length : null,
           ),
           const SizedBox(height: 12.0),
-          if (_selectedTabIndex == 0) ...[
+          if (_selectedTabIndex == 0 && _isConnectionsAvailable) ...[
             _buildSearchBar(),
             const SizedBox(height: 12.0),
           ],
@@ -388,6 +399,10 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
   }
 
   Widget _buildConnectedTab() {
+    if (!_isConnectionsAvailable) {
+      return _buildTabUnavailableState('Connections');
+    }
+
     final filtered = _filteredConnections;
 
     if (filtered.isEmpty) {
@@ -447,6 +462,9 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
       itemCount: filtered.length,
       itemBuilder: (context, index) {
         final conn = filtered[index];
+        final bool isCardInteractive = widget.onConnectionTap != null;
+        final bool isChatEnabled = widget.onChatTap != null;
+
         return HobbiesConnectionCard(
           key: Key('hobbies_connection_card_${conn.id}'),
           userId: conn.userId,
@@ -457,18 +475,21 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
           isVerified: conn.isVerified,
           mutualInterests: conn.mutualInterests,
           lastMessageSnippet: conn.lastMessageSnippet,
-          onTap: () => widget.onConnectionTap?.call(conn.userId),
+          onTap: isCardInteractive ? () => widget.onConnectionTap!(conn.userId) : null,
           primaryAction: Semantics(
             button: true,
+            enabled: isChatEnabled,
             label: 'Chat with ${conn.displayName}',
             child: FilledButton.icon(
               key: Key('hobbies_connection_chat_btn_${conn.id}'),
-              onPressed: () => widget.onChatTap?.call(conn.userId),
+              onPressed: isChatEnabled ? () => widget.onChatTap!(conn.userId) : null,
               icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14.0),
               label: const Text('Chat', style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700)),
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF064E3B),
                 foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFFE2E8F0),
+                disabledForegroundColor: const Color(0xFF94A3B8),
                 padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
               ),
@@ -480,6 +501,10 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
   }
 
   Widget _buildReceivedTab() {
+    if (!_isRequestsAvailable) {
+      return _buildTabUnavailableState('Received Requests');
+    }
+
     final incoming = _incomingRequests;
 
     if (incoming.isEmpty) {
@@ -515,6 +540,10 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
       itemCount: incoming.length,
       itemBuilder: (context, index) {
         final req = incoming[index];
+        final bool isCardInteractive = widget.onConnectionTap != null;
+        final bool isDeclineEnabled = widget.onDeclineRequestTap != null;
+        final bool isAcceptEnabled = widget.onAcceptRequestTap != null;
+
         return HobbiesConnectionCard(
           key: Key('hobbies_connection_card_${req.id}'),
           userId: req.userId,
@@ -524,28 +553,45 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
           bio: req.bio,
           isVerified: req.isVerified,
           mutualInterests: req.mutualInterests,
-          onTap: () => widget.onConnectionTap?.call(req.userId),
-          secondaryAction: OutlinedButton(
-            key: Key('hobbies_connection_decline_btn_${req.id}'),
-            onPressed: () => widget.onDeclineRequestTap?.call(req.id),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFDC2626),
-              side: const BorderSide(color: Color(0xFFE2E8F0)),
-              padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+          onTap: isCardInteractive ? () => widget.onConnectionTap!(req.userId) : null,
+          secondaryAction: Semantics(
+            button: true,
+            enabled: isDeclineEnabled,
+            label: 'Decline request from ${req.displayName}',
+            child: OutlinedButton(
+              key: Key('hobbies_connection_decline_btn_${req.id}'),
+              onPressed: isDeclineEnabled ? () => widget.onDeclineRequestTap!(req.id) : null,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFDC2626),
+                disabledForegroundColor: const Color(0xFF94A3B8),
+                side: BorderSide(
+                  color: isDeclineEnabled
+                      ? const Color(0xFFE2E8F0)
+                      : const Color(0xFFE2E8F0).withValues(alpha: 0.5),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+              ),
+              child: const Text('Decline', style: TextStyle(fontSize: 12.0)),
             ),
-            child: const Text('Decline', style: TextStyle(fontSize: 12.0)),
           ),
-          primaryAction: FilledButton(
-            key: Key('hobbies_connection_accept_btn_${req.id}'),
-            onPressed: () => widget.onAcceptRequestTap?.call(req.id),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF064E3B),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+          primaryAction: Semantics(
+            button: true,
+            enabled: isAcceptEnabled,
+            label: 'Accept request from ${req.displayName}',
+            child: FilledButton(
+              key: Key('hobbies_connection_accept_btn_${req.id}'),
+              onPressed: isAcceptEnabled ? () => widget.onAcceptRequestTap!(req.id) : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF064E3B),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFFE2E8F0),
+                disabledForegroundColor: const Color(0xFF94A3B8),
+                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+              ),
+              child: const Text('Accept', style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700)),
             ),
-            child: const Text('Accept', style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700)),
           ),
         );
       },
@@ -553,6 +599,10 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
   }
 
   Widget _buildSentTab() {
+    if (!_isRequestsAvailable) {
+      return _buildTabUnavailableState('Sent Requests');
+    }
+
     final outgoing = _outgoingRequests;
 
     if (outgoing.isEmpty) {
@@ -588,6 +638,9 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
       itemCount: outgoing.length,
       itemBuilder: (context, index) {
         final req = outgoing[index];
+        final bool isCardInteractive = widget.onConnectionTap != null;
+        final bool isCancelEnabled = widget.onCancelRequestTap != null;
+
         return HobbiesConnectionCard(
           key: Key('hobbies_connection_card_${req.id}'),
           userId: req.userId,
@@ -597,21 +650,73 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
           bio: req.bio,
           isVerified: req.isVerified,
           mutualInterests: req.mutualInterests,
-          onTap: () => widget.onConnectionTap?.call(req.userId),
-          primaryAction: OutlinedButton.icon(
-            key: Key('hobbies_connection_cancel_btn_${req.id}'),
-            onPressed: () => widget.onCancelRequestTap?.call(req.id),
-            icon: const Icon(Icons.close_rounded, size: 14.0),
-            label: const Text('Cancel Request', style: TextStyle(fontSize: 12.0)),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: HobbiesTheme.textSecondary,
-              side: const BorderSide(color: Color(0xFFE2E8F0)),
-              padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+          onTap: isCardInteractive ? () => widget.onConnectionTap!(req.userId) : null,
+          primaryAction: Semantics(
+            button: true,
+            enabled: isCancelEnabled,
+            label: 'Cancel request to ${req.displayName}',
+            child: OutlinedButton.icon(
+              key: Key('hobbies_connection_cancel_btn_${req.id}'),
+              onPressed: isCancelEnabled ? () => widget.onCancelRequestTap!(req.id) : null,
+              icon: const Icon(Icons.close_rounded, size: 14.0),
+              label: const Text('Cancel Request', style: TextStyle(fontSize: 12.0)),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: HobbiesTheme.textSecondary,
+                disabledForegroundColor: const Color(0xFF94A3B8),
+                side: BorderSide(
+                  color: isCancelEnabled
+                      ? const Color(0xFFE2E8F0)
+                      : const Color(0xFFE2E8F0).withValues(alpha: 0.5),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+              ),
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildTabUnavailableState(String title) {
+    final String keyPrefix = title.toLowerCase().replaceAll(' ', '_');
+    return Center(
+      key: Key('hobbies_connections_${keyPrefix}_unavailable_state'),
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Container(
+              width: 56.0,
+              height: 56.0,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE6FAF4),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.sync_problem_rounded, color: Color(0xFF0F766E), size: 28.0),
+            ),
+            const SizedBox(height: 14.0),
+            Text(
+              '$title Service Pending',
+              style: const TextStyle(
+                fontSize: 16.0,
+                fontWeight: FontWeight.w700,
+                color: HobbiesTheme.textDark,
+              ),
+            ),
+            const SizedBox(height: 6.0),
+            Text(
+              'Authorized $title data is currently unavailable. Please check back later.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13.0,
+                color: HobbiesTheme.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

@@ -16,14 +16,14 @@ class HobbiesConnectionsTabSelector extends StatelessWidget {
   /// Callback when user selects a tab destination.
   final ValueChanged<int> onTabChanged;
 
-  /// Total count of established connections.
-  final int connectedCount;
+  /// Total count of established connections, or null if unavailable.
+  final int? connectedCount;
 
-  /// Total count of pending received requests.
-  final int receivedCount;
+  /// Total count of pending received requests, or null if unavailable.
+  final int? receivedCount;
 
-  /// Total count of pending sent requests.
-  final int sentCount;
+  /// Total count of pending sent requests, or null if unavailable.
+  final int? sentCount;
 
   static const Color _selectedBg = Color(0xFF064E3B);
   static const Color _unselectedText = Color(0xFF475569);
@@ -34,9 +34,9 @@ class HobbiesConnectionsTabSelector extends StatelessWidget {
     super.key,
     required this.selectedIndex,
     required this.onTabChanged,
-    this.connectedCount = 0,
-    this.receivedCount = 0,
-    this.sentCount = 0,
+    this.connectedCount,
+    this.receivedCount,
+    this.sentCount,
   });
 
   @override
@@ -67,13 +67,14 @@ class HobbiesConnectionsTabSelector extends StatelessWidget {
     );
   }
 
-  Widget _buildTab(int index, String label, int count) {
+  Widget _buildTab(int index, String label, int? count) {
     final bool isSelected = selectedIndex == index;
+    final String countLabel = count != null ? '$count items' : 'data unavailable';
 
     return Semantics(
       button: true,
       selected: isSelected,
-      label: '$label connections tab, $count items',
+      label: '$label connections tab, $countLabel',
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48.0),
         child: InkWell(
@@ -101,7 +102,7 @@ class HobbiesConnectionsTabSelector extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (count > 0) ...[
+                if (count != null && count > 0) ...[
                   const SizedBox(width: 4.0),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5.0, vertical: 1.5),
