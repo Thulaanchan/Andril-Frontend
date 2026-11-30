@@ -9,14 +9,17 @@ import 'package:andril_mobile/features/social/profile/viewmodels/social_profile_
 import 'package:andril_mobile/features/social/profile/viewmodels/social_profile_repository.dart';
 import 'package:andril_mobile/features/social/profile/widgets/social_profile_photo_section.dart';
 
-class MockSocialProfileManagementRepository implements ISocialProfileManagementRepository {
-  SocialProfileResult getResult = const SocialProfileResult.success(SocialProfileDraft(
+class MockSocialProfileManagementRepository
+    implements ISocialProfileManagementRepository {
+  SocialProfileResult getResult =
+      const SocialProfileResult.success(SocialProfileDraft(
     displayName: 'Elena Rostova',
     bio: 'Photographer and weekend explorer.',
     visibility: 'private',
   ));
 
-  SocialProfileResult updateResult = const SocialProfileResult.success(SocialProfileDraft(
+  SocialProfileResult updateResult =
+      const SocialProfileResult.success(SocialProfileDraft(
     displayName: 'Elena Updated',
     bio: 'Updated bio information.',
     visibility: 'private',
@@ -26,10 +29,12 @@ class MockSocialProfileManagementRepository implements ISocialProfileManagementR
   Future<SocialProfileResult> getProfile() async => getResult;
 
   @override
-  Future<SocialProfileResult> updateProfile(SocialProfileDraft draft) async => updateResult;
+  Future<SocialProfileResult> updateProfile(SocialProfileDraft draft) async =>
+      updateResult;
 }
 
-class FakeSessionController extends ChangeNotifier implements SessionController {
+class FakeSessionController extends ChangeNotifier
+    implements SessionController {
   @override
   SessionPhase get phase => SessionPhase.signedIn;
 
@@ -62,7 +67,9 @@ void main() {
   }
 
   group('SocialMyProfileScreen (S20)', () {
-    testWidgets('renders profile details and triggers edit, quiz, and settings callbacks', (tester) async {
+    testWidgets(
+        'renders profile details and triggers edit, quiz, and settings callbacks',
+        (tester) async {
       final vm = SocialProfileManagementViewModel(
         repository: mockRepo,
         sessionController: fakeSession,
@@ -86,9 +93,13 @@ void main() {
       expect(find.text('Private Profile'), findsOneWidget);
       expect(find.text('Personality Quiz'), findsOneWidget);
 
+      await tester.ensureVisible(find.byKey(const Key('edit_profile_button')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('edit_profile_button')));
       expect(editTriggered, isTrue);
 
+      await tester.ensureVisible(find.text('Personality Quiz'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Personality Quiz'));
       expect(quizTriggered, isTrue);
 
@@ -96,7 +107,9 @@ void main() {
       expect(settingsTriggered, isTrue);
     });
 
-    testWidgets('renders default Social Member and empty bio when profile has no name', (tester) async {
+    testWidgets(
+        'renders default Social Member and empty bio when profile has no name',
+        (tester) async {
       mockRepo.getResult = const SocialProfileResult.success(SocialProfileDraft(
         displayName: '',
         bio: null,
@@ -114,10 +127,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Social Member'), findsOneWidget);
-      expect(find.text('No bio added yet. Tell other members about yourself!'), findsOneWidget);
+      expect(find.text('No bio added yet. Tell other members about yourself!'),
+          findsOneWidget);
     });
 
-    testWidgets('displays access denied when user is not opted-in', (tester) async {
+    testWidgets('displays access denied when user is not opted-in',
+        (tester) async {
       final vm = SocialProfileManagementViewModel(
         repository: mockRepo,
         sessionController: fakeSession,
@@ -130,11 +145,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Access Restricted'), findsOneWidget);
-      expect(find.text('Adult eligibility verification and Social opt-in are required.'), findsOneWidget);
+      expect(
+          find.text(
+              'Adult eligibility verification and Social opt-in are required.'),
+          findsOneWidget);
     });
 
-    testWidgets('displays error state and retry button on repository error', (tester) async {
-      mockRepo.getResult = const SocialProfileResult.failure(SocialProfileFailure(
+    testWidgets('displays error state and retry button on repository error',
+        (tester) async {
+      mockRepo.getResult =
+          const SocialProfileResult.failure(SocialProfileFailure(
         type: SocialProfileFailureType.dependencyFailure,
         message: 'Server error',
       ));
@@ -165,7 +185,8 @@ void main() {
   });
 
   group('SocialEditProfileScreen (S32)', () {
-    testWidgets('allows editing fields, enables save button, and handles save', (tester) async {
+    testWidgets('allows editing fields, enables save button, and handles save',
+        (tester) async {
       final vm = SocialProfileManagementViewModel(
         repository: mockRepo,
         sessionController: fakeSession,
@@ -180,7 +201,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Edit Profile'), findsOneWidget);
+      expect(find.text('Edit Social Profile'), findsOneWidget);
       expect(find.byKey(const Key('display_name_field')), findsOneWidget);
       expect(find.byKey(const Key('bio_field')), findsOneWidget);
 
@@ -189,19 +210,23 @@ void main() {
       expect(tester.widget<FilledButton>(saveBtn).onPressed, isNull);
 
       // Enter new name
-      await tester.enterText(find.byKey(const Key('display_name_field')), 'Elena Updated');
+      await tester.enterText(
+          find.byKey(const Key('display_name_field')), 'Elena Updated');
       await tester.pumpAndSettle();
 
       // Save button now enabled
       expect(tester.widget<FilledButton>(saveBtn).onPressed, isNotNull);
 
       // Tap save
+      await tester.ensureVisible(saveBtn);
+      await tester.pumpAndSettle();
       await tester.tap(saveBtn);
       await tester.pumpAndSettle();
       expect(saved, isTrue);
     });
 
-    testWidgets('shows discard dialog on cancel with unsaved changes', (tester) async {
+    testWidgets('shows discard dialog on cancel with unsaved changes',
+        (tester) async {
       final vm = SocialProfileManagementViewModel(
         repository: mockRepo,
         sessionController: fakeSession,
@@ -217,7 +242,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Modify field to trigger unsaved changes
-      await tester.enterText(find.byKey(const Key('display_name_field')), 'New Draft Name');
+      await tester.enterText(
+          find.byKey(const Key('display_name_field')), 'New Draft Name');
       await tester.pumpAndSettle();
 
       // Tap close button in app bar
@@ -235,8 +261,11 @@ void main() {
       expect(vm.hasUnsavedChanges, isFalse);
     });
 
-    testWidgets('displays error banner and preserves user input on save failure', (tester) async {
-      mockRepo.updateResult = const SocialProfileResult.failure(SocialProfileFailure(
+    testWidgets(
+        'displays error banner and preserves user input on save failure',
+        (tester) async {
+      mockRepo.updateResult =
+          const SocialProfileResult.failure(SocialProfileFailure(
         type: SocialProfileFailureType.displayNameUnavailable,
         message: 'The display name is already taken.',
       ));
@@ -253,11 +282,15 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byKey(const Key('display_name_field')), 'TakenName');
-      await tester.enterText(find.byKey(const Key('bio_field')), 'My preserved bio');
+      await tester.enterText(
+          find.byKey(const Key('display_name_field')), 'TakenName');
+      await tester.enterText(
+          find.byKey(const Key('bio_field')), 'My preserved bio');
       await tester.pumpAndSettle();
 
       final saveBtn = find.byKey(const Key('save_profile_button'));
+      await tester.ensureVisible(saveBtn);
+      await tester.pumpAndSettle();
       await tester.tap(saveBtn);
       await tester.pumpAndSettle();
 
@@ -268,7 +301,8 @@ void main() {
   });
 
   group('SocialProfilePhotoSection', () {
-    testWidgets('renders add/change and remove buttons correctly', (tester) async {
+    testWidgets('renders add/change and remove buttons correctly',
+        (tester) async {
       bool selected = false;
       bool removed = false;
 
@@ -305,7 +339,8 @@ void main() {
       expect(removed, isTrue);
     });
 
-    testWidgets('renders loading spinner when isLoading is true', (tester) async {
+    testWidgets('renders loading spinner when isLoading is true',
+        (tester) async {
       await tester.pumpWidget(buildTestHost(const Scaffold(
         body: SocialProfilePhotoSection(
           isLoading: true,
@@ -318,7 +353,8 @@ void main() {
   });
 
   group('Responsive Viewport Tests', () {
-    testWidgets('renders across 320dp, 400dp, 800dp viewports without overflow', (tester) async {
+    testWidgets('renders across 320dp, 400dp, 800dp viewports without overflow',
+        (tester) async {
       final vm = SocialProfileManagementViewModel(
         repository: mockRepo,
         sessionController: fakeSession,
@@ -332,12 +368,14 @@ void main() {
         const Size(800, 1200),
       ]) {
         // My Profile
-        await tester.pumpWidget(buildTestHost(SocialMyProfileScreen(viewModel: vm), size: size));
+        await tester.pumpWidget(
+            buildTestHost(SocialMyProfileScreen(viewModel: vm), size: size));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
         // Edit Profile
-        await tester.pumpWidget(buildTestHost(SocialEditProfileScreen(viewModel: vm), size: size));
+        await tester.pumpWidget(
+            buildTestHost(SocialEditProfileScreen(viewModel: vm), size: size));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
