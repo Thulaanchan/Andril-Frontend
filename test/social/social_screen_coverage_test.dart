@@ -287,7 +287,7 @@ void main() {
   group('M5 Preferences & Languages Screen Coverage (S80, S81)', () {
     testWidgets('renders S80 SocialPreferencesScreen', (tester) async {
       await tester.pumpWidget(host(const SocialPreferencesScreen()));
-      expect(find.text('Interests & Preferences'), findsOneWidget);
+      expect(find.text('Set Your\nSocial Preferences', findRichText: true), findsOneWidget);
     });
 
     testWidgets('renders S81 SocialDiscoveryLanguagesScreen', (tester) async {
@@ -488,7 +488,9 @@ void main() {
         isSocialOptedIn: true,
       );
       await tester.pumpWidget(host(SocialMyProfileScreen(viewModel: vm)));
-      expect(find.text('My Profile'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Private Profile'), findsOneWidget);
+      expect(find.text('Test User'), findsOneWidget);
       vm.dispose();
     });
 
@@ -500,7 +502,7 @@ void main() {
         isSocialOptedIn: true,
       );
       await tester.pumpWidget(host(SocialEditProfileScreen(viewModel: vm)));
-      expect(find.text('Edit Profile'), findsOneWidget);
+      expect(find.text('Edit Social Profile'), findsOneWidget);
       vm.dispose();
     });
 
