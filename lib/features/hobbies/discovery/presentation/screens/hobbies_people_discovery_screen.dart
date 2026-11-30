@@ -86,6 +86,9 @@ class HobbiesPeopleDiscoveryScreen extends StatefulWidget {
   /// Callback when user triggers connect for a creator.
   final ValueChanged<String>? onConnectTap;
 
+  /// Callback when user activates the Connections tab segment.
+  final VoidCallback? onConnectionsTap;
+
   /// Callback when user taps back navigation button.
   final VoidCallback? onBackTap;
 
@@ -120,6 +123,7 @@ class HobbiesPeopleDiscoveryScreen extends StatefulWidget {
     this.onPersonTap,
     this.onConnectTap,
     this.onBackTap,
+    this.onConnectionsTap,
     this.onTabSelected,
     this.currentTab = HobbiesNavTab.explore,
     this.availableNavTabs = const <HobbiesNavTab>{
@@ -433,6 +437,10 @@ class _HobbiesPeopleDiscoveryScreenState
       child: InkWell(
         key: Key('hobbies_discovery_segment_$index'),
         onTap: () {
+          if (index == 1 && widget.onConnectionsTap != null) {
+            widget.onConnectionsTap!();
+            return;
+          }
           setState(() {
             _selectedSegmentIndex = index;
           });
