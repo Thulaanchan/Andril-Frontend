@@ -15,8 +15,67 @@ import '../widgets/hobbies_discovery_search_bar.dart';
 /// search by name or coarse city, category taxonomy chip filters, and
 /// a responsive two-column creator grid with WCAG AA contrast compliance.
 class HobbiesPeopleDiscoveryScreen extends StatefulWidget {
-  /// Initial creators list. If omitted, default initial discoverable creators are used.
+  /// Initial creators list. If omitted or null, no profiles are displayed
+  /// (fail-closed integration pending / empty state).
   final List<HobbiesDiscoveryPerson>? initialPeople;
+
+  /// Sample mock creators strictly restricted to test fixtures and preview contexts.
+  static const List<HobbiesDiscoveryPerson> samplePreviewPeople = [
+    HobbiesDiscoveryPerson(
+      id: 'hobbies_creator_01',
+      displayName: 'Arjun Perera',
+      primaryHobby: 'Photography',
+      interests: ['Landscape', 'Analog', 'Street'],
+      city: 'Colombo',
+      bio: 'Analog photography enthusiast capturing daily urban moments.',
+      isVerified: true,
+    ),
+    HobbiesDiscoveryPerson(
+      id: 'hobbies_creator_02',
+      displayName: 'Nivetha Raj',
+      primaryHobby: 'Hiking',
+      interests: ['Camping', 'Trails', 'Outdoors'],
+      city: 'Kandy',
+      bio: 'Exploring mountain trails and highland nature reserves.',
+      isVerified: true,
+    ),
+    HobbiesDiscoveryPerson(
+      id: 'hobbies_creator_03',
+      displayName: 'Dilan Silva',
+      primaryHobby: 'Pottery',
+      interests: ['Ceramics', 'Sculpting', 'Handmade'],
+      city: 'Galle',
+      bio: 'Working with terracotta and stoneware in southern coast studios.',
+      isVerified: false,
+    ),
+    HobbiesDiscoveryPerson(
+      id: 'hobbies_creator_04',
+      displayName: 'Tharushi Fernando',
+      primaryHobby: 'Painting',
+      interests: ['Watercolor', 'Sketching', 'Acrylic'],
+      city: 'Colombo',
+      bio: 'Expressive watercolor studies inspired by tropical flora.',
+      isVerified: true,
+    ),
+    HobbiesDiscoveryPerson(
+      id: 'hobbies_creator_05',
+      displayName: 'Marcus Lee',
+      primaryHobby: 'Chess',
+      interests: ['Strategy', 'Rapid', 'Puzzles'],
+      city: 'Negombo',
+      bio: 'Rapid chess player enjoying weekend community tournaments.',
+      isVerified: false,
+    ),
+    HobbiesDiscoveryPerson(
+      id: 'hobbies_creator_06',
+      displayName: 'Elena Rostova',
+      primaryHobby: 'Gardening',
+      interests: ['Bonsai', 'Herbs', 'Succulents'],
+      city: 'Kandy',
+      bio: 'Balcony bonsai cultivation and organic botanical crafts.',
+      isVerified: false,
+    ),
+  ];
 
   /// Initial filter criteria.
   final HobbiesDiscoveryFilter initialFilter;
@@ -74,81 +133,23 @@ class _HobbiesPeopleDiscoveryScreenState
   late final TextEditingController _searchController;
   late HobbiesDiscoveryFilter _currentFilter;
   late List<HobbiesDiscoveryPerson> _allPeople;
-  final Set<String> _pendingConnectIds = <String>{};
 
   // 0 = People (Active), 1 = My Connections, 2 = Clubs & Groups
   int _selectedSegmentIndex = 0;
-
-  static const List<HobbiesDiscoveryPerson> _defaultSamplePeople = [
-    HobbiesDiscoveryPerson(
-      id: 'hobbies_creator_01',
-      displayName: 'Arjun Perera',
-      primaryHobby: 'Photography',
-      interests: ['Landscape', 'Analog', 'Street'],
-      city: 'Colombo',
-      bio: 'Analog photography enthusiast capturing daily urban moments.',
-      isVerified: true,
-    ),
-    HobbiesDiscoveryPerson(
-      id: 'hobbies_creator_02',
-      displayName: 'Nivetha Raj',
-      primaryHobby: 'Hiking',
-      interests: ['Camping', 'Trails', 'Outdoors'],
-      city: 'Kandy',
-      bio: 'Exploring mountain trails and highland nature reserves.',
-      isVerified: true,
-    ),
-    HobbiesDiscoveryPerson(
-      id: 'hobbies_creator_03',
-      displayName: 'Dilan Silva',
-      primaryHobby: 'Pottery',
-      interests: ['Ceramics', 'Sculpting', 'Handmade'],
-      city: 'Galle',
-      bio: 'Working with terracotta and stoneware in southern coast studios.',
-      isVerified: false,
-    ),
-    HobbiesDiscoveryPerson(
-      id: 'hobbies_creator_04',
-      displayName: 'Tharushi Fernando',
-      primaryHobby: 'Painting',
-      interests: ['Watercolor', 'Sketching', 'Acrylic'],
-      city: 'Colombo',
-      bio: 'Expressive watercolor studies inspired by tropical flora.',
-      isVerified: true,
-    ),
-    HobbiesDiscoveryPerson(
-      id: 'hobbies_creator_05',
-      displayName: 'Marcus Lee',
-      primaryHobby: 'Chess',
-      interests: ['Strategy', 'Rapid', 'Puzzles'],
-      city: 'Negombo',
-      bio: 'Rapid chess player enjoying weekend community tournaments.',
-      isVerified: false,
-    ),
-    HobbiesDiscoveryPerson(
-      id: 'hobbies_creator_06',
-      displayName: 'Elena Rostova',
-      primaryHobby: 'Gardening',
-      interests: ['Bonsai', 'Herbs', 'Succulents'],
-      city: 'Kandy',
-      bio: 'Balcony bonsai cultivation and organic botanical crafts.',
-      isVerified: false,
-    ),
-  ];
 
   @override
   void initState() {
     super.initState();
     _currentFilter = widget.initialFilter;
     _searchController = TextEditingController(text: _currentFilter.searchQuery);
-    _allPeople = widget.initialPeople ?? _defaultSamplePeople;
+    _allPeople = widget.initialPeople ?? const <HobbiesDiscoveryPerson>[];
   }
 
   @override
   void didUpdateWidget(HobbiesPeopleDiscoveryScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialPeople != null && widget.initialPeople != oldWidget.initialPeople) {
-      _allPeople = widget.initialPeople!;
+    if (widget.initialPeople != oldWidget.initialPeople) {
+      _allPeople = widget.initialPeople ?? const <HobbiesDiscoveryPerson>[];
     }
   }
 
@@ -198,9 +199,6 @@ class _HobbiesPeopleDiscoveryScreenState
   }
 
   void _handleConnect(String personId) {
-    setState(() {
-      _pendingConnectIds.add(personId);
-    });
     widget.onConnectTap?.call(personId);
   }
 
@@ -495,11 +493,9 @@ class _HobbiesPeopleDiscoveryScreenState
           itemCount: people.length,
           itemBuilder: (BuildContext context, int index) {
             final person = people[index];
-            final bool isPending = _pendingConnectIds.contains(person.id) || person.isPendingOutgoing;
-            final updatedPerson = person.copyWith(isPendingOutgoing: isPending);
 
             return HobbiesDiscoveryPersonCard(
-              person: updatedPerson,
+              person: person,
               onTap: () => widget.onPersonTap?.call(person.id),
               onConnect: () => _handleConnect(person.id),
             );
@@ -546,6 +542,9 @@ class _HobbiesPeopleDiscoveryScreenState
   }
 
   Widget _buildEmptyState() {
+    final bool hasDataSupplied = _allPeople.isNotEmpty;
+    final bool hasFilter = _currentFilter.hasActiveFilters;
+
     return Center(
       key: const Key('hobbies_discovery_empty_state'),
       child: Padding(
@@ -563,39 +562,45 @@ class _HobbiesPeopleDiscoveryScreenState
               child: const Icon(Icons.people_outline_rounded, color: Color(0xFF0F766E), size: 32.0),
             ),
             const SizedBox(height: 16.0),
-            const Text(
-              'No Creators Found',
-              style: TextStyle(
+            Text(
+              hasDataSupplied
+                  ? 'No Creators Found'
+                  : 'Discovery Integration Pending',
+              style: const TextStyle(
                 fontSize: 17.0,
                 fontWeight: FontWeight.w700,
                 color: HobbiesTheme.textDark,
               ),
             ),
             const SizedBox(height: 6.0),
-            const Text(
-              'Try adjusting your search keywords or clearing active category filters.',
+            Text(
+              hasDataSupplied
+                  ? 'Try adjusting your search keywords or clearing active category filters.'
+                  : 'Authorized creator profiles are not currently available. Please check back later.',
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13.0,
                 color: HobbiesTheme.textSecondary,
               ),
             ),
-            const SizedBox(height: 16.0),
-            OutlinedButton(
-              key: const Key('hobbies_discovery_clear_filters_btn'),
-              onPressed: () {
-                _searchController.clear();
-                setState(() {
-                  _currentFilter = const HobbiesDiscoveryFilter();
-                });
-              },
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF064E3B),
-                side: const BorderSide(color: Color(0xFF064E3B)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+            if (hasFilter) ...[
+              const SizedBox(height: 16.0),
+              OutlinedButton(
+                key: const Key('hobbies_discovery_clear_filters_btn'),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() {
+                    _currentFilter = const HobbiesDiscoveryFilter();
+                  });
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF064E3B),
+                  side: const BorderSide(color: Color(0xFF064E3B)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                ),
+                child: const Text('Reset All Filters'),
               ),
-              child: const Text('Reset All Filters'),
-            ),
+            ],
           ],
         ),
       ),

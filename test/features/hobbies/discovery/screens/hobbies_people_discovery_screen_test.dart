@@ -160,7 +160,7 @@ void main() {
       expect(backPressed, isTrue);
     });
 
-    testWidgets('invokes onPersonTap and onConnectTap callbacks',
+    testWidgets('invokes onPersonTap and onConnectTap callbacks without fabricating pending state',
         (WidgetTester tester) async {
       String? tappedPersonId;
       String? connectedPersonId;
@@ -184,8 +184,64 @@ void main() {
       await tester.tap(find.byKey(const Key('hobbies_person_connect_btn_creator_01')));
       await tester.pump();
       expect(connectedPersonId, equals('creator_01'));
-      // Verifies visual change to Pending
-      expect(find.text('Pending'), findsOneWidget);
+      // D02 integrity: button tap alone does not fabricate pending or connected state
+      expect(find.text('Pending'), findsNothing);
+      expect(find.text('Connect'), findsNWidgets(3));
+    });
+
+    testWidgets('default screen without trusted data displays truthful integration-pending state without mock profiles',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: HobbiesPeopleDiscoveryScreen(),
+        ),
+      );
+
+      // D01 integrity: normal route without trusted data displays no mock profiles
+      expect(find.text('Discovery Integration Pending'), findsOneWidget);
+      expect(find.text('Authorized creator profiles are not currently available. Please check back later.'), findsOneWidget);
+      expect(find.text('Arjun Perera'), findsNothing);
+      expect(find.text('Nivetha Raj'), findsNothing);
+      expect(find.text('Dilan Silva'), findsNothing);
+      expect(find.byKey(const Key('hobbies_discovery_grid')), findsNothing);
+    });
+
+    testWidgets('withdrawing initialPeople removes displayed creator cards immediately',
+        (WidgetTester tester) async {
+      List<HobbiesDiscoveryPerson>? dynamicPeople = testPeople;
+
+      await tester.pumpWidget(
+        StatefulBuilder(
+          builder: (context, setState) {
+            return MaterialApp(
+              home: Scaffold(
+                body: Column(
+                  children: [
+                    TextButton(
+                      key: const Key('withdraw_data_btn'),
+                      onPressed: () => setState(() => dynamicPeople = null),
+                      child: const Text('Withdraw Data'),
+                    ),
+                    Expanded(
+                      child: HobbiesPeopleDiscoveryScreen(initialPeople: dynamicPeople),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+
+      expect(find.text('Arjun Perera'), findsOneWidget);
+
+      // Withdraw data
+      await tester.tap(find.byKey(const Key('withdraw_data_btn')));
+      await tester.pumpAndSettle();
+
+      // D01 integrity: when data source is withdrawn, creator cards cannot remain displayed
+      expect(find.text('Arjun Perera'), findsNothing);
+      expect(find.text('Discovery Integration Pending'), findsOneWidget);
     });
 
     testWidgets('renders cleanly without overflow across 320dp, 390dp, and 412dp viewports',
