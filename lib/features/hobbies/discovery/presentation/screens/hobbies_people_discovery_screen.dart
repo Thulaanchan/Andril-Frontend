@@ -95,6 +95,11 @@ class HobbiesPeopleDiscoveryScreen extends StatefulWidget {
   /// Current tab for the bottom navigation bar (defaults to explore).
   final HobbiesNavTab currentTab;
 
+  /// Set of available/enabled navigation destinations for [HobbiesBottomNavBar].
+  ///
+  /// Defaults to `{HobbiesNavTab.home, HobbiesNavTab.explore}`.
+  final Set<HobbiesNavTab> availableNavTabs;
+
   /// Whether the screen is in an asynchronous loading state.
   final bool isLoading;
 
@@ -117,6 +122,10 @@ class HobbiesPeopleDiscoveryScreen extends StatefulWidget {
     this.onBackTap,
     this.onTabSelected,
     this.currentTab = HobbiesNavTab.explore,
+    this.availableNavTabs = const <HobbiesNavTab>{
+      HobbiesNavTab.home,
+      HobbiesNavTab.explore,
+    },
     this.isLoading = false,
     this.errorMessage,
     this.onRetry,
@@ -256,6 +265,7 @@ class _HobbiesPeopleDiscoveryScreenState
       bottomNavigationBar: HobbiesBottomNavBar(
         currentTab: widget.currentTab,
         onTabSelected: widget.onTabSelected,
+        availableTabs: widget.availableNavTabs,
       ),
       body: SafeArea(
         top: true,
