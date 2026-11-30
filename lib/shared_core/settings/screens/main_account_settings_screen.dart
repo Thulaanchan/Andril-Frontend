@@ -4,6 +4,7 @@ import '../../../core/security/session/session_controller.dart';
 import '../../language_selection/domain/models/app_language.dart';
 import '../localization/settings_localizations.dart';
 import '../models/settings_destination.dart';
+import '../navigation/settings_navigation.dart';
 import '../viewmodels/settings_access_controller.dart';
 import '../widgets/settings_components.dart';
 
@@ -25,14 +26,16 @@ class _MainAccountSettingsScreenState extends State<MainAccountSettingsScreen> {
   void initState() {
     super.initState();
     final session = widget.session;
-    if (session != null)
+    if (session != null) {
       _access = SettingsAccessController(session)..addListener(_changed);
+    }
   }
 
   void _changed() {
     if (!mounted) return;
-    if (!(_access?.hasAccountAccess ?? false))
+    if (!(_access?.hasAccountAccess ?? false)) {
       ScaffoldMessenger.maybeOf(context)?.removeCurrentSnackBar();
+    }
     setState(() {});
   }
 
@@ -54,6 +57,18 @@ class _MainAccountSettingsScreenState extends State<MainAccountSettingsScreen> {
         ..showSnackBar(SnackBar(
             content: Text(strings.unavailable),
             behavior: SnackBarBehavior.floating));
+      return;
+    }
+
+    final routeName = SettingsRoutes.routeForDestination(destination);
+    if (routeName != null) {
+      final route = SettingsRoutes.onGenerateRoute(
+        RouteSettings(name: routeName, arguments: widget.language),
+        session: widget.session,
+      );
+      if (route != null) {
+        Navigator.of(context).push(route);
+      }
     }
   }
 

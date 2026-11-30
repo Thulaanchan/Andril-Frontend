@@ -3,23 +3,78 @@ import 'package:provider/provider.dart';
 
 import '../../../core/security/session/session_controller.dart';
 import '../../language_selection/domain/models/app_language.dart';
+import '../models/settings_destination.dart';
+import '../screens/language_settings_screen.dart';
 import '../screens/main_account_settings_screen.dart';
+import '../screens/manage_modules_screen.dart';
+import '../screens/privacy_settings_screen.dart';
+import '../screens/security_settings_screen.dart';
 import '../viewmodels/settings_access_controller.dart';
 
 abstract final class SettingsRoutes {
   static const main = '/settings';
   static const mainName = 'main-account-settings';
 
-  static Route<void>? onGenerateRoute(RouteSettings settings,
-      {SessionController? session}) {
-    if (settings.name != main) return null;
-    return MaterialPageRoute<void>(
-        settings: settings,
-        builder: (context) => MainAccountSettingsScreen(
+  static const manageModules = '/settings/modules';
+  static const language = '/settings/language';
+  static const security = '/settings/security';
+  static const privacy = '/settings/privacy';
+
+  static String? routeForDestination(SettingsDestination destination) =>
+      switch (destination) {
+        SettingsDestination.manageModules => manageModules,
+        SettingsDestination.language => language,
+        SettingsDestination.security => security,
+        SettingsDestination.privacy => privacy,
+        _ => null,
+      };
+
+  static Route<void>? onGenerateRoute(
+    RouteSettings settings, {
+    SessionController? session,
+  }) {
+    final appLanguage = settings.arguments is AppLanguage
+        ? settings.arguments as AppLanguage
+        : null;
+
+    return switch (settings.name) {
+      main => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => MainAccountSettingsScreen(
             session: session ?? context.read<SessionController?>(),
-            language: settings.arguments is AppLanguage
-                ? settings.arguments as AppLanguage
-                : null));
+            language: appLanguage,
+          ),
+        ),
+      manageModules => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => ManageModulesScreen(
+            session: session ?? context.read<SessionController?>(),
+            language: appLanguage,
+          ),
+        ),
+      language => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => LanguageSettingsScreen(
+            session: session ?? context.read<SessionController?>(),
+            language: appLanguage,
+          ),
+        ),
+      security => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => SecuritySettingsScreen(
+            session: session ?? context.read<SessionController?>(),
+            language: appLanguage,
+          ),
+        ),
+      privacy => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => PrivacySettingsScreen(
+            session: session ?? context.read<SessionController?>(),
+            language: appLanguage,
+          ),
+        ),
+      _ => null,
+    };
   }
 }
 

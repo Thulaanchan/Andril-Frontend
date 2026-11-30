@@ -155,7 +155,17 @@ void main() {
       'all unavailable actions retain route and account without operations',
       (tester) async {
     await pumpScreen(tester);
-    for (final destination in SettingsDestination.values) {
+    const unimplemented = [
+      SettingsDestination.appearance,
+      SettingsDestination.premium,
+      SettingsDestination.paymentHistory,
+      SettingsDestination.coinWallet,
+      SettingsDestination.inviteFriends,
+      SettingsDestination.about,
+      SettingsDestination.logout,
+      SettingsDestination.deleteAccount,
+    ];
+    for (final destination in unimplemented) {
       final tile = find.byKey(ValueKey(destination.id));
       await tester.ensureVisible(tile);
       await tester.tap(tile);

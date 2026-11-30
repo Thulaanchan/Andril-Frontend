@@ -19,14 +19,34 @@ void main() {
   test('reserved destinations are unique and unknown identifiers fail closed',
       () {
     expect(SettingsDestination.values.map((e) => e.id).toSet(), hasLength(12));
+    const implementedDestinations = {
+      SettingsDestination.manageModules,
+      SettingsDestination.language,
+      SettingsDestination.security,
+      SettingsDestination.privacy,
+    };
+
     for (final destination in SettingsDestination.values) {
       expect(SettingsDestination.fromId(destination.id), destination);
-      for (final access in [false, true]) {
+      if (implementedDestinations.contains(destination)) {
         expect(
           SettingsDestinationRegistry.availabilityFor(destination,
-              hasAccountAccess: access),
-          SettingsAvailability.unimplemented,
+              hasAccountAccess: true),
+          SettingsAvailability.implementedAndAuthorized,
         );
+        expect(
+          SettingsDestinationRegistry.availabilityFor(destination,
+              hasAccountAccess: false),
+          SettingsAvailability.implementedButUnauthorized,
+        );
+      } else {
+        for (final access in [false, true]) {
+          expect(
+            SettingsDestinationRegistry.availabilityFor(destination,
+                hasAccountAccess: access),
+            SettingsAvailability.unimplemented,
+          );
+        }
       }
     }
     expect(SettingsDestination.fromId('/unapproved'), isNull);

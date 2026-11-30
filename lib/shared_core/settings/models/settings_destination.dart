@@ -1,4 +1,4 @@
-/// Reserved SET-A destinations. Identifiers do not register routes or actions.
+/// Reserved SET-A and SET-B destinations.
 enum SettingsDestination {
   manageModules('SET-02'),
   language('SET-03'),
@@ -32,12 +32,31 @@ enum SettingsAvailability {
   temporarilyUnavailable,
 }
 
-/// SET-A deliberately supplies no future-screen implementations. Centralizing
-/// this decision prevents a reserved identifier from implying route availability.
+/// Centralizes destination availability. In SET-B.1, the four Account Management
+/// screens (Manage Modules, Language, Security, Privacy) are implemented.
+/// Remaining destinations remain unimplemented until subsequent phases.
 abstract final class SettingsDestinationRegistry {
   static SettingsAvailability availabilityFor(
     SettingsDestination destination, {
     required bool hasAccountAccess,
-  }) =>
-      SettingsAvailability.unimplemented;
+  }) {
+    switch (destination) {
+      case SettingsDestination.manageModules:
+      case SettingsDestination.language:
+      case SettingsDestination.security:
+      case SettingsDestination.privacy:
+        return hasAccountAccess
+            ? SettingsAvailability.implementedAndAuthorized
+            : SettingsAvailability.implementedButUnauthorized;
+      case SettingsDestination.premium:
+      case SettingsDestination.paymentHistory:
+      case SettingsDestination.coinWallet:
+      case SettingsDestination.deleteAccount:
+      case SettingsDestination.inviteFriends:
+      case SettingsDestination.about:
+      case SettingsDestination.appearance:
+      case SettingsDestination.logout:
+        return SettingsAvailability.unimplemented;
+    }
+  }
 }
