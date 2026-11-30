@@ -32,7 +32,8 @@ void main() {
     });
   }
 
-  group('SocialPreferencesModel Unit & Immutability Tests (M5-FE-S03-SEC-03)', () {
+  group('SocialPreferencesModel Unit & Immutability Tests (M5-FE-S03-SEC-03)',
+      () {
     test('default preferences model enforces valid defaults', () {
       final model = SocialPreferencesModel();
       expect(model.minAge, 18);
@@ -42,7 +43,8 @@ void main() {
       expect(model.relationshipGoals, contains('Friendship'));
       expect(model.languages, contains('English'));
       expect(model.showMe, 'Everyone');
-      expect(model.isValid, isFalse); // False because selectedInterests is empty
+      expect(
+          model.isValid, isFalse); // False because selectedInterests is empty
     });
 
     test('toggleInterest adds and removes interest IDs without duplicates', () {
@@ -74,7 +76,8 @@ void main() {
       );
 
       model = model.toggleRelationshipGoal('Networking');
-      expect(model.relationshipGoals, containsAll(['Friendship', 'Networking']));
+      expect(
+          model.relationshipGoals, containsAll(['Friendship', 'Networking']));
 
       model = model.toggleRelationshipGoal('Friendship');
       expect(model.relationshipGoals, ['Networking']);
@@ -83,7 +86,9 @@ void main() {
       expect(model.languages, containsAll(['English', 'Tamil']));
     });
 
-    test('enforces defensive collection immutability for goals, languages, and interests', () {
+    test(
+        'enforces defensive collection immutability for goals, languages, and interests',
+        () {
       final model = SocialPreferencesModel();
       expect(
         () => model.relationshipGoals.add('InvalidGoal'),
@@ -111,7 +116,8 @@ void main() {
       );
     });
 
-    test('mutating caller-owned input collections does not alter model state', () {
+    test('mutating caller-owned input collections does not alter model state',
+        () {
       final mutableInterests = {'music', 'coffee'};
       final mutableGoals = ['Friendship', 'Networking'];
       final mutableLangs = ['English', 'Tamil'];
@@ -123,7 +129,8 @@ void main() {
       );
 
       expect(model.selectedInterests, containsAll(['music', 'coffee']));
-      expect(model.relationshipGoals, containsAll(['Friendship', 'Networking']));
+      expect(
+          model.relationshipGoals, containsAll(['Friendship', 'Networking']));
       expect(model.languages, containsAll(['English', 'Tamil']));
 
       // Mutate the original caller collections
@@ -137,7 +144,9 @@ void main() {
       expect(model.languages, isNot(contains('Sinhala')));
     });
 
-    test('equal sets with different insertion orders produce equal hash codes and equality', () {
+    test(
+        'equal sets with different insertion orders produce equal hash codes and equality',
+        () {
       final model1 = SocialPreferencesModel(
         selectedInterests: {'music', 'coffee'},
         minAge: 21,
@@ -166,21 +175,25 @@ void main() {
   });
 
   group('SocialPreferencesScreen Widget Tests (M5-FE-S03-SEC-03)', () {
-    testWidgets('renders all discovery sections and initial controls without overflow',
+    testWidgets(
+        'renders all discovery sections and initial controls without overflow',
         (tester) async {
       setViewport(tester);
       await tester.pumpWidget(createTestWidget());
 
       // Header
-      expect(find.text('Interests & Preferences'), findsOneWidget);
-      expect(find.text('Step 2 of 2 • Discovery Criteria'), findsOneWidget);
+      expect(find.text('Set Your\nSocial Preferences', findRichText: true),
+          findsOneWidget);
+      expect(find.text('Choose who you discover and how others find you.'),
+          findsOneWidget);
       expect(find.byKey(const Key('backButton')), findsOneWidget);
 
       // Sections
       expect(find.text('Social Interests *'), findsOneWidget);
       expect(find.text('0 selected'), findsOneWidget);
       expect(find.text('Preferred Age Range'), findsOneWidget);
-      expect(find.text('18 – 99 years'), findsOneWidget);
+      expect(find.text('18 years'), findsOneWidget);
+      expect(find.text('99 years'), findsOneWidget);
       expect(find.text('Maximum Distance'), findsOneWidget);
       expect(find.text('Relationship Goals'), findsOneWidget);
       expect(find.text('Preferred Languages'), findsOneWidget);
@@ -197,7 +210,8 @@ void main() {
       expect(find.textContaining('Quiz'), findsNothing);
     });
 
-    testWidgets('selecting interests enables Continue button and updates counter',
+    testWidgets(
+        'selecting interests enables Continue button and updates counter',
         (tester) async {
       setViewport(tester);
       await tester.pumpWidget(createTestWidget());
@@ -219,15 +233,15 @@ void main() {
       await tester.pump();
 
       expect(find.text('0 selected'), findsOneWidget);
-      final elevatedButtonAfter =
-          tester.widget<ElevatedButton>(continueFinder);
+      final elevatedButtonAfter = tester.widget<ElevatedButton>(continueFinder);
       expect(elevatedButtonAfter.onPressed, isNull);
     });
 
     testWidgets('tapping Back triggers onBack callback', (tester) async {
       setViewport(tester);
       bool backTapped = false;
-      await tester.pumpWidget(createTestWidget(onBack: () => backTapped = true));
+      await tester
+          .pumpWidget(createTestWidget(onBack: () => backTapped = true));
 
       await tester.tap(find.byKey(const Key('backButton')));
       await tester.pump();
@@ -235,7 +249,8 @@ void main() {
       expect(backTapped, isTrue);
     });
 
-    testWidgets('tapping Continue returns selected preferences model via onContinue',
+    testWidgets(
+        'tapping Continue returns selected preferences model via onContinue',
         (tester) async {
       setViewport(tester);
       SocialPreferencesModel? resultModel;
@@ -258,15 +273,15 @@ void main() {
       expect(resultModel!.selectedInterests.length, 1);
     });
 
-    testWidgets('shows loading spinner when onSave is executing and rejects repeated taps',
+    testWidgets(
+        'shows loading spinner when onSave is executing and rejects repeated taps',
         (tester) async {
       setViewport(tester);
       final completer = Completer<bool>();
       var saveCount = 0;
 
       await tester.pumpWidget(createTestWidget(
-        initialPreferences:
-            SocialPreferencesModel().withInterest('tech'),
+        initialPreferences: SocialPreferencesModel().withInterest('tech'),
         onSave: (_) {
           saveCount++;
           return completer.future;
@@ -294,8 +309,7 @@ void main() {
     testWidgets('renders error banner when onSave fails', (tester) async {
       setViewport(tester);
       await tester.pumpWidget(createTestWidget(
-        initialPreferences:
-            SocialPreferencesModel().withInterest('art'),
+        initialPreferences: SocialPreferencesModel().withInterest('art'),
         onSave: (_) async => false,
       ));
 
@@ -329,8 +343,7 @@ void main() {
       SocialPreferencesModel? resultModel;
 
       await tester.pumpWidget(createTestWidget(
-        initialPreferences:
-            SocialPreferencesModel().withInterest('fitness'),
+        initialPreferences: SocialPreferencesModel().withInterest('fitness'),
         onContinue: (prefs) => resultModel = prefs,
       ));
 
