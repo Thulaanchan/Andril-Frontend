@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/themes/social/social_theme.dart';
+import '../../../../app/themes/social/social_prototype_theme.dart';
 import '../domain/social_relationship.dart';
+import 'social_relationship_prototype_scaffold.dart';
 
 /// Immutable record of a past or current connection.
 class SocialMatchHistoryRecord {
@@ -22,13 +23,7 @@ class SocialMatchHistoryRecord {
   });
 }
 
-/// Screens S86 (Match History) and S88 (No Connections Yet).
-///
-/// Follows M5 requirements:
-/// - Displays authorized chronological connection history.
-/// - Clearly differentiates active matches from revoked/unmatched records.
-/// - S88: Clean empty state with Explore action.
-/// - Strictly fails closed: No fabricated history, no unauthorized chat access for ended matches.
+/// S86 authorized match history and S88 empty state.
 class SocialMatchHistoryScreen extends StatelessWidget {
   final List<SocialMatchHistoryRecord> historyRecords;
   final VoidCallback? onBack;
@@ -45,191 +40,149 @@ class SocialMatchHistoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AndrilSocialColors.cream,
-      appBar: AppBar(
-        backgroundColor: AndrilSocialColors.cream,
-        foregroundColor: AndrilSocialColors.ink,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          tooltip: 'Back',
-          onPressed: onBack ?? () => Navigator.of(context).maybePop(),
-        ),
-        title: const Text(
-          'Match History',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: AndrilSocialColors.ink,
-          ),
-        ),
-      ),
-      body: SafeArea(
-        child: _buildBody(context),
-      ),
+    return SocialRelationshipPrototypeScaffold(
+      title: 'Match History',
+      subtitle: 'View your authorized match history.',
+      body: _buildBody(context),
     );
   }
 
   Widget _buildBody(BuildContext context) {
     if (!isAuthorized) {
-      return _buildAccessDeniedState();
+      return _accessDeniedState();
     }
-
     if (historyRecords.isEmpty) {
-      return _buildEmptyState();
+      return _emptyState();
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      itemCount: historyRecords.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final record = historyRecords[index];
-        final isActive = record.status == SocialRelationshipState.matched;
+    final current = historyRecords
+        .where((record) => record.status == SocialRelationshipState.matched)
+        .toList();
+    final former = historyRecords
+        .where((record) => record.status != SocialRelationshipState.matched)
+        .toList();
 
-        return Card(
-          elevation: 0,
-          color: AndrilSocialColors.canvasCream,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AndrilSocialColors.border, width: 1),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                // Avatar
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: const Color(0xFFEDE8F4),
-                  backgroundImage: record.photoUrl != null ? NetworkImage(record.photoUrl!) : null,
-                  child: record.photoUrl == null
-                      ? Text(
-                          record.displayName.isNotEmpty ? record.displayName[0].toUpperCase() : '?',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AndrilSocialColors.royalPurple,
-                          ),
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 14),
-
-                // Details
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        record.displayName,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AndrilSocialColors.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Matched: ${_formatDate(record.matchedAt)}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF6B7280),
-                        ),
-                      ),
-                      if (record.endedAt != null)
-                        Text(
-                          'Ended: ${_formatDate(record.endedAt!)}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF9E9E9E),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-
-                // Status Chip
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? AndrilSocialColors.royalPurple.withValues(alpha: 0.1)
-                        : const Color(0xFFE0E0E0),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    isActive ? 'Connected' : 'Unmatched',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isActive ? AndrilSocialColors.royalPurple : const Color(0xFF616161),
-                    ),
-                  ),
-                ),
-              ],
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      children: [
+        if (current.isNotEmpty) ...[
+          _sectionTitle('Current matches'),
+          const SizedBox(height: 10),
+          ...current.map(
+            (record) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _historyCard(record, isCurrent: true),
             ),
           ),
-        );
-      },
+        ],
+        if (former.isNotEmpty) ...[
+          _sectionTitle('Former matches · privacy-safe'),
+          const SizedBox(height: 10),
+          ...former.map(
+            (record) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _historyCard(record, isCurrent: false),
+            ),
+          ),
+        ],
+        const SizedBox(height: 4),
+        SizedBox(
+          height: SocialPrototypeDimens.buttonHeight,
+          child: FilledButton(
+            onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+            child: const Text('My Connections'),
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _sectionTitle(String label) => Text(
+        label,
+        style: SocialPrototypeTypography.sectionTitle,
+      );
+
+  Widget _historyCard(
+    SocialMatchHistoryRecord record, {
+    required bool isCurrent,
+  }) {
+    return SocialRelationshipPrototypeCard(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          SocialRelationshipAvatar(
+            photoUrl: record.photoUrl,
+            size: 72,
+            semanticLabel: isCurrent
+                ? 'Authorized match image for ' + record.displayName
+                : 'Privacy-safe former match image for ' + record.displayName,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  record.displayName,
+                  style: SocialPrototypeTypography.cardTitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  isCurrent ? 'Connected' : 'Unmatched',
+                  style: SocialPrototypeTypography.body.copyWith(
+                    color: isCurrent
+                        ? const Color(0xFF168B68)
+                        : SocialPrototypeColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Matched · ' + _formatDate(record.matchedAt),
+                  style: SocialPrototypeTypography.caption,
+                ),
+                if (record.endedAt != null)
+                  Text(
+                    'Ended · ' + _formatDate(record.endedAt!),
+                    style: SocialPrototypeTypography.caption,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyState() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.all(28),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: const BoxDecoration(
-                color: Color(0xFFEDE8F4),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.people_outline_rounded,
-                size: 40,
-                color: AndrilSocialColors.royalPurple,
-              ),
+            const Icon(
+              Icons.people_outline_rounded,
+              size: 64,
+              color: SocialPrototypeColors.primaryPurple,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             const Text(
               'No Connections Yet',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AndrilSocialColors.ink,
-              ),
+              style: SocialPrototypeTypography.headline,
             ),
             const SizedBox(height: 8),
             const Text(
-              'When you and another member mutually like each other, you\'ll see your connection history here.',
+              "When you and another member mutually like each other, you'll see your connection history here.",
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: Color(0xFF6B7280),
-                height: 1.45,
-              ),
+              style: SocialPrototypeTypography.body,
             ),
             if (onExplore != null) ...[
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
+              const SizedBox(height: 20),
+              FilledButton(
                 onPressed: onExplore,
-                icon: const Icon(Icons.explore_outlined, size: 20),
-                label: const Text('Discover People'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AndrilSocialColors.royalPurple,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 0,
-                ),
+                child: const Text('Discover People'),
               ),
             ],
           ],
@@ -238,24 +191,28 @@ class SocialMatchHistoryScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildAccessDeniedState() {
+  Widget _accessDeniedState() {
     return const Center(
       child: Padding(
-        padding: EdgeInsets.all(32),
+        padding: EdgeInsets.all(28),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.lock_outline_rounded, size: 48, color: Color(0xFFE63946)),
-            SizedBox(height: 16),
+            Icon(
+              Icons.lock_outline_rounded,
+              size: 52,
+              color: SocialPrototypeColors.copperAccent,
+            ),
+            SizedBox(height: 14),
             Text(
               'Access Restricted',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AndrilSocialColors.ink),
+              style: SocialPrototypeTypography.headline,
             ),
             SizedBox(height: 8),
             Text(
               'Match history requires an active authorized Social session.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+              style: SocialPrototypeTypography.body,
             ),
           ],
         ),
@@ -263,7 +220,9 @@ class SocialMatchHistoryScreen extends StatelessWidget {
     );
   }
 
-  String _formatDate(DateTime dt) {
-    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+  String _formatDate(DateTime date) {
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return date.year.toString() + '-' + month + '-' + day;
   }
 }
