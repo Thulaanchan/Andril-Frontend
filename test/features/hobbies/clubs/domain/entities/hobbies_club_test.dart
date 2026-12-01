@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club.dart';
+import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club_member_preview.dart';
 
 void main() {
   group('HobbiesClub Domain Entity Tests', () {
@@ -193,6 +194,76 @@ void main() {
       expect(str, isNot(contains('Photography')));
       expect(str, isNot(contains('DarkroomTag')));
       expect(str, isNot(contains('PrivateRuleOne')));
+    });
+
+    test('6. copyWith explicit null clears nullable authorization and metadata fields', () {
+      final authorized = HobbiesClub(
+        id: 'club_clear_01',
+        name: 'Authorized Club',
+        description: 'Initially authorized club',
+        category: 'Photography',
+        coverImageUrl: 'https://example.invalid/cover.png',
+        memberCount: 24,
+        maxCapacity: 50,
+        isPrivate: false,
+        isPremium: true,
+        isPremiumExpired: false,
+        isClosed: false,
+        membershipStatus: HobbiesClubMembershipStatus.notMember,
+        canJoin: true,
+        canRequestJoin: false,
+        location: 'Colombo',
+        createdAtYear: 2026,
+      );
+
+      expect(authorized.canJoinDirectly, isTrue);
+
+      final cleared = authorized.copyWith(
+        coverImageUrl: null,
+        memberCount: null,
+        maxCapacity: null,
+        isPrivate: null,
+        isPremium: null,
+        isPremiumExpired: null,
+        isClosed: null,
+        membershipStatus: null,
+        canJoin: null,
+        canRequestJoin: null,
+        location: null,
+        createdAtYear: null,
+      );
+
+      expect(cleared.id, equals('club_clear_01'));
+      expect(cleared.coverImageUrl, isNull);
+      expect(cleared.memberCount, isNull);
+      expect(cleared.maxCapacity, isNull);
+      expect(cleared.isPrivate, isNull);
+      expect(cleared.isPremium, isNull);
+      expect(cleared.isPremiumExpired, isNull);
+      expect(cleared.isClosed, isNull);
+      expect(cleared.membershipStatus, isNull);
+      expect(cleared.canJoin, isNull);
+      expect(cleared.canRequestJoin, isNull);
+      expect(cleared.location, isNull);
+      expect(cleared.createdAtYear, isNull);
+      expect(cleared.canJoinDirectly, isFalse);
+      expect(cleared.requiresRequest, isFalse);
+      expect(cleared.hasCapacityData, isFalse);
+    });
+
+    test('7. HobbiesClubMemberPreview toString redacts identifiable display name', () {
+      const preview = HobbiesClubMemberPreview(
+        userId: 'user_opaque_99',
+        displayName: 'Priyanka Fernando',
+        role: HobbiesClubMemberRole.owner,
+        primaryHobby: 'Photography',
+      );
+
+      final str = preview.toString();
+      expect(str, contains('user_opaque_99'));
+      expect(str, contains('owner'));
+      expect(str, isNot(contains('Priyanka')));
+      expect(str, isNot(contains('Fernando')));
     });
   });
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/hobbies/clubs/domain/entities/hobbies_club.dart';
+import '../../features/hobbies/clubs/presentation/screens/hobbies_club_details_screen.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_clubs_discovery_screen.dart';
 import '../../features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
 import '../../features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
@@ -47,6 +49,10 @@ abstract final class HobbiesRoutes {
   static const String peopleDiscovery = '/hobbies/people';
   static const String connections = '/hobbies/connections';
   static const String clubs = '/hobbies/clubs';
+  static const String clubDetails = '/hobbies/clubs/:clubId';
+
+  static String clubDetailsLocation(String clubId) =>
+      '/hobbies/clubs/${Uri.encodeComponent(clubId)}';
 }
 
 /// Creates and configures the standalone [GoRouter] instance for the Hobbies module.
@@ -65,6 +71,8 @@ abstract final class HobbiesRoutes {
 GoRouter createHobbiesRouter({
   HobbiesAccessPolicy accessPolicy = const ProductionHobbiesAccessPolicy(),
   HobbiesGalleryViewModel Function()? galleryViewModelBuilder,
+  HobbiesClub? Function(String clubId)? clubDetailsResolver,
+  HobbiesClubDetailsState Function(String clubId)? clubDetailsStateResolver,
   String initialLocation = HobbiesRoutes.home,
   List<NavigatorObserver>? observers,
   Listenable? refreshListenable,
@@ -173,6 +181,8 @@ GoRouter createHobbiesRouter({
         builder: (BuildContext context, GoRouterState state) =>
             HobbiesClubsDiscoveryScreen(
           onBackTap: () => context.go(HobbiesRoutes.home),
+          onClubTap: (String clubId) =>
+              context.push(HobbiesRoutes.clubDetailsLocation(clubId)),
           onTabSelected: (HobbiesNavTab tab) {
             if (tab == HobbiesNavTab.home) {
               context.go(HobbiesRoutes.home);
@@ -187,6 +197,44 @@ GoRouter createHobbiesRouter({
             HobbiesNavTab.clubs,
           },
         ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.clubDetails,
+        name: 'hobbies-club-details',
+        builder: (BuildContext context, GoRouterState state) {
+          // Security Invariant: Arbitrary `state.extra` is strictly ignored.
+          // Only the trusted injected resolver may supply club details.
+          final String clubId = state.pathParameters['clubId'] ?? '';
+          final HobbiesClub? resolvedClub =
+              clubId.isEmpty ? null : clubDetailsResolver?.call(clubId);
+
+          void handleBack() {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(HobbiesRoutes.clubs);
+            }
+          }
+
+          if (resolvedClub != null && resolvedClub.id != clubId) {
+            return HobbiesClubDetailsScreen(
+              state: HobbiesClubDetailsState.accessDenied,
+              onBackTap: handleBack,
+            );
+          }
+
+          final HobbiesClubDetailsState resolvedState =
+              clubDetailsStateResolver?.call(clubId) ??
+                  (resolvedClub != null
+                      ? HobbiesClubDetailsState.ready
+                      : HobbiesClubDetailsState.unavailable);
+
+          return HobbiesClubDetailsScreen(
+            club: resolvedClub,
+            state: resolvedState,
+            onBackTap: handleBack,
+          );
+        },
       ),
       GoRoute(
         path: HobbiesRoutes.gallery,
