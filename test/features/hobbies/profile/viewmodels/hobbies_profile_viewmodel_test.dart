@@ -191,7 +191,12 @@ void main() {
         profileLoader: () => completer.future,
         galleryPreviewLoader: () async {
           galleryCalled = true;
-          return <HobbiesMedia>[galleryItem];
+          return HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'hobbies_user_01',
+            moduleId: 'hobbies',
+            isAuthorizedByBoundary: true,
+            items: <HobbiesMedia>[galleryItem],
+          );
         },
         isAuthenticatedResolver: () => true,
         isHobbiesActivatedResolver: () => isActivated,
@@ -228,7 +233,12 @@ void main() {
         profileLoader: () => completer.future,
         galleryPreviewLoader: () async {
           galleryCalled = true;
-          return <HobbiesMedia>[galleryItem];
+          return HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'hobbies_user_A',
+            moduleId: 'hobbies',
+            isAuthorizedByBoundary: true,
+            items: <HobbiesMedia>[galleryItem],
+          );
         },
         isAuthenticatedResolver: () => true,
         isHobbiesActivatedResolver: () => true,
@@ -354,7 +364,7 @@ void main() {
   });
 
   group('HobbiesProfileViewModel P06 Async Identity-Transition Safety', () {
-    final HobbiesMedia galleryItemA = HobbiesMedia(
+    final HobbiesMedia galleryItemA = const HobbiesMedia(
       id: 'media_a1',
       title: 'User A Ceramic',
       hobbyTag: 'Pottery',

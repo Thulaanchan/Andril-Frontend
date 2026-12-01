@@ -3138,7 +3138,7 @@ void main() {
         hobbiesUserId: 'hobbies_owner_A',
         displayName: 'Owner A',
       );
-      final HobbiesMedia rogueMedia = HobbiesMedia(
+      final HobbiesMedia rogueMedia = const HobbiesMedia(
         id: 'rogue_media_1',
         title: 'Unauthorized Gallery Leak',
         hobbyTag: 'Painting',

@@ -490,7 +490,7 @@ void main() {
             HobbiesProfile.samplePreviewProfile(
           hobbiesUserId: 'hobbies_owner_01',
         );
-        final HobbiesMedia leakedGalleryItem = HobbiesMedia(
+        final HobbiesMedia leakedGalleryItem = const HobbiesMedia(
           id: 'leaked_media_99',
           title: 'Private Foreign Artwork',
           hobbyTag: 'Sculpture',
