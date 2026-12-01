@@ -4,24 +4,16 @@ import 'package:andril_mobile/features/hobbies/clubs/group_contracts/hobbies_clu
 
 void main() {
   group('HobbiesClubGroupContract Tests', () {
-    test('1. Contract constants adhere strictly to M5 Shared Groups specification', () {
+    test('1. Contract preserves Hobbies module and Club kind boundaries with pending integration status', () {
       expect(HobbiesClubGroupContract.module, equals('hobbies'));
       expect(HobbiesClubGroupContract.groupKind, equals(GroupKind.club));
       expect(
-        HobbiesClubGroupContract.creationEndpoint,
-        equals('/api/v1/hobbies/clubs'),
+        HobbiesClubGroupContract.isEndpointIntegrationAuthorized,
+        isFalse,
       );
       expect(
-        HobbiesClubGroupContract.discoveryEndpoint,
-        equals('/api/v1/hobbies/clubs'),
-      );
-      expect(
-        HobbiesClubGroupContract.joinRequestEndpoint('club_123'),
-        equals('/api/v1/hobbies/clubs/club_123/join-requests'),
-      );
-      expect(
-        HobbiesClubGroupContract.membersEndpoint('club_123'),
-        equals('/api/v1/hobbies/clubs/club_123/members'),
+        HobbiesClubGroupContract.integrationStatus,
+        equals('pending_openapi_authorization'),
       );
     });
 
@@ -36,6 +28,10 @@ void main() {
       );
       expect(
         HobbiesClubGroupContract.isCompatible('learning', GroupKind.club),
+        isFalse,
+      );
+      expect(
+        HobbiesClubGroupContract.isCompatible('social', GroupKind.club),
         isFalse,
       );
       expect(

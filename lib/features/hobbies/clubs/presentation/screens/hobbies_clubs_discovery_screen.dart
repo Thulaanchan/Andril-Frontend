@@ -26,13 +26,13 @@ enum HobbiesClubsState {
 ///
 /// Features:
 /// 1. Top header with back button, module identity, and optional create CTA.
-/// 2. Segmented tab selector: Discover Clubs vs My Clubs.
+/// 2. Segmented tab selector: Discover Clubs vs My Clubs with nullable counts.
 /// 3. Dynamic search input matching by name, tag, city/location, or category.
 /// 4. Category filter chips for quick taxonomy filtering.
-/// 5. Complete presentation states: ready, loading, error, accessDenied, and empty.
-/// 6. Truthful integration-pending view when shared group services are dormant.
-/// 7. Decoupled navigation and action callbacks without fake local mutations.
-/// 8. Overflow-free responsive layouts across 320dp, 390dp, and 412dp viewports.
+/// 5. Complete presentation states: ready, loading, error, accessDenied, empty,
+///    partial tab unavailability, and integration pending.
+/// 6. Decoupled navigation and action callbacks without fake local mutations.
+/// 7. Overflow-free responsive layouts across 320dp, 390dp, and 412dp viewports.
 class HobbiesClubsDiscoveryScreen extends StatefulWidget {
   /// Initial discoverable clubs list. If null and [initialMyClubs] is null,
   /// renders the integration-pending state.
@@ -149,18 +149,24 @@ class _HobbiesClubsDiscoveryScreenState
     super.dispose();
   }
 
-  bool get _isIntegrationPending =>
-      _discoverableClubs == null && _myClubs == null;
+  bool get _isDiscoverAvailable => _discoverableClubs != null;
+  bool get _isMyClubsAvailable => _myClubs != null;
+  bool get _isAnyDataAvailable => _isDiscoverAvailable || _isMyClubsAvailable;
+  bool get _isActiveTabAvailable =>
+      _selectedTabIndex == 0 ? _isDiscoverAvailable : _isMyClubsAvailable;
 
   List<HobbiesClub> get _activeRawList {
     if (_selectedTabIndex == 0) {
-      return _discoverableClubs ?? <HobbiesClub>[];
-    } else {
-      return _myClubs ?? <HobbiesClub>[];
+      return _discoverableClubs ?? const <HobbiesClub>[];
     }
+    return _myClubs ?? const <HobbiesClub>[];
   }
 
   List<HobbiesClub> get _filteredClubs {
+    if (!_isActiveTabAvailable) {
+      return const <HobbiesClub>[];
+    }
+
     List<HobbiesClub> result = _activeRawList;
 
     if (_selectedCategory != null && _selectedTabIndex == 0) {
@@ -171,12 +177,13 @@ class _HobbiesClubsDiscoveryScreenState
     }
 
     if (_searchQuery.trim().isNotEmpty) {
-      final query = _searchQuery.trim().toLowerCase();
+      final String query = _searchQuery.trim().toLowerCase();
       result = result.where((c) {
-        final matchesName = c.name.toLowerCase().contains(query);
-        final matchesCategory = c.category.toLowerCase().contains(query);
-        final matchesLocation = c.location.toLowerCase().contains(query);
-        final matchesTag =
+        final bool matchesName = c.name.toLowerCase().contains(query);
+        final bool matchesCategory = c.category.toLowerCase().contains(query);
+        final bool matchesLocation =
+            c.location?.toLowerCase().contains(query) ?? false;
+        final bool matchesTag =
             c.tags.any((tag) => tag.toLowerCase().contains(query));
         return matchesName || matchesCategory || matchesLocation || matchesTag;
       }).toList();
@@ -199,9 +206,8 @@ class _HobbiesClubsDiscoveryScreenState
             // Top Header
             _buildHeader(),
 
-            // Pinned Controls
-            if (!_isIntegrationPending &&
-                widget.state == HobbiesClubsState.ready)
+            // Pinned Controls (rendered when at least one list is authorized)
+            if (_isAnyDataAvailable && widget.state == HobbiesClubsState.ready)
               _buildControls(),
 
             // Main Body Content
@@ -215,6 +221,7 @@ class _HobbiesClubsDiscoveryScreenState
   }
 
   Widget _buildHeader() {
+    final bool isCreateEnabled = widget.onCreateClubTap != null;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
       decoration: const BoxDecoration(
@@ -262,22 +269,29 @@ class _HobbiesClubsDiscoveryScreenState
             ),
           ),
           const SizedBox(width: 8.0),
-          ElevatedButton.icon(
-            key: const Key('hobbies_clubs_create_button'),
-            onPressed: widget.onCreateClubTap,
-            icon: const Icon(Icons.add_rounded, size: 16.0),
-            label: const Text(
-              'Create',
-              style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF064E3B),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10.0),
+          Semantics(
+            button: true,
+            enabled: isCreateEnabled,
+            label: 'Create club',
+            child: ElevatedButton.icon(
+              key: const Key('hobbies_clubs_create_button'),
+              onPressed: widget.onCreateClubTap,
+              icon: const Icon(Icons.add_rounded, size: 16.0),
+              label: const Text(
+                'Create',
+                style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF064E3B),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFFE2E8F0),
+                disabledForegroundColor: const Color(0xFF94A3B8),
+                elevation: 0,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10.0),
+                ),
               ),
             ),
           ),
@@ -293,26 +307,26 @@ class _HobbiesClubsDiscoveryScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          // Tab Selector
+          // Tab Selector with nullable counts (never fabricates 0 when null)
           HobbiesClubsTabSelector(
             selectedIndex: _selectedTabIndex,
-            discoverCount: _discoverableClubs?.length ?? 0,
-            myClubsCount: _myClubs?.length ?? 0,
+            discoverCount: _discoverableClubs?.length,
+            myClubsCount: _myClubs?.length,
             onTabSelected: (index) {
               setState(() {
                 _selectedTabIndex = index;
               });
             },
           ),
-          const SizedBox(height: 10.0),
 
-          // Search Bar
-          _buildSearchBar(),
-
-          // Category Chips (only in Discover tab)
-          if (_selectedTabIndex == 0) ...[
-            const SizedBox(height: 8.0),
-            _buildCategorySelector(),
+          // Search & category controls shown only when active tab data is available
+          if (_isActiveTabAvailable) ...[
+            const SizedBox(height: 10.0),
+            _buildSearchBar(),
+            if (_selectedTabIndex == 0) ...[
+              const SizedBox(height: 8.0),
+              _buildCategorySelector(),
+            ],
           ],
         ],
       ),
@@ -430,7 +444,8 @@ class _HobbiesClubsDiscoveryScreenState
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF064E3B) : const Color(0xFFF8FAFC),
+            color:
+                isSelected ? const Color(0xFF064E3B) : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(18.0),
             border: Border.all(
               color: isSelected
@@ -460,7 +475,7 @@ class _HobbiesClubsDiscoveryScreenState
       case HobbiesClubsState.accessDenied:
         return _buildAccessDeniedState();
       case HobbiesClubsState.ready:
-        if (_isIntegrationPending) {
+        if (!_isAnyDataAvailable) {
           return _buildIntegrationPendingState();
         }
         return _buildClubsList();
@@ -468,10 +483,26 @@ class _HobbiesClubsDiscoveryScreenState
   }
 
   Widget _buildClubsList() {
-    final clubs = _filteredClubs;
+    // Fail-closed partial availability check (D07): never show empty state when
+    // the active tab's list is null/unavailable.
+    if (_selectedTabIndex == 0 && !_isDiscoverAvailable) {
+      return _buildTabUnavailableState(
+        'Discover Clubs',
+        key: const Key('hobbies_clubs_discover_unavailable_state'),
+      );
+    }
+    if (_selectedTabIndex == 1 && !_isMyClubsAvailable) {
+      return _buildTabUnavailableState(
+        'My Clubs',
+        key: const Key('hobbies_clubs_my_clubs_unavailable_state'),
+      );
+    }
+
+    final List<HobbiesClub> clubs = _filteredClubs;
 
     if (clubs.isEmpty) {
-      if (_searchQuery.trim().isNotEmpty || _selectedCategory != null) {
+      if (_searchQuery.trim().isNotEmpty ||
+          (_selectedTabIndex == 0 && _selectedCategory != null)) {
         return _buildNoResultsState();
       }
       if (_selectedTabIndex == 0) {
@@ -488,7 +519,7 @@ class _HobbiesClubsDiscoveryScreenState
       padding: const EdgeInsets.fromLTRB(16.0, 6.0, 16.0, 24.0),
       itemCount: clubs.length,
       itemBuilder: (context, index) {
-        final club = clubs[index];
+        final HobbiesClub club = clubs[index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 12.0),
           child: HobbiesClubCard(
@@ -529,6 +560,52 @@ class _HobbiesClubsDiscoveryScreenState
           ),
         );
       },
+    );
+  }
+
+  Widget _buildTabUnavailableState(
+    String title, {
+    required Key key,
+  }) {
+    return _buildScrollablePlaceholder(
+      key: key,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 56.0,
+            height: 56.0,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE6FAF4),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.sync_problem_rounded,
+              color: Color(0xFF0F766E),
+              size: 28.0,
+            ),
+          ),
+          const SizedBox(height: 14.0),
+          Text(
+            '$title Service Pending',
+            style: const TextStyle(
+              fontSize: 16.0,
+              fontWeight: FontWeight.w700,
+              color: HobbiesTheme.textDark,
+            ),
+          ),
+          const SizedBox(height: 6.0),
+          Text(
+            'Authorized $title data is currently unavailable. Please check back later.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13.0,
+              color: HobbiesTheme.textSecondary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
