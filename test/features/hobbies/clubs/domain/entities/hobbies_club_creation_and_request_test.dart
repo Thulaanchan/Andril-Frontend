@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club.dart';
 import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club_creation_policy.dart';
 import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club_join_request_preview.dart';
+import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club_member_preview.dart';
+import 'package:andril_mobile/features/hobbies/clubs/presentation/screens/hobbies_club_management_screen.dart';
 
 void main() {
   group('HobbiesClubCreationQuota & JoinRequestPreview Domain Tests', () {
@@ -91,6 +94,67 @@ void main() {
       expect(reqString, contains('club_55'));
       expect(reqString, isNot(contains('Priyanka')));
       expect(reqString, isNot(contains('Personal intro message')));
+    });
+
+    test('5. Trusted management authorization requires explicit grant, verified non-closed status, owner role, and matching Club ID', () {
+      final ownerClub = HobbiesClub.samplePreviewMyClubs.first;
+      final memberClub = HobbiesClub.samplePreviewMyClubs.last;
+
+      expect(
+        HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+          club: ownerClub,
+          canManageClub: true,
+          expectedClubId: ownerClub.id,
+        ),
+        isTrue,
+      );
+      expect(
+        HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+          club: ownerClub,
+          canManageClub: null,
+          expectedClubId: ownerClub.id,
+        ),
+        isFalse,
+      );
+      expect(
+        HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+          club: ownerClub,
+          canManageClub: false,
+          expectedClubId: ownerClub.id,
+        ),
+        isFalse,
+      );
+      expect(
+        HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+          club: ownerClub.copyWith(isClosed: null),
+          canManageClub: true,
+          expectedClubId: ownerClub.id,
+        ),
+        isFalse,
+      );
+      expect(
+        HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+          club: memberClub,
+          canManageClub: true,
+          expectedClubId: memberClub.id,
+        ),
+        isFalse,
+      );
+      expect(
+        HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+          club: ownerClub,
+          canManageClub: true,
+          expectedClubId: 'mismatched_club_id',
+        ),
+        isFalse,
+      );
+
+      const unverifiedMember = HobbiesClubMemberPreview(
+        userId: 'u_1',
+        displayName: 'Test User',
+      );
+      expect(unverifiedMember.clubId, isNull);
+      expect(unverifiedMember.isVerifiedMembership, isNull);
     });
   });
 }

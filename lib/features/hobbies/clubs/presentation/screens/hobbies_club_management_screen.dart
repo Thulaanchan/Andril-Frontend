@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
@@ -33,20 +34,28 @@ enum HobbiesClubManagementState {
 
 /// Standalone Hobbies Club Management UI Foundation (CF-06, CF-07, BRD v2.4-R1 §07.1).
 ///
-/// Covers:
-/// - Authorized organizer overview (capacity, privacy, tier status).
-/// - Existing Club configuration and community guidelines presentation.
-/// - Member roster summary (role matrix, search/filter, role & removal controls).
-/// - Pending join request summary with capacity/expiry safeguards.
-/// - Confirmation and cancellation flows for sensitive management actions
-///   without optimistic mutations or fabricated live success.
+/// Security & Business Invariants:
+/// - [isTrustedManagementAuthorized] requires explicit `canManageClub == true`,
+///   verified non-closed lifecycle (`isClosed == false`), and organizer/owner
+///   standing (`HobbiesClubMembershipStatus.owner`); never infers authority
+///   from role labels or unknown lifecycle states.
+/// - Invalidates active confirmation modals and drops stale callbacks whenever
+///   authorization, active Club ID, Hobbies identity, or target member state changes.
+/// - Separates unavailable join-request statuses (`null`) from verified `pending`
+///   requests and never fabricates pending counts or enables unverified approvals.
+/// - Member role-change and removal controls fail closed when [currentHobbiesUserId]
+///   (Hobbies-module identity), target role, or club-scoped membership verification
+///   are missing.
 class HobbiesClubManagementScreen extends StatefulWidget {
   final HobbiesClub? club;
   final HobbiesClubManagementState state;
   final String? errorMessage;
   final bool isAccessBlocked;
   final bool? canManageClub;
-  final String? currentUserId;
+
+  /// Verified Hobbies-module profile/member identity (never account-level auth ID).
+  final String? currentHobbiesUserId;
+
   final List<HobbiesClubMemberPreview>? members;
   final List<HobbiesClubJoinRequestPreview>? joinRequests;
   final bool isMembersLoading;
@@ -74,7 +83,7 @@ class HobbiesClubManagementScreen extends StatefulWidget {
     this.errorMessage,
     this.isAccessBlocked = false,
     this.canManageClub,
-    this.currentUserId,
+    this.currentHobbiesUserId,
     this.members,
     this.joinRequests,
     this.isMembersLoading = false,
@@ -95,6 +104,26 @@ class HobbiesClubManagementScreen extends StatefulWidget {
     this.onCloseClubConfirmed,
   });
 
+  /// Canonical fail-closed organizer management authorization check shared
+  /// between routing guards and [HobbiesClubManagementScreen].
+  static bool isTrustedManagementAuthorized({
+    required HobbiesClub? club,
+    required bool? canManageClub,
+    String? expectedClubId,
+  }) {
+    if (club == null) return false;
+    if (expectedClubId != null &&
+        (expectedClubId.isEmpty || club.id != expectedClubId)) {
+      return false;
+    }
+    if (canManageClub != true) return false;
+    if (club.isClosed != false) return false;
+    if (club.membershipStatus != HobbiesClubMembershipStatus.owner) {
+      return false;
+    }
+    return true;
+  }
+
   @override
   State<HobbiesClubManagementScreen> createState() =>
       _HobbiesClubManagementScreenState();
@@ -111,6 +140,12 @@ class _HobbiesClubManagementScreenState
   List<HobbiesClubJoinRequestPreview>? _activeJoinRequests;
   bool _hasOrganizerAuthority = false;
 
+  int _authEpoch = 0;
+  String? _activeClubId;
+  String? _activeHobbiesUserId;
+  ValueNotifier<bool>? _activeModalValidNotifier;
+  String? _activeModalTargetUserId;
+
   @override
   void initState() {
     super.initState();
@@ -125,53 +160,372 @@ class _HobbiesClubManagementScreenState
 
   @override
   void dispose() {
+    _invalidateActiveConfirmations();
     _memberSearchController.dispose();
     super.dispose();
   }
 
+  void _invalidateActiveConfirmations() {
+    _authEpoch++;
+    final ValueNotifier<bool>? notifier = _activeModalValidNotifier;
+    if (notifier != null && notifier.value) {
+      notifier.value = false;
+    }
+  }
+
   void _syncAuthorizedState() {
     final HobbiesClub? candidate = widget.club;
-    if (widget.isAccessBlocked ||
-        widget.state != HobbiesClubManagementState.ready ||
-        candidate == null) {
-      // Fail-closed: immediately purge protected management state.
+    final bool isAuthorized = !widget.isAccessBlocked &&
+        widget.state == HobbiesClubManagementState.ready &&
+        HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+          club: candidate,
+          canManageClub: widget.canManageClub,
+        );
+
+    final bool clubIdentityChanged =
+        _activeClubId != null && candidate?.id != _activeClubId;
+    final bool hobbiesIdentityChanged = _activeHobbiesUserId != null &&
+        widget.currentHobbiesUserId != _activeHobbiesUserId;
+
+    if (!isAuthorized || candidate == null) {
+      if (_hasOrganizerAuthority ||
+          _activeClubId != null ||
+          _activeModalValidNotifier != null) {
+        _invalidateActiveConfirmations();
+      }
       _activeClub = null;
       _activeMembers = null;
       _activeJoinRequests = null;
       _hasOrganizerAuthority = false;
+      _activeClubId = null;
+      _activeHobbiesUserId = null;
       return;
     }
 
-    final bool isClosed = candidate.isClosed == true ||
-        candidate.membershipStatus == HobbiesClubMembershipStatus.closed;
-    final bool isAuthorized = !isClosed &&
-        widget.canManageClub != false &&
-        (candidate.membershipStatus == HobbiesClubMembershipStatus.owner ||
-            (widget.canManageClub == true &&
-                (candidate.membershipStatus?.isMemberOrOwner ?? false)));
+    final List<HobbiesClubMemberPreview>? scopedMembers = widget.members != null
+        ? List<HobbiesClubMemberPreview>.unmodifiable(
+            widget.members!.where(
+              (HobbiesClubMemberPreview m) =>
+                  m.clubId == null || m.clubId == candidate.id,
+            ),
+          )
+        : null;
 
-    if (!isAuthorized) {
-      // Unauthorized or closed context purges all management/member/request state.
-      _activeClub = null;
-      _activeMembers = null;
-      _activeJoinRequests = null;
-      _hasOrganizerAuthority = false;
-      return;
+    if (clubIdentityChanged || hobbiesIdentityChanged) {
+      _invalidateActiveConfirmations();
+    } else if (_activeModalTargetUserId != null) {
+      final HobbiesClubMemberPreview? target = _findMemberById(
+        scopedMembers,
+        _activeModalTargetUserId!,
+      );
+      if (target == null ||
+          !_isMemberActionAuthorized(candidate, target, isAuthorizedOverride: true)) {
+        _invalidateActiveConfirmations();
+      }
     }
 
     _activeClub = candidate;
+    _activeClubId = candidate.id;
+    _activeHobbiesUserId = widget.currentHobbiesUserId;
     _hasOrganizerAuthority = true;
-    _activeMembers = widget.members != null
-        ? List<HobbiesClubMemberPreview>.unmodifiable(widget.members!)
-        : null;
+    _activeMembers = scopedMembers;
+
     // Strict club-scoping: discard any join request belonging to another club ID.
     _activeJoinRequests = widget.joinRequests != null
         ? List<HobbiesClubJoinRequestPreview>.unmodifiable(
-            widget.joinRequests!
-                .where((HobbiesClubJoinRequestPreview r) =>
-                    r.clubId == candidate.id),
+            widget.joinRequests!.where(
+              (HobbiesClubJoinRequestPreview r) => r.clubId == candidate.id,
+            ),
           )
         : null;
+  }
+
+  HobbiesClubMemberPreview? _findMemberById(
+    List<HobbiesClubMemberPreview>? list,
+    String userId,
+  ) {
+    if (list == null) return null;
+    for (final HobbiesClubMemberPreview member in list) {
+      if (member.userId == userId) {
+        return member;
+      }
+    }
+    return null;
+  }
+
+  bool _isMemberActionAuthorized(
+    HobbiesClub club,
+    HobbiesClubMemberPreview member, {
+    bool? isAuthorizedOverride,
+  }) {
+    final bool authorized = isAuthorizedOverride ?? _hasOrganizerAuthority;
+    if (!authorized) return false;
+    final String? identity = widget.currentHobbiesUserId;
+    if (identity == null || identity.trim().isEmpty) return false;
+    if (member.role == null || member.role == HobbiesClubMemberRole.owner) {
+      return false;
+    }
+    if (member.userId == identity) return false;
+    if (member.clubId != club.id || member.isVerifiedMembership != true) {
+      return false;
+    }
+    return true;
+  }
+
+  bool _canApproveJoinRequests(HobbiesClub club) {
+    return _hasOrganizerAuthority &&
+        club.hasCapacityData &&
+        !club.isAdmissionProhibited &&
+        club.isPrivate != null &&
+        club.isPremiumExpired != null &&
+        widget.onApproveJoinRequest != null;
+  }
+
+  bool _canDeclineJoinRequests() {
+    return _hasOrganizerAuthority && widget.onDeclineJoinRequest != null;
+  }
+
+  void _handleApproveJoinRequest(
+    HobbiesClub club,
+    HobbiesClubJoinRequestPreview req,
+  ) {
+    final HobbiesClub? latestClub = widget.club;
+    final ValueChanged<String>? freshCallback = widget.onApproveJoinRequest;
+    if (widget.isAccessBlocked ||
+        widget.state != HobbiesClubManagementState.ready ||
+        !HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+          club: latestClub,
+          canManageClub: widget.canManageClub,
+          expectedClubId: club.id,
+        ) ||
+        latestClub == null ||
+        !latestClub.hasCapacityData ||
+        latestClub.isAdmissionProhibited ||
+        latestClub.isPrivate == null ||
+        latestClub.isPremiumExpired == null ||
+        req.clubId != latestClub.id ||
+        req.status != HobbiesClubJoinRequestStatus.pending ||
+        freshCallback == null) {
+      return;
+    }
+    freshCallback(req.requestId);
+  }
+
+  void _handleDeclineJoinRequest(
+    HobbiesClub club,
+    HobbiesClubJoinRequestPreview req,
+  ) {
+    final HobbiesClub? latestClub = widget.club;
+    final ValueChanged<String>? freshCallback = widget.onDeclineJoinRequest;
+    if (widget.isAccessBlocked ||
+        widget.state != HobbiesClubManagementState.ready ||
+        !HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+          club: latestClub,
+          canManageClub: widget.canManageClub,
+          expectedClubId: club.id,
+        ) ||
+        latestClub == null ||
+        req.clubId != latestClub.id ||
+        req.status != HobbiesClubJoinRequestStatus.pending ||
+        freshCallback == null) {
+      return;
+    }
+    freshCallback(req.requestId);
+  }
+
+  Future<void> _openGuardedConfirmation<T>({
+    required HobbiesClub club,
+    required Future<T?> Function(ValueListenable<bool> authorizedListenable)
+        openModal,
+    required void Function(T result) emitFresh,
+    HobbiesClubMemberPreview? targetMember,
+    bool Function(HobbiesClub latestClub)? operationPredicate,
+  }) async {
+    if (!_hasOrganizerAuthority ||
+        _activeClub == null ||
+        _activeClub!.id != club.id) {
+      return;
+    }
+    if (targetMember != null && !_isMemberActionAuthorized(club, targetMember)) {
+      return;
+    }
+    if (operationPredicate != null && !operationPredicate(club)) {
+      return;
+    }
+
+    final ValueNotifier<bool> modalGuard = ValueNotifier<bool>(true);
+    _activeModalValidNotifier = modalGuard;
+    _activeModalTargetUserId = targetMember?.userId;
+    final int capturedEpoch = _authEpoch;
+    final String capturedClubId = club.id;
+    final String? capturedHobbiesUserId = widget.currentHobbiesUserId;
+
+    try {
+      final T? result = await openModal(modalGuard);
+      if (!mounted ||
+          _authEpoch != capturedEpoch ||
+          !modalGuard.value ||
+          widget.isAccessBlocked ||
+          widget.state != HobbiesClubManagementState.ready) {
+        return;
+      }
+
+      final HobbiesClub? latestClub = widget.club;
+      if (!HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+            club: latestClub,
+            canManageClub: widget.canManageClub,
+            expectedClubId: capturedClubId,
+          ) ||
+          latestClub == null) {
+        return;
+      }
+
+      if (widget.currentHobbiesUserId != capturedHobbiesUserId) {
+        return;
+      }
+
+      if (operationPredicate != null && !operationPredicate(latestClub)) {
+        return;
+      }
+
+      if (targetMember != null) {
+        final HobbiesClubMemberPreview? latestMember =
+            _findMemberById(_activeMembers, targetMember.userId);
+        if (latestMember == null ||
+            !_isMemberActionAuthorized(latestClub, latestMember)) {
+          return;
+        }
+      }
+
+      if (result != null) {
+        emitFresh(result);
+      }
+    } finally {
+      if (identical(_activeModalValidNotifier, modalGuard)) {
+        _activeModalValidNotifier = null;
+        _activeModalTargetUserId = null;
+      }
+      modalGuard.dispose();
+    }
+  }
+
+  Future<void> _handleEditInfo(HobbiesClub club) async {
+    if (widget.onSaveClubInfo == null) return;
+    await _openGuardedConfirmation<HobbiesClubEditDraft>(
+      club: club,
+      openModal: (ValueListenable<bool> guard) =>
+          HobbiesClubManagementDialogs.showEditInfoDialog(
+        context,
+        club: club,
+        authorizedListenable: guard,
+      ),
+      emitFresh: (HobbiesClubEditDraft draft) {
+        widget.onSaveClubInfo?.call(draft);
+      },
+    );
+  }
+
+  Future<void> _handleEditRules(HobbiesClub club) async {
+    if (widget.onSaveRules == null) return;
+    await _openGuardedConfirmation<List<String>>(
+      club: club,
+      openModal: (ValueListenable<bool> guard) =>
+          HobbiesClubManagementDialogs.showRulesEditorDialog(
+        context,
+        initialRules: club.rules,
+        authorizedListenable: guard,
+      ),
+      emitFresh: (List<String> updatedRules) {
+        widget.onSaveRules?.call(updatedRules);
+      },
+    );
+  }
+
+  Future<void> _handlePrivacyToggle(HobbiesClub club, bool nextPrivate) async {
+    if (widget.onPrivacyChangeRequested == null || club.isPrivate == null) {
+      return;
+    }
+    await _openGuardedConfirmation<bool>(
+      club: club,
+      operationPredicate: (HobbiesClub latestClub) =>
+          latestClub.isPrivate != null,
+      openModal: (ValueListenable<bool> guard) =>
+          HobbiesClubManagementDialogs.showPrivacyConfirmDialog(
+        context,
+        clubName: club.name,
+        targetPrivate: nextPrivate,
+        authorizedListenable: guard,
+      ),
+      emitFresh: (bool confirmed) {
+        if (confirmed) {
+          widget.onPrivacyChangeRequested?.call(nextPrivate);
+        }
+      },
+    );
+  }
+
+  Future<void> _handleChangeRole(
+    HobbiesClub club,
+    HobbiesClubMemberPreview member,
+  ) async {
+    if (widget.onChangeMemberRole == null) return;
+    await _openGuardedConfirmation<HobbiesClubMemberRole>(
+      club: club,
+      targetMember: member,
+      openModal: (ValueListenable<bool> guard) =>
+          HobbiesClubManagementDialogs.showRoleChangeSheet(
+        context,
+        member: member,
+        authorizedListenable: guard,
+      ),
+      emitFresh: (HobbiesClubMemberRole selectedRole) {
+        widget.onChangeMemberRole?.call(member.userId, selectedRole);
+      },
+    );
+  }
+
+  Future<void> _handleRemoveMember(
+    HobbiesClub club,
+    HobbiesClubMemberPreview member,
+  ) async {
+    if (widget.onRemoveMember == null) return;
+    await _openGuardedConfirmation<bool>(
+      club: club,
+      targetMember: member,
+      openModal: (ValueListenable<bool> guard) =>
+          HobbiesClubManagementDialogs.showRemoveMemberDialog(
+        context,
+        member: member,
+        clubName: club.name,
+        authorizedListenable: guard,
+      ),
+      emitFresh: (bool confirmed) {
+        if (confirmed) {
+          widget.onRemoveMember?.call(member.userId);
+        }
+      },
+    );
+  }
+
+  Future<void> _handleClosure(HobbiesClub club) async {
+    if (widget.onCloseClubConfirmed == null) return;
+    await _openGuardedConfirmation<bool>(
+      club: club,
+      operationPredicate: (HobbiesClub latestClub) =>
+          latestClub.membershipStatus == HobbiesClubMembershipStatus.owner &&
+          latestClub.isClosed == false,
+      openModal: (ValueListenable<bool> guard) =>
+          HobbiesClubManagementDialogs.showTwoStepClosureFlow(
+        context,
+        club: club,
+        authorizedListenable: guard,
+      ),
+      emitFresh: (bool confirmed) {
+        if (confirmed) {
+          widget.onCloseClubConfirmed?.call();
+        }
+      },
+    );
   }
 
   String _sanitizeErrorMessage(String? raw) {
@@ -188,96 +542,6 @@ class _HobbiesClubManagementScreenState
       return 'Unable to load club management details.';
     }
     return trimmed;
-  }
-
-  Future<void> _handleEditInfo(HobbiesClub club) async {
-    final ValueChanged<HobbiesClubEditDraft>? callback = widget.onSaveClubInfo;
-    if (callback == null) return;
-
-    final HobbiesClubEditDraft? draft =
-        await HobbiesClubManagementDialogs.showEditInfoDialog(
-      context,
-      club: club,
-    );
-    if (draft != null && mounted) {
-      callback(draft);
-    }
-  }
-
-  Future<void> _handleEditRules(HobbiesClub club) async {
-    final ValueChanged<List<String>>? callback = widget.onSaveRules;
-    if (callback == null) return;
-
-    final List<String>? updated =
-        await HobbiesClubManagementDialogs.showRulesEditorDialog(
-      context,
-      initialRules: club.rules,
-    );
-    if (updated != null && mounted) {
-      callback(updated);
-    }
-  }
-
-  Future<void> _handlePrivacyToggle(HobbiesClub club, bool nextPrivate) async {
-    final ValueChanged<bool>? callback = widget.onPrivacyChangeRequested;
-    if (callback == null) return;
-
-    final bool? confirmed =
-        await HobbiesClubManagementDialogs.showPrivacyConfirmDialog(
-      context,
-      clubName: club.name,
-      targetPrivate: nextPrivate,
-    );
-    if (confirmed == true && mounted) {
-      callback(nextPrivate);
-    }
-  }
-
-  Future<void> _handleChangeRole(HobbiesClubMemberPreview member) async {
-    final void Function(String userId, HobbiesClubMemberRole newRole)?
-        callback = widget.onChangeMemberRole;
-    if (callback == null) return;
-
-    final HobbiesClubMemberRole? selected =
-        await HobbiesClubManagementDialogs.showRoleChangeSheet(
-      context,
-      member: member,
-    );
-    if (selected != null && mounted) {
-      callback(member.userId, selected);
-    }
-  }
-
-  Future<void> _handleRemoveMember(
-    HobbiesClub club,
-    HobbiesClubMemberPreview member,
-  ) async {
-    final ValueChanged<String>? callback = widget.onRemoveMember;
-    if (callback == null) return;
-
-    final bool? confirmed =
-        await HobbiesClubManagementDialogs.showRemoveMemberDialog(
-      context,
-      member: member,
-      clubName: club.name,
-    );
-    if (confirmed == true && mounted) {
-      callback(member.userId);
-    }
-  }
-
-  Future<void> _handleClosure(HobbiesClub club) async {
-    final VoidCallback? callback = widget.onCloseClubConfirmed;
-    if (callback == null) return;
-
-    final bool? confirmed =
-        await HobbiesClubManagementDialogs.showTwoStepClosureFlow(
-      context,
-      club: club,
-    );
-    if (confirmed == true && mounted) {
-      callback();
-    }
   }
 
   @override
@@ -521,13 +785,33 @@ class _HobbiesClubManagementScreenState
 
   Widget _buildJoinRequestsSection(HobbiesClub club) {
     final List<HobbiesClubJoinRequestPreview>? requests = _activeJoinRequests;
-    final List<HobbiesClubJoinRequestPreview> pendingRequests = requests == null
-        ? const <HobbiesClubJoinRequestPreview>[]
-        : requests
-            .where((HobbiesClubJoinRequestPreview r) =>
-                r.status == null ||
-                r.status == HobbiesClubJoinRequestStatus.pending)
-            .toList();
+    final List<HobbiesClubJoinRequestPreview> verifiedPendingRequests =
+        requests == null
+            ? const <HobbiesClubJoinRequestPreview>[]
+            : requests
+                .where(
+                  (HobbiesClubJoinRequestPreview r) =>
+                      r.status == HobbiesClubJoinRequestStatus.pending,
+                )
+                .toList();
+    final List<HobbiesClubJoinRequestPreview> unavailableStatusRequests =
+        requests == null
+            ? const <HobbiesClubJoinRequestPreview>[]
+            : requests
+                .where((HobbiesClubJoinRequestPreview r) => r.status == null)
+                .toList();
+
+    final String? badgeLabel;
+    if (widget.isJoinRequestsLoading || requests == null) {
+      badgeLabel = null;
+    } else if (unavailableStatusRequests.isNotEmpty &&
+        verifiedPendingRequests.isEmpty) {
+      badgeLabel = 'Status Unavailable';
+    } else if (unavailableStatusRequests.isNotEmpty) {
+      badgeLabel = '${verifiedPendingRequests.length} Verified Pending';
+    } else {
+      badgeLabel = '${verifiedPendingRequests.length} Pending';
+    }
 
     return Container(
       key: const Key('hobbies_club_manage_join_requests_section'),
@@ -556,24 +840,25 @@ class _HobbiesClubManagementScreenState
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (!widget.isJoinRequestsLoading && requests != null)
+              if (badgeLabel != null)
                 Container(
+                  key: const Key('hobbies_club_manage_requests_count_badge'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8.0,
                     vertical: 3.0,
                   ),
                   decoration: BoxDecoration(
-                    color: pendingRequests.isNotEmpty
+                    color: verifiedPendingRequests.isNotEmpty
                         ? const Color(0xFFFEF3C7)
                         : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(8.0),
                   ),
                   child: Text(
-                    '${pendingRequests.length} Pending',
+                    badgeLabel,
                     style: TextStyle(
                       fontSize: 11.0,
                       fontWeight: FontWeight.w700,
-                      color: pendingRequests.isNotEmpty
+                      color: verifiedPendingRequests.isNotEmpty
                           ? const Color(0xFF92400E)
                           : const Color(0xFF475569),
                     ),
@@ -602,7 +887,8 @@ class _HobbiesClubManagementScreenState
                 color: HobbiesTheme.textSecondary,
               ),
             )
-          else if (pendingRequests.isEmpty)
+          else if (verifiedPendingRequests.isEmpty &&
+              unavailableStatusRequests.isEmpty)
             const Text(
               'No pending join requests.',
               key: Key('hobbies_club_manage_requests_empty'),
@@ -612,7 +898,34 @@ class _HobbiesClubManagementScreenState
               ),
             )
           else ...[
-            if (club.isAdmissionProhibited) ...[
+            if (unavailableStatusRequests.isNotEmpty) ...[
+              Container(
+                key: const Key(
+                  'hobbies_club_manage_requests_status_unavailable_notice',
+                ),
+                width: double.infinity,
+                padding: const EdgeInsets.all(10.0),
+                margin: const EdgeInsets.only(bottom: 10.0),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10.0),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                ),
+                child: Text(
+                  '${unavailableStatusRequests.length} join request record(s) have unavailable review status and cannot be actioned.',
+                  style: const TextStyle(
+                    fontSize: 12.0,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+              ),
+            ],
+            if (verifiedPendingRequests.isNotEmpty &&
+                (club.isAdmissionProhibited ||
+                    !club.hasCapacityData ||
+                    club.isPrivate == null ||
+                    club.isPremiumExpired == null)) ...[
               Container(
                 key: const Key('hobbies_club_manage_admission_paused_notice'),
                 width: double.infinity,
@@ -623,9 +936,11 @@ class _HobbiesClubManagementScreenState
                   borderRadius: BorderRadius.circular(10.0),
                   border: Border.all(color: const Color(0xFFFDE68A)),
                 ),
-                child: const Text(
-                  'Approvals paused: Club capacity or Free tier limit reached.',
-                  style: TextStyle(
+                child: Text(
+                  club.isAdmissionProhibited
+                      ? 'Approvals paused: Club capacity or Free tier limit reached.'
+                      : 'Approvals paused: Verified capacity or lifecycle status is unavailable.',
+                  style: const TextStyle(
                     fontSize: 12.0,
                     fontWeight: FontWeight.w600,
                     color: Color(0xFF92400E),
@@ -633,7 +948,7 @@ class _HobbiesClubManagementScreenState
                 ),
               ),
             ],
-            ...pendingRequests.map(
+            ...verifiedPendingRequests.map(
               (HobbiesClubJoinRequestPreview req) =>
                   _buildJoinRequestCard(club, req),
             ),
@@ -647,9 +962,8 @@ class _HobbiesClubManagementScreenState
     HobbiesClub club,
     HobbiesClubJoinRequestPreview req,
   ) {
-    final bool canApprove =
-        widget.onApproveJoinRequest != null && !club.isAdmissionProhibited;
-    final bool canDecline = widget.onDeclineJoinRequest != null;
+    final bool canApprove = _canApproveJoinRequests(club);
+    final bool canDecline = _canDeclineJoinRequests();
 
     return Container(
       key: Key('hobbies_club_manage_request_${req.requestId}'),
@@ -735,7 +1049,7 @@ class _HobbiesClubManagementScreenState
                 child: OutlinedButton(
                   key: Key('hobbies_club_manage_decline_${req.requestId}'),
                   onPressed: canDecline
-                      ? () => widget.onDeclineJoinRequest!(req.requestId)
+                      ? () => _handleDeclineJoinRequest(club, req)
                       : null,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: HobbiesTheme.textSecondary,
@@ -755,7 +1069,7 @@ class _HobbiesClubManagementScreenState
                 child: ElevatedButton(
                   key: Key('hobbies_club_manage_approve_${req.requestId}'),
                   onPressed: canApprove
-                      ? () => widget.onApproveJoinRequest!(req.requestId)
+                      ? () => _handleApproveJoinRequest(club, req)
                       : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF064E3B),
@@ -826,6 +1140,7 @@ class _HobbiesClubManagementScreenState
                     fontWeight: FontWeight.w700,
                     color: HobbiesTheme.textDark,
                   ),
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1041,10 +1356,20 @@ class _HobbiesClubManagementScreenState
                 ),
                 TextButton.icon(
                   key: const Key('hobbies_club_manage_roles_matrix_button'),
-                  onPressed: () =>
-                      HobbiesClubManagementDialogs.showRolesPermissionsSheet(
-                    context,
-                  ),
+                  onPressed: () {
+                    final ValueNotifier<bool> matrixGuard =
+                        ValueNotifier<bool>(true);
+                    _activeModalValidNotifier = matrixGuard;
+                    HobbiesClubManagementDialogs.showRolesPermissionsSheet(
+                      context,
+                      authorizedListenable: matrixGuard,
+                    ).whenComplete(() {
+                      if (identical(_activeModalValidNotifier, matrixGuard)) {
+                        _activeModalValidNotifier = null;
+                      }
+                      matrixGuard.dispose();
+                    });
+                  },
                   icon: const Icon(Icons.info_outline_rounded, size: 16.0),
                   label: const Text(
                     'Roles Matrix',
@@ -1169,9 +1494,15 @@ class _HobbiesClubManagementScreenState
 
   Widget _buildMemberRow(HobbiesClub club, HobbiesClubMemberPreview member) {
     final bool isProtectedOwner = member.role == HobbiesClubMemberRole.owner;
-    final bool isSelf =
-        widget.currentUserId != null && member.userId == widget.currentUserId;
+    final bool isSelf = widget.currentHobbiesUserId != null &&
+        widget.currentHobbiesUserId!.trim().isNotEmpty &&
+        member.userId == widget.currentHobbiesUserId;
     final bool showControls = !isProtectedOwner && !isSelf;
+
+    final bool canMutateMember = _isMemberActionAuthorized(club, member);
+    final bool canChangeRole =
+        canMutateMember && widget.onChangeMemberRole != null;
+    final bool canRemove = canMutateMember && widget.onRemoveMember != null;
 
     return Container(
       key: Key('hobbies_club_manage_member_${member.userId}'),
@@ -1261,8 +1592,8 @@ class _HobbiesClubManagementScreenState
               children: <Widget>[
                 OutlinedButton.icon(
                   key: Key('hobbies_club_manage_member_role_${member.userId}'),
-                  onPressed: widget.onChangeMemberRole != null
-                      ? () => _handleChangeRole(member)
+                  onPressed: canChangeRole
+                      ? () => _handleChangeRole(club, member)
                       : null,
                   icon: const Icon(Icons.swap_horiz_rounded, size: 16.0),
                   label: const Text(
@@ -1274,7 +1605,7 @@ class _HobbiesClubManagementScreenState
                     foregroundColor: const Color(0xFF064E3B),
                     minimumSize: const Size(0.0, 44.0),
                     side: BorderSide(
-                      color: widget.onChangeMemberRole != null
+                      color: canChangeRole
                           ? const Color(0xFF064E3B)
                           : const Color(0xFFE2E8F0),
                     ),
@@ -1286,7 +1617,7 @@ class _HobbiesClubManagementScreenState
                 OutlinedButton.icon(
                   key:
                       Key('hobbies_club_manage_member_remove_${member.userId}'),
-                  onPressed: widget.onRemoveMember != null
+                  onPressed: canRemove
                       ? () => _handleRemoveMember(club, member)
                       : null,
                   icon: const Icon(Icons.person_remove_rounded, size: 16.0),
@@ -1299,7 +1630,7 @@ class _HobbiesClubManagementScreenState
                     foregroundColor: HobbiesTheme.errorColor,
                     minimumSize: const Size(0.0, 44.0),
                     side: BorderSide(
-                      color: widget.onRemoveMember != null
+                      color: canRemove
                           ? HobbiesTheme.errorColor
                           : const Color(0xFFE2E8F0),
                     ),

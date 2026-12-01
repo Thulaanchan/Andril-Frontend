@@ -87,6 +87,7 @@ GoRouter createHobbiesRouter({
   HobbiesClubCreationQuota? Function()? clubCreationQuotaResolver,
   ValueChanged<HobbiesClubCreationDraft>? onCreateClubSubmit,
   bool? Function(String clubId)? clubManagementAuthorityResolver,
+  String? Function()? currentHobbiesUserIdResolver,
   List<HobbiesClubMemberPreview>? Function(String clubId)? clubMembersResolver,
   List<HobbiesClubJoinRequestPreview>? Function(String clubId)?
       clubJoinRequestsResolver,
@@ -346,16 +347,12 @@ GoRouter createHobbiesRouter({
               }
               final bool? explicitAuthority =
                   clubManagementAuthorityResolver?.call(clubId);
-              final bool isClosed = resolvedClub.isClosed == true ||
-                  resolvedClub.membershipStatus ==
-                      HobbiesClubMembershipStatus.closed;
-              final bool isAuthorized = !isClosed &&
-                  explicitAuthority != false &&
-                  (resolvedClub.membershipStatus ==
-                          HobbiesClubMembershipStatus.owner ||
-                      (explicitAuthority == true &&
-                          (resolvedClub.membershipStatus?.isMemberOrOwner ??
-                              false)));
+              final bool isAuthorized =
+                  HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+                club: resolvedClub,
+                canManageClub: explicitAuthority,
+                expectedClubId: clubId,
+              );
 
               if (!isAuthorized) {
                 return HobbiesClubManagementScreen(
@@ -368,6 +365,7 @@ GoRouter createHobbiesRouter({
                 club: resolvedClub,
                 state: HobbiesClubManagementState.ready,
                 canManageClub: explicitAuthority,
+                currentHobbiesUserId: currentHobbiesUserIdResolver?.call(),
                 members: clubMembersResolver?.call(clubId),
                 joinRequests: clubJoinRequestsResolver?.call(clubId),
                 onViewPublicClubTap: () =>
@@ -414,16 +412,12 @@ GoRouter createHobbiesRouter({
                       HobbiesClubMembershipStatus.closed);
           final bool? explicitAuthority =
               clubId.isEmpty ? null : clubManagementAuthorityResolver?.call(clubId);
-          final bool canManage = resolvedClub != null &&
-              resolvedClub.id == clubId &&
-              resolvedState == HobbiesClubDetailsState.ready &&
-              !isClosed &&
-              explicitAuthority != false &&
-              (resolvedClub.membershipStatus ==
-                      HobbiesClubMembershipStatus.owner ||
-                  (explicitAuthority == true &&
-                      (resolvedClub.membershipStatus?.isMemberOrOwner ??
-                          false)));
+          final bool canManage = resolvedState == HobbiesClubDetailsState.ready &&
+              HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+                club: resolvedClub,
+                canManageClub: explicitAuthority,
+                expectedClubId: clubId,
+              );
           final List<HobbiesClubMemberPreview>? authorizedMembers =
               resolvedClub != null &&
                       resolvedClub.id == clubId &&

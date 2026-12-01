@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
@@ -8,8 +9,14 @@ import '../../domain/entities/hobbies_club_member_preview.dart';
 /// Shared modal dialogs and confirmation sheets for Club Creation and
 /// Management (CF-06, CF-07, H47, H61, H62, H82, H83, H84).
 ///
-/// Every sensitive action dialog returns a confirmation result (`bool?`,
-/// selected role, or validated draft) without performing any optimistic mutation.
+/// Security & UX invariants:
+/// - Constraint-aware, scrollable sheet/dialog bodies with pinned footers so
+///   Close, Cancel, Save, and Confirm controls remain reachable at 320x568,
+///   390x844, 412x915, and 800x600 viewports.
+/// - All sensitive management confirmation modals wrap content in
+///   [_ConfirmationAuthorizationGate] so authorization withdrawal or Club
+///   context replacement immediately withholds sensitive details, disables
+///   confirmation actions, and dismisses the modal route.
 abstract final class HobbiesClubManagementDialogs {
   HobbiesClubManagementDialogs._();
 
@@ -107,24 +114,44 @@ abstract final class HobbiesClubManagementDialogs {
     );
   }
 
-  static Future<void> showRolesPermissionsSheet(BuildContext context) {
+  static Future<void> showRolesPermissionsSheet(
+    BuildContext context, {
+    ValueListenable<bool>? authorizedListenable,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) => const _RolesPermissionsSheet(),
+      builder: (BuildContext ctx) => _ConfirmationAuthorizationGate(
+        authorizedListenable: authorizedListenable,
+        builder: (BuildContext gatedCtx, bool isAuthorized) {
+          if (!isAuthorized) {
+            return const _RevokedModalSheet();
+          }
+          return const _RolesPermissionsSheet();
+        },
+      ),
     );
   }
 
   static Future<HobbiesClubMemberRole?> showRoleChangeSheet(
     BuildContext context, {
     required HobbiesClubMemberPreview member,
+    ValueListenable<bool>? authorizedListenable,
   }) {
     return showModalBottomSheet<HobbiesClubMemberRole>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) => _RoleChangeSheet(member: member),
+      builder: (BuildContext ctx) => _ConfirmationAuthorizationGate(
+        authorizedListenable: authorizedListenable,
+        builder: (BuildContext gatedCtx, bool isAuthorized) {
+          if (!isAuthorized) {
+            return const _RevokedModalSheet();
+          }
+          return _RoleChangeSheet(member: member);
+        },
+      ),
     );
   }
 
@@ -132,100 +159,109 @@ abstract final class HobbiesClubManagementDialogs {
     BuildContext context, {
     required HobbiesClubMemberPreview member,
     required String clubName,
+    ValueListenable<bool>? authorizedListenable,
   }) {
     return showDialog<bool>(
       context: context,
       barrierDismissible: true,
-      builder: (BuildContext ctx) => Dialog(
-        key: const Key('hobbies_club_remove_member_dialog'),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22.0),
-        ),
-        backgroundColor: Colors.white,
-        insetPadding:
-            const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(22.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Container(
-                width: 56.0,
-                height: 56.0,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: const Color(0xFFFECACA),
-                    width: 2.0,
-                  ),
-                ),
-                child: const Icon(
-                  Icons.person_remove_rounded,
-                  color: HobbiesTheme.errorColor,
-                  size: 28.0,
-                ),
-              ),
-              const SizedBox(height: 14.0),
-              Text(
-                'Remove ${member.displayName}?',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 18.0,
-                  fontWeight: FontWeight.w800,
-                  color: HobbiesTheme.textDark,
-                ),
-              ),
-              const SizedBox(height: 8.0),
-              Text(
-                '${member.displayName} will be removed from "$clubName" and will lose member access.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13.0,
-                  color: HobbiesTheme.textSecondary,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 20.0),
-              SizedBox(
-                width: double.infinity,
-                height: 46.0,
-                child: ElevatedButton(
-                  key: const Key('hobbies_club_remove_confirm_button'),
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: HobbiesTheme.errorColor,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.0),
+      builder: (BuildContext ctx) => _ConfirmationAuthorizationGate(
+        authorizedListenable: authorizedListenable,
+        builder: (BuildContext gatedCtx, bool isAuthorized) {
+          if (!isAuthorized) {
+            return const _RevokedModalDialog();
+          }
+          return Dialog(
+            key: const Key('hobbies_club_remove_member_dialog'),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22.0),
+            ),
+            backgroundColor: Colors.white,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(22.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Container(
+                    width: 56.0,
+                    height: 56.0,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEE2E2),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFFFECACA),
+                        width: 2.0,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.person_remove_rounded,
+                      color: HobbiesTheme.errorColor,
+                      size: 28.0,
                     ),
                   ),
-                  child: const Text(
-                    'Remove Member',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                  const SizedBox(height: 14.0),
+                  Text(
+                    'Remove ${member.displayName}?',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 18.0,
+                      fontWeight: FontWeight.w800,
+                      color: HobbiesTheme.textDark,
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 8.0),
-              SizedBox(
-                width: double.infinity,
-                height: 44.0,
-                child: TextButton(
-                  key: const Key('hobbies_club_remove_cancel_button'),
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
+                  const SizedBox(height: 8.0),
+                  Text(
+                    '${member.displayName} will be removed from "$clubName" and will lose member access.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13.0,
                       color: HobbiesTheme.textSecondary,
+                      height: 1.4,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 20.0),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46.0,
+                    child: ElevatedButton(
+                      key: const Key('hobbies_club_remove_confirm_button'),
+                      onPressed: () => Navigator.of(gatedCtx).pop(true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: HobbiesTheme.errorColor,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12.0),
+                        ),
+                      ),
+                      child: const Text(
+                        'Remove Member',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8.0),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44.0,
+                    child: TextButton(
+                      key: const Key('hobbies_club_remove_cancel_button'),
+                      onPressed: () => Navigator.of(gatedCtx).pop(false),
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: HobbiesTheme.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -234,6 +270,7 @@ abstract final class HobbiesClubManagementDialogs {
     BuildContext context, {
     required String clubName,
     required bool targetPrivate,
+    ValueListenable<bool>? authorizedListenable,
   }) {
     final String nextLabel = targetPrivate ? 'Private Club' : 'Public Club';
     final String impactText = targetPrivate
@@ -243,92 +280,102 @@ abstract final class HobbiesClubManagementDialogs {
     return showDialog<bool>(
       context: context,
       barrierDismissible: true,
-      builder: (BuildContext ctx) => Dialog(
-        key: const Key('hobbies_club_privacy_confirm_dialog'),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22.0),
-        ),
-        backgroundColor: Colors.white,
-        insetPadding:
-            const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(22.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Container(
-                width: 52.0,
-                height: 52.0,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE6FAF4),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  targetPrivate ? Icons.lock_outline_rounded : Icons.public_rounded,
-                  color: const Color(0xFF064E3B),
-                  size: 26.0,
-                ),
-              ),
-              const SizedBox(height: 14.0),
-              Text(
-                'Switch "$clubName" to $nextLabel?',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 17.0,
-                  fontWeight: FontWeight.w800,
-                  color: HobbiesTheme.textDark,
-                ),
-              ),
-              const SizedBox(height: 8.0),
-              Text(
-                impactText,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13.0,
-                  color: HobbiesTheme.textSecondary,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 20.0),
-              SizedBox(
-                width: double.infinity,
-                height: 46.0,
-                child: ElevatedButton(
-                  key: const Key('hobbies_club_privacy_confirm_button'),
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF064E3B),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.0),
+      builder: (BuildContext ctx) => _ConfirmationAuthorizationGate(
+        authorizedListenable: authorizedListenable,
+        builder: (BuildContext gatedCtx, bool isAuthorized) {
+          if (!isAuthorized) {
+            return const _RevokedModalDialog();
+          }
+          return Dialog(
+            key: const Key('hobbies_club_privacy_confirm_dialog'),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22.0),
+            ),
+            backgroundColor: Colors.white,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(22.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Container(
+                    width: 52.0,
+                    height: 52.0,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFE6FAF4),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      targetPrivate
+                          ? Icons.lock_outline_rounded
+                          : Icons.public_rounded,
+                      color: const Color(0xFF064E3B),
+                      size: 26.0,
                     ),
                   ),
-                  child: Text(
-                    'Confirm $nextLabel',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  const SizedBox(height: 14.0),
+                  Text(
+                    'Switch "$clubName" to $nextLabel?',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 17.0,
+                      fontWeight: FontWeight.w800,
+                      color: HobbiesTheme.textDark,
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 8.0),
-              SizedBox(
-                width: double.infinity,
-                height: 44.0,
-                child: TextButton(
-                  key: const Key('hobbies_club_privacy_cancel_button'),
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
+                  const SizedBox(height: 8.0),
+                  Text(
+                    impactText,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13.0,
                       color: HobbiesTheme.textSecondary,
+                      height: 1.4,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 20.0),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46.0,
+                    child: ElevatedButton(
+                      key: const Key('hobbies_club_privacy_confirm_button'),
+                      onPressed: () => Navigator.of(gatedCtx).pop(true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF064E3B),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12.0),
+                        ),
+                      ),
+                      child: Text(
+                        'Confirm $nextLabel',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8.0),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44.0,
+                    child: TextButton(
+                      key: const Key('hobbies_club_privacy_cancel_button'),
+                      onPressed: () => Navigator.of(gatedCtx).pop(false),
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: HobbiesTheme.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -337,42 +384,263 @@ abstract final class HobbiesClubManagementDialogs {
   static Future<bool?> showTwoStepClosureFlow(
     BuildContext context, {
     required HobbiesClub club,
+    ValueListenable<bool>? authorizedListenable,
   }) async {
     final bool? reviewAccepted = await showDialog<bool>(
       context: context,
       barrierDismissible: true,
-      builder: (BuildContext ctx) => _ClosureReviewDialog(club: club),
+      builder: (BuildContext ctx) => _ConfirmationAuthorizationGate(
+        authorizedListenable: authorizedListenable,
+        builder: (BuildContext gatedCtx, bool isAuthorized) {
+          if (!isAuthorized) {
+            return const _RevokedModalDialog();
+          }
+          return _ClosureReviewDialog(club: club);
+        },
+      ),
     );
-    if (reviewAccepted != true || !context.mounted) {
+    if (reviewAccepted != true ||
+        !context.mounted ||
+        (authorizedListenable != null && !authorizedListenable.value)) {
       return false;
     }
     return showDialog<bool>(
       context: context,
       barrierDismissible: true,
-      builder: (BuildContext ctx) => _ClosureNameConfirmDialog(club: club),
+      builder: (BuildContext ctx) => _ConfirmationAuthorizationGate(
+        authorizedListenable: authorizedListenable,
+        builder: (BuildContext gatedCtx, bool isAuthorized) {
+          if (!isAuthorized) {
+            return const _RevokedModalDialog();
+          }
+          return _ClosureNameConfirmDialog(club: club);
+        },
+      ),
     );
   }
 
   static Future<HobbiesClubEditDraft?> showEditInfoDialog(
     BuildContext context, {
     required HobbiesClub club,
+    ValueListenable<bool>? authorizedListenable,
   }) {
     return showDialog<HobbiesClubEditDraft>(
       context: context,
       barrierDismissible: true,
-      builder: (BuildContext ctx) => _EditInfoDialog(club: club),
+      builder: (BuildContext ctx) => _ConfirmationAuthorizationGate(
+        authorizedListenable: authorizedListenable,
+        builder: (BuildContext gatedCtx, bool isAuthorized) {
+          if (!isAuthorized) {
+            return const _RevokedModalDialog();
+          }
+          return _EditInfoDialog(club: club);
+        },
+      ),
     );
   }
 
   static Future<List<String>?> showRulesEditorDialog(
     BuildContext context, {
     required List<String> initialRules,
+    ValueListenable<bool>? authorizedListenable,
   }) {
     return showDialog<List<String>>(
       context: context,
       barrierDismissible: true,
-      builder: (BuildContext ctx) => _RulesEditorDialog(
-        initialRules: initialRules,
+      builder: (BuildContext ctx) => _ConfirmationAuthorizationGate(
+        authorizedListenable: authorizedListenable,
+        builder: (BuildContext gatedCtx, bool isAuthorized) {
+          if (!isAuthorized) {
+            return const _RevokedModalDialog();
+          }
+          return _RulesEditorDialog(initialRules: initialRules);
+        },
+      ),
+    );
+  }
+}
+
+/// Guards an open confirmation dialog/sheet against mid-confirmation authorization
+/// revocation or Club context swaps.
+class _ConfirmationAuthorizationGate extends StatefulWidget {
+  final ValueListenable<bool>? authorizedListenable;
+  final Widget Function(BuildContext context, bool isAuthorized) builder;
+
+  const _ConfirmationAuthorizationGate({
+    required this.authorizedListenable,
+    required this.builder,
+  });
+
+  @override
+  State<_ConfirmationAuthorizationGate> createState() =>
+      _ConfirmationAuthorizationGateState();
+}
+
+class _ConfirmationAuthorizationGateState
+    extends State<_ConfirmationAuthorizationGate> {
+  bool _dismissScheduled = false;
+
+  bool get _isAuthorized => widget.authorizedListenable?.value ?? true;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.authorizedListenable?.addListener(_onAuthorizationChanged);
+    if (!_isAuthorized) {
+      _scheduleDismiss();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ConfirmationAuthorizationGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.authorizedListenable != widget.authorizedListenable) {
+      oldWidget.authorizedListenable?.removeListener(_onAuthorizationChanged);
+      widget.authorizedListenable?.addListener(_onAuthorizationChanged);
+    }
+    if (!_isAuthorized) {
+      _scheduleDismiss();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.authorizedListenable?.removeListener(_onAuthorizationChanged);
+    super.dispose();
+  }
+
+  void _onAuthorizationChanged() {
+    if (!mounted) return;
+    if (!_isAuthorized) {
+      _scheduleDismiss();
+    }
+    setState(() {});
+  }
+
+  void _scheduleDismiss() {
+    if (_dismissScheduled) return;
+    _dismissScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ModalRoute<dynamic>? route = ModalRoute.of(context);
+      if (route != null && route.isCurrent) {
+        Navigator.of(context).pop();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.builder(context, _isAuthorized);
+  }
+}
+
+class _RevokedModalDialog extends StatelessWidget {
+  const _RevokedModalDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      key: const Key('hobbies_club_confirmation_revoked_dialog'),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20.0)),
+      backgroundColor: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(
+              Icons.lock_outline_rounded,
+              color: Color(0xFF475569),
+              size: 36.0,
+            ),
+            const SizedBox(height: 10.0),
+            const Text(
+              'Authorization Changed',
+              style: TextStyle(
+                fontSize: 16.0,
+                fontWeight: FontWeight.w800,
+                color: HobbiesTheme.textDark,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6.0),
+            const Text(
+              'This confirmation was cancelled because your management context changed.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: HobbiesTheme.textSecondary,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 14.0),
+            SizedBox(
+              width: double.infinity,
+              height: 44.0,
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Close'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RevokedModalSheet extends StatelessWidget {
+  const _RevokedModalSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Container(
+        key: const Key('hobbies_club_confirmation_revoked_sheet'),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
+        ),
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(
+              Icons.lock_outline_rounded,
+              color: Color(0xFF475569),
+              size: 36.0,
+            ),
+            const SizedBox(height: 10.0),
+            const Text(
+              'Authorization Changed',
+              style: TextStyle(
+                fontSize: 16.0,
+                fontWeight: FontWeight.w800,
+                color: HobbiesTheme.textDark,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6.0),
+            const Text(
+              'This confirmation was cancelled because your management context changed.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: HobbiesTheme.textSecondary,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 14.0),
+            SizedBox(
+              width: double.infinity,
+              height: 44.0,
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Close'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -383,110 +651,142 @@ class _RolesPermissionsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      key: const Key('hobbies_club_roles_matrix_sheet'),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
-      ),
-      padding: const EdgeInsets.fromLTRB(20.0, 14.0, 20.0, 28.0),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Center(
-              child: Container(
-                width: 40.0,
-                height: 4.0,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(2.0),
+    final double maxSheetHeight = MediaQuery.sizeOf(context).height * 0.85;
+
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxSheetHeight),
+        child: Container(
+          key: const Key('hobbies_club_roles_matrix_sheet'),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20.0, 12.0, 20.0, 10.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Center(
+                      child: Container(
+                        width: 40.0,
+                        height: 4.0,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFCBD5E1),
+                          borderRadius: BorderRadius.circular(2.0),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12.0),
+                    const Text(
+                      'Club Roles & Permissions Matrix',
+                      style: TextStyle(
+                        fontSize: 18.0,
+                        fontWeight: FontWeight.w800,
+                        color: HobbiesTheme.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4.0),
+                    const Text(
+                      'Authority and moderation scope across Club roles. Server authority remains authoritative.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: HobbiesTheme.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 16.0),
-            const Text(
-              'Club Roles & Permissions Matrix',
-              style: TextStyle(
-                fontSize: 18.0,
-                fontWeight: FontWeight.w800,
-                color: HobbiesTheme.textDark,
-              ),
-            ),
-            const SizedBox(height: 6.0),
-            const Text(
-              'Authority and moderation scope across Club roles. Server authority remains authoritative.',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: HobbiesTheme.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 16.0),
-            _buildTierCard(
-              title: 'Club Creator / Organizer',
-              badgeColor: const Color(0xFFFEF3C7),
-              textColor: const Color(0xFF92400E),
-              permissions: const <String>[
-                'Full club governance and configuration control',
-                'Appoint or update Admins and Moderators',
-                'Initiate permanent club closure',
-                'Cannot be removed via member roster controls',
-              ],
-            ),
-            const SizedBox(height: 10.0),
-            _buildTierCard(
-              title: 'Club Admin',
-              badgeColor: const Color(0xFFE0E7FF),
-              textColor: const Color(0xFF3730A3),
-              permissions: const <String>[
-                'Review pending join requests',
-                'Update club guidelines and configuration',
-                'Remove disruptive members when authorized',
-              ],
-            ),
-            const SizedBox(height: 10.0),
-            _buildTierCard(
-              title: 'Moderator',
-              badgeColor: const Color(0xFFD1FAE5),
-              textColor: const Color(0xFF065F46),
-              permissions: const <String>[
-                'Review join applications when authorized',
-                'Help uphold community guidelines',
-              ],
-            ),
-            const SizedBox(height: 10.0),
-            _buildTierCard(
-              title: 'Member',
-              badgeColor: const Color(0xFFF1F5F9),
-              textColor: const Color(0xFF334155),
-              permissions: const <String>[
-                'View member-only club details and roster',
-                'Participate in authorized club discussions',
-              ],
-            ),
-            const SizedBox(height: 18.0),
-            SizedBox(
-              width: double.infinity,
-              height: 46.0,
-              child: ElevatedButton(
-                key: const Key('hobbies_club_roles_matrix_close_button'),
-                onPressed: () => Navigator.of(context).pop(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF064E3B),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.0),
+              Flexible(
+                child: SingleChildScrollView(
+                  key: const Key('hobbies_club_roles_matrix_scroll'),
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      _buildTierCard(
+                        title: 'Club Creator / Organizer',
+                        badgeColor: const Color(0xFFFEF3C7),
+                        textColor: const Color(0xFF92400E),
+                        permissions: const <String>[
+                          'Full club governance and configuration control',
+                          'Appoint or update Admins and Moderators',
+                          'Initiate permanent club closure',
+                          'Cannot be removed via member roster controls',
+                        ],
+                      ),
+                      const SizedBox(height: 10.0),
+                      _buildTierCard(
+                        title: 'Club Admin',
+                        badgeColor: const Color(0xFFE0E7FF),
+                        textColor: const Color(0xFF3730A3),
+                        permissions: const <String>[
+                          'Review pending join requests',
+                          'Update club guidelines and configuration',
+                          'Remove disruptive members when authorized',
+                        ],
+                      ),
+                      const SizedBox(height: 10.0),
+                      _buildTierCard(
+                        title: 'Moderator',
+                        badgeColor: const Color(0xFFD1FAE5),
+                        textColor: const Color(0xFF065F46),
+                        permissions: const <String>[
+                          'Review join applications when authorized',
+                          'Help uphold community guidelines',
+                        ],
+                      ),
+                      const SizedBox(height: 10.0),
+                      _buildTierCard(
+                        title: 'Member',
+                        badgeColor: const Color(0xFFF1F5F9),
+                        textColor: const Color(0xFF334155),
+                        permissions: const <String>[
+                          'View member-only club details and roster',
+                          'Participate in authorized club discussions',
+                        ],
+                      ),
+                      const SizedBox(height: 12.0),
+                    ],
                   ),
                 ),
-                child: const Text(
-                  'Close Matrix',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(20.0, 10.0, 20.0, 16.0),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 46.0,
+                  child: ElevatedButton(
+                    key: const Key('hobbies_club_roles_matrix_close_button'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF064E3B),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.0),
+                      ),
+                    ),
+                    child: const Text(
+                      'Close Matrix',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -567,107 +867,144 @@ class _RoleChangeSheetState extends State<_RoleChangeSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      key: const Key('hobbies_club_role_change_sheet'),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
-      ),
-      padding: const EdgeInsets.fromLTRB(20.0, 14.0, 20.0, 28.0),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Center(
-              child: Container(
-                width: 40.0,
-                height: 4.0,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(2.0),
+    final double maxSheetHeight = MediaQuery.sizeOf(context).height * 0.85;
+
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxSheetHeight),
+        child: Container(
+          key: const Key('hobbies_club_role_change_sheet'),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20.0, 12.0, 20.0, 10.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Center(
+                      child: Container(
+                        width: 40.0,
+                        height: 4.0,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFCBD5E1),
+                          borderRadius: BorderRadius.circular(2.0),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12.0),
+                    Text(
+                      'Change Role: ${widget.member.displayName}',
+                      style: const TextStyle(
+                        fontSize: 17.0,
+                        fontWeight: FontWeight.w800,
+                        color: HobbiesTheme.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4.0),
+                    Text(
+                      'Current: ${widget.member.role?.label ?? 'Unavailable'}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: HobbiesTheme.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 16.0),
-            Text(
-              'Change Role: ${widget.member.displayName}',
-              style: const TextStyle(
-                fontSize: 17.0,
-                fontWeight: FontWeight.w800,
-                color: HobbiesTheme.textDark,
-              ),
-            ),
-            const SizedBox(height: 4.0),
-            Text(
-              'Current: ${widget.member.role?.label ?? 'Unavailable'}',
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: HobbiesTheme.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 16.0),
-            _buildRoleTile(
-              role: HobbiesClubMemberRole.admin,
-              title: 'Admin',
-              description:
-                  'Can review join requests, update club guidelines, and manage roles.',
-              icon: Icons.admin_panel_settings_rounded,
-            ),
-            const SizedBox(height: 8.0),
-            _buildRoleTile(
-              role: HobbiesClubMemberRole.moderator,
-              title: 'Moderator',
-              description:
-                  'Can review join applications and enforce community guidelines.',
-              icon: Icons.shield_rounded,
-            ),
-            const SizedBox(height: 8.0),
-            _buildRoleTile(
-              role: HobbiesClubMemberRole.member,
-              title: 'Member',
-              description:
-                  'Participates in authorized club roster and discussions.',
-              icon: Icons.person_rounded,
-            ),
-            const SizedBox(height: 18.0),
-            SizedBox(
-              width: double.infinity,
-              height: 46.0,
-              child: ElevatedButton(
-                key: const Key('hobbies_club_role_save_button'),
-                onPressed: () => Navigator.of(context).pop(_selectedRole),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF064E3B),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.0),
-                  ),
-                ),
-                child: const Text(
-                  'Save Role Assignment',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8.0),
-            SizedBox(
-              width: double.infinity,
-              height: 44.0,
-              child: TextButton(
-                key: const Key('hobbies_club_role_cancel_button'),
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: HobbiesTheme.textSecondary,
+              Flexible(
+                child: SingleChildScrollView(
+                  key: const Key('hobbies_club_role_change_scroll'),
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      _buildRoleTile(
+                        role: HobbiesClubMemberRole.admin,
+                        title: 'Admin',
+                        description:
+                            'Can review join requests, update club guidelines, and manage roles.',
+                        icon: Icons.admin_panel_settings_rounded,
+                      ),
+                      const SizedBox(height: 8.0),
+                      _buildRoleTile(
+                        role: HobbiesClubMemberRole.moderator,
+                        title: 'Moderator',
+                        description:
+                            'Can review join applications and enforce community guidelines.',
+                        icon: Icons.shield_rounded,
+                      ),
+                      const SizedBox(height: 8.0),
+                      _buildRoleTile(
+                        role: HobbiesClubMemberRole.member,
+                        title: 'Member',
+                        description:
+                            'Participates in authorized club roster and discussions.',
+                        icon: Icons.person_rounded,
+                      ),
+                      const SizedBox(height: 12.0),
+                    ],
                   ),
                 ),
               ),
-            ),
-          ],
+              Container(
+                padding: const EdgeInsets.fromLTRB(20.0, 10.0, 20.0, 16.0),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46.0,
+                      child: ElevatedButton(
+                        key: const Key('hobbies_club_role_save_button'),
+                        onPressed: () =>
+                            Navigator.of(context).pop(_selectedRole),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF064E3B),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12.0),
+                          ),
+                        ),
+                        child: const Text(
+                          'Save Role Assignment',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6.0),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44.0,
+                      child: TextButton(
+                        key: const Key('hobbies_club_role_cancel_button'),
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text(
+                          'Cancel',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: HobbiesTheme.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -692,9 +1029,7 @@ class _RoleChangeSheetState extends State<_RoleChangeSheet> {
         child: Container(
           padding: const EdgeInsets.all(12.0),
           decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFFE6FAF4)
-                : Colors.white,
+            color: isSelected ? const Color(0xFFE6FAF4) : Colors.white,
             borderRadius: BorderRadius.circular(12.0),
             border: Border.all(
               color: isSelected
@@ -1071,9 +1406,10 @@ class _EditInfoDialogState extends State<_EditInfoDialog> {
     _nameController = TextEditingController(text: widget.club.name);
     _descController = TextEditingController(text: widget.club.description);
     _tagController = TextEditingController();
-    _selectedCategory = HobbiesClubCategories.supported.contains(widget.club.category)
-        ? widget.club.category
-        : HobbiesClubCategories.supported.first;
+    _selectedCategory =
+        HobbiesClubCategories.supported.contains(widget.club.category)
+            ? widget.club.category
+            : HobbiesClubCategories.supported.first;
     _tags = List<String>.from(widget.club.tags);
   }
 
