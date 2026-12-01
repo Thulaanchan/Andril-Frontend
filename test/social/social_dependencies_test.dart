@@ -100,6 +100,29 @@ void main() {
       expect(scope.communicationBoundary, isNotNull);
     });
 
+    test('authorization revocation invalidates notification listeners and shell coordinator', () {
+      final scope = SocialDependenciesScope(
+        sessionController: sessionController,
+        accessEvidence: SocialAccessEvidence.authorized(
+          userId: 'user-test-uuid',
+        ),
+      );
+      final coordinator = scope.createNavigationCoordinator();
+      var invalidations = 0;
+      void onInvalidated() => invalidations++;
+      scope.notificationAuthorizationChanges.addListener(onInvalidated);
+
+      scope.updateAccessEvidence(
+        SocialAccessEvidence.revoked(userId: 'user-test-uuid'),
+      );
+
+      expect(scope.isSocialAuthorized, isFalse);
+      expect(coordinator.isAuthorized, isFalse);
+      expect(invalidations, 1);
+      scope.notificationAuthorizationChanges.removeListener(onInvalidated);
+      scope.dispose();
+    });
+
     test('revoked evidence fails closed', () {
       final evidence = SocialAccessEvidence.revoked(
         userId: 'user-test-uuid',
