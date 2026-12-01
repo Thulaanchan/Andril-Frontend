@@ -1367,8 +1367,8 @@ class _HobbiesClubManagementScreenState
                 TextButton.icon(
                   key: const Key('hobbies_club_manage_roles_matrix_button'),
                   onPressed: () {
-                    final ValueNotifier<bool> matrixGuard =
-                        ValueNotifier<bool>(true);
+                    final _SafeModalAuthorizationNotifier matrixGuard =
+                        _SafeModalAuthorizationNotifier();
                     _activeModalValidNotifier = matrixGuard;
                     HobbiesClubManagementDialogs.showRolesPermissionsSheet(
                       context,
@@ -1377,7 +1377,7 @@ class _HobbiesClubManagementScreenState
                       if (identical(_activeModalValidNotifier, matrixGuard)) {
                         _activeModalValidNotifier = null;
                       }
-                      matrixGuard.dispose();
+                      matrixGuard.disposeSafely();
                     });
                   },
                   icon: const Icon(Icons.info_outline_rounded, size: 16.0),
