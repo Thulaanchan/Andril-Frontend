@@ -3288,7 +3288,27 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(HobbiesGalleryScreen), findsOneWidget);
+      final HobbiesGalleryScreen fullGalleryScreen =
+          tester.widget<HobbiesGalleryScreen>(
+        find.byType(HobbiesGalleryScreen),
+      );
+      expect(fullGalleryScreen.items, hasLength(5));
+
+      final Finder galleryScrollable = find.descendant(
+        of: find.byKey(const Key('hobbies_gallery_scroll_view')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Gallery Canvas 3'),
+        200.0,
+        scrollable: galleryScrollable,
+      );
       expect(find.text('Gallery Canvas 3'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Gallery Canvas 4'),
+        200.0,
+        scrollable: galleryScrollable,
+      );
       expect(find.text('Gallery Canvas 4'), findsOneWidget);
     });
   });
