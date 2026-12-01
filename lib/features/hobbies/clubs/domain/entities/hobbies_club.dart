@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+const Object _unset = Object();
+
 /// Presentation standing of the current user within a Hobbies Club.
 enum HobbiesClubMembershipStatus {
   notMember,
@@ -34,6 +36,8 @@ enum HobbiesClubPrivacy {
 ///   `null` (explicitly unavailable) unless supplied by a trusted source.
 /// - Defensive immutability: [rules] and [tags] are copied into unmodifiable
 ///   lists at construction.
+/// - Explicit clearing: [copyWith] uses an unset sentinel so explicit `null`
+///   values clear prior fields instead of silently retaining stale authorization.
 /// - Privacy-safe diagnostics: [toString] excludes identifiable Club fields.
 @immutable
 class HobbiesClub {
@@ -162,47 +166,72 @@ class HobbiesClub {
           ? (memberCount! / maxCapacity!).clamp(0.0, 1.0)
           : null;
 
+  /// Returns a copy of this club with updated fields.
+  ///
+  /// Passing explicit `null` for nullable fields clears the existing value
+  /// rather than silently retaining stale state or authorization.
   HobbiesClub copyWith({
     String? id,
     String? name,
     String? description,
     String? category,
-    String? coverImageUrl,
+    Object? coverImageUrl = _unset,
     int? bannerIndex,
-    int? memberCount,
-    int? maxCapacity,
-    bool? isPrivate,
-    bool? isPremium,
-    bool? isPremiumExpired,
-    bool? isClosed,
-    HobbiesClubMembershipStatus? membershipStatus,
-    bool? canJoin,
-    bool? canRequestJoin,
+    Object? memberCount = _unset,
+    Object? maxCapacity = _unset,
+    Object? isPrivate = _unset,
+    Object? isPremium = _unset,
+    Object? isPremiumExpired = _unset,
+    Object? isClosed = _unset,
+    Object? membershipStatus = _unset,
+    Object? canJoin = _unset,
+    Object? canRequestJoin = _unset,
     List<String>? rules,
     List<String>? tags,
-    String? location,
-    int? createdAtYear,
+    Object? location = _unset,
+    Object? createdAtYear = _unset,
   }) {
     return HobbiesClub(
       id: id ?? this.id,
       name: name ?? this.name,
       description: description ?? this.description,
       category: category ?? this.category,
-      coverImageUrl: coverImageUrl ?? this.coverImageUrl,
+      coverImageUrl: identical(coverImageUrl, _unset)
+          ? this.coverImageUrl
+          : coverImageUrl as String?,
       bannerIndex: bannerIndex ?? this.bannerIndex,
-      memberCount: memberCount ?? this.memberCount,
-      maxCapacity: maxCapacity ?? this.maxCapacity,
-      isPrivate: isPrivate ?? this.isPrivate,
-      isPremium: isPremium ?? this.isPremium,
-      isPremiumExpired: isPremiumExpired ?? this.isPremiumExpired,
-      isClosed: isClosed ?? this.isClosed,
-      membershipStatus: membershipStatus ?? this.membershipStatus,
-      canJoin: canJoin ?? this.canJoin,
-      canRequestJoin: canRequestJoin ?? this.canRequestJoin,
+      memberCount: identical(memberCount, _unset)
+          ? this.memberCount
+          : memberCount as int?,
+      maxCapacity: identical(maxCapacity, _unset)
+          ? this.maxCapacity
+          : maxCapacity as int?,
+      isPrivate: identical(isPrivate, _unset)
+          ? this.isPrivate
+          : isPrivate as bool?,
+      isPremium: identical(isPremium, _unset)
+          ? this.isPremium
+          : isPremium as bool?,
+      isPremiumExpired: identical(isPremiumExpired, _unset)
+          ? this.isPremiumExpired
+          : isPremiumExpired as bool?,
+      isClosed:
+          identical(isClosed, _unset) ? this.isClosed : isClosed as bool?,
+      membershipStatus: identical(membershipStatus, _unset)
+          ? this.membershipStatus
+          : membershipStatus as HobbiesClubMembershipStatus?,
+      canJoin: identical(canJoin, _unset) ? this.canJoin : canJoin as bool?,
+      canRequestJoin: identical(canRequestJoin, _unset)
+          ? this.canRequestJoin
+          : canRequestJoin as bool?,
       rules: rules ?? this.rules,
       tags: tags ?? this.tags,
-      location: location ?? this.location,
-      createdAtYear: createdAtYear ?? this.createdAtYear,
+      location: identical(location, _unset)
+          ? this.location
+          : location as String?,
+      createdAtYear: identical(createdAtYear, _unset)
+          ? this.createdAtYear
+          : createdAtYear as int?,
     );
   }
 

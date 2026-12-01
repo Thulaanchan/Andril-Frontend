@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import 'package:andril_mobile/app/router/hobbies_router.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
+import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club.dart';
+import 'package:andril_mobile/features/hobbies/clubs/presentation/screens/hobbies_club_details_screen.dart';
 import 'package:andril_mobile/features/hobbies/clubs/presentation/screens/hobbies_clubs_discovery_screen.dart';
 import 'package:andril_mobile/features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
 import 'package:andril_mobile/features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
@@ -2023,6 +2025,174 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path,
           HobbiesRoutes.clubs);
       expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 53. Direct navigation to /hobbies/clubs/:clubId fails closed if unauthenticated
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '53. Direct navigation to /hobbies/clubs/:clubId fails closed to welcome for unauthenticated user',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: false,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.clubDetailsLocation('hobbies_club_01'),
+        clubDetailsResolver: (_) => HobbiesClub.samplePreviewClubs.first,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.welcome);
+      expect(find.byType(HobbiesClubDetailsScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 54. Direct navigation to /hobbies/clubs/:clubId fails closed if unactivated
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '54. Direct navigation to /hobbies/clubs/:clubId fails closed to access denied for unactivated user',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.clubDetailsLocation('hobbies_club_01'),
+        clubDetailsResolver: (_) => HobbiesClub.samplePreviewClubs.first,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.accessDenied);
+      expect(find.byType(HobbiesClubDetailsScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 55. Authorized navigation to /hobbies/clubs/:clubId without resolver fails closed
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '55. Authorized navigation to /hobbies/clubs/:clubId without resolver renders unavailable pending state without mock exposure',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubDetailsLocation('hobbies_club_01'),
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubDetailsScreen), findsOneWidget);
+      expect(
+        find.byKey(const Key('hobbies_club_details_unavailable_state')),
+        findsOneWidget,
+      );
+      expect(find.text('Colombo Analog Photographers'), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 56. Arbitrary state.extra payload on /hobbies/clubs/:clubId is strictly ignored
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '56. Arbitrary state.extra passed to /hobbies/clubs/:clubId is ignored and cannot inject Club details',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubs,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      router.go(
+        HobbiesRoutes.clubDetailsLocation('hobbies_club_01'),
+        extra: HobbiesClub.samplePreviewClubs.first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubDetailsScreen), findsOneWidget);
+      expect(
+        find.byKey(const Key('hobbies_club_details_unavailable_state')),
+        findsOneWidget,
+      );
+      expect(find.text('Colombo Analog Photographers'), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 57. Trusted clubDetailsResolver renders details, checks ID match, and returns safely
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '57. Trusted clubDetailsResolver renders details, rejects mismatched IDs, and returns to /hobbies/clubs',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubDetailsLocation('hobbies_club_01'),
+        clubDetailsResolver: (id) => HobbiesClub.samplePreviewClubs.first,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubDetailsScreen), findsOneWidget);
+      expect(find.text('Colombo Analog Photographers'), findsOneWidget);
+
+      // Mismatched route ID fails closed to accessDenied
+      router.go(HobbiesRoutes.clubDetailsLocation('spoofed_id'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('hobbies_club_details_access_denied')),
+        findsOneWidget,
+      );
+      expect(find.text('Colombo Analog Photographers'), findsNothing);
+
+      // Back button returns safely to /hobbies/clubs
+      await tester.tap(find.byKey(const Key('hobbies_club_details_back_button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        HobbiesRoutes.clubs,
+      );
+      expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
+    });
+
+    // -------------------------------------------------------------------------
+    // 58. Reactive session revocation on /hobbies/clubs/:clubId redirects and purges
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '58. Reactive session revocation while on /hobbies/clubs/:clubId redirects to welcome',
+        (WidgetTester tester) async {
+      final policy = _MutableReactiveHobbiesAccessPolicy(
+        isAuthenticated: true,
+        isHobbiesActivated: true,
+      );
+
+      final router = createHobbiesRouter(
+        accessPolicy: policy,
+        initialLocation: HobbiesRoutes.clubDetailsLocation('hobbies_club_01'),
+        clubDetailsResolver: (_) => HobbiesClub.samplePreviewClubs.first,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Colombo Analog Photographers'), findsOneWidget);
+
+      policy.setAuthenticated(false);
+      await tester.pumpAndSettle();
+
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        HobbiesRoutes.welcome,
+      );
+      expect(find.byType(HobbiesClubDetailsScreen), findsNothing);
+      expect(find.text('Colombo Analog Photographers'), findsNothing);
     });
   });
 }
