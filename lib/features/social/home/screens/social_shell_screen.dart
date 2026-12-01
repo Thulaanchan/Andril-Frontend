@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:andril_mobile/shared_core/settings/navigation/settings_navigation.dart';
 
 import '../../../../app/dependencies/registrations/social/social_dependencies.dart';
 import '../../../../app/router/routes/social/social_routes.dart';
@@ -308,7 +309,10 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
                 Navigator.of(context).pushNamed(SocialRoutes.editProfile),
             onTakePersonalityQuiz: () =>
                 Navigator.of(context).pushNamed(SocialRoutes.personalityIntro),
-            onSettings: () =>
+            onSettings: () {
+              SettingsNavigation.open(context);
+            },
+            onDiscoveryPreferences: () =>
                 Navigator.of(context).pushNamed(SocialRoutes.preferences),
           ),
         ],
