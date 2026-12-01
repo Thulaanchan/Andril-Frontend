@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import '../lifecycle/module_chat_lifecycle.dart';
 import 'package:andril_mobile/app/themes/common/chat_theme.dart';
 import 'package:andril_mobile/features/common/chat/domain/module_config.dart';
 import 'package:andril_mobile/features/common/chat/presentation/screens/andril_chat_screen.dart';
@@ -98,11 +99,13 @@ class ChatListPreviewScope extends InheritedWidget {
 class AndrilChatsListScreen extends StatefulWidget {
   final AndrilModuleConfig moduleConfig;
   final ValueChanged<ConversationItem>? onOpenConversation;
+  final VoidCallback? onBackPressed;
 
   const AndrilChatsListScreen({
     super.key,
     required this.moduleConfig,
     this.onOpenConversation,
+    this.onBackPressed,
   });
 
   @override
@@ -112,8 +115,15 @@ class AndrilChatsListScreen extends StatefulWidget {
 class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
   final TextEditingController _searchController = TextEditingController();
   ChatListPreviewScope? _preview;
+  ModuleChatLifecycle? _lifecycle;
+  Object? _lifecycleBoundary;
 
   ChatListPreviewStatus get _status {
+    if (_lifecycle != null &&
+        (!_lifecycle!.isActive ||
+            _lifecycle!.moduleType != widget.moduleConfig.type)) {
+      return ChatListPreviewStatus.unavailable;
+    }
     final preview = _preview;
     if (preview == null) return ChatListPreviewStatus.content;
     // Never substitute seeds when a retained input belongs to another module.
@@ -125,8 +135,10 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
 
   List<ConversationItem> get _conversations =>
       _status == ChatListPreviewStatus.content
-          ? _preview?.conversations ??
-              _seedModuleConversations(widget.moduleConfig.type)
+          ? (_preview?.conversations ??
+                  _seedModuleConversations(widget.moduleConfig.type))
+              .where((item) => _lifecycle?.canOpen(item.id) ?? true)
+              .toList()
           : const [];
   String _searchQuery = '';
 
@@ -140,6 +152,10 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final next = ChatListPreviewScope.maybeOf(context);
+    _lifecycle = ModuleChatScope.maybeOf(context);
+    final boundary = (_lifecycle, _lifecycle?.generation);
+    if (_lifecycleBoundary != boundary) _resetSearch();
+    _lifecycleBoundary = boundary;
     if (_preview?.moduleType != next?.moduleType ||
         _preview?.status != next?.status) {
       _resetSearch();
@@ -251,6 +267,7 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
   }
 
   void _openChat(ConversationItem item) {
+    if (!mounted || !(_lifecycle?.canOpen(item.id) ?? true)) return;
     // Reject callbacks captured before context/data replacement. Not authorization.
     if (_status != ChatListPreviewStatus.content ||
         item.partner.moduleType != widget.moduleConfig.type ||
@@ -324,12 +341,14 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: Row(
             children: [
-              if (Navigator.of(context).canPop())
+              if (widget.onBackPressed != null ||
+                  Navigator.of(context).canPop())
                 IconButton(
                   key: const Key('chats_list_back_button'),
                   icon: Icon(Icons.arrow_back, color: theme.dark),
                   tooltip: 'Back',
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed:
+                      widget.onBackPressed ?? () => Navigator.of(context).pop(),
                 ),
               Expanded(
                 child: Column(
