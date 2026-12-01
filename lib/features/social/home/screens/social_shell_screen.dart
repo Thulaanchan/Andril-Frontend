@@ -30,6 +30,7 @@ class SocialShellScreen extends StatefulWidget {
   final ValueChanged<String>? onChatHandoff;
   final VoidCallback? onDiaryHandoff;
   final int initialIndex;
+  final ValueChanged<int>? onChatDestinationSelected;
 
   const SocialShellScreen({
     super.key,
@@ -38,6 +39,7 @@ class SocialShellScreen extends StatefulWidget {
     this.onChatHandoff,
     this.onDiaryHandoff,
     this.initialIndex = 0,
+    this.onChatDestinationSelected,
   });
 
   @override
@@ -75,9 +77,14 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
   }
 
   void _onDestinationSelected(int index) {
-    if (!widget.scope.isSocialAuthorized) return;
+    if (!mounted || widget.scope.isDisposed || !widget.scope.isSocialAuthorized)
+      return;
 
     if (index == 3) {
+      if (widget.onChatDestinationSelected != null) {
+        widget.onChatDestinationSelected!(index);
+        return;
+      }
       _handleChatDestination();
       return;
     }
