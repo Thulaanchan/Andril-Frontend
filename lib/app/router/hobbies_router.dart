@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/common/chat/domain/module_config.dart';
+import '../../features/common/chat/presentation/lifecycle/module_chat_lifecycle.dart';
+import '../../features/common/chat/presentation/navigation/chat_entry_handoff.dart';
+import '../../features/common/chat/presentation/screens/andril_chat_screen.dart';
+import '../../features/common/chat/presentation/screens/andril_chats_list_screen.dart';
+
 import '../../features/hobbies/clubs/domain/entities/hobbies_club.dart';
 import '../../features/hobbies/clubs/domain/entities/hobbies_club_creation_policy.dart';
 import '../../features/hobbies/clubs/domain/entities/hobbies_club_join_request_preview.dart';
@@ -52,6 +58,7 @@ abstract final class HobbiesRoutes {
   static const String home = '/hobbies/home';
   static const String gallery = '/hobbies/gallery';
   static const String peopleDiscovery = '/hobbies/people';
+  static const String chat = '/hobbies/chat';
   static const String connections = '/hobbies/connections';
   static const String clubs = '/hobbies/clubs';
   static const String clubCreate = '/hobbies/clubs/create';
@@ -94,6 +101,7 @@ GoRouter createHobbiesRouter({
   String initialLocation = HobbiesRoutes.home,
   List<NavigatorObserver>? observers,
   Listenable? refreshListenable,
+  ModuleChatLifecycle? chatPreview,
 }) {
   final Listenable? effectiveRefresh = refreshListenable ??
       (accessPolicy is Listenable ? accessPolicy as Listenable : null);
@@ -101,7 +109,9 @@ GoRouter createHobbiesRouter({
   return GoRouter(
     initialLocation: initialLocation,
     observers: observers,
-    refreshListenable: effectiveRefresh,
+    refreshListenable: chatPreview == null
+        ? effectiveRefresh
+        : Listenable.merge([effectiveRefresh, chatPreview]),
     redirect: (BuildContext context, GoRouterState state) =>
         _handleHobbiesRedirect(context, state, accessPolicy),
     routes: <RouteBase>[
@@ -141,12 +151,21 @@ GoRouter createHobbiesRouter({
               context.go(HobbiesRoutes.peopleDiscovery);
             } else if (tab == HobbiesNavTab.clubs) {
               context.go(HobbiesRoutes.clubs);
+            } else if (tab == HobbiesNavTab.chat &&
+                chatPreview != null &&
+                chatPreview.moduleType == AndrilModuleType.hobbies &&
+                chatPreview.isActive) {
+              context.push(HobbiesRoutes.chat);
             }
           },
-          availableNavTabs: const <HobbiesNavTab>{
+          availableNavTabs: <HobbiesNavTab>{
             HobbiesNavTab.home,
             HobbiesNavTab.explore,
             HobbiesNavTab.clubs,
+            if (chatPreview != null &&
+                chatPreview.moduleType == AndrilModuleType.hobbies &&
+                chatPreview.isActive)
+              HobbiesNavTab.chat,
           },
         ),
       ),
@@ -466,6 +485,20 @@ GoRouter createHobbiesRouter({
         },
       ),
       GoRoute(
+        path: HobbiesRoutes.chat,
+        builder: (context, state) => _hobbiesChatEntry(context, chatPreview),
+        routes: [
+          GoRoute(
+            path: ':conversationId',
+            builder: (context, state) => _hobbiesChatEntry(
+              context,
+              chatPreview,
+              conversationId: state.pathParameters['conversationId'],
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
         path: HobbiesRoutes.gallery,
         name: 'hobbies-gallery',
         builder: (BuildContext context, GoRouterState state) {
@@ -477,6 +510,84 @@ GoRouter createHobbiesRouter({
         },
       ),
     ],
+  );
+}
+
+/// Explicit preview only. Extras cannot provide identity or authority.
+Widget _hobbiesChatEntry(
+  BuildContext context,
+  ModuleChatLifecycle? scope, {
+  String? conversationId,
+}) {
+  if (scope == null || scope.moduleType != AndrilModuleType.hobbies) {
+    return AndrilHobbiesScaffold(
+      title: 'Hobbies Chat',
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Hobbies chat integration unavailable.'),
+            TextButton(
+              onPressed: () => context.go(HobbiesRoutes.home),
+              child: const Text('Back to Hobbies'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  final ticket = scope.generation;
+  if (conversationId == null) {
+    var opening = false;
+    return ModuleChatScope(
+      lifecycle: scope,
+      child: AndrilChatsListScreen(
+        moduleConfig: AndrilModuleConfig.hobbies,
+        onBackPressed: () => context.go(HobbiesRoutes.home),
+        onOpenConversation: (item) {
+          if (opening ||
+              !context.mounted ||
+              !scope.isCurrent(ticket) ||
+              !scope.canOpen(item.id) ||
+              !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+          opening = true;
+          context.go('${HobbiesRoutes.chat}/${Uri.encodeComponent(item.id)}');
+        },
+      ),
+    );
+  }
+  final result = ChatEntryHandoffAdapter().handleConversationEntry(
+    ConversationEntryRequest.forModule(
+      moduleType: AndrilModuleType.hobbies,
+      conversationId: conversationId,
+      isAuthorized: scope.canOpen(conversationId),
+    ),
+  );
+  if (!result.isSuccess) {
+    return AndrilHobbiesScaffold(
+      title: 'Hobbies Chat',
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Conversation unavailable.'),
+            TextButton(
+              onPressed: () => context.go(HobbiesRoutes.chat),
+              child: const Text('Back to chats'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  return ModuleChatScope(
+    lifecycle: scope,
+    child: AndrilChatScreen(
+      moduleConfig: AndrilModuleConfig.hobbies,
+      partner: result.partner,
+      conversationId: conversationId,
+      onBackPressed: () => context.go(HobbiesRoutes.chat),
+    ),
   );
 }
 
