@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
+import 'package:andril_mobile/shared_core/account/data/account_repository.dart';
+import 'package:andril_mobile/shared_core/account/data/learning_profile_binding.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/learning/profile/data/datasources/learning_remote_data_source.dart';
 import 'package:andril_mobile/features/learning/profile/data/models/learning_setup_snapshot_dto.dart';
@@ -9,18 +12,25 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../shared_core/authentication/foundation_fakes.dart';
 
+const _accountId = '10213243-5465-7687-98a9-bacbdcedfe0f';
+const _profileId = 'e0213243-5465-7687-98a9-bacbdcedfe0f';
+
 class _FakeRemoteDataSource implements ILearningRemoteDataSource {
   Map<String, Object?> draftToReturn = {
+    'profileId': _profileId,
+    'module': 'learning',
     'displayName': 'Alex Learner',
     'bio': 'Passionate about mobile apps',
     'visibility': 'private',
   };
   Object? errorToThrow;
+  Completer<Map<String, Object?>>? pendingDraft;
   bool updateProfileDraftCalled = false;
 
   @override
   Future<Map<String, Object?>> getProfileDraft(BackendSession session) async {
     if (errorToThrow != null) throw errorToThrow!;
+    if (pendingDraft != null) return pendingDraft!.future;
     return draftToReturn;
   }
 
@@ -120,19 +130,79 @@ void main() {
     source = _Source();
     session = SessionController(source);
     remote = _FakeRemoteDataSource();
+    await session.start();
+    final binding = LearningProfileBinding.fromJson({
+      'profileId': _profileId,
+      'module': 'learning',
+      'createdAtUtc': '2026-11-22T03:00:00Z',
+    },
+        owner: session.backendSession!,
+        account: Account.fromJson({
+          'accountId': _accountId,
+          'createdAtUtc': '2026-11-22T03:00:00Z',
+          'updatedAtUtc': '2026-11-22T03:00:00Z',
+        }));
     repository = LearningProfileApiRepository(
       sessionController: session,
       remoteDataSource: remote,
+      profileBinding: binding,
     );
-    await session.start();
   });
 
   tearDown(() async {
+    repository.dispose();
     session.dispose();
     await source.signals.close();
   });
 
   group('LearningProfileApiRepository', () {
+    test('missing authoritative binding never invents a profile identity',
+        () async {
+      final unbound = LearningProfileApiRepository(
+          sessionController: session, remoteDataSource: remote);
+      addTearDown(unbound.dispose);
+      expect(await unbound.getProfile(),
+          isA<ProfileDependencyUnavailable<LearningProfile>>());
+      expect(await unbound.saveDraftProfile(displayName: 'Alex'),
+          isA<ProfileDependencyUnavailable<LearningProfile>>());
+      expect(remote.updateProfileDraftCalled, isFalse);
+    });
+
+    test('a foreign returned profile cannot replace the bound identity',
+        () async {
+      remote.draftToReturn['profileId'] =
+          'f0213243-5465-7687-98a9-bacbdcedfe0f';
+      expect(await repository.getProfile(),
+          isA<ProfileAccessDenied<LearningProfile>>());
+    });
+
+    test('profile payload activation cannot authorize module access', () async {
+      remote.draftToReturn['isActivated'] = true;
+      final result = await repository.getProfile();
+      expect(result, isA<ProfileSuccess<LearningProfile>>());
+      expect((result as ProfileSuccess<LearningProfile>).data.isActivated,
+          isFalse);
+    });
+
+    test('logout rejects late profile completion and cached identity',
+        () async {
+      final pending = Completer<Map<String, Object?>>();
+      remote.pendingDraft = pending;
+      final work = repository.getProfile();
+      source.signals.add(const SessionEvent(SessionEventKind.signedOut));
+      await Future<void>.delayed(Duration.zero);
+      pending.complete(remote.draftToReturn);
+      expect(await work, isA<ProfileAccessDenied<LearningProfile>>());
+      expect(await repository.getProfile(),
+          isA<ProfileAccessDenied<LearningProfile>>());
+    });
+
+    test('failed draft persistence is never reported as success', () async {
+      remote.errorToThrow = const HandoffFailure(HandoffIssue.unavailable);
+      expect(await repository.saveDraftProfile(displayName: 'Alex'),
+          isA<ProfileDependencyUnavailable<LearningProfile>>());
+    });
+
     test('getProfile returns ProfileSuccess with merged profile and setup data',
         () async {
       final result = await repository.getProfile();
@@ -145,12 +215,14 @@ void main() {
       expect(success.data.skillsToLearn, ['Rust']);
       expect(success.data.learningGoals, ['Build mobile client']);
       expect(success.data.module, 'learning');
+      expect(success.data.profileId, _profileId);
+      expect(success.data.accountId, _accountId);
     });
 
     test('updateProfile succeeds when caller owns profile', () async {
       final profile = LearningProfile(
-        profileId: 'user-42',
-        accountId: 'user-42',
+        profileId: _profileId,
+        accountId: _accountId,
         displayName: 'Alex Updated',
         bio: 'Updated bio',
       );

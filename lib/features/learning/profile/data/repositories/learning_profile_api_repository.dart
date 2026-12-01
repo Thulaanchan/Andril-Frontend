@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
+import 'package:andril_mobile/shared_core/account/data/learning_profile_binding.dart';
 import '../../domain/entities/learning_preferences.dart';
 import '../../domain/entities/learning_profile.dart';
 import '../../domain/repositories/profile_repository.dart';
@@ -24,6 +25,7 @@ class LearningProfileApiRepository implements ProfileRepository {
   final SessionController _sessionController;
   final ILearningRemoteDataSource _remoteDataSource;
   final ILearningSetupRepository? _setupRepository;
+  final LearningProfileBinding? _profileBinding;
 
   // Local draft cache for disconnected or offline resilience.
   LearningProfile? _cachedDraft;
@@ -33,9 +35,11 @@ class LearningProfileApiRepository implements ProfileRepository {
     required SessionController sessionController,
     required ILearningRemoteDataSource remoteDataSource,
     ILearningSetupRepository? setupRepository,
+    LearningProfileBinding? profileBinding,
   })  : _sessionController = sessionController,
         _remoteDataSource = remoteDataSource,
-        _setupRepository = setupRepository {
+        _setupRepository = setupRepository,
+        _profileBinding = profileBinding {
     _unregisterSessionClearer =
         _sessionController.registerPrivateStateClearer(clearPrivateState);
   }
@@ -56,30 +60,29 @@ class LearningProfileApiRepository implements ProfileRepository {
   Future<ProfileResult<LearningProfile>> getProfile() async {
     final session = _validateSession();
     if (session == null) {
-      if (_cachedDraft != null) {
-        return ProfileSuccess(_cachedDraft!);
-      }
       return const ProfileAccessDenied();
+    }
+    final binding = _profileBinding;
+    if (binding == null || !binding.isCurrent(_sessionController)) {
+      return const ProfileDependencyUnavailable(
+          'Verified Learning identity is unavailable.');
     }
 
     try {
       final profileDraftJson = await _remoteDataSource.getProfileDraft(session);
+      if (_validateSession() != session ||
+          profileDraftJson['module'] != 'learning' ||
+          profileDraftJson['profileId'] != binding.profileId) {
+        return const ProfileAccessDenied();
+      }
       final displayName = profileDraftJson['displayName']?.toString() ??
           profileDraftJson['display_name']?.toString() ??
-          _sessionController.subject ??
           'Learner';
       final bio = profileDraftJson['bio']?.toString();
 
       // Distinguish global account ID from module Learning profile ID
-      final accountId = profileDraftJson['accountId']?.toString() ??
-          profileDraftJson['account_id']?.toString() ??
-          _sessionController.subject ??
-          'acc_default';
-
-      final profileId = profileDraftJson['profileId']?.toString() ??
-          profileDraftJson['profile_id']?.toString() ??
-          profileDraftJson['learningProfileId']?.toString() ??
-          'lp_${_sessionController.subject ?? 'default'}';
+      final accountId = binding.accountId;
+      final profileId = binding.profileId;
 
       // Read current profile photo status (authorized photo verification)
       String? avatarUrl = profileDraftJson['avatarUrl']?.toString() ??
@@ -118,9 +121,8 @@ class LearningProfileApiRepository implements ProfileRepository {
 
       // M2 Admission & activation status check:
       // Must NEVER bypass M2 admission authority. Default to false unless explicitly verified by M2.
-      final isActivated = _sessionController.moduleHomeAuthorized ||
-          profileDraftJson['isActivated'] == true ||
-          profileDraftJson['is_activated'] == true;
+      final isActivated = _sessionController.moduleHomeAuthorized;
+      if (_validateSession() != session) return const ProfileAccessDenied();
 
       final profile = LearningProfile(
         profileId: profileId,
@@ -145,6 +147,7 @@ class LearningProfileApiRepository implements ProfileRepository {
       _cachedDraft = profile;
       return ProfileSuccess(profile);
     } on HandoffFailure catch (failure) {
+      if (_validateSession() != session) return const ProfileAccessDenied();
       if (_cachedDraft != null &&
           (failure.issue == HandoffIssue.unavailable ||
               failure.issue == HandoffIssue.rateLimited)) {
@@ -152,6 +155,7 @@ class LearningProfileApiRepository implements ProfileRepository {
       }
       return _mapHandoffFailure(failure);
     } catch (e) {
+      if (_validateSession() != session) return const ProfileAccessDenied();
       if (_cachedDraft != null) {
         return ProfileSuccess(_cachedDraft!);
       }
@@ -184,16 +188,15 @@ class LearningProfileApiRepository implements ProfileRepository {
 
     final session = _validateSession();
     if (session == null) {
-      _cachedDraft = profile;
-      return ProfileSuccess(profile);
+      return const ProfileAccessDenied();
     }
 
     // 3. Verify caller identity matches profile ownership
-    final currentUserId = _sessionController.subject;
-    if (currentUserId != null &&
-        profile.accountId != currentUserId &&
-        profile.profileId != 'lp_$currentUserId' &&
-        profile.profileId != currentUserId) {
+    final binding = _profileBinding;
+    if (binding == null ||
+        !binding.isCurrent(_sessionController) ||
+        profile.accountId != binding.accountId ||
+        profile.profileId != binding.profileId) {
       return const ProfileAccessDenied(
         'Access denied: caller does not own this learning profile',
       );
@@ -205,14 +208,14 @@ class LearningProfileApiRepository implements ProfileRepository {
         session: session,
         displayName: trimmedName,
         bio: profile.bio,
-        preferences: profile.preferences.toJson(),
-        avatarUrl: profile.avatarUrl,
       );
+      if (_validateSession() != session) return const ProfileAccessDenied();
 
       // 5. If setup repository is available, coordinate skill updates under revision control
       final setupRepo = _setupRepository;
       if (setupRepo != null) {
         final currentSetup = await setupRepo.readSetup();
+        if (_validateSession() != session) return const ProfileAccessDenied();
         if (currentSetup is SetupSuccess<LearningSetupSnapshotDto>) {
           final snapshot = currentSetup.data;
           final skillsChanged =
@@ -244,6 +247,7 @@ class LearningProfileApiRepository implements ProfileRepository {
         }
       }
 
+      if (_validateSession() != session) return const ProfileAccessDenied();
       _cachedDraft = profile;
       return ProfileSuccess(profile);
     } on HandoffFailure catch (failure) {
@@ -260,10 +264,16 @@ class LearningProfileApiRepository implements ProfileRepository {
     List<String> skillsToShare = const [],
     List<String> learningGoals = const [],
   }) async {
-    final currentUserId = _sessionController.subject ?? 'local_user';
+    final binding = _profileBinding;
+    final session = _validateSession();
+    if (session == null) return const ProfileAccessDenied();
+    if (binding == null || !binding.isCurrent(_sessionController)) {
+      return const ProfileDependencyUnavailable(
+          'Verified Learning identity is unavailable.');
+    }
     final draft = LearningProfile(
-      profileId: 'lp_$currentUserId',
-      accountId: currentUserId,
+      profileId: binding.profileId,
+      accountId: binding.accountId,
       module: LearningProfile.moduleScope,
       displayName: displayName,
       skillsToLearn: skillsToLearn,
@@ -273,20 +283,18 @@ class LearningProfileApiRepository implements ProfileRepository {
       isActivated: false,
     );
 
-    _cachedDraft = draft;
-
-    final session = _validateSession();
-    if (session != null) {
-      try {
-        await _remoteDataSource.updateProfileDraft(
-          session: session,
-          displayName: displayName,
-        );
-      } catch (_) {
-        // Retained locally in _cachedDraft if network update fails
-      }
+    try {
+      await _remoteDataSource.updateProfileDraft(
+        session: session,
+        displayName: displayName,
+      );
+    } on HandoffFailure catch (failure) {
+      return _mapHandoffFailure(failure);
+    } catch (_) {
+      return const ProfileDependencyUnavailable();
     }
-
+    if (_validateSession() != session) return const ProfileAccessDenied();
+    _cachedDraft = draft;
     return ProfileSuccess(draft);
   }
 

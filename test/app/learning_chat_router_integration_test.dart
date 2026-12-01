@@ -127,7 +127,7 @@ void main() {
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
     });
 
-    // 5. Learning tab switching (Home -> Chat -> Explore -> Chat) preserves navigation shell and selected tab state
+    // 5. Learning tab switching (Home -> Chat -> Discover -> Chat) preserves navigation shell and selected tab state
     testWidgets(
         '5. Learning tab switching maintains shell and selected tab state',
         (tester) async {
@@ -148,14 +148,14 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path, '/learning/chat');
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
 
-      // Chat -> Explore
-      await tester.tap(find.text('Explore'));
+      // Chat -> Discover
+      await tester.tap(find.text('Discover'));
       await tester.pumpAndSettle();
-      expect(
-          router.routeInformationProvider.value.uri.path, '/learning/explore');
-      expect(find.text('Learning Explore'), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path,
+          '/learning/discovery');
+      expect(find.text('Learning Partner Explorer'), findsOneWidget);
 
-      // Explore -> Chat
+      // Discover -> Chat
       await tester.tap(find.text('Chat'));
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/learning/chat');
@@ -180,8 +180,8 @@ void main() {
       await tester.pumpWidget(_buildRouterApp(router));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          '/learning/welcome');
+      expect(
+          router.routeInformationProvider.value.uri.path, '/learning/welcome');
       expect(find.byType(LearningWelcomeScreen), findsOneWidget);
       expect(find.byType(AndrilChatsListScreen), findsNothing);
     });
@@ -242,7 +242,8 @@ void main() {
     });
 
     // 10. Hobbies conversation ID denied (e.g. /learning/chat/hob_nila renders ChatRouteDeniedScreen)
-    testWidgets('10. Cross-module Hobbies conversation ID is denied in Learning',
+    testWidgets(
+        '10. Cross-module Hobbies conversation ID is denied in Learning',
         (tester) async {
       final router = createLearningRouter(
         accessPolicy: authorizedPolicy,
@@ -297,8 +298,8 @@ void main() {
 
       expect(find.byType(ChatRouteDeniedScreen), findsOneWidget);
       expect(find.byType(AndrilChatScreen), findsNothing);
-      expect(
-          find.textContaining('does not belong to route module'), findsOneWidget);
+      expect(find.textContaining('does not belong to route module'),
+          findsOneWidget);
 
       // Also verify spoofed partner within same module name mismatch
       router.go(

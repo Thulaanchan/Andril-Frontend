@@ -8,6 +8,7 @@ import '../shared_core/account/account_handoff_controller.dart';
 import '../shared_core/onboarding/presentation/screens/onboarding_flow_coordinator.dart';
 import '../shared_core/settings/navigation/settings_navigation.dart';
 import 'bootstrap/scaffold_home.dart';
+import 'bootstrap/authenticated_learning_boundary.dart';
 import 'dependencies/supabase_bootstrap.dart';
 import 'themes/learning/learning_theme.dart';
 
@@ -19,6 +20,7 @@ class AndrilApp extends StatefulWidget {
     this.initialize = initializeAuthFoundation,
     this.createHandoff = _createAccountHandoff,
     this.unauthenticatedHome = const OnboardingFlowCoordinator(),
+    this.composeAuthenticatedLearning = true,
   });
 
   /// Starter shell constructor preserving access to [ScaffoldHome] for technical scaffolding verification.
@@ -28,12 +30,13 @@ class AndrilApp extends StatefulWidget {
     this.initialize = initializeAuthFoundation,
     this.createHandoff = _createAccountHandoff,
     this.unauthenticatedHome = const ScaffoldHome(),
-  });
+  }) : composeAuthenticatedLearning = false;
 
   final RouterConfig<Object>? routerConfig;
   final Future<SessionController> Function() initialize;
   final AccountHandoffController? Function(SessionController) createHandoff;
   final Widget unauthenticatedHome;
+  final bool composeAuthenticatedLearning;
 
   @override
   State<AndrilApp> createState() => _AndrilAppState();
@@ -109,7 +112,14 @@ class _AndrilAppState extends State<AndrilApp> {
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF364B66)),
           useMaterial3: true,
         ),
-        home: widget.unauthenticatedHome,
+        home: _session != null &&
+                _handoff != null &&
+                widget.composeAuthenticatedLearning
+            ? AuthenticatedLearningBoundary(
+                session: _session!,
+                handoff: _handoff!,
+                onboardingHome: widget.unauthenticatedHome)
+            : widget.unauthenticatedHome,
         onGenerateRoute: SettingsRoutes.onGenerateRoute,
         builder: _gate,
       );

@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
+import 'package:andril_mobile/shared_core/account/data/account_repository.dart';
+import 'package:andril_mobile/shared_core/account/data/learning_profile_binding.dart';
 import 'package:andril_mobile/features/learning/profile/data/datasources/learning_remote_data_source.dart';
 import 'package:andril_mobile/features/learning/profile/data/models/learning_setup_snapshot_dto.dart';
 import 'package:andril_mobile/features/learning/profile/data/repositories/learning_profile_api_repository.dart';
@@ -11,13 +13,16 @@ import 'package:andril_mobile/features/learning/profile/domain/entities/learning
 import 'package:andril_mobile/features/learning/profile/domain/repositories/profile_repository.dart';
 import '../../shared_core/authentication/foundation_fakes.dart';
 
+const _accountId = '10213243-5465-7687-98a9-bacbdcedfe0f';
+const _profileId = 'e0213243-5465-7687-98a9-bacbdcedfe0f';
+
 class _FakeRemoteDataSource implements ILearningRemoteDataSource {
   Map<String, Object?> draftToReturn = {
     'displayName': 'Alex Learner',
     'bio': 'Passionate about mobile apps',
     'visibility': 'private',
-    'accountId': 'acc_user_42',
-    'profileId': 'lp_user_42',
+    'module': 'learning',
+    'profileId': _profileId,
     'isActivated': false,
   };
   Map<String, Object?> photoStatusToReturn = {
@@ -152,12 +157,24 @@ void main() {
       sessionController: sessionController,
       remoteDataSource: remote,
     );
+    await sessionController.start();
+    final binding = LearningProfileBinding.fromJson({
+      'profileId': _profileId,
+      'module': 'learning',
+      'createdAtUtc': '2026-11-22T03:00:00Z',
+    },
+        owner: sessionController.backendSession!,
+        account: Account.fromJson({
+          'accountId': _accountId,
+          'createdAtUtc': '2026-11-22T03:00:00Z',
+          'updatedAtUtc': '2026-11-22T03:00:00Z',
+        }));
     profileRepository = LearningProfileApiRepository(
       sessionController: sessionController,
       remoteDataSource: remote,
       setupRepository: setupRepository,
+      profileBinding: binding,
     );
-    await sessionController.start();
   });
 
   tearDown(() async {
@@ -174,8 +191,8 @@ void main() {
       final profile = (result as ProfileSuccess<LearningProfile>).data;
 
       // Invariant: accountId and profileId are separate identifiers
-      expect(profile.accountId, 'acc_user_42');
-      expect(profile.profileId, 'lp_user_42');
+      expect(profile.accountId, _accountId);
+      expect(profile.profileId, _profileId);
       expect(profile.accountId, isNot(equals(profile.profileId)));
     });
 
@@ -203,8 +220,8 @@ void main() {
         '4. Display name validation: rejects empty, whitespace, and short names',
         () async {
       final base = LearningProfile(
-        profileId: 'lp_user-42',
-        accountId: 'user-42',
+        profileId: _profileId,
+        accountId: _accountId,
         displayName: 'Alex Learner',
       );
 
@@ -233,8 +250,8 @@ void main() {
       // Creating with wrong module throws ArgumentError at entity invariant level
       expect(
         () => LearningProfile(
-          profileId: 'lp_user-42',
-          accountId: 'user-42',
+          profileId: _profileId,
+          accountId: _accountId,
           module: 'hobbies',
           displayName: 'Alex',
         ),
@@ -258,8 +275,8 @@ void main() {
         '7. Skill updates under optimistic revision control with idempotency key',
         () async {
       final profile = LearningProfile(
-        profileId: 'lp_user-42',
-        accountId: 'user-42',
+        profileId: _profileId,
+        accountId: _accountId,
         displayName: 'Alex Learner',
         skillsToShare: [
           'Flutter',
@@ -282,8 +299,8 @@ void main() {
       );
 
       final profile = LearningProfile(
-        profileId: 'lp_user-42',
-        accountId: 'user-42',
+        profileId: _profileId,
+        accountId: _accountId,
         displayName: 'Alex Learner',
         skillsToShare: ['New Skill'],
         skillsToLearn: ['Another Skill'],
