@@ -47,8 +47,9 @@ class HobbiesProfileScreen extends StatefulWidget {
   final HobbiesProfileViewModel? viewModel;
   final HobbiesProfile? profile;
   final HobbiesProfileState state;
-  final List<HobbiesMedia> galleryPreview;
+  final HobbiesProfileGalleryPreviewResult? galleryPreviewResult;
   final bool isGalleryUnavailable;
+  final bool isGalleryAccessDenied;
   final String? errorMessage;
 
   final bool isAuthenticated;
@@ -78,8 +79,9 @@ class HobbiesProfileScreen extends StatefulWidget {
     this.viewModel,
     this.profile,
     this.state = HobbiesProfileState.unavailable,
-    this.galleryPreview = const <HobbiesMedia>[],
+    this.galleryPreviewResult,
     this.isGalleryUnavailable = false,
+    this.isGalleryAccessDenied = false,
     this.errorMessage,
     this.isAuthenticated = false,
     this.isHobbiesActivated = false,
@@ -116,6 +118,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
   List<HobbiesMedia> _activeGalleryPreview = const <HobbiesMedia>[];
   HobbiesProfileState _effectiveState = HobbiesProfileState.accessDenied;
   bool _effectiveGalleryUnavailable = false;
+  bool _effectiveGalleryAccessDenied = false;
   String? _effectiveErrorMessage;
 
   String? _activeAuthorizedUserId;
@@ -198,6 +201,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
     _activeGalleryPreview = const <HobbiesMedia>[];
     _activeAuthorizedUserId = null;
     _effectiveGalleryUnavailable = false;
+    _effectiveGalleryAccessDenied = false;
     _effectiveErrorMessage = errorMessage;
     _clearBoundCallbacks();
     _effectiveState = nextState;
@@ -224,7 +228,10 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
       return false;
     }
     final HobbiesProfileViewModel? vm = widget.viewModel;
-    if (vm != null && !vm.isAuthorized) {
+    if (vm != null &&
+        (!vm.isAuthorized ||
+            (vm.authorizedUserId != null &&
+                vm.authorizedUserId != currentUserId))) {
       return false;
     }
     return true;
@@ -268,7 +275,10 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
     }
 
     final HobbiesProfileViewModel? vm = widget.viewModel;
-    if (vm != null && !vm.isAuthorized) {
+    if (vm != null &&
+        (!vm.isAuthorized ||
+            (vm.authorizedUserId != null &&
+                vm.authorizedUserId != currentUserId))) {
       _purgeCachedData(HobbiesProfileState.accessDenied);
       return;
     }
@@ -339,12 +349,43 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
     final int epoch = ++_authorizationEpoch;
     _activeProfile = candidateProfile;
     _activeAuthorizedUserId = currentUserId;
-    _activeGalleryPreview = List<HobbiesMedia>.unmodifiable(
-      (vm != null ? vm.galleryPreview : widget.galleryPreview)
-          .take(HobbiesProfile.maxHobbyPhotos),
-    );
-    _effectiveGalleryUnavailable =
-        vm != null ? vm.isGalleryUnavailable : widget.isGalleryUnavailable;
+    if (vm != null) {
+      _activeGalleryPreview = List<HobbiesMedia>.unmodifiable(
+        vm.galleryPreview.take(HobbiesProfile.maxHobbyPhotos),
+      );
+      _effectiveGalleryUnavailable = vm.isGalleryUnavailable;
+      _effectiveGalleryAccessDenied = vm.isGalleryAccessDenied;
+    } else {
+      final HobbiesProfileGalleryPreviewResult? directResult =
+          widget.galleryPreviewResult;
+      if (widget.isGalleryAccessDenied) {
+        _activeGalleryPreview = const <HobbiesMedia>[];
+        _effectiveGalleryUnavailable = false;
+        _effectiveGalleryAccessDenied = true;
+      } else if (directResult == null ||
+          !directResult.isIntegrationAvailable ||
+          widget.isGalleryUnavailable) {
+        _activeGalleryPreview = const <HobbiesMedia>[];
+        _effectiveGalleryUnavailable = true;
+        _effectiveGalleryAccessDenied = false;
+      } else if (!HobbiesProfileGalleryPreviewResult.isTrustedGalleryPreview(
+        directResult,
+        expectedHobbiesUserId: currentUserId,
+        isAuthenticated: widget.isAuthenticated,
+        isHobbiesActivated: widget.isHobbiesActivated,
+        activeModuleId: widget.activeModuleId,
+      )) {
+        _activeGalleryPreview = const <HobbiesMedia>[];
+        _effectiveGalleryUnavailable = false;
+        _effectiveGalleryAccessDenied = true;
+      } else {
+        _activeGalleryPreview = List<HobbiesMedia>.unmodifiable(
+          directResult.items.take(HobbiesProfile.maxHobbyPhotos),
+        );
+        _effectiveGalleryUnavailable = false;
+        _effectiveGalleryAccessDenied = false;
+      }
+    }
     _effectiveErrorMessage = null;
 
     _boundEditProfileCallback = _bindProtectedAction(
@@ -357,11 +398,14 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
       expectedUserId: currentUserId,
       capturedEpoch: epoch,
     );
-    _boundGalleryCallback = _bindProtectedAction(
-      rawCallback: widget.onGalleryTap,
-      expectedUserId: currentUserId,
-      capturedEpoch: epoch,
-    );
+    _boundGalleryCallback =
+        (_effectiveGalleryAccessDenied || _effectiveGalleryUnavailable)
+            ? null
+            : _bindProtectedAction(
+                rawCallback: widget.onGalleryTap,
+                expectedUserId: currentUserId,
+                capturedEpoch: epoch,
+              );
     _boundFlightPointsCallback = _bindProtectedAction(
       rawCallback: widget.onFlightPointsTap,
       expectedUserId: currentUserId,
@@ -735,6 +779,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
                 galleryPreview: _activeGalleryPreview,
                 profilePhotoUrls: resolvedProfile.hobbyPhotoUrls,
                 isUnavailable: _effectiveGalleryUnavailable,
+                isAccessDenied: _effectiveGalleryAccessDenied,
                 onGalleryTap: _boundGalleryCallback,
               ),
               const SizedBox(height: 14.0),

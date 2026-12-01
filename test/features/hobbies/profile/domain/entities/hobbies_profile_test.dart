@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:andril_mobile/features/hobbies/gallery/domain/entities/hobbies_media.dart';
 import 'package:andril_mobile/features/hobbies/profile/domain/entities/hobbies_profile.dart';
 
 void main() {
@@ -187,6 +188,141 @@ void main() {
       expect(summary, isNot(contains('secret_hobbies_id_99')));
       expect(summary, isNot(contains('Secret Name')));
       expect(summary, isNot(contains('Kandy')));
+    });
+  });
+
+  group('HobbiesProfileGalleryPreviewResult Contract (P07)', () {
+    final List<HobbiesMedia> fiveItems = List<HobbiesMedia>.generate(
+      5,
+      (int i) => HobbiesMedia(
+        id: 'media_$i',
+        title: 'Hobby Shot $i',
+        hobbyTag: 'Pottery',
+      ),
+    );
+
+    test(
+        'preserves immutable 3-item inline collection without exposing sensitive values in toString',
+        () {
+      final result = HobbiesProfileGalleryPreviewResult(
+        hobbiesUserId: ' hobbies_owner_01 ',
+        moduleId: 'hobbies',
+        isAuthorizedByBoundary: true,
+        items: fiveItems,
+      );
+
+      expect(result.hobbiesUserId, 'hobbies_owner_01');
+      expect(result.moduleId, 'hobbies');
+      expect(result.items, hasLength(3));
+      expect(() => result.items.add(fiveItems.first), throwsUnsupportedError);
+      expect(result.toString(), isNot(contains('hobbies_owner_01')));
+      expect(result.toString(), isNot(contains('Hobby Shot')));
+    });
+
+    test(
+        'isTrustedGalleryPreview rejects missing, blank, mismatched, cross-module, unavailable, and unauthenticated/non-boundary payloads',
+        () {
+      // Missing gallery identity
+      expect(
+        HobbiesProfileGalleryPreviewResult.isTrustedGalleryPreview(
+          HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: null,
+            isAuthorizedByBoundary: true,
+            items: fiveItems,
+          ),
+          expectedHobbiesUserId: 'hobbies_owner_01',
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        isFalse,
+      );
+
+      // Blank gallery identity
+      expect(
+        HobbiesProfileGalleryPreviewResult.isTrustedGalleryPreview(
+          HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: '   ',
+            isAuthorizedByBoundary: true,
+            items: fiveItems,
+          ),
+          expectedHobbiesUserId: 'hobbies_owner_01',
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        isFalse,
+      );
+
+      // Mismatched gallery identity
+      expect(
+        HobbiesProfileGalleryPreviewResult.isTrustedGalleryPreview(
+          HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'other_user',
+            isAuthorizedByBoundary: true,
+            items: fiveItems,
+          ),
+          expectedHobbiesUserId: 'hobbies_owner_01',
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        isFalse,
+      );
+
+      // Cross-module scope
+      expect(
+        HobbiesProfileGalleryPreviewResult.isTrustedGalleryPreview(
+          HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'hobbies_owner_01',
+            moduleId: 'learning',
+            isAuthorizedByBoundary: true,
+            items: fiveItems,
+          ),
+          expectedHobbiesUserId: 'hobbies_owner_01',
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        isFalse,
+      );
+
+      // Arbitrary owner ID without trusted M2 boundary authorization
+      expect(
+        HobbiesProfileGalleryPreviewResult.isTrustedGalleryPreview(
+          HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'hobbies_owner_01',
+            isAuthorizedByBoundary: false,
+            items: fiveItems,
+          ),
+          expectedHobbiesUserId: 'hobbies_owner_01',
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        isFalse,
+      );
+
+      // Unavailable sentinel
+      expect(
+        HobbiesProfileGalleryPreviewResult.isTrustedGalleryPreview(
+          HobbiesProfileGalleryPreviewResult.unavailable(),
+          expectedHobbiesUserId: 'hobbies_owner_01',
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        isFalse,
+      );
+
+      // Trusted boundary + matching identity passes
+      expect(
+        HobbiesProfileGalleryPreviewResult.isTrustedGalleryPreview(
+          HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'hobbies_owner_01',
+            isAuthorizedByBoundary: true,
+            items: fiveItems,
+          ),
+          expectedHobbiesUserId: 'hobbies_owner_01',
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        isTrue,
+      );
     });
   });
 }

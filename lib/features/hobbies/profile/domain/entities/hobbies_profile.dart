@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:andril_mobile/features/hobbies/gallery/domain/entities/hobbies_media.dart';
+
 /// Immutable, module-scoped Hobbies identity and profile projection (CF-01 / CF-02).
 ///
 /// Security & Isolation Invariants:
@@ -390,4 +392,103 @@ class HobbiesProfile {
   @override
   String toString() =>
       'HobbiesProfile(isHobbiesActivated: $isHobbiesActivated, interestCount: ${interests.length})';
+}
+
+/// Ownership-bound inline gallery preview contract scoped strictly to Hobbies
+/// Profile presentation (`M3-CP-03E-09-R04` / P07).
+///
+/// Security & Ownership Invariants:
+/// - Does not modify [HobbiesMedia] or cap the full HOB-01 Gallery view.
+/// - Preserves an immutable collection of at most [HobbiesProfile.maxHobbyPhotos]
+///   inline preview items.
+/// - Requires explicit identity binding ([hobbiesUserId]), `'hobbies'` module
+///   scope ([moduleId]), and boundary authorization ([isAuthorizedByBoundary])
+///   matching the trusted active M2 session/module boundary.
+@immutable
+class HobbiesProfileGalleryPreviewResult {
+  /// Trusted Hobbies-scoped user identifier associated with this preview.
+  final String? hobbiesUserId;
+
+  /// Module scope associated with this preview (must equal `'hobbies'`).
+  final String? moduleId;
+
+  /// Immutable inline preview items (at most [HobbiesProfile.maxHobbyPhotos]).
+  final List<HobbiesMedia> items;
+
+  /// Explicit evidence from the trusted M2 session/backend boundary that this
+  /// preview was retrieved for an authorized caller. An arbitrary [hobbiesUserId]
+  /// string alone never proves backend authorization.
+  final bool isAuthorizedByBoundary;
+
+  /// Whether upstream Hobbies media integration is connected.
+  final bool isIntegrationAvailable;
+
+  HobbiesProfileGalleryPreviewResult({
+    String? hobbiesUserId,
+    String? moduleId = HobbiesProfile.moduleScope,
+    List<HobbiesMedia> items = const <HobbiesMedia>[],
+    this.isAuthorizedByBoundary = false,
+    this.isIntegrationAvailable = true,
+  })  : hobbiesUserId = hobbiesUserId?.trim(),
+        moduleId = moduleId?.trim(),
+        items = List<HobbiesMedia>.unmodifiable(
+          items.take(HobbiesProfile.maxHobbyPhotos),
+        );
+
+  /// Fail-closed unavailable sentinel when upstream gallery integration is
+  /// unconnected or disabled.
+  HobbiesProfileGalleryPreviewResult.unavailable()
+      : hobbiesUserId = null,
+        moduleId = null,
+        items = const <HobbiesMedia>[],
+        isAuthorizedByBoundary = false,
+        isIntegrationAvailable = false;
+
+  /// Validates explicit M2 boundary authorization, module scope, and matching
+  /// Hobbies user identity before exposing inline gallery preview items.
+  static bool isTrustedGalleryPreview(
+    HobbiesProfileGalleryPreviewResult? preview, {
+    required String? expectedHobbiesUserId,
+    bool isAuthenticated = false,
+    bool isHobbiesActivated = false,
+    String activeModuleId = HobbiesProfile.moduleScope,
+  }) {
+    if (!isAuthenticated || !isHobbiesActivated) return false;
+    if (activeModuleId.trim() != HobbiesProfile.moduleScope) return false;
+    if (preview == null) return false;
+    if (!preview.isIntegrationAvailable) return false;
+    if (!preview.isAuthorizedByBoundary) return false;
+    if (preview.moduleId != HobbiesProfile.moduleScope) return false;
+
+    final String? previewUserId = preview.hobbiesUserId;
+    if (previewUserId == null || previewUserId.isEmpty) return false;
+    if (expectedHobbiesUserId == null) return false;
+    final String expectedTrimmed = expectedHobbiesUserId.trim();
+    if (expectedTrimmed.isEmpty) return false;
+    return previewUserId == expectedTrimmed;
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is HobbiesProfileGalleryPreviewResult &&
+        other.hobbiesUserId == hobbiesUserId &&
+        other.moduleId == moduleId &&
+        other.isAuthorizedByBoundary == isAuthorizedByBoundary &&
+        other.isIntegrationAvailable == isIntegrationAvailable &&
+        listEquals(other.items, items);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        hobbiesUserId,
+        moduleId,
+        isAuthorizedByBoundary,
+        isIntegrationAvailable,
+        Object.hashAll(items),
+      );
+
+  @override
+  String toString() =>
+      'HobbiesProfileGalleryPreviewResult(isIntegrationAvailable: $isIntegrationAvailable, itemCount: ${items.length})';
 }
