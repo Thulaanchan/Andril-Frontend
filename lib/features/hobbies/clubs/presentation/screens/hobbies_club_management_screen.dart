@@ -143,7 +143,7 @@ class _HobbiesClubManagementScreenState
   int _authEpoch = 0;
   String? _activeClubId;
   String? _activeHobbiesUserId;
-  ValueNotifier<bool>? _activeModalValidNotifier;
+  _SafeModalAuthorizationNotifier? _activeModalValidNotifier;
   String? _activeModalTargetUserId;
 
   @override
@@ -161,16 +161,16 @@ class _HobbiesClubManagementScreenState
   @override
   void dispose() {
     _invalidateActiveConfirmations();
+    _activeModalValidNotifier?.disposeSafely();
+    _activeModalValidNotifier = null;
+    _activeModalTargetUserId = null;
     _memberSearchController.dispose();
     super.dispose();
   }
 
   void _invalidateActiveConfirmations() {
     _authEpoch++;
-    final ValueNotifier<bool>? notifier = _activeModalValidNotifier;
-    if (notifier != null && notifier.value) {
-      notifier.value = false;
-    }
+    _activeModalValidNotifier?.revoke();
   }
 
   void _syncAuthorizedState() {
@@ -353,7 +353,8 @@ class _HobbiesClubManagementScreenState
       return;
     }
 
-    final ValueNotifier<bool> modalGuard = ValueNotifier<bool>(true);
+    final _SafeModalAuthorizationNotifier modalGuard =
+        _SafeModalAuthorizationNotifier();
     _activeModalValidNotifier = modalGuard;
     _activeModalTargetUserId = targetMember?.userId;
     final int capturedEpoch = _authEpoch;
@@ -405,7 +406,7 @@ class _HobbiesClubManagementScreenState
         _activeModalValidNotifier = null;
         _activeModalTargetUserId = null;
       }
-      modalGuard.dispose();
+      modalGuard.disposeSafely();
     }
   }
 
@@ -1116,33 +1117,40 @@ class _HobbiesClubManagementScreenState
     final bool? isPrivate = club.isPrivate;
     final bool? notificationsEnabled = widget.joinRequestNotificationsEnabled;
 
-    return Container(
-      key: const Key('hobbies_club_manage_config_section'),
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.all(16.0),
-      decoration: _sectionCardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
+      child: Material(
+        key: const Key('hobbies_club_manage_config_section'),
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16.0),
+          side: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const Icon(
-                Icons.tune_rounded,
-                size: 18.0,
-                color: Color(0xFF064E3B),
-              ),
-              const SizedBox(width: 8.0),
-              const Expanded(
-                child: Text(
-                  'Configuration & Guidelines',
-                  style: TextStyle(
-                    fontSize: 15.0,
-                    fontWeight: FontWeight.w700,
-                    color: HobbiesTheme.textDark,
+              Row(
+                children: <Widget>[
+                  const Icon(
+                    Icons.tune_rounded,
+                    size: 18.0,
+                    color: Color(0xFF064E3B),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                  const SizedBox(width: 8.0),
+                  const Expanded(
+                    child: Text(
+                      'Configuration & Guidelines',
+                      style: TextStyle(
+                        fontSize: 15.0,
+                        fontWeight: FontWeight.w700,
+                        color: HobbiesTheme.textDark,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
               ),
               TextButton(
                 key: const Key('hobbies_club_manage_edit_info_button'),
@@ -1297,7 +1305,9 @@ class _HobbiesClubManagementScreenState
                     ),
                   ),
                 ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1944,5 +1954,51 @@ class _HobbiesClubManagementScreenState
       borderRadius: BorderRadius.circular(16.0),
       border: Border.all(color: const Color(0xFFE2E8F0)),
     );
+  }
+}
+
+/// Decouples synchronous modal revocation from Flutter widget listener
+/// notifications and defers disposal until active modal gates detach.
+class _SafeModalAuthorizationNotifier extends ChangeNotifier
+    implements ValueListenable<bool> {
+  bool _isAuthorized = true;
+  bool _pendingDispose = false;
+  bool _disposed = false;
+  bool _notifyScheduled = false;
+
+  @override
+  bool get value => _isAuthorized;
+
+  void revoke() {
+    if (!_isAuthorized || _disposed) return;
+    _isAuthorized = false;
+    if (_notifyScheduled) return;
+    _notifyScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _notifyScheduled = false;
+      if (_disposed) return;
+      notifyListeners();
+    });
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    if (_disposed) return;
+    super.removeListener(listener);
+    if (_pendingDispose && !hasListeners) {
+      _disposed = true;
+      super.dispose();
+    }
+  }
+
+  void disposeSafely() {
+    if (_disposed) return;
+    _isAuthorized = false;
+    if (!hasListeners) {
+      _disposed = true;
+      super.dispose();
+    } else {
+      _pendingDispose = true;
+    }
   }
 }

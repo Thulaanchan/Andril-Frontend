@@ -2302,15 +2302,17 @@ void main() {
       await tester.tap(find.byKey(const Key('hobbies_clubs_create_button')));
       await tester.pumpAndSettle();
 
-      expect(
-        router.routerDelegate.currentConfiguration.uri.path,
-        HobbiesRoutes.clubCreate,
-      );
       expect(find.byType(HobbiesClubCreateScreen), findsOneWidget);
       expect(
         GoRouterState.of(
           tester.element(find.byType(HobbiesClubCreateScreen)),
         ).uri.path,
+        HobbiesRoutes.clubCreate,
+      );
+      expect(
+        GoRouterState.of(
+          tester.element(find.byType(HobbiesClubCreateScreen)),
+        ).matchedLocation,
         HobbiesRoutes.clubCreate,
       );
       expect(router.canPop(), isTrue);
@@ -2321,11 +2323,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(router.canPop(), isFalse);
       expect(
         router.routerDelegate.currentConfiguration.uri.path,
         HobbiesRoutes.clubs,
       );
       expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
+      expect(
+        GoRouterState.of(
+          tester.element(find.byType(HobbiesClubsDiscoveryScreen)),
+        ).uri.path,
+        HobbiesRoutes.clubs,
+      );
     });
 
     // -------------------------------------------------------------------------
@@ -2508,10 +2517,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        router.routerDelegate.currentConfiguration.uri.path,
-        HobbiesRoutes.clubManageLocation(ownerClub.id),
-      );
       expect(find.byType(HobbiesClubManagementScreen), findsOneWidget);
       expect(
         GoRouterState.of(
@@ -2528,11 +2533,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(router.canPop(), isFalse);
       expect(
         router.routerDelegate.currentConfiguration.uri.path,
         HobbiesRoutes.clubDetailsLocation(ownerClub.id),
       );
       expect(find.byType(HobbiesClubDetailsScreen), findsOneWidget);
+      expect(
+        GoRouterState.of(
+          tester.element(find.byType(HobbiesClubDetailsScreen)),
+        ).uri.path,
+        HobbiesRoutes.clubDetailsLocation(ownerClub.id),
+      );
     });
 
     // -------------------------------------------------------------------------
@@ -2706,6 +2718,64 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Island Acoustic Guitar Circle'), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 70. D11: Reactive authority withdrawal revokes pushed /manage route
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '70. Reactive management authority withdrawal revokes pushed /manage route and disables Manage CTA on return (D11)',
+        (WidgetTester tester) async {
+      final ownerClub = HobbiesClub.samplePreviewMyClubs.first;
+      final authRefresh = ValueNotifier<bool>(true);
+      addTearDown(authRefresh.dispose);
+
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubDetailsLocation(ownerClub.id),
+        clubDetailsResolver: (_) => ownerClub,
+        clubManagementAuthorityResolver: (_) => authRefresh.value,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_01',
+        clubMembersResolver: (_) =>
+            HobbiesClubMemberPreview.sampleManageableMembers,
+        clubJoinRequestsResolver: (_) =>
+            HobbiesClubJoinRequestPreview.samplePreviewJoinRequests,
+        refreshListenable: authRefresh,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const Key('hobbies_club_details_manage_action')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubManagementScreen), findsOneWidget);
+      expect(find.text('Island Acoustic Guitar Circle'), findsOneWidget);
+      expect(find.text('Kavindu Perera'), findsOneWidget);
+      expect(router.canPop(), isTrue);
+
+      authRefresh.value = false;
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('hobbies_club_manage_access_denied')),
+        findsOneWidget,
+      );
+      expect(find.text('Island Acoustic Guitar Circle'), findsNothing);
+      expect(find.text('Kavindu Perera'), findsNothing);
+
+      await tester.tap(
+        find.byKey(const Key('hobbies_club_manage_back_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubDetailsScreen), findsOneWidget);
+      final manageBtn = tester.widget<ButtonStyleButton>(
+        find.byKey(const Key('hobbies_club_details_manage_action')),
+      );
+      expect(manageBtn.onPressed, isNull);
     });
   });
 }

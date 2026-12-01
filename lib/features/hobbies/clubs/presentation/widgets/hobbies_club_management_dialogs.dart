@@ -523,8 +523,13 @@ class _ConfirmationAuthorizationGateState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final ModalRoute<dynamic>? route = ModalRoute.of(context);
-      if (route != null && route.isCurrent) {
-        Navigator.of(context).pop();
+      if (route == null || !route.isActive) return;
+      final NavigatorState? navigator = route.navigator;
+      if (navigator == null) return;
+      if (route.isCurrent) {
+        navigator.pop();
+      } else {
+        navigator.removeRoute(route);
       }
     });
   }
@@ -1439,7 +1444,7 @@ class _EditInfoDialogState extends State<_EditInfoDialog> {
       backgroundColor: Colors.white,
       insetPadding:
           const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
-      child: SingleChildScrollView(
+      child: Padding(
         padding: const EdgeInsets.all(20.0),
         child: Form(
           key: _formKey,
@@ -1456,7 +1461,13 @@ class _EditInfoDialogState extends State<_EditInfoDialog> {
                 ),
               ),
               const SizedBox(height: 14.0),
-              TextFormField(
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      TextFormField(
                 key: const Key('hobbies_club_edit_name_input'),
                 controller: _nameController,
                 decoration: InputDecoration(
@@ -1577,6 +1588,10 @@ class _EditInfoDialogState extends State<_EditInfoDialog> {
                       .toList(),
                 ),
               ],
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 16.0),
               SizedBox(
                 width: double.infinity,
@@ -1675,7 +1690,7 @@ class _RulesEditorDialogState extends State<_RulesEditorDialog> {
       backgroundColor: Colors.white,
       insetPadding:
           const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
-      child: SingleChildScrollView(
+      child: Padding(
         padding: const EdgeInsets.all(20.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1698,7 +1713,13 @@ class _RulesEditorDialogState extends State<_RulesEditorDialog> {
               ),
             ),
             const SizedBox(height: 12.0),
-            Row(
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
               children: <Widget>[
                 Expanded(
                   child: TextField(
@@ -1786,6 +1807,10 @@ class _RulesEditorDialogState extends State<_RulesEditorDialog> {
                   ),
                 );
               }),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 14.0),
             SizedBox(
               width: double.infinity,

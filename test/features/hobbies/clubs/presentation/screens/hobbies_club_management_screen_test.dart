@@ -782,10 +782,17 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(editInfoBtn);
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const Key('hobbies_club_edit_cancel_button')),
+        final editCancelBtn = find.byKey(
+          const Key('hobbies_club_edit_cancel_button'),
         );
+        await tester.ensureVisible(editCancelBtn);
         await tester.pumpAndSettle();
+        await tester.tap(editCancelBtn);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('hobbies_club_edit_info_dialog')),
+          findsNothing,
+        );
         expect(savedDraft, isNull);
 
         final editRulesBtn = find.byKey(
@@ -795,10 +802,17 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(editRulesBtn);
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const Key('hobbies_club_rules_dialog_save_button')),
+        final rulesSaveBtn = find.byKey(
+          const Key('hobbies_club_rules_dialog_save_button'),
         );
+        await tester.ensureVisible(rulesSaveBtn);
         await tester.pumpAndSettle();
+        await tester.tap(rulesSaveBtn);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('hobbies_club_rules_editor_dialog')),
+          findsNothing,
+        );
         expect(savedRules, isNotNull);
 
         final privacySwitch = find.byKey(
@@ -813,6 +827,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(privacyToggledTo, isTrue);
+        expect(tester.takeException(), isNull);
       },
     );
 

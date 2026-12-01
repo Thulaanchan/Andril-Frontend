@@ -281,17 +281,13 @@ GoRouter createHobbiesRouter({
         path: HobbiesRoutes.clubManage,
         name: 'hobbies-club-manage',
         builder: (BuildContext context, GoRouterState state) {
-          // Security Invariant: Arbitrary `state.extra` is strictly ignored.
-          // Only trusted injected resolvers may supply Club & organizer context.
           final String clubId = state.pathParameters['clubId'] ?? '';
-          final HobbiesClub? resolvedClub =
-              clubId.isEmpty ? null : clubDetailsResolver?.call(clubId);
 
-          void handleBack() {
-            if (context.canPop()) {
-              context.pop();
+          void handleBack(BuildContext ctx) {
+            if (ctx.canPop()) {
+              ctx.pop();
             } else {
-              context.go(
+              ctx.go(
                 clubId.isEmpty
                     ? HobbiesRoutes.clubs
                     : HobbiesRoutes.clubDetailsLocation(clubId),
@@ -299,142 +295,173 @@ GoRouter createHobbiesRouter({
             }
           }
 
-          if (resolvedClub != null && resolvedClub.id != clubId) {
-            return HobbiesClubManagementScreen(
+          return _ReactiveHobbiesRouteBoundary(
+            refreshListenable: effectiveRefresh,
+            accessPolicy: accessPolicy,
+            unauthenticatedFallback: (BuildContext ctx) =>
+                HobbiesClubManagementScreen(
               state: HobbiesClubManagementState.accessDenied,
-              onBackTap: handleBack,
-            );
-          }
+              onBackTap: () => handleBack(ctx),
+            ),
+            builder: (BuildContext ctx) {
+              // Security Invariant: Arbitrary `state.extra` is strictly ignored.
+              // Only trusted injected resolvers may supply Club & organizer context.
+              final HobbiesClub? resolvedClub =
+                  clubId.isEmpty ? null : clubDetailsResolver?.call(clubId);
 
-          final HobbiesClubDetailsState resolvedDetailsState =
-              clubDetailsStateResolver?.call(clubId) ??
-                  (resolvedClub != null
-                      ? HobbiesClubDetailsState.ready
-                      : HobbiesClubDetailsState.unavailable);
-
-          switch (resolvedDetailsState) {
-            case HobbiesClubDetailsState.loading:
-              return HobbiesClubManagementScreen(
-                state: HobbiesClubManagementState.loading,
-                onBackTap: handleBack,
-              );
-            case HobbiesClubDetailsState.error:
-              return HobbiesClubManagementScreen(
-                state: HobbiesClubManagementState.error,
-                onBackTap: handleBack,
-              );
-            case HobbiesClubDetailsState.empty:
-              return HobbiesClubManagementScreen(
-                state: HobbiesClubManagementState.empty,
-                onBackTap: handleBack,
-              );
-            case HobbiesClubDetailsState.accessDenied:
-              return HobbiesClubManagementScreen(
-                state: HobbiesClubManagementState.accessDenied,
-                onBackTap: handleBack,
-              );
-            case HobbiesClubDetailsState.unavailable:
-              return HobbiesClubManagementScreen(
-                state: HobbiesClubManagementState.unavailable,
-                onBackTap: handleBack,
-              );
-            case HobbiesClubDetailsState.ready:
-              if (resolvedClub == null) {
-                return HobbiesClubManagementScreen(
-                  state: HobbiesClubManagementState.unavailable,
-                  onBackTap: handleBack,
-                );
-              }
-              final bool? explicitAuthority =
-                  clubManagementAuthorityResolver?.call(clubId);
-              final bool isAuthorized =
-                  HobbiesClubManagementScreen.isTrustedManagementAuthorized(
-                club: resolvedClub,
-                canManageClub: explicitAuthority,
-                expectedClubId: clubId,
-              );
-
-              if (!isAuthorized) {
+              if (resolvedClub != null && resolvedClub.id != clubId) {
                 return HobbiesClubManagementScreen(
                   state: HobbiesClubManagementState.accessDenied,
-                  onBackTap: handleBack,
+                  onBackTap: () => handleBack(ctx),
                 );
               }
 
-              return HobbiesClubManagementScreen(
-                club: resolvedClub,
-                state: HobbiesClubManagementState.ready,
-                canManageClub: explicitAuthority,
-                currentHobbiesUserId: currentHobbiesUserIdResolver?.call(),
-                members: clubMembersResolver?.call(clubId),
-                joinRequests: clubJoinRequestsResolver?.call(clubId),
-                onViewPublicClubTap: () =>
-                    context.go(HobbiesRoutes.clubDetailsLocation(clubId)),
-                onBackTap: handleBack,
-              );
-          }
+              final HobbiesClubDetailsState resolvedDetailsState =
+                  clubDetailsStateResolver?.call(clubId) ??
+                      (resolvedClub != null
+                          ? HobbiesClubDetailsState.ready
+                          : HobbiesClubDetailsState.unavailable);
+
+              switch (resolvedDetailsState) {
+                case HobbiesClubDetailsState.loading:
+                  return HobbiesClubManagementScreen(
+                    state: HobbiesClubManagementState.loading,
+                    onBackTap: () => handleBack(ctx),
+                  );
+                case HobbiesClubDetailsState.error:
+                  return HobbiesClubManagementScreen(
+                    state: HobbiesClubManagementState.error,
+                    onBackTap: () => handleBack(ctx),
+                  );
+                case HobbiesClubDetailsState.empty:
+                  return HobbiesClubManagementScreen(
+                    state: HobbiesClubManagementState.empty,
+                    onBackTap: () => handleBack(ctx),
+                  );
+                case HobbiesClubDetailsState.accessDenied:
+                  return HobbiesClubManagementScreen(
+                    state: HobbiesClubManagementState.accessDenied,
+                    onBackTap: () => handleBack(ctx),
+                  );
+                case HobbiesClubDetailsState.unavailable:
+                  return HobbiesClubManagementScreen(
+                    state: HobbiesClubManagementState.unavailable,
+                    onBackTap: () => handleBack(ctx),
+                  );
+                case HobbiesClubDetailsState.ready:
+                  if (resolvedClub == null) {
+                    return HobbiesClubManagementScreen(
+                      state: HobbiesClubManagementState.unavailable,
+                      onBackTap: () => handleBack(ctx),
+                    );
+                  }
+                  final bool? explicitAuthority =
+                      clubManagementAuthorityResolver?.call(clubId);
+                  final bool isAuthorized =
+                      HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+                    club: resolvedClub,
+                    canManageClub: explicitAuthority,
+                    expectedClubId: clubId,
+                  );
+
+                  if (!isAuthorized) {
+                    return HobbiesClubManagementScreen(
+                      state: HobbiesClubManagementState.accessDenied,
+                      onBackTap: () => handleBack(ctx),
+                    );
+                  }
+
+                  return HobbiesClubManagementScreen(
+                    club: resolvedClub,
+                    state: HobbiesClubManagementState.ready,
+                    canManageClub: explicitAuthority,
+                    currentHobbiesUserId: currentHobbiesUserIdResolver?.call(),
+                    members: clubMembersResolver?.call(clubId),
+                    joinRequests: clubJoinRequestsResolver?.call(clubId),
+                    onViewPublicClubTap: () =>
+                        ctx.go(HobbiesRoutes.clubDetailsLocation(clubId)),
+                    onBackTap: () => handleBack(ctx),
+                  );
+              }
+            },
+          );
         },
       ),
       GoRoute(
         path: HobbiesRoutes.clubDetails,
         name: 'hobbies-club-details',
         builder: (BuildContext context, GoRouterState state) {
-          // Security Invariant: Arbitrary `state.extra` is strictly ignored.
-          // Only the trusted injected resolver may supply club details.
           final String clubId = state.pathParameters['clubId'] ?? '';
-          final HobbiesClub? resolvedClub =
-              clubId.isEmpty ? null : clubDetailsResolver?.call(clubId);
 
-          void handleBack() {
-            if (context.canPop()) {
-              context.pop();
+          void handleBack(BuildContext ctx) {
+            if (ctx.canPop()) {
+              ctx.pop();
             } else {
-              context.go(HobbiesRoutes.clubs);
+              ctx.go(HobbiesRoutes.clubs);
             }
           }
 
-          if (resolvedClub != null && resolvedClub.id != clubId) {
-            return HobbiesClubDetailsScreen(
+          return _ReactiveHobbiesRouteBoundary(
+            refreshListenable: effectiveRefresh,
+            accessPolicy: accessPolicy,
+            unauthenticatedFallback: (BuildContext ctx) =>
+                HobbiesClubDetailsScreen(
               state: HobbiesClubDetailsState.accessDenied,
-              onBackTap: handleBack,
-            );
-          }
+              onBackTap: () => handleBack(ctx),
+            ),
+            builder: (BuildContext ctx) {
+              // Security Invariant: Arbitrary `state.extra` is strictly ignored.
+              // Only the trusted injected resolver may supply club details.
+              final HobbiesClub? resolvedClub =
+                  clubId.isEmpty ? null : clubDetailsResolver?.call(clubId);
 
-          final HobbiesClubDetailsState resolvedState =
-              clubDetailsStateResolver?.call(clubId) ??
-                  (resolvedClub != null
-                      ? HobbiesClubDetailsState.ready
-                      : HobbiesClubDetailsState.unavailable);
+              if (resolvedClub != null && resolvedClub.id != clubId) {
+                return HobbiesClubDetailsScreen(
+                  state: HobbiesClubDetailsState.accessDenied,
+                  onBackTap: () => handleBack(ctx),
+                );
+              }
 
-          final bool isClosed = resolvedClub != null &&
-              (resolvedClub.isClosed == true ||
-                  resolvedClub.membershipStatus ==
-                      HobbiesClubMembershipStatus.closed);
-          final bool? explicitAuthority =
-              clubId.isEmpty ? null : clubManagementAuthorityResolver?.call(clubId);
-          final bool canManage = resolvedState == HobbiesClubDetailsState.ready &&
-              HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+              final HobbiesClubDetailsState resolvedState =
+                  clubDetailsStateResolver?.call(clubId) ??
+                      (resolvedClub != null
+                          ? HobbiesClubDetailsState.ready
+                          : HobbiesClubDetailsState.unavailable);
+
+              final bool isClosed = resolvedClub != null &&
+                  (resolvedClub.isClosed == true ||
+                      resolvedClub.membershipStatus ==
+                          HobbiesClubMembershipStatus.closed);
+              final bool? explicitAuthority = clubId.isEmpty
+                  ? null
+                  : clubManagementAuthorityResolver?.call(clubId);
+              final bool canManage =
+                  resolvedState == HobbiesClubDetailsState.ready &&
+                      HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+                        club: resolvedClub,
+                        canManageClub: explicitAuthority,
+                        expectedClubId: clubId,
+                      );
+              final List<HobbiesClubMemberPreview>? authorizedMembers =
+                  resolvedClub != null &&
+                          resolvedClub.id == clubId &&
+                          resolvedState == HobbiesClubDetailsState.ready &&
+                          !isClosed &&
+                          (resolvedClub.membershipStatus?.isMemberOrOwner ??
+                              false)
+                      ? clubMembersResolver?.call(clubId)
+                      : null;
+
+              return HobbiesClubDetailsScreen(
                 club: resolvedClub,
-                canManageClub: explicitAuthority,
-                expectedClubId: clubId,
+                state: resolvedState,
+                members: authorizedMembers,
+                onManageClubTap: canManage
+                    ? () => ctx.push(HobbiesRoutes.clubManageLocation(clubId))
+                    : null,
+                onBackTap: () => handleBack(ctx),
               );
-          final List<HobbiesClubMemberPreview>? authorizedMembers =
-              resolvedClub != null &&
-                      resolvedClub.id == clubId &&
-                      resolvedState == HobbiesClubDetailsState.ready &&
-                      !isClosed &&
-                      (resolvedClub.membershipStatus?.isMemberOrOwner ?? false)
-                  ? clubMembersResolver?.call(clubId)
-                  : null;
-
-          return HobbiesClubDetailsScreen(
-            club: resolvedClub,
-            state: resolvedState,
-            members: authorizedMembers,
-            onManageClubTap: canManage
-                ? () => context.push(HobbiesRoutes.clubManageLocation(clubId))
-                : null,
-            onBackTap: handleBack,
+            },
           );
         },
       ),
@@ -676,6 +703,43 @@ class _HobbiesGalleryPendingScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Narrow reactive boundary for Club Details and Management routes so
+/// notifications on [refreshListenable] immediately re-evaluate trusted
+/// resolvers without requiring full router navigation replacement.
+class _ReactiveHobbiesRouteBoundary extends StatelessWidget {
+  final Listenable? refreshListenable;
+  final HobbiesAccessPolicy accessPolicy;
+  final WidgetBuilder builder;
+  final WidgetBuilder unauthenticatedFallback;
+
+  const _ReactiveHobbiesRouteBoundary({
+    required this.refreshListenable,
+    required this.accessPolicy,
+    required this.builder,
+    required this.unauthenticatedFallback,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget buildGuarded(BuildContext innerContext) {
+      if (!accessPolicy.isAuthenticated || !accessPolicy.isHobbiesActivated) {
+        return unauthenticatedFallback(innerContext);
+      }
+      return builder(innerContext);
+    }
+
+    final Listenable? listenable = refreshListenable;
+    if (listenable == null) {
+      return buildGuarded(context);
+    }
+    return ListenableBuilder(
+      listenable: listenable,
+      builder: (BuildContext innerContext, Widget? child) =>
+          buildGuarded(innerContext),
     );
   }
 }
