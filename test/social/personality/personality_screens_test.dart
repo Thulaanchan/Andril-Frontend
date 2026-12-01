@@ -94,9 +94,12 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Discover Your Vibe'), findsOneWidget);
-      expect(find.text('Private & Protected'), findsOneWidget);
-      expect(find.text('Completely Optional'), findsOneWidget);
+      expect(find.textContaining('Discover Your'), findsOneWidget);
+      expect(find.text('Communication'), findsOneWidget);
+      expect(find.text('Social Energy'), findsOneWidget);
+      expect(find.text('Planning Style'), findsOneWidget);
+      expect(find.text('Personal Space'), findsOneWidget);
+      expect(find.text('Private & Secure'), findsOneWidget);
 
       final startBtn = find.byKey(const Key('start_quiz_button'));
       await tester.ensureVisible(startBtn);
