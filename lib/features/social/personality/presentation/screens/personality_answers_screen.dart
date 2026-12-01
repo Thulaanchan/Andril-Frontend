@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:andril_mobile/features/social/profile/screens/social_profile_prototype.dart';
 import '../viewmodels/personality_questionnaire_viewmodel.dart';
 
 /// Screen S37: Personality Answers.
@@ -27,29 +28,66 @@ class PersonalityAnswersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = SocialProfilePresentation.theme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Personality Answers'),
-        leading: IconButton(
-          key: const Key('personality_answers_back_button'),
-          icon: const Icon(Icons.arrow_back),
-          tooltip: 'Back',
-          onPressed: () {
-            if (onBack != null) {
-              onBack!();
-            } else {
-              Navigator.of(context).maybePop();
-            }
-          },
+    return Theme(
+      data: theme,
+      child: Scaffold(
+        backgroundColor: SocialPrototypeColors.creamBackground,
+        appBar: AppBar(
+          backgroundColor: SocialPrototypeColors.creamBackground,
+          elevation: 0,
+          title: const SizedBox.shrink(),
+          leading: IconButton(
+            key: const Key('personality_answers_back_button'),
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'Back',
+            onPressed: () {
+              if (onBack != null) {
+                onBack!();
+              } else {
+                Navigator.of(context).maybePop();
+              }
+            },
+          ),
         ),
-      ),
-      body: SafeArea(
-        child: AnimatedBuilder(
-          animation: viewModel,
-          builder: (context, _) => _buildBody(context, theme),
+        body: SafeArea(
+          child: AnimatedBuilder(
+            animation: viewModel,
+            builder: (context, _) => Column(
+              children: [
+                const Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Personality Answers',
+                        style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -.3,
+                            color: SocialPrototypeColors.textPrimary),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Edit or skip the optional questionnaire.',
+                        style: TextStyle(
+                            fontSize: 14.5,
+                            color: SocialPrototypeColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(child: _buildBody(context, theme)),
+              ],
+            ),
+          ),
         ),
+        bottomNavigationBar: const SizedBox(
+            height: 44,
+            width: double.infinity,
+            child: CustomPaint(painter: SocialSetupWavesPainter())),
       ),
     );
   }
@@ -93,13 +131,16 @@ class PersonalityAnswersScreen extends StatelessWidget {
                     final index = entry.key;
                     final q = entry.value;
                     final chosenOptionId = draft.answers[q.id];
-                    final chosenOption =
-                        q.options.where((opt) => opt.id == chosenOptionId).firstOrNull;
+                    final chosenOption = q.options
+                        .where((opt) => opt.id == chosenOptionId)
+                        .firstOrNull;
 
                     return Card(
+                      color: Colors.white,
+                      elevation: 0,
                       margin: const EdgeInsets.only(bottom: 12),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(18),
                         side: BorderSide(
                           color: chosenOption != null
                               ? theme.colorScheme.outlineVariant.withAlpha(128)
@@ -114,7 +155,8 @@ class PersonalityAnswersScreen extends StatelessWidget {
                             Row(
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: theme.colorScheme.primaryContainer,
                                     borderRadius: BorderRadius.circular(6),
@@ -123,7 +165,8 @@ class PersonalityAnswersScreen extends StatelessWidget {
                                     'Q${index + 1}',
                                     style: theme.textTheme.labelSmall?.copyWith(
                                       fontWeight: FontWeight.bold,
-                                      color: theme.colorScheme.onPrimaryContainer,
+                                      color:
+                                          theme.colorScheme.onPrimaryContainer,
                                     ),
                                   ),
                                 ),
@@ -132,14 +175,16 @@ class PersonalityAnswersScreen extends StatelessWidget {
                                   Text(
                                     'Required',
                                     style: theme.textTheme.labelSmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                      color:
+                                          SocialPrototypeColors.textSecondary,
                                     ),
                                   ),
                                 ],
                                 const Spacer(),
                                 IconButton(
                                   key: Key('edit_answer_$index'),
-                                  icon: const Icon(Icons.edit_outlined, size: 20),
+                                  icon:
+                                      const Icon(Icons.edit_outlined, size: 20),
                                   tooltip: 'Edit Answer',
                                   onPressed: () {
                                     viewModel.goToQuestion(index);
@@ -158,23 +203,29 @@ class PersonalityAnswersScreen extends StatelessWidget {
                             const SizedBox(height: 8),
                             Container(
                               width: double.infinity,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
                                 color: chosenOption != null
-                                    ? theme.colorScheme.surfaceContainerHighest.withAlpha(128)
-                                    : theme.colorScheme.errorContainer.withAlpha(64),
+                                    ? theme.colorScheme.surfaceContainerHighest
+                                        .withAlpha(128)
+                                    : theme.colorScheme.errorContainer
+                                        .withAlpha(64),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
                                 chosenOption != null
                                     ? chosenOption.label
-                                    : (q.isRequired ? 'Answer Required' : 'Skipped (Optional)'),
+                                    : (q.isRequired
+                                        ? 'Answer Required'
+                                        : 'Skipped (Optional)'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: chosenOption != null
                                       ? theme.colorScheme.onSurface
                                       : theme.colorScheme.error,
-                                  fontWeight:
-                                      chosenOption != null ? FontWeight.normal : FontWeight.bold,
+                                  fontWeight: chosenOption != null
+                                      ? FontWeight.normal
+                                      : FontWeight.bold,
                                 ),
                               ),
                             ),
@@ -218,10 +269,10 @@ class PersonalityAnswersScreen extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          const Icon(
             Icons.lock_outline,
             size: 24,
-            color: theme.colorScheme.primary,
+            color: SocialPrototypeColors.copperAccent,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -238,7 +289,7 @@ class PersonalityAnswersScreen extends StatelessWidget {
                 Text(
                   'Your individual questionnaire responses are stored privately and never displayed on public member profiles.',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: SocialPrototypeColors.textSecondary,
                   ),
                 ),
               ],
@@ -273,7 +324,7 @@ class PersonalityAnswersScreen extends StatelessWidget {
             Text(
               'Take our optional personality questionnaire to discover your vibe and unlock compatibility highlights.',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: SocialPrototypeColors.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),
@@ -317,7 +368,7 @@ class PersonalityAnswersScreen extends StatelessWidget {
               viewModel.errorMessage ??
                   'Adult eligibility verification and Social opt-in are required.',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: SocialPrototypeColors.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),
