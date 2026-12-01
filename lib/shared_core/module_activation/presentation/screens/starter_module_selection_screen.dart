@@ -3,6 +3,7 @@ import '../../../../app/themes/shared_core/colors/m2_colors.dart';
 import '../../../../app/themes/shared_core/components/m2_background_scaffold.dart';
 import '../../../../app/themes/shared_core/components/m2_buttons.dart';
 import '../../../../app/themes/shared_core/spacing/m2_spacing.dart';
+import '../../data/repositories/api_starter_module_repository.dart';
 import '../../domain/entities/starter_selection_result.dart';
 import '../../domain/repositories/starter_module_repository.dart';
 import '../viewmodels/starter_module_viewmodel.dart';
@@ -55,6 +56,10 @@ class _StarterModuleSelectionScreenState
           isSocialAuthorizedByServer: widget.isSocialAuthorizedByServer,
         );
     _viewModel.addListener(_onViewModelChanged);
+    if (widget.viewModel == null &&
+        widget.repository is ApiStarterModuleRepository) {
+      _viewModel.loadAvailableModules();
+    }
   }
 
   void _onViewModelChanged() {
@@ -121,8 +126,10 @@ class _StarterModuleSelectionScreenState
                               vertical: 5.0,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFCCFBF1).withValues(alpha: 0.7),
-                              borderRadius: BorderRadius.circular(M2Spacing.radiusPill),
+                              color: const Color(0xFFCCFBF1)
+                                  .withValues(alpha: 0.7),
+                              borderRadius:
+                                  BorderRadius.circular(M2Spacing.radiusPill),
                               border: Border.all(
                                 color: const Color(0xFF99F6E4),
                                 width: 1.0,
@@ -157,7 +164,8 @@ class _StarterModuleSelectionScreenState
                         ),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(M2Spacing.radiusPill),
+                          borderRadius:
+                              BorderRadius.circular(M2Spacing.radiusPill),
                           border: Border.all(
                             color: const Color(0xFF99F6E4),
                             width: 1.0,
@@ -294,7 +302,8 @@ class _StarterModuleSelectionScreenState
                               boxShadow: [
                                 BoxShadow(
                                   color: isSelected
-                                      ? activeModule.accentColor.withValues(alpha: 0.28)
+                                      ? activeModule.accentColor
+                                          .withValues(alpha: 0.28)
                                       : Colors.black.withValues(alpha: 0.06),
                                   blurRadius: isSelected ? 22.0 : 12.0,
                                   offset: const Offset(0, 8),
@@ -390,8 +399,8 @@ class _StarterModuleSelectionScreenState
                                                   width: 8.0,
                                                   height: 8.0,
                                                   decoration: BoxDecoration(
-                                                    color:
-                                                        activeModule.accentColor,
+                                                    color: activeModule
+                                                        .accentColor,
                                                     shape: BoxShape.circle,
                                                   ),
                                                 ),
@@ -401,8 +410,8 @@ class _StarterModuleSelectionScreenState
                                                   style: TextStyle(
                                                     fontSize: 10.5,
                                                     fontWeight: FontWeight.w800,
-                                                    color:
-                                                        activeModule.accentColor,
+                                                    color: activeModule
+                                                        .accentColor,
                                                     letterSpacing: 0.5,
                                                   ),
                                                 ),
@@ -419,7 +428,8 @@ class _StarterModuleSelectionScreenState
                                                   color:
                                                       const Color(0xFFFEF3C7),
                                                   borderRadius:
-                                                      BorderRadius.circular(6.0),
+                                                      BorderRadius.circular(
+                                                          6.0),
                                                   border: Border.all(
                                                     color:
                                                         const Color(0xFFFDE68A),
@@ -465,10 +475,12 @@ class _StarterModuleSelectionScreenState
                                                   vertical: 2.0,
                                                 ),
                                                 decoration: BoxDecoration(
-                                                  color: activeModule.accentColor
+                                                  color: activeModule
+                                                      .accentColor
                                                       .withValues(alpha: 0.1),
                                                   borderRadius:
-                                                      BorderRadius.circular(6.0),
+                                                      BorderRadius.circular(
+                                                          6.0),
                                                 ),
                                                 child: Text(
                                                   activeModule.badge,
@@ -541,7 +553,8 @@ class _StarterModuleSelectionScreenState
                             decoration: BoxDecoration(
                               color: isDotActive
                                   ? M2Colors.primaryTeal
-                                  : M2Colors.primaryTeal.withValues(alpha: 0.25),
+                                  : M2Colors.primaryTeal
+                                      .withValues(alpha: 0.25),
                               borderRadius: BorderRadius.circular(4.0),
                             ),
                           ),
@@ -770,8 +783,8 @@ class _StarterModuleSelectionScreenState
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(4.0),
                                 ),
-                                onChanged: (val) =>
-                                    _viewModel.setSocialConsentChecked(val ?? false),
+                                onChanged: (val) => _viewModel
+                                    .setSocialConsentChecked(val ?? false),
                               ),
                             ),
                             const SizedBox(width: M2Spacing.sm),
@@ -794,7 +807,8 @@ class _StarterModuleSelectionScreenState
                               child: OutlinedButton(
                                 onPressed: _viewModel.closeSocialModal,
                                 style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(vertical: 14.0),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 14.0),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14.0),
                                   ),
@@ -814,7 +828,8 @@ class _StarterModuleSelectionScreenState
                                 onPressed: _viewModel.confirmSocialSelection,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF9333EA),
-                                  padding: const EdgeInsets.symmetric(vertical: 14.0),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 14.0),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14.0),
                                   ),

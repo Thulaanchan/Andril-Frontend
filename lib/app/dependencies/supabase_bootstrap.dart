@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/app_config.dart';
+import '../../core/security/session/interactive_session_admission.dart';
 import '../../core/security/session/session_controller.dart';
 import '../../core/security/session/supabase_session_source.dart';
 import '../../core/storage/secure/supabase_secure_storage.dart';
@@ -9,6 +10,32 @@ typedef SupabaseInitializer = Future<SessionSource> Function(
   AppConfig config,
   SupabaseSecureStorage storage,
 );
+
+/// Live SDK handles bound to a bootstrapped [SessionController] for production runtime wiring.
+class SupabaseRuntimeClients {
+  const SupabaseRuntimeClients({
+    required this.config,
+    required this.auth,
+    required this.sessionSource,
+    required this.admission,
+  });
+
+  final AppConfig config;
+  final GoTrueClient auth;
+  final SupabaseSessionSource sessionSource;
+  final InteractiveSessionAdmission admission;
+}
+
+final Expando<SupabaseRuntimeClients> _runtimeClientsByController =
+    Expando<SupabaseRuntimeClients>('supabaseRuntimeClients');
+
+final Expando<SupabaseRuntimeClients> _runtimeClientsBySource =
+    Expando<SupabaseRuntimeClients>('supabaseRuntimeClientsBySource');
+
+/// Returns the live [SupabaseRuntimeClients] associated with [controller], if initialized via SDK bootstrap.
+SupabaseRuntimeClients? supabaseRuntimeClientsFor(
+        SessionController controller) =>
+    _runtimeClientsByController[controller];
 
 class SupabaseBootstrap {
   SupabaseBootstrap({
@@ -34,6 +61,10 @@ class SupabaseBootstrap {
     if (_storage.hasFailed) throw const SecureStorageException();
     final controller =
         SessionController(source, storageFailures: _storage.failures);
+    final runtimeClients = _runtimeClientsBySource[source];
+    if (runtimeClients != null) {
+      _runtimeClientsByController[controller] = runtimeClients;
+    }
     await controller.start();
     return controller;
   }
@@ -53,7 +84,19 @@ class SupabaseBootstrap {
         detectSessionInUri: false,
       ),
     );
-    return SupabaseSessionSource(sdk.client.auth, storage);
+    final admission = InteractiveSessionAdmission();
+    final source = SupabaseSessionSource(
+      sdk.client.auth,
+      storage,
+      interactiveAdmission: admission,
+    );
+    _runtimeClientsBySource[source] = SupabaseRuntimeClients(
+      config: config,
+      auth: sdk.client.auth,
+      sessionSource: source,
+      admission: admission,
+    );
+    return source;
   }
 }
 

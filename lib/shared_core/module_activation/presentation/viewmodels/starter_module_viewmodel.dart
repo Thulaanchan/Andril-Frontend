@@ -7,13 +7,35 @@ import '../../domain/repositories/starter_module_repository.dart';
 class StarterModuleViewModel extends ChangeNotifier {
   StarterModuleViewModel({
     required StarterModuleRepository repository,
-    this.isSocialAuthorizedByServer = true,
-  }) : _repository = repository;
+    bool isSocialAuthorizedByServer = true,
+  })  : _repository = repository,
+        _isSocialAuthorizedByServer = isSocialAuthorizedByServer;
 
   final StarterModuleRepository _repository;
-  final bool isSocialAuthorizedByServer;
+  bool _isSocialAuthorizedByServer;
+  bool get isSocialAuthorizedByServer => _isSocialAuthorizedByServer;
 
-  final List<StarterModule> modules = StarterModule.defaults;
+  List<StarterModule> _modules = StarterModule.defaults;
+  List<StarterModule> get modules => _modules;
+
+  Future<void> loadAvailableModules() async {
+    try {
+      final loaded = await _repository.getAvailableModules();
+      if (loaded.isNotEmpty) {
+        _modules = loaded;
+        for (final m in loaded) {
+          if (m.id == 'social') {
+            _isSocialAuthorizedByServer = m.isAgeEligible;
+            break;
+          }
+        }
+        notifyListeners();
+      }
+    } catch (_) {
+      // Fail closed on error.
+    }
+  }
+
   int _currentIndex = 0;
   int _selectedModuleIndex = 0;
   bool _isTourMode = false;
@@ -128,7 +150,8 @@ class StarterModuleViewModel extends ChangeNotifier {
       _isLoading = false;
 
       if (!result.isSuccess) {
-        _errorMessage = result.errorMessage ?? 'Starter selection was rejected.';
+        _errorMessage =
+            result.errorMessage ?? 'Starter selection was rejected.';
         notifyListeners();
         return;
       }

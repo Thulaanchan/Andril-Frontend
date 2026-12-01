@@ -370,6 +370,7 @@ void main() {
         MaterialApp(
           home: OnboardingFlowCoordinator(
             initialStep: 9,
+            isSocialAuthorizedByServer: true,
             authRepository: authRepo,
             eligibilityRepository: eligRepo,
             starterModuleRepository: socialRepo,

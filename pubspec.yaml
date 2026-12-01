@@ -69,3 +69,9 @@ flutter:
     - assets/images/learning/profile/welcome_learner_04.webp
     - assets/images/learning/profile/welcome_learner_05.webp
     - assets/images/social/personality/s04_hero_crop.png
+    - assets/images/shared_core/onboarding/10 Choose_Modules_No_Logo_1440x3120/learning.png
+    - assets/images/shared_core/onboarding/10 Choose_Modules_No_Logo_1440x3120/hobbies.png
+    - assets/images/shared_core/onboarding/10 Choose_Modules_No_Logo_1440x3120/social.png
+    - assets/images/shared_core/module_profile_setup/learning/01_learning_welcome.png.png
+    - assets/images/shared_core/module_profile_setup/hobbies/01_hobbies_welcome.png.png
+    - assets/images/shared_core/module_profile_setup/social/01_social_welcome.png.png
