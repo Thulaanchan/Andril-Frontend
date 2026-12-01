@@ -68,6 +68,83 @@ void main() {
 
   group('SocialMyProfileScreen (S20)', () {
     testWidgets(
+        'shows Discovery Preferences only with callback and loaded profile',
+        (tester) async {
+      final vm = SocialProfileManagementViewModel(
+        repository: mockRepo,
+        sessionController: fakeSession,
+        isSocialOptedIn: true,
+      );
+      var opened = 0;
+      final entry = find.byKey(const Key('social_discovery_preferences_entry'));
+
+      await tester.pumpWidget(buildTestHost(SocialMyProfileScreen(
+        viewModel: vm,
+        onDiscoveryPreferences: () => opened++,
+      )));
+      expect(entry, findsNothing);
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+      expect(find.text('Manage interests and matching preferences'),
+          findsOneWidget);
+      expect(find.byIcon(Icons.tune_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      expect(opened, 1);
+
+      await tester
+          .pumpWidget(buildTestHost(SocialMyProfileScreen(viewModel: vm)));
+      await tester.pumpAndSettle();
+      expect(entry, findsNothing);
+    });
+
+    testWidgets(
+        'hides Discovery Preferences when Social profile access is denied',
+        (tester) async {
+      final vm = SocialProfileManagementViewModel(
+        repository: mockRepo,
+        sessionController: fakeSession,
+        isSocialOptedIn: false,
+      );
+      await tester.pumpWidget(buildTestHost(SocialMyProfileScreen(
+        viewModel: vm,
+        onDiscoveryPreferences: () {},
+      )));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('social_discovery_preferences_entry')),
+          findsNothing);
+    });
+
+    testWidgets('Discovery Preferences tile wraps at 320dp and 1.5x text',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final vm = SocialProfileManagementViewModel(
+        repository: mockRepo,
+        sessionController: fakeSession,
+        isSocialOptedIn: true,
+      );
+      await tester.pumpWidget(buildTestHost(
+        SocialMyProfileScreen(
+          viewModel: vm,
+          onDiscoveryPreferences: () {},
+        ),
+        size: const Size(320, 640),
+      ));
+      await tester.pumpAndSettle();
+      final entry = find.byKey(const Key('social_discovery_preferences_entry'));
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
         'renders profile details and triggers edit, quiz, and settings callbacks',
         (tester) async {
       final vm = SocialProfileManagementViewModel(
