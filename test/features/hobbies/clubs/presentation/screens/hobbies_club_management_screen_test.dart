@@ -822,42 +822,41 @@ void main() {
         final ownerClub = HobbiesClub.samplePreviewMyClubs.first;
 
         // Direct explicit test of all 6 operations with controller state mutation
-        for (final _StaleCase testCase in <_StaleCase>[
+        for (final _StaleCase testCase in const <_StaleCase>[
           _StaleCase(
             name: 'Edit Info on authority revocation',
-            triggerKey: const Key('hobbies_club_manage_edit_info_button'),
-            modalKey: const Key('hobbies_club_edit_info_dialog'),
+            triggerKey: Key('hobbies_club_manage_edit_info_button'),
+            modalKey: Key('hobbies_club_edit_info_dialog'),
             revokeKind: _RevokeKind.authorityFalse,
           ),
           _StaleCase(
             name: 'Edit Rules on club replacement',
-            triggerKey: const Key('hobbies_club_manage_edit_rules_button'),
-            modalKey: const Key('hobbies_club_rules_editor_dialog'),
+            triggerKey: Key('hobbies_club_manage_edit_rules_button'),
+            modalKey: Key('hobbies_club_rules_editor_dialog'),
             revokeKind: _RevokeKind.clubSwap,
           ),
           _StaleCase(
             name: 'Privacy Toggle on authority revocation',
-            triggerKey: const Key('hobbies_club_manage_privacy_switch'),
-            modalKey: const Key('hobbies_club_privacy_confirm_dialog'),
+            triggerKey: Key('hobbies_club_manage_privacy_switch'),
+            modalKey: Key('hobbies_club_privacy_confirm_dialog'),
             revokeKind: _RevokeKind.authorityFalse,
           ),
           _StaleCase(
             name: 'Change Role on Hobbies identity withdrawal',
-            triggerKey: const Key('hobbies_club_manage_member_role_member_03'),
-            modalKey: const Key('hobbies_club_role_change_sheet'),
+            triggerKey: Key('hobbies_club_manage_member_role_member_03'),
+            modalKey: Key('hobbies_club_role_change_sheet'),
             revokeKind: _RevokeKind.identityNull,
           ),
           _StaleCase(
             name: 'Remove Member on target removal',
-            triggerKey:
-                const Key('hobbies_club_manage_member_remove_member_03'),
-            modalKey: const Key('hobbies_club_remove_member_dialog'),
+            triggerKey: Key('hobbies_club_manage_member_remove_member_03'),
+            modalKey: Key('hobbies_club_remove_member_dialog'),
             revokeKind: _RevokeKind.targetRemoved,
           ),
           _StaleCase(
             name: 'Club Closure Step 2 on authority revocation',
-            triggerKey: const Key('hobbies_club_manage_close_club_button'),
-            modalKey: const Key('hobbies_club_closure_confirm_dialog'),
+            triggerKey: Key('hobbies_club_manage_close_club_button'),
+            modalKey: Key('hobbies_club_closure_confirm_dialog'),
             revokeKind: _RevokeKind.authorityFalse,
             isTwoStepClosure: true,
           ),
