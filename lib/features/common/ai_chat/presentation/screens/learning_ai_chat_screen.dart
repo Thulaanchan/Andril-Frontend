@@ -79,6 +79,7 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
   late final ScrollController _scrollController;
   late bool _hasAcceptedPrivacyNotice;
   bool _isSending = false;
+  int _requestEpoch = 0;
   String? _activeError;
   String? _lastSubmittedPrompt;
 
@@ -114,10 +115,14 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
 
     // Identity change or access revocation clears private conversation state
     final identityChanged = oldWidget.currentUserId != widget.currentUserId ||
-        oldWidget.ownerLearningProfileId != widget.ownerLearningProfileId;
+        oldWidget.ownerLearningProfileId != widget.ownerLearningProfileId ||
+        oldWidget.module != widget.module;
     final accessRevoked = !oldWidget.isAccessDenied && widget.isAccessDenied;
 
-    if (identityChanged || accessRevoked) {
+    final consentRevoked =
+        oldWidget.initialConversation?.hasAcceptedPrivacyNotice == true &&
+            widget.initialConversation?.hasAcceptedPrivacyNotice == false;
+    if (identityChanged || accessRevoked || consentRevoked) {
       _clearPrivateState();
     }
 
@@ -128,7 +133,13 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
 
   void _clearPrivateState() {
     setState(() {
-      _conversation = _conversation.clearMessages();
+      _requestEpoch++;
+      _hasAcceptedPrivacyNotice = false;
+      _conversation = AiConversation(
+        conversationId: const Uuid().v4(),
+        ownerLearningProfileId: widget.ownerLearningProfileId,
+        module: widget.module,
+      );
       _textController.clear();
       _activeError = null;
       _lastSubmittedPrompt = null;
@@ -138,6 +149,7 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
 
   @override
   void dispose() {
+    _requestEpoch++;
     _textController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -152,6 +164,8 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
     if (widget.currentUserId.trim().isEmpty) return false;
     if (widget.currentUserId != widget.ownerLearningProfileId) return false;
     if (widget.module != 'learning') return false;
+    if (_conversation.ownerLearningProfileId != widget.ownerLearningProfileId ||
+        _conversation.module != widget.module) return false;
     return true;
   }
 
@@ -169,12 +183,15 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
 
   Future<void> _handleSend() async {
     final rawText = _textController.text;
-    if (!AiInputValidator.isValidInput(rawText) ||
+    if (!_hasAccess ||
+        !_hasAcceptedPrivacyNotice ||
+        !AiInputValidator.isValidInput(rawText) ||
         _isSending ||
         widget.isLoading) {
       return;
     }
 
+    final epoch = ++_requestEpoch;
     final prompt = rawText.trim();
     _lastSubmittedPrompt = prompt;
     _textController.clear();
@@ -198,35 +215,41 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
       if (widget.onSendMessage != null) {
         await widget.onSendMessage!(prompt);
       } else {
-        // Disconnected baseline: Record pending service notice without fabricating AI text
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        final pendingNotice = AiChatMessage(
-          id: const Uuid().v4(),
-          role: AiChatRole.assistant,
-          text: AiInputValidator.disconnectedNotice,
-          timestamp: DateTime.now().toUtc(),
-        );
-        if (mounted) {
-          setState(() {
-            _conversation = _conversation.addMessage(pendingNotice);
-          });
-        }
+        // Unavailable is a service state, never a generated assistant reply.
+        _activeError =
+            'AI service is unavailable. Your prompt has been preserved.';
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted &&
+          epoch == _requestEpoch &&
+          _hasAccess &&
+          _hasAcceptedPrivacyNotice) {
         setState(() {
           _activeError =
               'Failed to receive AI response. Your prompt has been preserved.';
         });
       }
     } finally {
-      if (mounted) {
+      if (mounted &&
+          epoch == _requestEpoch &&
+          _hasAccess &&
+          _hasAcceptedPrivacyNotice) {
         setState(() {
           _isSending = false;
         });
         _scrollToBottom();
       }
     }
+  }
+
+  void _handleCancel() {
+    setState(() {
+      _requestEpoch++;
+      _isSending = false;
+      _activeError =
+          'Response waiting cancelled. Execution status is unavailable.';
+      _lastSubmittedPrompt = null; // No blind replay of an uncertain operation.
+    });
   }
 
   void _handleRetry() {
@@ -522,6 +545,13 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
 
         // Typing / Loading Indicator
         if (_isSending || widget.isLoading) _buildTypingIndicator(),
+
+        if (_isSending)
+          TextButton(
+            key: const Key('ai_cancel_button'),
+            onPressed: _handleCancel,
+            child: const Text('Cancel waiting'),
+          ),
 
         // Input Bar
         _buildInputBar(),
