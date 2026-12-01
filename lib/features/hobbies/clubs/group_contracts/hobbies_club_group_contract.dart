@@ -9,35 +9,32 @@ enum GroupKind {
 
 /// Integration contract boundary for M3 Hobbies Clubs interfacing with M5 Shared Groups.
 ///
-/// Complies with:
-/// - M5 CF-07 Proposed Shared Groups Contract.
-/// - BRD v2.4-R1 §07.1 / §16.1, CF-06, CF-07.
+/// Authority Status:
 /// - Module scope: strictly 'hobbies'.
 /// - GroupKind: strictly 'club'.
-/// - M5 owns shared Group Management Backend; M3 owns Clubs frontend.
+/// - M5 owns shared Group Management Backend; M3 owns Clubs frontend (BRD v2.4-R1 §16.1).
+/// - Endpoint paths are intentionally omitted until explicitly authorized in
+///   `Andril-Backend/contracts/openapi/andril-api.v1.yaml` (see `docs/API_INTEGRATION.md`).
+/// - Proposed contract documents are NOT production endpoint authorization; no
+///   network calls or membership mutations are implemented here.
 @immutable
 class HobbiesClubGroupContract {
+  HobbiesClubGroupContract._();
+
   /// Canonical module scope matching backend `GroupModuleScope`.
   static const String module = 'hobbies';
 
   /// Canonical group kind.
   static const GroupKind groupKind = GroupKind.club;
 
-  /// Proposed path for Hobbies clubs group creation.
-  static const String creationEndpoint = '/api/v1/hobbies/clubs';
+  /// Explicit gate indicating whether backend endpoints are officially authorized.
+  static const bool isEndpointIntegrationAuthorized = false;
 
-  /// Proposed path for Hobbies clubs discovery.
-  static const String discoveryEndpoint = '/api/v1/hobbies/clubs';
+  /// Truthful integration state pending official OpenAPI contract publication.
+  static const String integrationStatus = 'pending_openapi_authorization';
 
-  /// Proposed path for join request creation.
-  static String joinRequestEndpoint(String groupId) =>
-      '/api/v1/hobbies/clubs/$groupId/join-requests';
-
-  /// Proposed path for club membership management.
-  static String membersEndpoint(String groupId) =>
-      '/api/v1/hobbies/clubs/$groupId/members';
-
-  /// Validates whether a given module scope is strictly compatible with Hobbies Clubs.
+  /// Validates whether a given module scope and group kind are strictly compatible
+  /// with Hobbies Clubs.
   static bool isCompatible(String candidateModule, GroupKind candidateKind) {
     return candidateModule.toLowerCase() == module &&
         candidateKind == GroupKind.club;

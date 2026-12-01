@@ -120,6 +120,7 @@ GoRouter createHobbiesRouter({
           availableNavTabs: const <HobbiesNavTab>{
             HobbiesNavTab.home,
             HobbiesNavTab.explore,
+            HobbiesNavTab.clubs,
           },
         ),
       ),
@@ -140,6 +141,7 @@ GoRouter createHobbiesRouter({
           availableNavTabs: const <HobbiesNavTab>{
             HobbiesNavTab.home,
             HobbiesNavTab.explore,
+            HobbiesNavTab.clubs,
           },
         ),
       ),
@@ -161,6 +163,7 @@ GoRouter createHobbiesRouter({
           availableNavTabs: const <HobbiesNavTab>{
             HobbiesNavTab.home,
             HobbiesNavTab.explore,
+            HobbiesNavTab.clubs,
           },
         ),
       ),

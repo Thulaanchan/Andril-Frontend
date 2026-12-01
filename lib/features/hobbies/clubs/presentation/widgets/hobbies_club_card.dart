@@ -10,9 +10,12 @@ import 'hobbies_club_privacy_badge.dart';
 ///
 /// Features:
 /// - Distinct gradient banner with category pill, privacy badge, and membership badge.
-/// - Title, location pin, description, and capacity meter.
+/// - Title, location pin (truthful fallback when unavailable), description, and capacity meter.
 /// - Hobby tag chips (up to 3 tags).
-/// - Truthful action button respecting current membership standing and nullable callbacks.
+/// - Fail-closed admission button: prevents Join Club / Request to Join fallthrough
+///   when admission is prohibited (closed, full, expired premium cap) or when
+///   backend admission authorization (`canJoin` / `canRequestJoin`) or callbacks
+///   are unavailable.
 class HobbiesClubCard extends StatelessWidget {
   final HobbiesClub club;
   final VoidCallback? onTap;
@@ -40,7 +43,11 @@ class HobbiesClubCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<Color> gradient =
-        _bannerGradients[club.bannerIndex % _bannerGradients.length];
+        _bannerGradients[club.bannerIndex.abs() % _bannerGradients.length];
+    final String locationDisplay =
+        (club.location != null && club.location!.trim().isNotEmpty)
+            ? club.location!
+            : 'Location unavailable';
 
     return Material(
       key: Key('hobbies_club_card_${club.id}'),
@@ -104,8 +111,9 @@ class HobbiesClubCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       HobbiesClubPrivacyBadge(isPrivate: club.isPrivate),
-                      if (club.membershipStatus !=
-                          HobbiesClubMembershipStatus.notMember) ...[
+                      if (club.membershipStatus != null &&
+                          club.membershipStatus !=
+                              HobbiesClubMembershipStatus.notMember) ...[
                         const SizedBox(width: 6.0),
                         HobbiesClubMembershipBadge(
                             status: club.membershipStatus),
@@ -138,7 +146,8 @@ class HobbiesClubCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (club.isPremium && !club.isPremiumExpired)
+                      if (club.isPremium == true &&
+                          club.isPremiumExpired != true)
                         const Padding(
                           padding: EdgeInsets.only(left: 4.0),
                           child: Icon(
@@ -162,7 +171,7 @@ class HobbiesClubCard extends StatelessWidget {
                       const SizedBox(width: 3.0),
                       Flexible(
                         child: Text(
-                          club.location,
+                          locationDisplay,
                           style: const TextStyle(
                             fontSize: 12.0,
                             color: HobbiesTheme.textSecondary,
@@ -234,166 +243,209 @@ class HobbiesClubCard extends StatelessWidget {
 
   Widget _buildActionButton(BuildContext context) {
     final Key actionKey = Key('hobbies_club_action_button_${club.id}');
+    final bool hasCallback = onActionTap != null;
 
     if (club.membershipStatus == HobbiesClubMembershipStatus.owner) {
-      return SizedBox(
-        width: double.infinity,
-        height: 38.0,
-        child: OutlinedButton.icon(
-          key: actionKey,
-          onPressed: onActionTap,
-          icon: const Icon(Icons.shield_rounded, size: 15.0),
-          label: const Text(
-            'Your Club (Organizer)',
-            style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
-          ),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF064E3B),
-            side: const BorderSide(color: Color(0xFF064E3B)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-          ),
-        ),
+      return _buildOutlinedAction(
+        key: actionKey,
+        icon: Icons.shield_rounded,
+        label: 'Your Club (Organizer)',
+        onPressed: onActionTap,
+        enabled: hasCallback,
+        foregroundColor: const Color(0xFF064E3B),
+        borderColor: const Color(0xFF064E3B),
       );
     }
 
     if (club.membershipStatus == HobbiesClubMembershipStatus.member) {
-      return SizedBox(
-        width: double.infinity,
-        height: 38.0,
-        child: ElevatedButton.icon(
-          key: actionKey,
-          onPressed: onActionTap,
-          icon: const Icon(Icons.forum_outlined, size: 15.0),
-          label: const Text(
-            'Open Discussions',
-            style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF064E3B),
-            foregroundColor: Colors.white,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-          ),
-        ),
+      return _buildElevatedAction(
+        key: actionKey,
+        icon: Icons.forum_outlined,
+        label: 'Open Discussions',
+        onPressed: onActionTap,
+        enabled: hasCallback,
       );
     }
 
     if (club.membershipStatus == HobbiesClubMembershipStatus.pendingApproval) {
-      return SizedBox(
-        width: double.infinity,
-        height: 38.0,
-        child: OutlinedButton.icon(
-          key: actionKey,
-          onPressed: onActionTap,
-          icon: const Icon(Icons.hourglass_top_rounded, size: 15.0),
-          label: const Text(
-            'Request Pending (Manage)',
-            style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
-          ),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF92400E),
-            backgroundColor: const Color(0xFFFEF3C7),
-            side: const BorderSide(color: Color(0xFFFDE68A)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-          ),
-        ),
+      return _buildOutlinedAction(
+        key: actionKey,
+        icon: Icons.hourglass_top_rounded,
+        label: 'Request Pending (Manage)',
+        onPressed: onActionTap,
+        enabled: hasCallback,
+        foregroundColor: const Color(0xFF92400E),
+        backgroundColor: const Color(0xFFFEF3C7),
+        borderColor: const Color(0xFFFDE68A),
       );
     }
 
-    if (club.isClosed) {
-      return SizedBox(
-        width: double.infinity,
-        height: 38.0,
-        child: OutlinedButton.icon(
-          key: actionKey,
-          onPressed: null,
-          icon: const Icon(Icons.archive_outlined, size: 15.0),
-          label: const Text(
-            'Club Closed',
-            style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
-          ),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF94A3B8),
-            side: const BorderSide(color: Color(0xFFE2E8F0)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-          ),
-        ),
+    if (club.isClosed == true ||
+        club.membershipStatus == HobbiesClubMembershipStatus.closed) {
+      return _buildDisabledAction(
+        key: actionKey,
+        icon: Icons.archive_outlined,
+        label: 'Club Closed',
+      );
+    }
+
+    if (club.isPremiumExpiredBlocked) {
+      return _buildDisabledAction(
+        key: actionKey,
+        icon: Icons.info_outline_rounded,
+        label: 'Joining Paused (Limit Reached)',
+        foregroundColor: HobbiesTheme.errorColor,
+        borderColor: const Color(0xFFFECACA),
       );
     }
 
     if (club.isAtCapacity ||
         club.membershipStatus == HobbiesClubMembershipStatus.clubFull) {
-      return SizedBox(
-        width: double.infinity,
-        height: 38.0,
-        child: OutlinedButton.icon(
-          key: actionKey,
-          onPressed: null,
-          icon: const Icon(Icons.block_rounded, size: 15.0),
-          label: const Text(
-            'Club Full',
-            style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
-          ),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF94A3B8),
-            side: const BorderSide(color: Color(0xFFE2E8F0)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-          ),
-        ),
+      return _buildDisabledAction(
+        key: actionKey,
+        icon: Icons.block_rounded,
+        label: 'Club Full',
       );
     }
 
     if (club.requiresRequest) {
-      return SizedBox(
+      return _buildElevatedAction(
+        key: actionKey,
+        icon: Icons.send_rounded,
+        label: 'Request to Join',
+        onPressed: onActionTap,
+        enabled: hasCallback,
+      );
+    }
+
+    if (club.canJoinDirectly) {
+      return _buildElevatedAction(
+        key: actionKey,
+        icon: Icons.group_add_rounded,
+        label: 'Join Club',
+        onPressed: onActionTap,
+        enabled: hasCallback,
+      );
+    }
+
+    // Fail-closed: prevent fallthrough to Join Club / Request to Join when
+    // admission authority is unavailable (`canJoin` / `canRequestJoin` null/false)
+    // or lifecycle/privacy metadata is missing.
+    return _buildDisabledAction(
+      key: actionKey,
+      icon: Icons.lock_outline_rounded,
+      label: 'Admission Unavailable',
+    );
+  }
+
+  Widget _buildElevatedAction({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required VoidCallback? onPressed,
+    required bool enabled,
+  }) {
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: '$label for ${club.name}',
+      child: SizedBox(
         width: double.infinity,
         height: 38.0,
         child: ElevatedButton.icon(
-          key: actionKey,
-          onPressed: onActionTap,
-          icon: const Icon(Icons.send_rounded, size: 15.0),
-          label: const Text(
-            'Request to Join',
-            style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
+          key: key,
+          onPressed: enabled ? onPressed : null,
+          icon: Icon(icon, size: 15.0),
+          label: Text(
+            label,
+            style: const TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
           ),
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF064E3B),
             foregroundColor: Colors.white,
+            disabledBackgroundColor: const Color(0xFFE2E8F0),
+            disabledForegroundColor: const Color(0xFF94A3B8),
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12.0),
             ),
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    return SizedBox(
-      width: double.infinity,
-      height: 38.0,
-      child: ElevatedButton.icon(
-        key: actionKey,
-        onPressed: onActionTap,
-        icon: const Icon(Icons.group_add_rounded, size: 15.0),
-        label: const Text(
-            'Join Club',
-            style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
+  Widget _buildOutlinedAction({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required VoidCallback? onPressed,
+    required bool enabled,
+    required Color foregroundColor,
+    required Color borderColor,
+    Color? backgroundColor,
+  }) {
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: '$label for ${club.name}',
+      child: SizedBox(
+        width: double.infinity,
+        height: 38.0,
+        child: OutlinedButton.icon(
+          key: key,
+          onPressed: enabled ? onPressed : null,
+          icon: Icon(icon, size: 15.0),
+          label: Text(
+            label,
+            style: const TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: foregroundColor,
+            backgroundColor: enabled ? backgroundColor : const Color(0xFFF8FAFC),
+            disabledForegroundColor: const Color(0xFF94A3B8),
+            side: BorderSide(
+              color: enabled ? borderColor : const Color(0xFFE2E8F0),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12.0),
+            ),
+          ),
         ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF064E3B),
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12.0),
+      ),
+    );
+  }
+
+  Widget _buildDisabledAction({
+    required Key key,
+    required IconData icon,
+    required String label,
+    Color foregroundColor = const Color(0xFF64748B),
+    Color borderColor = const Color(0xFFE2E8F0),
+  }) {
+    return Semantics(
+      button: true,
+      enabled: false,
+      label: '$label for ${club.name}',
+      child: SizedBox(
+        width: double.infinity,
+        height: 38.0,
+        child: OutlinedButton.icon(
+          key: key,
+          onPressed: null,
+          icon: Icon(icon, size: 15.0),
+          label: Text(
+            label,
+            style: const TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: foregroundColor,
+            disabledForegroundColor: foregroundColor,
+            backgroundColor: const Color(0xFFF8FAFC),
+            side: BorderSide(color: borderColor),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12.0),
+            ),
           ),
         ),
       ),
