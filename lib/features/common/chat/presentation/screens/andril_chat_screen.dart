@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../lifecycle/module_chat_lifecycle.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:andril_mobile/app/themes/common/chat_theme.dart';
@@ -27,6 +28,7 @@ class AndrilChatScreen extends StatefulWidget {
   final int initialBalance; // Test-only MOCK coin balance
   final bool initialBlocked;
   final VoidCallback? onBackPressed;
+  final Future<PlatformFile?> Function(bool image)? attachmentPicker;
 
   const AndrilChatScreen({
     super.key,
@@ -36,6 +38,7 @@ class AndrilChatScreen extends StatefulWidget {
     this.initialBalance = 40,
     this.initialBlocked = false,
     this.onBackPressed,
+    this.attachmentPicker,
   });
 
   /// Factory constructor for Learning module chat.
@@ -114,6 +117,102 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   MoodTone? _selectedTone;
 
   late List<ChatEntry> _entries;
+  ModuleChatLifecycle? _scope;
+  Object? _boundary;
+  int _revision = 0;
+  final Set<Route<void>> _overlays = {};
+  bool get _permitted =>
+      _scope == null ||
+      (_scope!.moduleType == widget.moduleConfig.type &&
+          _scope!.canOpen(widget.conversationId));
+  bool _isCurrent(int ticket) => mounted && ticket == _revision && _permitted;
+  Object get _currentBoundary => (
+        widget.moduleConfig.type,
+        widget.conversationId,
+        widget.effectivePartner.name,
+        widget.effectivePartner.avatarAsset,
+        _scope,
+        _scope?.generation
+      );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = ModuleChatScope.maybeOf(context);
+    if (!identical(_scope, next)) {
+      _scope?.removeListener(_onScopeChanged);
+      _scope = next;
+      _scope?.addListener(_onScopeChanged);
+    }
+    _syncBoundary();
+  }
+
+  @override
+  void didUpdateWidget(covariant AndrilChatScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncBoundary();
+  }
+
+  void _onScopeChanged() {
+    if (mounted) setState(_syncBoundary);
+  }
+
+  void _syncBoundary() {
+    if (_boundary == _currentBoundary) return;
+    _boundary = _currentBoundary;
+    _revision++;
+    _closeOverlays();
+    _composer.removeListener(_onComposerUpdated);
+    _composer.text = _scope?.draftFor(widget.conversationId ?? '') ?? '';
+    _composer.addListener(_onComposerUpdated);
+    _selectedTone = null;
+    _attachmentsOpen = false;
+    _emojiMenuOpen = false;
+    _giftActionPending = false;
+    _balance = widget.initialBalance;
+    _isBlocked = widget.initialBlocked;
+    _entries = _permitted
+        ? _seedInitialMessages(widget.moduleConfig.type, widget.conversationId,
+            effectivePartner.name)
+        : [];
+  }
+
+  void _closeOverlays() {
+    final routes = List<Route<void>>.of(_overlays);
+    _overlays.clear();
+    if (routes.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final route in routes) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      }
+    });
+  }
+
+  Future<void> _trackOverlay(Route<void> route) async {
+    _overlays.add(route);
+    try {
+      await Navigator.of(context, rootNavigator: true).push(route);
+    } finally {
+      _overlays.remove(route);
+    }
+  }
+
+  Future<void> _showScopedDialog(
+      {required BuildContext context, required WidgetBuilder builder}) async {
+    final ticket = _revision;
+    if (!_isCurrent(ticket)) return;
+    await _trackOverlay(DialogRoute<void>(
+        context: context,
+        builder: (ctx) =>
+            _isCurrent(ticket) ? builder(ctx) : const SizedBox.shrink()));
+  }
+
+  Widget _returnList() {
+    final list = AndrilChatsListScreen(moduleConfig: widget.moduleConfig);
+    return _scope == null
+        ? list
+        : ModuleChatScope(lifecycle: _scope!, child: list);
+  }
 
   AndrilModuleProfile get effectivePartner => widget.effectivePartner;
 
@@ -144,6 +243,9 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
 
   @override
   void dispose() {
+    _revision++;
+    _scope?.removeListener(_onScopeChanged);
+    _closeOverlays();
     _composer.removeListener(_onComposerUpdated);
     _composer.dispose();
     _scrollController.dispose();
@@ -157,8 +259,9 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
     String? conversationId,
     String partnerName,
   ) {
-    if (conversationId == 'soc_ava' ||
-        partnerName.toLowerCase().contains('ava')) {
+    if (moduleType == AndrilModuleType.social &&
+        (conversationId == 'soc_ava' ||
+            partnerName.toLowerCase().contains('ava'))) {
       return [
         const ChatEntry(
           sent: false,
@@ -256,7 +359,8 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   void _onComposerUpdated() {
-    if (!mounted) return;
+    if (!mounted || !_permitted) return;
+    _scope?.recordDraft(widget.conversationId ?? '', _composer.text);
     if (_composer.text.trim().isEmpty) {
       _selectedTone = null;
     }
@@ -264,8 +368,9 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   void _scrollEnd() {
+    final ticket = _revision;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
+      if (!_isCurrent(ticket) || !_scrollController.hasClients) return;
       _scrollController.animateTo(
         _scrollController.position.maxScrollExtent,
         duration: const Duration(milliseconds: 220),
@@ -277,6 +382,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   String _mockTime() => '05:25 PM';
 
   void _sendMessage() {
+    if (!_permitted || !mounted) return;
     if (_isBlocked) {
       _showSnackbar('Cannot send messages to a blocked user.');
       return;
@@ -305,6 +411,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   void _addGiftSticker(AndrilGift gift) {
+    if (!_permitted || !mounted || _isBlocked) return;
     setState(() {
       _balance -= gift.coins; // MOCK deduction; no financial authority
       _entries.add(
@@ -321,15 +428,16 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   Future<void> _pickAttachment({required bool image}) async {
+    final ticket = _revision;
+    if (!_isCurrent(ticket) || _isBlocked) return;
     setState(() {
       _attachmentsOpen = false;
       _emojiMenuOpen = false;
     });
     try {
-      final file = await FilePicker.pickFile(
-        type: image ? FileType.image : FileType.any,
-      );
-      if (!mounted || file == null) return;
+      final file = await (widget.attachmentPicker?.call(image) ??
+          FilePicker.pickFile(type: image ? FileType.image : FileType.any));
+      if (!_isCurrent(ticket) || _isBlocked || file == null) return;
       if (file.path == null) {
         _showSnackbar('This file has no readable local preview.');
         return;
@@ -351,7 +459,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
       _scrollEnd();
       _showSnackbar('Local preview only — MOCK, not uploaded');
     } catch (_) {
-      if (mounted) _showSnackbar('Could not open file picker.');
+      if (_isCurrent(ticket)) _showSnackbar('Could not open file picker.');
     }
   }
 
@@ -370,7 +478,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   Future<void> _showInfoDialog(String title, String description) async {
     final theme = widget.moduleConfig.theme;
     final partner = effectivePartner;
-    await showDialog<void>(
+    await _showScopedDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
@@ -399,7 +507,11 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
         content: Text(description, textAlign: TextAlign.center),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
+            onPressed: () {
+              if (dialogContext.mounted &&
+                  (ModalRoute.of(dialogContext)?.isCurrent ?? false))
+                Navigator.of(dialogContext).pop();
+            },
             child: Text(
               'Close',
               style: TextStyle(
@@ -413,9 +525,14 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
     );
   }
 
+  Future<void> _showInfoForScope(
+      int ticket, String title, String description) async {
+    if (_isCurrent(ticket)) await _showInfoDialog(title, description);
+  }
+
   Future<void> _showBuyCoinsDialog() async {
     final theme = widget.moduleConfig.theme;
-    await showDialog<void>(
+    await _showScopedDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,
@@ -435,7 +552,11 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
         actions: [
           ElevatedButton(
             key: const Key('close_buy_coins'),
-            onPressed: () => Navigator.of(dialogContext).pop(),
+            onPressed: () {
+              if (dialogContext.mounted &&
+                  (ModalRoute.of(dialogContext)?.isCurrent ?? false))
+                Navigator.of(dialogContext).pop();
+            },
             style: ElevatedButton.styleFrom(
               backgroundColor: theme.primary,
               foregroundColor: Colors.white,
@@ -451,9 +572,10 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   Future<void> _showInsufficientCoinsDialog(AndrilGift gift) async {
+    final ticket = _revision;
     final theme = widget.moduleConfig.theme;
     final need = gift.coins - _balance;
-    await showDialog<void>(
+    await _showScopedDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,
@@ -482,7 +604,11 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
+            onPressed: () {
+              if (dialogContext.mounted &&
+                  (ModalRoute.of(dialogContext)?.isCurrent ?? false))
+                Navigator.of(dialogContext).pop();
+            },
             child: const Text('Cancel'),
           ),
           ElevatedButton(
@@ -495,6 +621,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
               ),
             ),
             onPressed: () {
+              if (!_isCurrent(ticket)) return;
               Navigator.of(dialogContext).pop();
               _showBuyCoinsDialog();
             },
@@ -510,9 +637,10 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
     BuildContext sheetContext,
     AndrilGift gift,
   ) async {
+    final ticket = _revision;
     final theme = widget.moduleConfig.theme;
     final partner = effectivePartner;
-    await showDialog<void>(
+    await _showScopedDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         key: const Key('confirm_gift_dialog'),
@@ -566,7 +694,11 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
         actions: [
           TextButton(
             key: const Key('cancel_send_gift'),
-            onPressed: () => Navigator.of(dialogContext).pop(),
+            onPressed: () {
+              if (dialogContext.mounted &&
+                  (ModalRoute.of(dialogContext)?.isCurrent ?? false))
+                Navigator.of(dialogContext).pop();
+            },
             child: const Text('Cancel'),
           ),
           ElevatedButton(
@@ -579,6 +711,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
               ),
             ),
             onPressed: () {
+              if (!_isCurrent(ticket)) return;
               Navigator.of(dialogContext).pop();
               if (sheetContext.mounted) {
                 Navigator.of(sheetContext).pop();
@@ -594,8 +727,9 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   Future<void> _showClearChatConfirmDialog() async {
+    final ticket = _revision;
     final theme = widget.moduleConfig.theme;
-    await showDialog<void>(
+    await _showScopedDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         key: const Key('clear_chat_dialog'),
@@ -616,7 +750,11 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
         actions: [
           TextButton(
             key: const Key('cancel_clear_chat'),
-            onPressed: () => Navigator.of(dialogContext).pop(),
+            onPressed: () {
+              if (dialogContext.mounted &&
+                  (ModalRoute.of(dialogContext)?.isCurrent ?? false))
+                Navigator.of(dialogContext).pop();
+            },
             child: const Text('Cancel'),
           ),
           ElevatedButton(
@@ -629,6 +767,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
               ),
             ),
             onPressed: () {
+              if (!_isCurrent(ticket)) return;
               Navigator.of(dialogContext).pop();
               setState(() {
                 _entries.clear();
@@ -645,6 +784,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   Future<void> _showReportDialog() async {
+    final ticket = _revision;
     final theme = widget.moduleConfig.theme;
     final partner = effectivePartner;
     String? selectedReason;
@@ -659,7 +799,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
       'Other',
     ];
 
-    await showDialog<void>(
+    await _showScopedDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
@@ -782,7 +922,11 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
           actions: [
             TextButton(
               key: const Key('cancel_report_button'),
-              onPressed: () => Navigator.of(dialogContext).pop(),
+              onPressed: () {
+                if (dialogContext.mounted &&
+                    (ModalRoute.of(dialogContext)?.isCurrent ?? false))
+                  Navigator.of(dialogContext).pop();
+              },
               child: const Text('Cancel'),
             ),
             ElevatedButton(
@@ -795,6 +939,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                 ),
               ),
               onPressed: () {
+                if (!_isCurrent(ticket)) return;
                 if (selectedReason == null || selectedReason!.isEmpty) {
                   setDialogState(() {
                     validationError = 'Please select a reason for reporting.';
@@ -814,9 +959,10 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   Future<void> _showBlockConfirmDialog() async {
+    final ticket = _revision;
     final theme = widget.moduleConfig.theme;
     final partner = effectivePartner;
-    await showDialog<void>(
+    await _showScopedDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         key: const Key('block_user_dialog'),
@@ -837,7 +983,11 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
         actions: [
           TextButton(
             key: const Key('cancel_block_button'),
-            onPressed: () => Navigator.of(dialogContext).pop(),
+            onPressed: () {
+              if (dialogContext.mounted &&
+                  (ModalRoute.of(dialogContext)?.isCurrent ?? false))
+                Navigator.of(dialogContext).pop();
+            },
             child: const Text('Cancel'),
           ),
           ElevatedButton(
@@ -850,6 +1000,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
               ),
             ),
             onPressed: () {
+              if (!_isCurrent(ticket)) return;
               Navigator.of(dialogContext).pop();
               setState(() {
                 _isBlocked = true;
@@ -866,6 +1017,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   void _unblockUser() {
+    if (!_permitted || !mounted) return;
     setState(() {
       _isBlocked = false;
     });
@@ -873,22 +1025,23 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   void _openGifts() {
+    final ticket = _revision;
+    if (!_isCurrent(ticket)) return;
     if (_isBlocked) {
       _showSnackbar('Cannot send gifts to a blocked user.');
       return;
     }
-    showModalBottomSheet<void>(
-      context: context,
+    _trackOverlay(ModalBottomSheetRoute<void>(
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x66172E2D),
+      modalBarrierColor: const Color(0x66172E2D),
       builder: (sheetContext) => GiftPickerSheet(
         balance: _balance,
         giftCatalog: widget.moduleConfig.giftCatalog,
         theme: widget.moduleConfig.theme,
         onBuyCoins: _showBuyCoinsDialog,
         onGiftTap: (gift) async {
-          if (_giftActionPending) return;
+          if (!_isCurrent(ticket) || _giftActionPending) return;
           _giftActionPending = true;
           try {
             if (_balance < gift.coins) {
@@ -897,27 +1050,32 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
               await _showGiftConfirmDialog(sheetContext, gift);
             }
           } finally {
-            _giftActionPending = false;
+            if (_isCurrent(ticket)) _giftActionPending = false;
           }
         },
       ),
-    );
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_permitted)
+      return Scaffold(
+          backgroundColor: widget.moduleConfig.theme.background,
+          body: Center(
+              child: Semantics(
+                  liveRegion: true, child: const Text('Chat unavailable.'))));
     final theme = widget.moduleConfig.theme;
     final partner = effectivePartner;
 
     return PopScope(
       canPop: Navigator.of(context).canPop(),
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
+        // A containing preview host owns blocked internal back navigation.
+        if (didPop || Navigator.of(context).canPop()) return;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
-            builder: (_) => AndrilChatsListScreen(
-              moduleConfig: widget.moduleConfig,
-            ),
+            builder: (_) => _returnList(),
           ),
         );
       },
@@ -1050,6 +1208,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   Widget _buildHeader(AndrilChatTheme theme, AndrilModuleProfile partner) {
+    final ticket = _revision;
     // Header gradient matching HTML: linear-gradient(110deg,#f3fffb,#e6fbf5), etc.
     final headerGradient = widget.moduleConfig.type == AndrilModuleType.learning
         ? const LinearGradient(
@@ -1090,6 +1249,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                     key: const Key('back_button'),
                     tooltip: 'Back to chats',
                     onPressed: () {
+                      if (!_isCurrent(ticket)) return;
                       if (widget.onBackPressed != null) {
                         widget.onBackPressed!();
                         return;
@@ -1099,9 +1259,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                       } else {
                         Navigator.of(context).pushReplacement(
                           MaterialPageRoute(
-                            builder: (_) => AndrilChatsListScreen(
-                              moduleConfig: widget.moduleConfig,
-                            ),
+                            builder: (_) => _returnList(),
                           ),
                         );
                       }
@@ -1116,7 +1274,8 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                 // Partner avatar matching HTML
                 InkWell(
                   key: _avatarKey(partner.name),
-                  onTap: () => _showInfoDialog(
+                  onTap: () => _showInfoForScope(
+                    ticket,
                     partner.name,
                     '${partner.status} · Private ${widget.moduleConfig.name} identity (MOCK)',
                   ),
@@ -1136,7 +1295,8 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                 Expanded(
                   child: InkWell(
                     key: _profileKey(partner.name),
-                    onTap: () => _showInfoDialog(
+                    onTap: () => _showInfoForScope(
+                      ticket,
                       partner.name,
                       '${partner.status} · Private ${widget.moduleConfig.name} identity (MOCK)',
                     ),
@@ -1203,6 +1363,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                     ),
                     tooltip: 'Audio call',
                     onPressed: () {
+                      if (!_isCurrent(ticket)) return;
                       if (_isBlocked) {
                         _showSnackbar(
                             'Cannot initiate call. You have blocked this user.');
@@ -1232,6 +1393,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                     ),
                     tooltip: 'Video call',
                     onPressed: () {
+                      if (!_isCurrent(ticket)) return;
                       if (_isBlocked) {
                         _showSnackbar(
                             'Cannot initiate call. You have blocked this user.');
@@ -1257,6 +1419,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     onSelected: (value) {
+                      if (!_isCurrent(ticket)) return;
                       if (value == 'clear') {
                         _showClearChatConfirmDialog();
                       } else if (value == 'report') {
@@ -1490,6 +1653,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   /// Exact reproduction of the HTML composer:
   /// [Gift Button] -> [Input Shell: (Input + Emoji + Paperclip)] -> [Send Button]
   Widget _buildComposer(AndrilChatTheme theme) {
+    final ticket = _revision;
     final showMood = widget.moduleConfig.supportsMoodTone &&
         _composer.text.trim().isNotEmpty;
 
@@ -1540,6 +1704,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
               MoodToneSelector(
                 selected: _selectedTone,
                 onSelected: (tone) {
+                  if (!_isCurrent(ticket)) return;
                   setState(() => _selectedTone = tone);
                   _inputFocus.requestFocus();
                 },
@@ -1556,7 +1721,9 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       key: const Key('open_gifts_button'),
-                      onTap: _openGifts,
+                      onTap: () {
+                        if (_isCurrent(ticket)) _openGifts();
+                      },
                       child: SizedBox(
                         width: 42,
                         height: 42,
@@ -1599,7 +1766,9 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                               enabled: !_isBlocked,
                               keyboardType: TextInputType.text,
                               textInputAction: TextInputAction.send,
-                              onSubmitted: (_) => _sendMessage(),
+                              onSubmitted: (_) {
+                                if (_isCurrent(ticket)) _sendMessage();
+                              },
                               style: TextStyle(
                                 fontSize: 15,
                                 color: _isBlocked
@@ -1631,6 +1800,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                             ),
                             tooltip: 'Choose emoji',
                             onPressed: () {
+                              if (!_isCurrent(ticket)) return;
                               setState(() {
                                 _emojiMenuOpen = !_emojiMenuOpen;
                                 _attachmentsOpen = false;
@@ -1653,6 +1823,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                             ),
                             tooltip: 'Attach image or file',
                             onPressed: () {
+                              if (!_isCurrent(ticket)) return;
                               setState(() {
                                 _attachmentsOpen = !_attachmentsOpen;
                                 _emojiMenuOpen = false;
@@ -1676,7 +1847,9 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       key: const Key('send_message_button'),
-                      onTap: _sendMessage,
+                      onTap: () {
+                        if (_isCurrent(ticket)) _sendMessage();
+                      },
                       child: Ink(
                         width: 42,
                         height: 42,
@@ -1704,6 +1877,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   Widget _buildAttachmentMenu(AndrilChatTheme theme) {
+    final ticket = _revision;
     return Positioned(
       bottom: 8,
       right: 48,
@@ -1732,7 +1906,9 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                   'Image',
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
-                onTap: () => _pickAttachment(image: true),
+                onTap: () {
+                  if (_isCurrent(ticket)) _pickAttachment(image: true);
+                },
               ),
               const Divider(height: 1),
               ListTile(
@@ -1747,7 +1923,9 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                   'File',
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
-                onTap: () => _pickAttachment(image: false),
+                onTap: () {
+                  if (_isCurrent(ticket)) _pickAttachment(image: false);
+                },
               ),
             ],
           ),
@@ -1757,6 +1935,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   Widget _buildEmojiMenu() {
+    final ticket = _revision;
     return Positioned(
       bottom: 8,
       right: 30,
@@ -1776,6 +1955,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
               for (final emoji in ['😊', '❤️', '😂', '🥰', '💗', '🌹'])
                 InkWell(
                   onTap: () {
+                    if (!_isCurrent(ticket)) return;
                     _composer.text += emoji;
                     setState(() => _emojiMenuOpen = false);
                     _inputFocus.requestFocus();
