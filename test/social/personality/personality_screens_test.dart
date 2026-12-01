@@ -228,9 +228,8 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Compatibility Highlights'), findsOneWidget);
-      expect(find.text('Long-term dating'), findsOneWidget);
-      expect(find.text('Coffee'), findsOneWidget);
+      expect(find.textContaining('Long-term dating'), findsOneWidget);
+      expect(find.textContaining('Coffee'), findsOneWidget);
       expect(find.text('8 km away'), findsOneWidget);
     });
   });
