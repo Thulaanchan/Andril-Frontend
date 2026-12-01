@@ -80,8 +80,7 @@ class SupabaseBootstrap {
         autoRefreshToken: true,
         localStorage: storage,
         pkceAsyncStorage: SecurePkceStorage(storage),
-        // Callback URI approval and Android integration belong to AUTH-03C.
-        detectSessionInUri: false,
+        detectSessionInUri: config.authRedirectUrl != null,
       ),
     );
     final admission = InteractiveSessionAdmission();
