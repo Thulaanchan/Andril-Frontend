@@ -119,6 +119,8 @@ class _SocialPrototypeNavigationState extends State<SocialPrototypeNavigation>
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final horizontalMargin = screenWidth < 380 ? 12.0 : 16.0;
+    final compactLargeText = screenWidth < 380 &&
+        MediaQuery.textScalerOf(context).scale(10.5) > 13.5;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -131,7 +133,9 @@ class _SocialPrototypeNavigationState extends State<SocialPrototypeNavigation>
         builder: (context, constraints) {
           final dockWidth = constraints.maxWidth;
           final tabWidth = dockWidth / _tabs.length;
-          const dockHeight = 64.0;
+          final scaledLabelHeight =
+              MediaQuery.textScalerOf(context).scale(14.0);
+          final dockHeight = math.max(64.0, 40.0 + scaledLabelHeight);
           const bubbleSize = 44.0;
 
           return SizedBox(
@@ -212,7 +216,7 @@ class _SocialPrototypeNavigationState extends State<SocialPrototypeNavigation>
                     final bubbleLeft =
                         currentPos * tabWidth + (tabWidth - bubbleSize) / 2;
                     // Centered vertically over icon
-                    const bubbleTop = (dockHeight - bubbleSize) / 2 - 4.0;
+                    final bubbleTop = (dockHeight - bubbleSize) / 2 - 4.0;
 
                     return Positioned(
                       left: bubbleLeft,
@@ -310,29 +314,45 @@ class _SocialPrototypeNavigationState extends State<SocialPrototypeNavigation>
                                     ),
                                   ),
                                   const SizedBox(height: 2.0),
-                                  AnimatedDefaultTextStyle(
-                                    duration:
-                                        (MediaQuery.maybeDisableAnimationsOf(
-                                                    context) ??
-                                                false)
-                                            ? Duration.zero
-                                            : const Duration(milliseconds: 250),
-                                    curve: Curves.easeOut,
-                                    style: TextStyle(
-                                      fontFamily: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.fontFamily,
-                                      fontSize: 10.5,
-                                      fontWeight: isSelected
-                                          ? FontWeight.w800
-                                          : FontWeight.w500,
-                                      color: isSelected
-                                          ? const Color(0xFF330099)
-                                          : const Color(0xFF7A6672),
-                                      letterSpacing: isSelected ? -0.1 : 0.0,
+                                  Flexible(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 2.0),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: AnimatedDefaultTextStyle(
+                                          duration: (MediaQuery
+                                                      .maybeDisableAnimationsOf(
+                                                          context) ??
+                                                  false)
+                                              ? Duration.zero
+                                              : const Duration(
+                                                  milliseconds: 250),
+                                          curve: Curves.easeOut,
+                                          style: TextStyle(
+                                            fontFamily: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.fontFamily,
+                                            fontSize:
+                                                compactLargeText ? 9.5 : 10.5,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w800
+                                                : FontWeight.w500,
+                                            color: isSelected
+                                                ? const Color(0xFF330099)
+                                                : const Color(0xFF7A6672),
+                                            letterSpacing:
+                                                isSelected ? -0.1 : 0.0,
+                                          ),
+                                          child: Text(
+                                            tab.label,
+                                            maxLines: 1,
+                                            softWrap: false,
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                    child: Text(tab.label),
                                   ),
                                 ],
                               ),
