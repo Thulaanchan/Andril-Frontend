@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
-import '../../domain/entities/hobbies_profile.dart';
+import '../domain/entities/hobbies_profile.dart';
 
 /// Displays the authorized Hobbies module identity card (CF-01).
 ///

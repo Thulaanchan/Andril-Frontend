@@ -163,7 +163,7 @@ class HobbiesProfileViewModel extends ChangeNotifier {
       bool galleryUnavailable = _galleryPreviewLoader == null;
       if (_galleryPreviewLoader != null) {
         try {
-          final List<HobbiesMedia> media = await _galleryPreviewLoader!();
+          final List<HobbiesMedia> media = await _galleryPreviewLoader();
           if (_disposed || requestEpoch != _loadEpoch) return;
 
           final String? galleryCheckUserId = _resolvedExpectedUserId;

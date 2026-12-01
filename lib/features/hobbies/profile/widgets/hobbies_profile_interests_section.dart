@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
-import '../../domain/entities/hobbies_profile.dart';
+import '../domain/entities/hobbies_profile.dart';
 
 /// Displays Hobbies-specific interests and CF-02 preference summaries.
 ///
