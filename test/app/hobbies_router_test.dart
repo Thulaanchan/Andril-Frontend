@@ -9,7 +9,12 @@ import 'package:andril_mobile/app/router/hobbies_router.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
 import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club.dart';
+import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club_creation_policy.dart';
+import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club_join_request_preview.dart';
+import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club_member_preview.dart';
+import 'package:andril_mobile/features/hobbies/clubs/presentation/screens/hobbies_club_create_screen.dart';
 import 'package:andril_mobile/features/hobbies/clubs/presentation/screens/hobbies_club_details_screen.dart';
+import 'package:andril_mobile/features/hobbies/clubs/presentation/screens/hobbies_club_management_screen.dart';
 import 'package:andril_mobile/features/hobbies/clubs/presentation/screens/hobbies_clubs_discovery_screen.dart';
 import 'package:andril_mobile/features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
 import 'package:andril_mobile/features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
@@ -2193,6 +2198,584 @@ void main() {
       );
       expect(find.byType(HobbiesClubDetailsScreen), findsNothing);
       expect(find.text('Colombo Analog Photographers'), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 59. /hobbies/clubs/create fails closed for unauthenticated and unactivated
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '59. Direct navigation to /hobbies/clubs/create fails closed when unauthenticated or unactivated',
+        (WidgetTester tester) async {
+      final unauthRouter = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: false,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.clubCreate,
+        clubCreationQuotaResolver: () =>
+            HobbiesClubCreationQuota.sampleAvailableFreeQuota,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(unauthRouter));
+      await tester.pumpAndSettle();
+
+      expect(
+        unauthRouter.routeInformationProvider.value.uri.path,
+        HobbiesRoutes.welcome,
+      );
+      expect(find.byType(HobbiesClubCreateScreen), findsNothing);
+
+      final unactivatedRouter = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.clubCreate,
+        clubCreationQuotaResolver: () =>
+            HobbiesClubCreationQuota.sampleAvailableFreeQuota,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(unactivatedRouter));
+      await tester.pumpAndSettle();
+
+      expect(
+        unactivatedRouter.routeInformationProvider.value.uri.path,
+        HobbiesRoutes.accessDenied,
+      );
+      expect(find.byType(HobbiesClubCreateScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 60. /hobbies/clubs/create rejects missing quota & arbitrary state.extra
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '60. /hobbies/clubs/create fails closed without quota resolver and ignores state.extra',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubs,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      // Discovery Create button is disabled when quota resolver is absent
+      final createButton = tester.widget<ButtonStyleButton>(
+        find.byKey(const Key('hobbies_clubs_create_button')),
+      );
+      expect(createButton.onPressed, isNull);
+
+      // Direct navigation with arbitrary state.extra must still fail closed
+      router.go(
+        HobbiesRoutes.clubCreate,
+        extra: HobbiesClubCreationQuota.sampleAvailableFreeQuota,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubCreateScreen), findsOneWidget);
+      expect(
+        find.byKey(const Key('hobbies_club_create_unavailable_state')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('hobbies_club_create_name_input')),
+        findsNothing,
+      );
+    });
+
+    // -------------------------------------------------------------------------
+    // 61. Guarded Discovery -> Create navigation and safe return
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '61. Authorized Create control navigates to /hobbies/clubs/create and returns safely',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubs,
+        clubCreationQuotaResolver: () =>
+            HobbiesClubCreationQuota.sampleAvailableFreeQuota,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('hobbies_clubs_create_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubCreateScreen), findsOneWidget);
+      expect(
+        GoRouterState.of(
+          tester.element(find.byType(HobbiesClubCreateScreen)),
+        ).uri.path,
+        HobbiesRoutes.clubCreate,
+      );
+      expect(
+        GoRouterState.of(
+          tester.element(find.byType(HobbiesClubCreateScreen)),
+        ).matchedLocation,
+        HobbiesRoutes.clubCreate,
+      );
+      expect(router.canPop(), isTrue);
+      expect(find.text('Free Plan: 2 of 5 Clubs Created'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const Key('hobbies_club_create_back_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(router.canPop(), isFalse);
+      expect(
+        router.routerDelegate.currentConfiguration.uri.path,
+        HobbiesRoutes.clubs,
+      );
+      expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
+      expect(
+        GoRouterState.of(
+          tester.element(find.byType(HobbiesClubsDiscoveryScreen)),
+        ).uri.path,
+        HobbiesRoutes.clubs,
+      );
+    });
+
+    // -------------------------------------------------------------------------
+    // 62. /hobbies/clubs/create renders quotaReached when Free 5/5 reached
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '62. /hobbies/clubs/create displays Free limit reached state when 5 of 5 clubs exist',
+        (WidgetTester tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubCreate,
+        clubCreationQuotaResolver: () =>
+            HobbiesClubCreationQuota.sampleFreeLimitReachedQuota,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubCreateScreen), findsOneWidget);
+      expect(
+        find.byKey(const Key('hobbies_club_create_quota_reached_state')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Creation Quota: 5 of 5 Clubs Active'),
+        findsOneWidget,
+      );
+    });
+
+    // -------------------------------------------------------------------------
+    // 63. /hobbies/clubs/:clubId/manage fails closed for unauth & unactivated
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '63. Direct navigation to /hobbies/clubs/:clubId/manage fails closed when unauthenticated or unactivated',
+        (WidgetTester tester) async {
+      final ownerClub = HobbiesClub.samplePreviewMyClubs.first;
+
+      final unauthRouter = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: false,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.clubManageLocation(ownerClub.id),
+        clubDetailsResolver: (_) => ownerClub,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(unauthRouter));
+      await tester.pumpAndSettle();
+
+      expect(
+        unauthRouter.routeInformationProvider.value.uri.path,
+        HobbiesRoutes.welcome,
+      );
+      expect(find.byType(HobbiesClubManagementScreen), findsNothing);
+
+      final unactivatedRouter = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.clubManageLocation(ownerClub.id),
+        clubDetailsResolver: (_) => ownerClub,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(unactivatedRouter));
+      await tester.pumpAndSettle();
+
+      expect(
+        unactivatedRouter.routeInformationProvider.value.uri.path,
+        HobbiesRoutes.accessDenied,
+      );
+      expect(find.byType(HobbiesClubManagementScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 64. /hobbies/clubs/:clubId/manage ignores state.extra and rejects ID mismatch
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '64. /hobbies/clubs/:clubId/manage ignores arbitrary state.extra and rejects mismatched Club IDs',
+        (WidgetTester tester) async {
+      final ownerClub = HobbiesClub.samplePreviewMyClubs.first;
+
+      final noResolverRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubs,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(noResolverRouter));
+      await tester.pumpAndSettle();
+
+      noResolverRouter.go(
+        HobbiesRoutes.clubManageLocation(ownerClub.id),
+        extra: ownerClub,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubManagementScreen), findsOneWidget);
+      expect(
+        find.byKey(const Key('hobbies_club_manage_unavailable_state')),
+        findsOneWidget,
+      );
+      expect(find.text('Island Acoustic Guitar Circle'), findsNothing);
+
+      final mismatchRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubManageLocation('spoofed_club_id'),
+        clubDetailsResolver: (_) => ownerClub,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(mismatchRouter));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('hobbies_club_manage_access_denied')),
+        findsOneWidget,
+      );
+      expect(find.text('Island Acoustic Guitar Circle'), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 65. Non-owner Club Details disables Manage Club and management route denies
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '65. Non-owner club keeps Manage Club disabled and /manage route denies access',
+        (WidgetTester tester) async {
+      final memberClub = HobbiesClub.samplePreviewMyClubs.last;
+
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubDetailsLocation(memberClub.id),
+        clubDetailsResolver: (_) => memberClub,
+        clubMembersResolver: (_) => HobbiesClubMemberPreview.samplePreviewMembers,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('hobbies_club_details_manage_action')),
+        findsNothing,
+      );
+
+      router.go(HobbiesRoutes.clubManageLocation(memberClub.id));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubManagementScreen), findsOneWidget);
+      expect(
+        find.byKey(const Key('hobbies_club_manage_access_denied')),
+        findsOneWidget,
+      );
+      expect(find.text('Urban Gardening Collective'), findsNothing);
+      expect(find.text('Arjun Perera'), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 66. Authorized owner Club Details navigates to Management and returns safely
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '66. Authorized owner Club Details Manage Club navigates to /manage and returns safely',
+        (WidgetTester tester) async {
+      final ownerClub = HobbiesClub.samplePreviewMyClubs.first;
+
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubDetailsLocation(ownerClub.id),
+        clubDetailsResolver: (_) => ownerClub,
+        clubManagementAuthorityResolver: (id) => id == ownerClub.id,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_01',
+        clubMembersResolver: (_) =>
+            HobbiesClubMemberPreview.sampleManageableMembers,
+        clubJoinRequestsResolver: (_) =>
+            HobbiesClubJoinRequestPreview.samplePreviewJoinRequests,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const Key('hobbies_club_details_manage_action')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubManagementScreen), findsOneWidget);
+      expect(
+        GoRouterState.of(
+          tester.element(find.byType(HobbiesClubManagementScreen)),
+        ).uri.path,
+        HobbiesRoutes.clubManageLocation(ownerClub.id),
+      );
+      expect(router.canPop(), isTrue);
+      expect(find.text('Island Acoustic Guitar Circle'), findsOneWidget);
+      expect(find.text('Kavindu Perera'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const Key('hobbies_club_manage_back_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(router.canPop(), isFalse);
+      expect(
+        router.routerDelegate.currentConfiguration.uri.path,
+        HobbiesRoutes.clubDetailsLocation(ownerClub.id),
+      );
+      expect(find.byType(HobbiesClubDetailsScreen), findsOneWidget);
+      expect(
+        GoRouterState.of(
+          tester.element(find.byType(HobbiesClubDetailsScreen)),
+        ).uri.path,
+        HobbiesRoutes.clubDetailsLocation(ownerClub.id),
+      );
+    });
+
+    // -------------------------------------------------------------------------
+    // 67. Reactive session revocation purges Create and Management screens
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '67. Reactive session revocation while on Create or Manage redirects to welcome and purges content',
+        (WidgetTester tester) async {
+      final policy = _MutableReactiveHobbiesAccessPolicy(
+        isAuthenticated: true,
+        isHobbiesActivated: true,
+      );
+      final ownerClub = HobbiesClub.samplePreviewMyClubs.first;
+
+      final manageRouter = createHobbiesRouter(
+        accessPolicy: policy,
+        initialLocation: HobbiesRoutes.clubManageLocation(ownerClub.id),
+        clubDetailsResolver: (_) => ownerClub,
+        clubManagementAuthorityResolver: (id) => id == ownerClub.id,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(manageRouter));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubManagementScreen), findsOneWidget);
+      expect(find.text('Island Acoustic Guitar Circle'), findsOneWidget);
+
+      policy.setAuthenticated(false);
+      await tester.pumpAndSettle();
+
+      expect(
+        manageRouter.routeInformationProvider.value.uri.path,
+        HobbiesRoutes.welcome,
+      );
+      expect(find.byType(HobbiesClubManagementScreen), findsNothing);
+      expect(find.text('Island Acoustic Guitar Circle'), findsNothing);
+
+      final createPolicy = _MutableReactiveHobbiesAccessPolicy(
+        isAuthenticated: true,
+        isHobbiesActivated: true,
+      );
+      final createRouter = createHobbiesRouter(
+        accessPolicy: createPolicy,
+        initialLocation: HobbiesRoutes.clubCreate,
+        clubCreationQuotaResolver: () =>
+            HobbiesClubCreationQuota.sampleAvailableFreeQuota,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(createRouter));
+      await tester.pumpAndSettle();
+      expect(find.byType(HobbiesClubCreateScreen), findsOneWidget);
+
+      createPolicy.setAuthenticated(false);
+      await tester.pumpAndSettle();
+
+      expect(
+        createRouter.routeInformationProvider.value.uri.path,
+        HobbiesRoutes.welcome,
+      );
+      expect(find.byType(HobbiesClubCreateScreen), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 68. D11: Null, false, non-owner, and unknown closure fail closed
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '68. Management entry and route fail closed on null, false, unknown closure, and non-owner authority (D11)',
+        (WidgetTester tester) async {
+      final ownerClub = HobbiesClub.samplePreviewMyClubs.first;
+
+      // Null authority resolver -> Manage button disabled & /manage denied
+      final nullAuthorityRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubDetailsLocation(ownerClub.id),
+        clubDetailsResolver: (_) => ownerClub,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(nullAuthorityRouter));
+      await tester.pumpAndSettle();
+
+      final manageBtnNull = tester.widget<ButtonStyleButton>(
+        find.byKey(const Key('hobbies_club_details_manage_action')),
+      );
+      expect(manageBtnNull.onPressed, isNull);
+
+      nullAuthorityRouter.go(HobbiesRoutes.clubManageLocation(ownerClub.id));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('hobbies_club_manage_access_denied')),
+        findsOneWidget,
+      );
+      expect(find.text('Island Acoustic Guitar Circle'), findsNothing);
+
+      // Explicit false authority -> denied even for owner
+      final falseAuthorityRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubManageLocation(ownerClub.id),
+        clubDetailsResolver: (_) => ownerClub,
+        clubManagementAuthorityResolver: (_) => false,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(falseAuthorityRouter));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('hobbies_club_manage_access_denied')),
+        findsOneWidget,
+      );
+      expect(find.text('Island Acoustic Guitar Circle'), findsNothing);
+
+      // Unknown closure status (isClosed == null) -> denied even with true authority
+      final unknownClosureClub = ownerClub.copyWith(isClosed: null);
+      final unknownClosureRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubManageLocation(unknownClosureClub.id),
+        clubDetailsResolver: (_) => unknownClosureClub,
+        clubManagementAuthorityResolver: (_) => true,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(unknownClosureRouter));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('hobbies_club_manage_access_denied')),
+        findsOneWidget,
+      );
+
+      // Non-owner member -> denied even with true authority
+      final memberClub = HobbiesClub.samplePreviewMyClubs.last;
+      final memberWithTrueAuthRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubManageLocation(memberClub.id),
+        clubDetailsResolver: (_) => memberClub,
+        clubManagementAuthorityResolver: (_) => true,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(memberWithTrueAuthRouter));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('hobbies_club_manage_access_denied')),
+        findsOneWidget,
+      );
+    });
+
+    // -------------------------------------------------------------------------
+    // 69. D11: Reactive withdrawal of management authority revokes /manage view
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '69. Reactive management authority withdrawal immediately revokes /manage route access (D11)',
+        (WidgetTester tester) async {
+      final ownerClub = HobbiesClub.samplePreviewMyClubs.first;
+      final authRefresh = ValueNotifier<bool>(true);
+      addTearDown(authRefresh.dispose);
+
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubManageLocation(ownerClub.id),
+        clubDetailsResolver: (_) => ownerClub,
+        clubManagementAuthorityResolver: (_) => authRefresh.value,
+        refreshListenable: authRefresh,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Island Acoustic Guitar Circle'), findsOneWidget);
+
+      authRefresh.value = false;
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('hobbies_club_manage_access_denied')),
+        findsOneWidget,
+      );
+      expect(find.text('Island Acoustic Guitar Circle'), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 70. D11: Reactive authority withdrawal revokes pushed /manage route
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '70. Reactive management authority withdrawal revokes pushed /manage route and disables Manage CTA on return (D11)',
+        (WidgetTester tester) async {
+      final ownerClub = HobbiesClub.samplePreviewMyClubs.first;
+      final authRefresh = ValueNotifier<bool>(true);
+      addTearDown(authRefresh.dispose);
+
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.clubDetailsLocation(ownerClub.id),
+        clubDetailsResolver: (_) => ownerClub,
+        clubManagementAuthorityResolver: (_) => authRefresh.value,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_01',
+        clubMembersResolver: (_) =>
+            HobbiesClubMemberPreview.sampleManageableMembers,
+        clubJoinRequestsResolver: (_) =>
+            HobbiesClubJoinRequestPreview.samplePreviewJoinRequests,
+        refreshListenable: authRefresh,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const Key('hobbies_club_details_manage_action')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubManagementScreen), findsOneWidget);
+      expect(find.text('Island Acoustic Guitar Circle'), findsOneWidget);
+      expect(find.text('Kavindu Perera'), findsOneWidget);
+      expect(router.canPop(), isTrue);
+
+      authRefresh.value = false;
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('hobbies_club_manage_access_denied')),
+        findsOneWidget,
+      );
+      expect(find.text('Island Acoustic Guitar Circle'), findsNothing);
+      expect(find.text('Kavindu Perera'), findsNothing);
+
+      await tester.tap(
+        find.byKey(const Key('hobbies_club_manage_back_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesClubDetailsScreen), findsOneWidget);
+      final manageBtn = tester.widget<ButtonStyleButton>(
+        find.byKey(const Key('hobbies_club_details_manage_action')),
+      );
+      expect(manageBtn.onPressed, isNull);
     });
   });
 }
