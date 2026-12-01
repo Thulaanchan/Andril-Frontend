@@ -1,4 +1,9 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:andril_mobile/app/dependencies/registrations/social/social_dependencies.dart';
 import 'package:andril_mobile/app/router/routes/social/social_router.dart';
@@ -8,6 +13,28 @@ import 'package:andril_mobile/features/social/home/screens/social_shell_screen.d
 import 'package:andril_mobile/features/social/home/widgets/social_prototype_navigation.dart';
 import 'package:andril_mobile/features/social/home/widgets/social_shared_feature_entry.dart';
 import 'package:andril_mobile/features/social/likes_matches/domain/authorization/social_access_boundary.dart';
+import 'package:andril_mobile/features/social/profile/viewmodels/social_profile_draft.dart';
+import 'package:andril_mobile/features/social/profile/viewmodels/social_profile_management_repository.dart';
+import 'package:andril_mobile/features/social/profile/viewmodels/social_profile_repository.dart';
+import 'package:andril_mobile/features/social/interests_preferences/presentation/social_preferences_screen.dart';
+import 'package:andril_mobile/shared_core/settings/screens/main_account_settings_screen.dart';
+import 'package:provider/provider.dart';
+
+import '../shared_core/authentication/foundation_fakes.dart';
+import '../shared_core/settings/settings_test_fixture.dart';
+
+class _ProfileRepository implements ISocialProfileManagementRepository {
+  @override
+  Future<SocialProfileResult> getProfile() async =>
+      const SocialProfileResult.success(SocialProfileDraft(
+        displayName: 'Synthetic Social Member',
+        visibility: 'private',
+      ));
+
+  @override
+  Future<SocialProfileResult> updateProfile(SocialProfileDraft draft) async =>
+      SocialProfileResult.success(draft);
+}
 
 class _MockSessionController extends ChangeNotifier
     implements SessionController {
@@ -52,6 +79,26 @@ class _MockSessionController extends ChangeNotifier
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    final fonts = Platform.environment['SETTINGS_TEST_FONT_DIR'];
+    if (fonts == null) return;
+    final roboto = FontLoader('Roboto');
+    for (final name in [
+      'roboto-regular.ttf',
+      'roboto-medium.ttf',
+      'roboto-bold.ttf'
+    ]) {
+      roboto.addFont(
+          File('$fonts/$name').readAsBytes().then(ByteData.sublistView));
+    }
+    await roboto.load();
+    final icons = FontLoader('MaterialIcons')
+      ..addFont(File('$fonts/materialicons-regular.otf')
+          .readAsBytes()
+          .then(ByteData.sublistView));
+    await icons.load();
+  });
 
   late _MockSessionController session;
   late SocialDependenciesScope scope;
@@ -209,6 +256,196 @@ void main() {
   });
 
   group('SocialShellScreen Navigation Tests (Task 148)', () {
+    testWidgets('profile Settings and separate Preferences open and return',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final screenshotBoundary = GlobalKey();
+      Future<void> capture(String name) async {
+        final output = Platform.environment['VISUAL_REVIEW_DIR'];
+        if (output == null || output.isEmpty) return;
+        await tester.runAsync(() async {
+          final boundary = screenshotBoundary.currentContext!
+              .findRenderObject()! as RenderRepaintBoundary;
+          final image = await boundary.toImage(pixelRatio: 2);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          final directory = await Directory(output).create(recursive: true);
+          await File('${directory.path}/$name')
+              .writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+
+      final source = SettingsTestSource();
+      final account = SessionController(source);
+      await tester.runAsync(() async {
+        await account.start();
+        source.signIn('synthetic-social-account');
+        await flushSessionWork();
+      });
+      final authorizedScope = SocialDependenciesScope(
+        sessionController: account,
+        accessEvidence:
+            SocialAccessEvidence.authorized(userId: 'synthetic-social-account'),
+        isSocialOptedIn: true,
+        profileManagementRepository: _ProfileRepository(),
+      );
+      addTearDown(() async {
+        authorizedScope.dispose();
+        account.dispose();
+        await source.signals.close();
+      });
+
+      await tester.pumpWidget(RepaintBoundary(
+          key: screenshotBoundary,
+          child: ChangeNotifierProvider<SessionController?>.value(
+            value: account,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              onGenerateRoute: (settings) =>
+                  SocialRouter(scope: authorizedScope)
+                      .onGenerateRoute(settings),
+              home: SocialShellScreen(scope: authorizedScope, initialIndex: 4),
+            ),
+          )));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Settings'), findsOneWidget);
+      final entry = find.byKey(const Key('social_discovery_preferences_entry'));
+      expect(entry, findsOneWidget);
+      await capture('social-profile-entry-controlled.png');
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MainAccountSettingsScreen), findsOneWidget);
+      await capture('social-settings-controlled.png');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Synthetic Social Member'), findsOneWidget);
+
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      await capture('social-profile-entry-visible-controlled.png');
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.byType(SocialPreferencesScreen), findsOneWidget);
+      await capture('social-preferences-controlled.png');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+
+      tester.view.physicalSize = const Size(320, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await capture('social-profile-compact-1.5x-controlled.png');
+    });
+
+    testWidgets(
+        'dark-theme Social Profile, Settings duplicate-tap guard, Preferences, and compact stress render cleanly',
+        (tester) async {
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final screenshotBoundary = GlobalKey();
+      Future<void> capture(String name) async {
+        final output = Platform.environment['VISUAL_REVIEW_DIR'];
+        if (output == null || output.isEmpty) return;
+        await tester.runAsync(() async {
+          final boundary = screenshotBoundary.currentContext!
+              .findRenderObject()! as RenderRepaintBoundary;
+          final image = await boundary.toImage(pixelRatio: 2);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          final directory = await Directory(output).create(recursive: true);
+          await File('${directory.path}/$name')
+              .writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+
+      final source = SettingsTestSource();
+      final account = SessionController(source);
+      await tester.runAsync(() async {
+        await account.start();
+        source.signIn('synthetic-social-account');
+        await flushSessionWork();
+      });
+      final authorizedScope = SocialDependenciesScope(
+        sessionController: account,
+        accessEvidence:
+            SocialAccessEvidence.authorized(userId: 'synthetic-social-account'),
+        isSocialOptedIn: true,
+        profileManagementRepository: _ProfileRepository(),
+      );
+      addTearDown(() async {
+        authorizedScope.dispose();
+        account.dispose();
+        await source.signals.close();
+      });
+
+      await tester.pumpWidget(RepaintBoundary(
+        key: screenshotBoundary,
+        child: ChangeNotifierProvider<SessionController?>.value(
+          value: account,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            themeMode: ThemeMode.dark,
+            darkTheme: ThemeData.dark(useMaterial3: true),
+            onGenerateRoute: (settings) =>
+                SocialRouter(scope: authorizedScope).onGenerateRoute(settings),
+            home: SocialShellScreen(scope: authorizedScope, initialIndex: 4),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      // 1. Social My Profile + Settings icon + Social bottom navigation in dark theme host
+      expect(find.byTooltip('Settings'), findsOneWidget);
+      final entry = find.byKey(const Key('social_discovery_preferences_entry'));
+      expect(entry, findsOneWidget);
+      expect(find.byKey(const Key('edit_profile_button')), findsOneWidget);
+      expect(find.text('Personality Quiz'), findsOneWidget);
+      expect(find.byType(SocialPrototypeNavigation), findsOneWidget);
+      await capture('social-profile-dark-controlled.png');
+
+      await tester.ensureVisible(find.text('Personality Quiz'));
+      await tester.pumpAndSettle();
+      await capture('social-profile-controls-dark-controlled.png');
+
+      // 2. Repeated Settings taps open only one Shared Account Settings visit
+      final settingsBtn = tester.widget<IconButton>(
+          find.widgetWithIcon(IconButton, Icons.settings_outlined));
+      settingsBtn.onPressed!();
+      settingsBtn.onPressed!();
+      await tester.pumpAndSettle();
+      expect(find.byType(MainAccountSettingsScreen), findsOneWidget);
+      await capture('social-settings-dark-controlled.png');
+
+      // Pop back once -> directly returns to originating Profile (proves 1 push only)
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MainAccountSettingsScreen), findsNothing);
+      expect(find.text('Synthetic Social Member'), findsOneWidget);
+
+      // 3. Discovery Preferences opens guarded SocialPreferencesScreen
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.byType(SocialPreferencesScreen), findsOneWidget);
+      await capture('social-preferences-dark-controlled.png');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('renders 5 navigation destinations and switches tabs',
         (tester) async {
       tester.view.physicalSize = const Size(400, 800);
