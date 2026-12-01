@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/common/diary/presentation/screens/learning_private_diary_route.dart';
+import '../../features/learning/profile/domain/repositories/profile_repository.dart';
 
 import '../../core/security/session/session_controller.dart';
 import '../../features/common/chat/domain/module_config.dart';
@@ -377,25 +378,51 @@ GoRouter createLearningRouter({
         name: 'learning-profile-editor',
         builder: (context, state) {
           final currentUserId = dependencies?.currentLearningProfileId;
-          if (currentUserId == null) {
+          final profileRepository = dependencies?.profileRepository;
+          if (currentUserId == null || profileRepository == null) {
             return const Scaffold(
                 body: SafeArea(
                     child: Center(
                         child: Text(
                             'Learning profile verification unavailable.'))));
           }
-          return LearningProfileScreen(
-            isEditMode: true,
-            currentUserId: currentUserId,
-            onSaveProfile: (profile) async {
-              await dependencies?.profileRepository?.updateProfile(profile);
-            },
-            onBack: () {
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.go('/learning/home');
+          return FutureBuilder(
+            future: profileRepository.getProfile(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Scaffold(
+                  body: SafeArea(
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                );
               }
+              final result = snapshot.data;
+              if (snapshot.hasError ||
+                  result == null ||
+                  result is! ProfileSuccess) {
+                return const Scaffold(
+                  body: SafeArea(
+                    child: Center(
+                      child: Text('Unable to load learning profile.'),
+                    ),
+                  ),
+                );
+              }
+              return LearningProfileScreen(
+                initialProfile: (result as ProfileSuccess).data,
+                isEditMode: true,
+                currentUserId: currentUserId,
+                onSaveProfile: (profile) async {
+                  await profileRepository.updateProfile(profile);
+                },
+                onBack: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/learning/home');
+                  }
+                },
+              );
             },
           );
         },

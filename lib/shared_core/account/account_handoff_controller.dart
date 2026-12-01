@@ -8,18 +8,24 @@ import '../onboarding/domain/onboarding_status_repository.dart';
 import 'data/account_repository.dart';
 import 'data/learning_profile_binding.dart';
 import 'data/learning_home_binding.dart';
+import 'data/module_profile_binding.dart';
 
 /// In-memory handoff for the current ordinary session. The router has its own
 /// authorization policy. Account/setup state is not an entry grant; the separate
 /// persisted Home endpoint authorizes only its current owner-scoped read.
 class AccountHandoffController extends ChangeNotifier {
-  AccountHandoffController(this._session, this._api)
-      : _accounts = AccountRepository(_api),
+  AccountHandoffController(
+    this._session,
+    this._api, {
+    this.loadExtendedModuleBindings = false,
+  })  : _accounts = AccountRepository(_api),
         _onboarding = OnboardingStatusRepository(_api) {
     _unregister = _session.registerPrivateStateClearer(_clear);
     _session.addListener(_observe);
     _observe();
   }
+
+  final bool loadExtendedModuleBindings;
 
   final SessionController _session;
   final AndrilApiClient _api;
@@ -35,6 +41,12 @@ class AccountHandoffController extends ChangeNotifier {
   HandoffFailure? _learningProfileFailure;
   LearningHomeBinding? _learningHome;
   HandoffFailure? _learningHomeFailure;
+  ModuleProfileBinding? _hobbiesProfile;
+  HandoffFailure? _hobbiesProfileFailure;
+  ModuleProfileBinding? _socialProfile;
+  HandoffFailure? _socialProfileFailure;
+  bool _socialAdultEligible = false;
+  bool _socialOptedIn = false;
   Future<bool>? _homePending;
   LearningProfileBinding? _homePendingProfile;
   int _homeGeneration = 0;
@@ -52,6 +64,14 @@ class AccountHandoffController extends ChangeNotifier {
   LearningHomeBinding? get learningHome =>
       identical(_learningHome?.profile, learningProfile) ? _learningHome : null;
   HandoffFailure? get learningHomeFailure => _learningHomeFailure;
+  ModuleProfileBinding? get hobbiesProfile =>
+      _hobbiesProfile?.isCurrent(_session) == true ? _hobbiesProfile : null;
+  HandoffFailure? get hobbiesProfileFailure => _hobbiesProfileFailure;
+  ModuleProfileBinding? get socialProfile =>
+      _socialProfile?.isCurrent(_session) == true ? _socialProfile : null;
+  HandoffFailure? get socialProfileFailure => _socialProfileFailure;
+  bool get socialAdultEligible => _socialAdultEligible;
+  bool get socialOptedIn => _socialOptedIn;
 
   /// A fresh server decision per navigation/read; no positive authorization TTL.
   Future<bool> authorizeLearningHome(LearningProfileBinding profile) {
@@ -131,6 +151,12 @@ class AccountHandoffController extends ChangeNotifier {
     _status = null;
     _learningProfile = null;
     _learningProfileFailure = null;
+    _hobbiesProfile = null;
+    _hobbiesProfileFailure = null;
+    _socialProfile = null;
+    _socialProfileFailure = null;
+    _socialAdultEligible = false;
+    _socialOptedIn = false;
     _clearLearningHome();
     final work = _load(owner);
     _pending = work;
@@ -164,6 +190,52 @@ class AccountHandoffController extends ChangeNotifier {
           if (!_isCurrent(owner)) return;
           _learningProfileFailure = error;
         }
+      } else if (loadExtendedModuleBindings &&
+          status.selectedModule == 'hobbies' &&
+          status.nextStep == 'profile_setup') {
+        try {
+          final json =
+              await _api.requestModuleProfile('GET', 'hobbies', '', owner);
+          if (!_isCurrent(owner)) return;
+          _hobbiesProfile = ModuleProfileBinding.fromJson(json,
+              expectedModule: 'hobbies', owner: owner, account: account);
+        } on HandoffFailure catch (error) {
+          if (!_isCurrent(owner)) return;
+          _hobbiesProfileFailure = error;
+        }
+      } else if (loadExtendedModuleBindings &&
+          status.selectedModule == 'social' &&
+          status.nextStep == 'profile_setup') {
+        try {
+          final starterJson =
+              await _api.request(AccountEndpoint.starterModuleGet, owner);
+          if (!_isCurrent(owner)) return;
+          final rawModules = starterJson['modules'];
+          var adultOk = false;
+          if (rawModules is List) {
+            for (final m in rawModules) {
+              if (m is Map<String, Object?> && m['module'] == 'social') {
+                adultOk = m['ageEligible'] == true;
+              }
+            }
+          }
+          final membership = starterJson['membership'];
+          final optedIn = membership is Map<String, Object?> &&
+              membership['module'] == 'social' &&
+              membership['socialOptIn'] == true;
+          _socialAdultEligible = adultOk;
+          _socialOptedIn = optedIn;
+          if (adultOk && optedIn) {
+            final json =
+                await _api.requestModuleProfile('GET', 'social', '', owner);
+            if (!_isCurrent(owner)) return;
+            _socialProfile = ModuleProfileBinding.fromJson(json,
+                expectedModule: 'social', owner: owner, account: account);
+          }
+        } on HandoffFailure catch (error) {
+          if (!_isCurrent(owner)) return;
+          _socialProfileFailure = error;
+        }
       }
     } on HandoffFailure catch (error) {
       if (!_isCurrent(owner)) return;
@@ -185,6 +257,12 @@ class AccountHandoffController extends ChangeNotifier {
     _status = null;
     _learningProfile = null;
     _learningProfileFailure = null;
+    _hobbiesProfile = null;
+    _hobbiesProfileFailure = null;
+    _socialProfile = null;
+    _socialProfileFailure = null;
+    _socialAdultEligible = false;
+    _socialOptedIn = false;
     _clearLearningHome();
     _failure = null;
     _pending = null;

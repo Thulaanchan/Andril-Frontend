@@ -17,7 +17,8 @@ enum AccountEndpoint {
   starterModuleGet('GET', '/api/v1/account/starter-module'),
   starterModulePost('POST', '/api/v1/account/starter-module'),
   languagePreferenceGet('GET', '/api/v1/account/preferences/language'),
-  languagePreferencePatch('PATCH', '/api/v1/account/preferences/language');
+  languagePreferencePatch('PATCH', '/api/v1/account/preferences/language'),
+  locationsGet('GET', '/api/v1/account/locations');
 
   const AccountEndpoint(this.method, this.path);
   final String method;
@@ -145,6 +146,58 @@ class AndrilApiClient {
           AccountEndpoint endpoint, BackendSession session, {Object? body}) =>
       _sendAndInterpret(endpoint.method, endpoint.path, session,
           isMeEndpoint: endpoint == AccountEndpoint.me, body: body);
+
+  /// Scoped module-profile operations allowlisted by module and fixed operation suffix.
+  Future<Map<String, Object?>> requestModuleProfile(
+    String method,
+    String module,
+    String suffix,
+    BackendSession session, {
+    Object? body,
+    String? queryString,
+  }) {
+    final normModule = module.trim().toLowerCase();
+    if (!const {'learning', 'hobbies', 'social'}.contains(normModule)) {
+      throw ArgumentError('Unsupported module: $module');
+    }
+    final allowed = switch ((method, suffix)) {
+      ('GET', '') => true,
+      ('POST', '') => true,
+      ('PUT', '') => true,
+      ('GET', '/setup-status') => true,
+      ('POST', '/submit') => true,
+      ('GET', '/display-name/availability') => true,
+      _ => false,
+    };
+    if (!allowed) {
+      throw ArgumentError('Unsupported module profile operation.');
+    }
+    final basePath = '/api/v1/account/profiles/$normModule$suffix';
+    final Map<String, String>? query =
+        queryString != null && queryString.isNotEmpty
+            ? Uri.splitQueryString(queryString)
+            : null;
+    return _sendAndInterpret(method, basePath, session,
+        isMeEndpoint: false, body: body, query: query);
+  }
+
+  /// Reads an unboxed JSON array (such as `/api/v1/account/locations`).
+  Future<List<Object?>> requestAccountList(
+      AccountEndpoint endpoint, BackendSession session) async {
+    if (endpoint != AccountEndpoint.locationsGet) {
+      throw ArgumentError('Unsupported list endpoint.');
+    }
+    final sent = await _send(endpoint.method, endpoint.path, session);
+    final response = sent.response;
+    if (response.statusCode != 200) {
+      throw const HandoffFailure(HandoffIssue.unavailable);
+    }
+    final decoded = jsonDecode(response.data ?? '');
+    if (decoded is! List<Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return decoded;
+  }
 
   Future<Map<String, Object?>> requestSocial(
           SocialEndpoint endpoint, BackendSession session, {Object? body}) =>
@@ -446,9 +499,10 @@ class AndrilApiClient {
       String method, String path, BackendSession session,
       {required bool isMeEndpoint,
       Object? body,
-      Map<String, String>? headers}) async {
-    final initial =
-        await _send(method, path, session, body: body, headers: headers);
+      Map<String, String>? headers,
+      Map<String, String>? query}) async {
+    final initial = await _send(method, path, session,
+        body: body, headers: headers, query: query);
     final dispatched = initial.credential;
     var response = initial.response;
     // Automatic replay is limited to reads. An uncertain initialize can be
@@ -460,9 +514,9 @@ class AndrilApiClient {
       }
       final replacement = _credential(session);
       if (replacement.accessToken != dispatched.accessToken) {
-        response =
-            (await _send(method, path, session, body: body, headers: headers))
-                .response;
+        response = (await _send(method, path, session,
+                body: body, headers: headers, query: query))
+            .response;
       }
     }
     return _interpret(path, response, isMeEndpoint: isMeEndpoint);

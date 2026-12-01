@@ -110,6 +110,12 @@ class LearningDependenciesScope {
           learningProfileBinding?.isCurrent(_sessionController) == true
       ? learningProfileBinding!.profileId
       : null;
+
+  String? get currentLearningAccountId => !_isDisposed &&
+          _sessionController != null &&
+          learningProfileBinding?.isCurrent(_sessionController) == true
+      ? learningProfileBinding!.accountId
+      : null;
   AndrilApiClient? get diaryApiClient => _isDisposed ? null : _apiClient;
 
   /// The application configuration if supplied.
@@ -218,7 +224,7 @@ class LearningDependenciesScope {
       repository: const LearningPactsRepository(),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
-      currentProfileId: '',
+      currentProfileId: currentLearningProfileId ?? '',
       currentDisplayName: '',
       profileRepository: profileRepository,
     );
@@ -235,8 +241,8 @@ class LearningDependenciesScope {
       repository: const LearningGrowthRepository(),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
-      currentProfileId: '',
-      currentAccountId: '',
+      currentProfileId: currentLearningProfileId ?? '',
+      currentAccountId: currentLearningAccountId ?? '',
       profileRepository: profileRepository,
     );
   }
@@ -252,8 +258,8 @@ class LearningDependenciesScope {
       repository: const LearningGrowthRepository(),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
-      currentProfileId: '',
-      currentAccountId: '',
+      currentProfileId: currentLearningProfileId ?? '',
+      currentAccountId: currentLearningAccountId ?? '',
       profileRepository: profileRepository,
     );
   }
