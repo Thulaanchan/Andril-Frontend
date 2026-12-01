@@ -41,7 +41,11 @@ void main() {
             HobbiesProfileScreen(
               profile: profile,
               state: HobbiesProfileState.ready,
-              galleryPreview: <HobbiesMedia>[sampleMedia],
+              galleryPreviewResult: HobbiesProfileGalleryPreviewResult(
+                hobbiesUserId: 'hobbies_owner_01',
+                isAuthorizedByBoundary: true,
+                items: <HobbiesMedia>[sampleMedia],
+              ),
               isAuthenticated: true,
               isHobbiesActivated: true,
               currentHobbiesUserId: 'hobbies_owner_01',
@@ -98,7 +102,11 @@ void main() {
             HobbiesProfileScreen(
               profile: profile,
               state: HobbiesProfileState.ready,
-              galleryPreview: <HobbiesMedia>[sampleMedia],
+              galleryPreviewResult: HobbiesProfileGalleryPreviewResult(
+                hobbiesUserId: 'hobbies_owner_01',
+                isAuthorizedByBoundary: true,
+                items: <HobbiesMedia>[sampleMedia],
+              ),
             ),
           ),
         );
@@ -120,7 +128,11 @@ void main() {
             HobbiesProfileScreen(
               profile: profile,
               state: HobbiesProfileState.ready,
-              galleryPreview: <HobbiesMedia>[sampleMedia],
+              galleryPreviewResult: HobbiesProfileGalleryPreviewResult(
+                hobbiesUserId: 'hobbies_owner_01',
+                isAuthorizedByBoundary: true,
+                items: <HobbiesMedia>[sampleMedia],
+              ),
               isAuthenticated: true,
               isHobbiesActivated: true,
               currentHobbiesUserId: null,
@@ -317,7 +329,12 @@ void main() {
                           hobbiesUserId: 'hobbies_owner_01',
                         ),
                         state: HobbiesProfileState.ready,
-                        galleryPreview: <HobbiesMedia>[sampleMedia],
+                        galleryPreviewResult:
+                            HobbiesProfileGalleryPreviewResult(
+                          hobbiesUserId: 'hobbies_owner_01',
+                          isAuthorizedByBoundary: true,
+                          items: <HobbiesMedia>[sampleMedia],
+                        ),
                         isAuthenticated: activeSession,
                         isHobbiesActivated: true,
                         currentHobbiesUserId: currentUserId,
@@ -378,7 +395,12 @@ void main() {
                           hobbiesUserId: 'hobbies_owner_01',
                         ),
                         state: HobbiesProfileState.ready,
-                        galleryPreview: <HobbiesMedia>[sampleMedia],
+                        galleryPreviewResult:
+                            HobbiesProfileGalleryPreviewResult(
+                          hobbiesUserId: 'hobbies_owner_01',
+                          isAuthorizedByBoundary: true,
+                          items: <HobbiesMedia>[sampleMedia],
+                        ),
                         isAuthenticated: true,
                         isHobbiesActivated: true,
                         currentHobbiesUserId: currentUserId,
@@ -434,7 +456,11 @@ void main() {
                     hobbiesUserId: 'hobbies_owner_01',
                   ),
                   state: HobbiesProfileState.ready,
-                  galleryPreview: <HobbiesMedia>[sampleMedia],
+                  galleryPreviewResult: HobbiesProfileGalleryPreviewResult(
+                    hobbiesUserId: 'hobbies_owner_01',
+                    isAuthorizedByBoundary: true,
+                    items: <HobbiesMedia>[sampleMedia],
+                  ),
                   isAuthenticated: true,
                   isHobbiesActivated: true,
                   currentHobbiesUserId: 'hobbies_owner_01',
@@ -456,5 +482,128 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'P07: Profile screen withholds untrusted/mismatched/blank/missing/cross-module gallery items and actions while preserving trusted profile photos',
+      (WidgetTester tester) async {
+        final HobbiesProfile profileWithInlinePhotos =
+            HobbiesProfile.samplePreviewProfile(
+          hobbiesUserId: 'hobbies_owner_01',
+        );
+        final HobbiesMedia leakedGalleryItem = const HobbiesMedia(
+          id: 'leaked_media_99',
+          title: 'Private Foreign Artwork',
+          hobbyTag: 'Sculpture',
+        );
+
+        final List<HobbiesProfileGalleryPreviewResult> untrustedCases =
+            <HobbiesProfileGalleryPreviewResult>[
+          HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: null,
+            isAuthorizedByBoundary: true,
+            items: <HobbiesMedia>[leakedGalleryItem],
+          ),
+          HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: '   ',
+            isAuthorizedByBoundary: true,
+            items: <HobbiesMedia>[leakedGalleryItem],
+          ),
+          HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'other_hobbies_user',
+            isAuthorizedByBoundary: true,
+            items: <HobbiesMedia>[leakedGalleryItem],
+          ),
+          HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'hobbies_owner_01',
+            moduleId: 'learning',
+            isAuthorizedByBoundary: true,
+            items: <HobbiesMedia>[leakedGalleryItem],
+          ),
+          HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'hobbies_owner_01',
+            isAuthorizedByBoundary: false,
+            items: <HobbiesMedia>[leakedGalleryItem],
+          ),
+        ];
+
+        for (final HobbiesProfileGalleryPreviewResult scenario in untrustedCases) {
+          await tester.pumpWidget(
+            _wrapProfileApp(
+              HobbiesProfileScreen(
+                profile: profileWithInlinePhotos,
+                state: HobbiesProfileState.ready,
+                galleryPreviewResult: scenario,
+                isAuthenticated: true,
+                isHobbiesActivated: true,
+                currentHobbiesUserId: 'hobbies_owner_01',
+                onGalleryTap: () {},
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Independently trusted profile & its 2 inline profile photo URLs remain visible.
+          expect(find.text('Nethmi Perera'), findsOneWidget);
+          expect(find.text('Hobby Photo 1'), findsOneWidget);
+          expect(find.text('Hobby Photo 2'), findsOneWidget);
+
+          // Untrusted gallery payload and gallery action are completely absent.
+          expect(find.text('Private Foreign Artwork'), findsNothing);
+          expect(
+            find.byKey(const Key('hobbies_profile_gallery_access_denied')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('hobbies_profile_gallery_button')),
+            findsNothing,
+          );
+          expect(find.text('Open Hobbies Gallery'), findsNothing);
+        }
+      },
+    );
+
+    testWidgets(
+      'P07: Authoritative matching gallery renders up to 3 preview slots without exposing 4th or 5th items',
+      (WidgetTester tester) async {
+        final List<HobbiesMedia> fiveItems = List<HobbiesMedia>.generate(
+          5,
+          (int i) => HobbiesMedia(
+            id: 'auth_media_$i',
+            title: 'Authorized Shot $i',
+            hobbyTag: 'Photography',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _wrapProfileApp(
+            HobbiesProfileScreen(
+              profile: HobbiesProfile.samplePreviewProfile(
+                hobbiesUserId: 'hobbies_owner_01',
+              ),
+              state: HobbiesProfileState.ready,
+              galleryPreviewResult: HobbiesProfileGalleryPreviewResult(
+                hobbiesUserId: 'hobbies_owner_01',
+                moduleId: HobbiesProfile.moduleScope,
+                isAuthorizedByBoundary: true,
+                items: fiveItems,
+              ),
+              isAuthenticated: true,
+              isHobbiesActivated: true,
+              currentHobbiesUserId: 'hobbies_owner_01',
+              onGalleryTap: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('3/3'), findsOneWidget);
+        expect(find.text('Authorized Shot 0'), findsOneWidget);
+        expect(find.text('Authorized Shot 1'), findsOneWidget);
+        expect(find.text('Authorized Shot 2'), findsOneWidget);
+        expect(find.text('Authorized Shot 3'), findsNothing);
+        expect(find.text('Authorized Shot 4'), findsNothing);
+        expect(find.text('Open Hobbies Gallery'), findsOneWidget);
+      },
+    );
   });
 }

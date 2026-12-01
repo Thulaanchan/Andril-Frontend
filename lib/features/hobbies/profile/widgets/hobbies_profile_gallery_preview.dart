@@ -12,6 +12,7 @@ class HobbiesProfileGalleryPreview extends StatelessWidget {
   final List<HobbiesMedia> galleryPreview;
   final List<String> profilePhotoUrls;
   final bool isUnavailable;
+  final bool isAccessDenied;
   final VoidCallback? onGalleryTap;
   final Widget Function(BuildContext context, String url)? mediaImageBuilder;
 
@@ -20,6 +21,7 @@ class HobbiesProfileGalleryPreview extends StatelessWidget {
     this.galleryPreview = const <HobbiesMedia>[],
     this.profilePhotoUrls = const <String>[],
     this.isUnavailable = false,
+    this.isAccessDenied = false,
     this.onGalleryTap,
     this.mediaImageBuilder,
   });
@@ -30,6 +32,8 @@ class HobbiesProfileGalleryPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<_PreviewItem> items = _resolveItems();
+    final VoidCallback? safeGalleryTap =
+        (isAccessDenied || isUnavailable) ? null : onGalleryTap;
 
     return Semantics(
       container: true,
@@ -76,7 +80,17 @@ class HobbiesProfileGalleryPreview extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10.0),
-            if (isUnavailable && items.isEmpty)
+            if (isAccessDenied) ...<Widget>[
+              const Text(
+                'Hobbies gallery preview is restricted pending verified identity binding.',
+                key: Key('hobbies_profile_gallery_access_denied'),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: HobbiesTheme.textSecondary,
+                ),
+              ),
+              if (items.isNotEmpty) const SizedBox(height: 10.0),
+            ] else if (isUnavailable) ...<Widget>[
               const Text(
                 'Hobbies media service is currently unavailable.',
                 key: Key('hobbies_profile_gallery_unavailable'),
@@ -84,8 +98,9 @@ class HobbiesProfileGalleryPreview extends StatelessWidget {
                   fontSize: 12.5,
                   color: HobbiesTheme.textSecondary,
                 ),
-              )
-            else if (items.isEmpty)
+              ),
+              if (items.isNotEmpty) const SizedBox(height: 10.0),
+            ] else if (items.isEmpty)
               const Text(
                 'No hobby photos added yet.',
                 key: Key('hobbies_profile_gallery_empty'),
@@ -93,8 +108,8 @@ class HobbiesProfileGalleryPreview extends StatelessWidget {
                   fontSize: 12.5,
                   color: HobbiesTheme.textSecondary,
                 ),
-              )
-            else
+              ),
+            if (items.isNotEmpty)
               Wrap(
                 spacing: 8.0,
                 runSpacing: 8.0,
@@ -107,23 +122,25 @@ class HobbiesProfileGalleryPreview extends StatelessWidget {
                     )
                     .toList(),
               ),
-            const SizedBox(height: 12.0),
-            SizedBox(
-              width: double.infinity,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48.0),
-                child: ElevatedButton.icon(
-                  key: const Key('hobbies_profile_gallery_button'),
-                  onPressed: onGalleryTap,
-                  icon: const Icon(Icons.photo_library_rounded, size: 18.0),
-                  label: Text(
-                    onGalleryTap != null
-                        ? 'Open Hobbies Gallery'
-                        : 'Gallery Route Unavailable',
+            if (!isAccessDenied) ...<Widget>[
+              const SizedBox(height: 12.0),
+              SizedBox(
+                width: double.infinity,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48.0),
+                  child: ElevatedButton.icon(
+                    key: const Key('hobbies_profile_gallery_button'),
+                    onPressed: safeGalleryTap,
+                    icon: const Icon(Icons.photo_library_rounded, size: 18.0),
+                    label: Text(
+                      safeGalleryTap != null
+                          ? 'Open Hobbies Gallery'
+                          : 'Gallery Route Unavailable',
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -131,7 +148,7 @@ class HobbiesProfileGalleryPreview extends StatelessWidget {
   }
 
   List<_PreviewItem> _resolveItems() {
-    if (galleryPreview.isNotEmpty) {
+    if (!isAccessDenied && !isUnavailable && galleryPreview.isNotEmpty) {
       return galleryPreview
           .take(HobbiesProfile.maxHobbyPhotos)
           .map(

@@ -2801,7 +2801,11 @@ void main() {
         },
         profileGalleryPreviewResolver: () {
           galleryCalls++;
-          return <HobbiesMedia>[testItem1];
+          return HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'hobbies_owner_01',
+            isAuthorizedByBoundary: true,
+            items: <HobbiesMedia>[testItem1],
+          );
         },
       );
 
@@ -2828,7 +2832,11 @@ void main() {
         },
         profileGalleryPreviewResolver: () {
           galleryCalls++;
-          return <HobbiesMedia>[testItem1];
+          return HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'hobbies_owner_01',
+            isAuthorizedByBoundary: true,
+            items: <HobbiesMedia>[testItem1],
+          );
         },
       );
 
@@ -2921,7 +2929,11 @@ void main() {
         },
         profileGalleryPreviewResolver: () {
           galleryCalls++;
-          return <HobbiesMedia>[testItem1];
+          return HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'hobbies_owner_01',
+            isAuthorizedByBoundary: true,
+            items: <HobbiesMedia>[testItem1],
+          );
         },
       );
 
@@ -2981,7 +2993,11 @@ void main() {
         hobbiesProfileResolver: () => mismatchedProfile,
         profileGalleryPreviewResolver: () {
           galleryCalls++;
-          return <HobbiesMedia>[testItem1];
+          return HobbiesProfileGalleryPreviewResult(
+            hobbiesUserId: 'hobbies_owner_01',
+            isAuthorizedByBoundary: true,
+            items: <HobbiesMedia>[testItem1],
+          );
         },
       );
 
@@ -3073,7 +3089,11 @@ void main() {
         initialLocation: HobbiesRoutes.profile,
         currentHobbiesUserIdResolver: () => 'hobbies_owner_01',
         hobbiesProfileResolver: () => profile,
-        profileGalleryPreviewResolver: () => <HobbiesMedia>[testItem1],
+        profileGalleryPreviewResolver: () => HobbiesProfileGalleryPreviewResult(
+          hobbiesUserId: 'hobbies_owner_01',
+          isAuthorizedByBoundary: true,
+          items: <HobbiesMedia>[testItem1],
+        ),
         galleryViewModelBuilder: () => HobbiesGalleryViewModel(useCase),
       );
 
@@ -3105,6 +3125,191 @@ void main() {
         router.routerDelegate.currentConfiguration.uri.path,
         HobbiesRoutes.profile,
       );
+    });
+
+    // -------------------------------------------------------------------------
+    // 77. P07: /hobbies/profile withholds untrusted/mismatched/stale gallery responses
+    //     while allowing trusted profile content and unrestricted full Gallery
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '77. /hobbies/profile enforces gallery identity binding, unavailable fallback, stale reactive purge, and 3-item preview without capping /hobbies/gallery (P07)',
+        (WidgetTester tester) async {
+      final profileA = HobbiesProfile.samplePreviewProfile(
+        hobbiesUserId: 'hobbies_owner_A',
+        displayName: 'Owner A',
+      );
+      final HobbiesMedia rogueMedia = const HobbiesMedia(
+        id: 'rogue_media_1',
+        title: 'Unauthorized Gallery Leak',
+        hobbyTag: 'Painting',
+      );
+
+      // Mismatched gallery identity while profile identity matches -> profile remains, gallery withheld
+      final mismatchGalleryRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.profile,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_A',
+        hobbiesProfileResolver: () => profileA,
+        profileGalleryPreviewResolver: () => HobbiesProfileGalleryPreviewResult(
+          hobbiesUserId: 'hobbies_owner_B',
+          isAuthorizedByBoundary: true,
+          items: <HobbiesMedia>[rogueMedia],
+        ),
+      );
+      await tester.pumpWidget(_buildHobbiesRouterApp(mismatchGalleryRouter));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Owner A'), findsOneWidget);
+      expect(find.text('Unauthorized Gallery Leak'), findsNothing);
+      expect(
+        find.byKey(const Key('hobbies_profile_gallery_access_denied')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('hobbies_profile_gallery_button')),
+        findsNothing,
+      );
+
+      // Cross-module gallery scope and missing boundary proof also withheld
+      final crossModuleRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.profile,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_A',
+        hobbiesProfileResolver: () => profileA,
+        profileGalleryPreviewResolver: () => HobbiesProfileGalleryPreviewResult(
+          hobbiesUserId: 'hobbies_owner_A',
+          moduleId: 'learning',
+          isAuthorizedByBoundary: true,
+          items: <HobbiesMedia>[rogueMedia],
+        ),
+      );
+      await tester.pumpWidget(_buildHobbiesRouterApp(crossModuleRouter));
+      await tester.pumpAndSettle();
+      expect(find.text('Unauthorized Gallery Leak'), findsNothing);
+      expect(
+        find.byKey(const Key('hobbies_profile_gallery_access_denied')),
+        findsOneWidget,
+      );
+
+      // Stale gallery response after reactive identity replacement A -> B
+      final identityNotifier = ValueNotifier<String>('hobbies_owner_A');
+      addTearDown(identityNotifier.dispose);
+      final profileB = HobbiesProfile.samplePreviewProfile(
+        hobbiesUserId: 'hobbies_owner_B',
+        displayName: 'Owner B',
+      );
+      final reactiveStaleGalleryRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.profile,
+        currentHobbiesUserIdResolver: () => identityNotifier.value,
+        hobbiesProfileResolver: () =>
+            identityNotifier.value == 'hobbies_owner_A' ? profileA : profileB,
+        // Simulates a stale gallery resolver still returning Owner A's payload after switch to B
+        profileGalleryPreviewResolver: () => HobbiesProfileGalleryPreviewResult(
+          hobbiesUserId: 'hobbies_owner_A',
+          isAuthorizedByBoundary: true,
+          items: <HobbiesMedia>[rogueMedia],
+        ),
+        refreshListenable: identityNotifier,
+      );
+      await tester
+          .pumpWidget(_buildHobbiesRouterApp(reactiveStaleGalleryRouter));
+      await tester.pumpAndSettle();
+      expect(find.text('Unauthorized Gallery Leak'), findsOneWidget);
+
+      identityNotifier.value = 'hobbies_owner_B';
+      await tester.pumpAndSettle();
+      expect(find.text('Owner B'), findsOneWidget);
+      expect(find.text('Unauthorized Gallery Leak'), findsNothing);
+      expect(
+        find.byKey(const Key('hobbies_profile_gallery_access_denied')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('hobbies_profile_gallery_button')),
+        findsNothing,
+      );
+
+      // Unavailable gallery contract renders unavailable without exposing items
+      final unavailableGalleryRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.profile,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_A',
+        hobbiesProfileResolver: () => profileA,
+        profileGalleryPreviewResolver: () =>
+            HobbiesProfileGalleryPreviewResult.unavailable(),
+      );
+      await tester.pumpWidget(_buildHobbiesRouterApp(unavailableGalleryRouter));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('hobbies_profile_gallery_unavailable')),
+        findsOneWidget,
+      );
+
+      // Three-item inline preview on /hobbies/profile without restricting 5 items on /hobbies/gallery
+      final List<HobbiesMedia> fullFiveItems = List<HobbiesMedia>.generate(
+        5,
+        (int i) => HobbiesMedia(
+          id: 'full_gallery_$i',
+          title: 'Gallery Canvas $i',
+          hobbyTag: 'Painting',
+        ),
+      );
+      final fakeRepo = _FakeHobbiesGalleryRepository(media: fullFiveItems);
+      final useCase = GetHobbiesGalleryMediaUseCase(fakeRepo);
+
+      final fullVsPreviewRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.profile,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_A',
+        hobbiesProfileResolver: () => profileA,
+        profileGalleryPreviewResolver: () => HobbiesProfileGalleryPreviewResult(
+          hobbiesUserId: 'hobbies_owner_A',
+          isAuthorizedByBoundary: true,
+          items: fullFiveItems,
+        ),
+        galleryViewModelBuilder: () => HobbiesGalleryViewModel(useCase),
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(fullVsPreviewRouter));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gallery Canvas 0'), findsOneWidget);
+      expect(find.text('Gallery Canvas 1'), findsOneWidget);
+      expect(find.text('Gallery Canvas 2'), findsOneWidget);
+      expect(find.text('Gallery Canvas 3'), findsNothing);
+      expect(find.text('Gallery Canvas 4'), findsNothing);
+
+      final galleryBtn =
+          find.byKey(const Key('hobbies_profile_gallery_button'));
+      await tester.ensureVisible(galleryBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(galleryBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesGalleryScreen), findsOneWidget);
+      final HobbiesGalleryScreen fullGalleryScreen =
+          tester.widget<HobbiesGalleryScreen>(
+        find.byType(HobbiesGalleryScreen),
+      );
+      expect(fullGalleryScreen.items, hasLength(5));
+
+      final Finder galleryScrollable = find.descendant(
+        of: find.byKey(const Key('hobbies_gallery_scroll_view')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Gallery Canvas 3'),
+        200.0,
+        scrollable: galleryScrollable,
+      );
+      expect(find.text('Gallery Canvas 3'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Gallery Canvas 4'),
+        200.0,
+        scrollable: galleryScrollable,
+      );
+      expect(find.text('Gallery Canvas 4'), findsOneWidget);
     });
   });
 }

@@ -33,44 +33,71 @@ enum HobbiesProfileStatus {
 /// - Receives profile and gallery data solely from injected trusted resolvers.
 /// - Enforces authenticated session, active Hobbies module, `'hobbies'` module
 ///   scope, and non-empty matching Hobbies user identity before loading or exposing data.
-/// - Tracks a monotonic [_loadEpoch] so stale async responses completing after
-///   logout, deactivation, or identity swap are immediately discarded.
+/// - Tracks a last-trusted authorization context independently of [_profile]
+///   alongside monotonic request generation [_loadEpoch] so stale async responses
+///   spanning A -> B -> A, logout/reauthentication, or activation changes fail closed.
+/// - Validates [HobbiesProfileGalleryPreviewResult] against trusted M2 boundary
+///   authorization before exposing any inline preview items.
 /// - [clearProtectedData] and [handleAuthorizationChange] synchronously purge
 ///   cached profile and media preview state.
 class HobbiesProfileViewModel extends ChangeNotifier {
   final Future<HobbiesProfile?> Function()? _profileLoader;
-  final Future<List<HobbiesMedia>> Function()? _galleryPreviewLoader;
+  final Future<HobbiesProfileGalleryPreviewResult?> Function()?
+      _galleryPreviewLoader;
   final bool Function()? _isAuthenticatedResolver;
   final bool Function()? _isHobbiesActivatedResolver;
   final String? Function()? _expectedHobbiesUserIdResolver;
   final String Function()? _activeModuleIdResolver;
+  final Listenable? _authorizationListenable;
 
   HobbiesProfileStatus _status = HobbiesProfileStatus.initial;
   HobbiesProfile? _profile;
   List<HobbiesMedia> _galleryPreview = const <HobbiesMedia>[];
   bool _isGalleryUnavailable = false;
+  bool _isGalleryAccessDenied = false;
   String? _errorMessage;
+  _AuthorizationSnapshot? _trustedAuthorizationContext;
   int _loadEpoch = 0;
   bool _disposed = false;
 
   HobbiesProfileViewModel({
     Future<HobbiesProfile?> Function()? profileLoader,
-    Future<List<HobbiesMedia>> Function()? galleryPreviewLoader,
+    Future<HobbiesProfileGalleryPreviewResult?> Function()?
+        galleryPreviewLoader,
     bool Function()? isAuthenticatedResolver,
     bool Function()? isHobbiesActivatedResolver,
     String? Function()? expectedHobbiesUserIdResolver,
     String Function()? activeModuleIdResolver,
+    Listenable? authorizationListenable,
   })  : _profileLoader = profileLoader,
         _galleryPreviewLoader = galleryPreviewLoader,
         _isAuthenticatedResolver = isAuthenticatedResolver,
         _isHobbiesActivatedResolver = isHobbiesActivatedResolver,
         _expectedHobbiesUserIdResolver = expectedHobbiesUserIdResolver,
-        _activeModuleIdResolver = activeModuleIdResolver;
+        _activeModuleIdResolver = activeModuleIdResolver,
+        _authorizationListenable = authorizationListenable {
+    _authorizationListenable?.addListener(handleAuthorizationChange);
+  }
 
   HobbiesProfileStatus get status => _status;
   HobbiesProfile? get profile => _profile;
   List<HobbiesMedia> get galleryPreview => _galleryPreview;
   bool get isGalleryUnavailable => _isGalleryUnavailable;
+  bool get isGalleryAccessDenied => _isGalleryAccessDenied;
+  bool get isGalleryAuthorized =>
+      isAuthorized &&
+      !_isGalleryAccessDenied &&
+      !_isGalleryUnavailable &&
+      (_profile != null &&
+          HobbiesProfile.isTrustedProfile(
+            _profile,
+            expectedHobbiesUserId: _resolvedExpectedUserId,
+            isAuthenticated: _isAuthenticatedResolver?.call() ?? false,
+            isHobbiesActivated: _isHobbiesActivatedResolver?.call() ?? false,
+            activeModuleId: _resolvedActiveModuleId,
+          ));
+  String? get authorizedUserId =>
+      _trustedAuthorizationContext?.expectedHobbiesUserId;
   String? get errorMessage => _errorMessage;
 
   String? get _resolvedExpectedUserId {
@@ -80,33 +107,37 @@ class HobbiesProfileViewModel extends ChangeNotifier {
     return trimmed.isEmpty ? null : trimmed;
   }
 
+  String get _resolvedActiveModuleId =>
+      _activeModuleIdResolver?.call().trim() ?? HobbiesProfile.moduleScope;
+
+  _AuthorizationSnapshot _captureAuthorizationSnapshot() {
+    return _AuthorizationSnapshot(
+      isAuthenticated: _isAuthenticatedResolver?.call() ?? false,
+      isHobbiesActivated: _isHobbiesActivatedResolver?.call() ?? false,
+      activeModuleId: _resolvedActiveModuleId,
+      expectedHobbiesUserId: _resolvedExpectedUserId,
+    );
+  }
+
   /// Fail-closed authorization check requiring explicit authentication,
   /// active Hobbies activation, `'hobbies'` module scope, and non-blank
   /// trusted caller identity from [_expectedHobbiesUserIdResolver].
-  bool get isAuthorized {
-    final bool isAuthenticated = _isAuthenticatedResolver?.call() ?? false;
-    final bool isActivated = _isHobbiesActivatedResolver?.call() ?? false;
-    final String activeModule =
-        _activeModuleIdResolver?.call().trim() ?? HobbiesProfile.moduleScope;
-    if (!isAuthenticated || !isActivated) {
-      return false;
-    }
-    if (activeModule != HobbiesProfile.moduleScope) {
-      return false;
-    }
-    return _resolvedExpectedUserId != null;
-  }
+  bool get isAuthorized => _captureAuthorizationSnapshot().isTrusted;
 
   /// Loads the authorized Hobbies profile and optional gallery preview.
   Future<void> loadProfile() async {
     if (_disposed) return;
 
     final int requestEpoch = ++_loadEpoch;
-    final String? capturedExpectedUserId = _resolvedExpectedUserId;
-    if (!isAuthorized || capturedExpectedUserId == null) {
+    final _AuthorizationSnapshot capturedSnapshot =
+        _captureAuthorizationSnapshot();
+    if (!capturedSnapshot.isTrusted) {
+      _trustedAuthorizationContext = null;
       _purgeProtectedData(HobbiesProfileStatus.accessDenied);
       return;
     }
+
+    _trustedAuthorizationContext = capturedSnapshot;
 
     final Future<HobbiesProfile?> Function()? loader = _profileLoader;
     if (loader == null) {
@@ -120,26 +151,21 @@ class HobbiesProfileViewModel extends ChangeNotifier {
     _status = HobbiesProfileStatus.loading;
     _errorMessage = null;
     _isGalleryUnavailable = false;
+    _isGalleryAccessDenied = false;
     _notifySafe();
 
     try {
       final HobbiesProfile? loadedProfile = await loader();
-      if (_disposed || requestEpoch != _loadEpoch) return;
+      if (_disposed ||
+          requestEpoch != _loadEpoch ||
+          _trustedAuthorizationContext != capturedSnapshot) {
+        return;
+      }
 
-      final String? currentExpectedUserId = _resolvedExpectedUserId;
-      final bool currentlyAuthenticated =
-          _isAuthenticatedResolver?.call() ?? false;
-      final bool currentlyActivated =
-          _isHobbiesActivatedResolver?.call() ?? false;
-      final String currentActiveModule =
-          _activeModuleIdResolver?.call().trim() ?? HobbiesProfile.moduleScope;
-
-      if (!currentlyAuthenticated ||
-          !currentlyActivated ||
-          currentActiveModule != HobbiesProfile.moduleScope ||
-          currentExpectedUserId == null ||
-          currentExpectedUserId != capturedExpectedUserId) {
-        _purgeProtectedData(HobbiesProfileStatus.accessDenied);
+      final _AuthorizationSnapshot currentSnapshot =
+          _captureAuthorizationSnapshot();
+      if (!currentSnapshot.isTrusted || currentSnapshot != capturedSnapshot) {
+        _invalidateAndPurgeAccessDenied();
         return;
       }
 
@@ -150,76 +176,131 @@ class HobbiesProfileViewModel extends ChangeNotifier {
 
       if (!HobbiesProfile.isTrustedProfile(
         loadedProfile,
-        expectedHobbiesUserId: currentExpectedUserId,
-        isAuthenticated: currentlyAuthenticated,
-        isHobbiesActivated: currentlyActivated,
-        activeModuleId: currentActiveModule,
+        expectedHobbiesUserId: currentSnapshot.expectedHobbiesUserId,
+        isAuthenticated: currentSnapshot.isAuthenticated,
+        isHobbiesActivated: currentSnapshot.isHobbiesActivated,
+        activeModuleId: currentSnapshot.activeModuleId,
       )) {
-        _purgeProtectedData(HobbiesProfileStatus.accessDenied);
+        _invalidateAndPurgeAccessDenied();
         return;
       }
 
       List<HobbiesMedia> loadedGallery = const <HobbiesMedia>[];
-      bool galleryUnavailable = _galleryPreviewLoader == null;
-      if (_galleryPreviewLoader != null) {
+      final Future<HobbiesProfileGalleryPreviewResult?> Function()?
+          galleryPreviewLoader = _galleryPreviewLoader;
+      bool galleryUnavailable = galleryPreviewLoader == null;
+      bool galleryAccessDenied = false;
+
+      if (galleryPreviewLoader != null) {
+        final _AuthorizationSnapshot preGallerySnapshot =
+            _captureAuthorizationSnapshot();
+        if (_disposed ||
+            requestEpoch != _loadEpoch ||
+            _trustedAuthorizationContext != capturedSnapshot) {
+          return;
+        }
+        if (!preGallerySnapshot.isTrusted ||
+            preGallerySnapshot != capturedSnapshot ||
+            !HobbiesProfile.isTrustedProfile(
+              loadedProfile,
+              expectedHobbiesUserId: preGallerySnapshot.expectedHobbiesUserId,
+              isAuthenticated: preGallerySnapshot.isAuthenticated,
+              isHobbiesActivated: preGallerySnapshot.isHobbiesActivated,
+              activeModuleId: preGallerySnapshot.activeModuleId,
+            )) {
+          _invalidateAndPurgeAccessDenied();
+          return;
+        }
+
         try {
-          final List<HobbiesMedia> media = await _galleryPreviewLoader();
-          if (_disposed || requestEpoch != _loadEpoch) return;
-
-          final String? galleryCheckUserId = _resolvedExpectedUserId;
-          final bool galleryAuth = _isAuthenticatedResolver?.call() ?? false;
-          final bool galleryActivated =
-              _isHobbiesActivatedResolver?.call() ?? false;
-          final String galleryModule =
-              _activeModuleIdResolver?.call().trim() ??
-                  HobbiesProfile.moduleScope;
-
-          if (!galleryAuth ||
-              !galleryActivated ||
-              galleryModule != HobbiesProfile.moduleScope ||
-              galleryCheckUserId == null ||
-              galleryCheckUserId != capturedExpectedUserId ||
-              !HobbiesProfile.isTrustedProfile(
-                loadedProfile,
-                expectedHobbiesUserId: galleryCheckUserId,
-                isAuthenticated: galleryAuth,
-                isHobbiesActivated: galleryActivated,
-                activeModuleId: galleryModule,
-              )) {
-            _purgeProtectedData(HobbiesProfileStatus.accessDenied);
+          final HobbiesProfileGalleryPreviewResult? galleryResult =
+              await galleryPreviewLoader();
+          if (_disposed ||
+              requestEpoch != _loadEpoch ||
+              _trustedAuthorizationContext != capturedSnapshot) {
             return;
           }
-          loadedGallery = List<HobbiesMedia>.unmodifiable(media.take(3));
-          galleryUnavailable = false;
+
+          final _AuthorizationSnapshot postGallerySnapshot =
+              _captureAuthorizationSnapshot();
+          if (!postGallerySnapshot.isTrusted ||
+              postGallerySnapshot != capturedSnapshot ||
+              !HobbiesProfile.isTrustedProfile(
+                loadedProfile,
+                expectedHobbiesUserId: postGallerySnapshot.expectedHobbiesUserId,
+                isAuthenticated: postGallerySnapshot.isAuthenticated,
+                isHobbiesActivated: postGallerySnapshot.isHobbiesActivated,
+                activeModuleId: postGallerySnapshot.activeModuleId,
+              )) {
+            _invalidateAndPurgeAccessDenied();
+            return;
+          }
+
+          if (galleryResult == null || !galleryResult.isIntegrationAvailable) {
+            loadedGallery = const <HobbiesMedia>[];
+            galleryUnavailable = true;
+            galleryAccessDenied = false;
+          } else if (!HobbiesProfileGalleryPreviewResult
+              .isTrustedGalleryPreview(
+            galleryResult,
+            expectedHobbiesUserId: postGallerySnapshot.expectedHobbiesUserId,
+            isAuthenticated: postGallerySnapshot.isAuthenticated,
+            isHobbiesActivated: postGallerySnapshot.isHobbiesActivated,
+            activeModuleId: postGallerySnapshot.activeModuleId,
+          )) {
+            loadedGallery = const <HobbiesMedia>[];
+            galleryUnavailable = false;
+            galleryAccessDenied = true;
+          } else {
+            loadedGallery = List<HobbiesMedia>.unmodifiable(
+              galleryResult.items.take(HobbiesProfile.maxHobbyPhotos),
+            );
+            galleryUnavailable = false;
+            galleryAccessDenied = false;
+          }
         } catch (_) {
-          if (_disposed || requestEpoch != _loadEpoch) return;
-          if (!isAuthorized ||
-              _resolvedExpectedUserId != capturedExpectedUserId) {
-            _purgeProtectedData(HobbiesProfileStatus.accessDenied);
+          if (_disposed ||
+              requestEpoch != _loadEpoch ||
+              _trustedAuthorizationContext != capturedSnapshot) {
+            return;
+          }
+          final _AuthorizationSnapshot errGallerySnapshot =
+              _captureAuthorizationSnapshot();
+          if (!errGallerySnapshot.isTrusted ||
+              errGallerySnapshot != capturedSnapshot) {
+            _invalidateAndPurgeAccessDenied();
             return;
           }
           loadedGallery = const <HobbiesMedia>[];
           galleryUnavailable = true;
+          galleryAccessDenied = false;
         }
       }
 
       _profile = loadedProfile;
       _galleryPreview = loadedGallery;
       _isGalleryUnavailable = galleryUnavailable;
+      _isGalleryAccessDenied = galleryAccessDenied;
       _errorMessage = null;
       _status = loadedProfile.hasProfileContent
           ? HobbiesProfileStatus.ready
           : HobbiesProfileStatus.empty;
       _notifySafe();
     } catch (_) {
-      if (_disposed || requestEpoch != _loadEpoch) return;
-      if (!isAuthorized || _resolvedExpectedUserId != capturedExpectedUserId) {
-        _purgeProtectedData(HobbiesProfileStatus.accessDenied);
+      if (_disposed ||
+          requestEpoch != _loadEpoch ||
+          _trustedAuthorizationContext != capturedSnapshot) {
+        return;
+      }
+      final _AuthorizationSnapshot errSnapshot = _captureAuthorizationSnapshot();
+      if (!errSnapshot.isTrusted || errSnapshot != capturedSnapshot) {
+        _invalidateAndPurgeAccessDenied();
         return;
       }
       _profile = null;
       _galleryPreview = const <HobbiesMedia>[];
       _isGalleryUnavailable = false;
+      _isGalleryAccessDenied = false;
       _errorMessage =
           'Unable to load your Hobbies profile right now. Please try again.';
       _status = HobbiesProfileStatus.error;
@@ -227,44 +308,41 @@ class HobbiesProfileViewModel extends ChangeNotifier {
     }
   }
 
-  /// Synchronously re-evaluates session, module activation, and identity scope.
+  /// Synchronously re-evaluates session, module activation, active module scope,
+  /// and active Hobbies identity against [_trustedAuthorizationContext].
   ///
-  /// When authorization is revoked or identity mismatches, cached profile and
-  /// gallery media are immediately purged and any in-flight request is invalidated.
+  /// When authorization is revoked or the trusted identity/module context changes
+  /// (even while [_profile] is null during loading), any in-flight request
+  /// generation is immediately invalidated and cached state is purged.
   void handleAuthorizationChange() {
     if (_disposed) return;
 
-    final String? expectedUserId = _resolvedExpectedUserId;
-    final bool currentlyAuthenticated =
-        _isAuthenticatedResolver?.call() ?? false;
-    final bool currentlyActivated =
-        _isHobbiesActivatedResolver?.call() ?? false;
-    final String activeModule =
-        _activeModuleIdResolver?.call().trim() ?? HobbiesProfile.moduleScope;
+    final _AuthorizationSnapshot current = _captureAuthorizationSnapshot();
+    final bool contextMatches = _trustedAuthorizationContext == null ||
+        _trustedAuthorizationContext == current;
+    final bool profileMatches = _profile == null ||
+        HobbiesProfile.isTrustedProfile(
+          _profile,
+          expectedHobbiesUserId: current.expectedHobbiesUserId,
+          isAuthenticated: current.isAuthenticated,
+          isHobbiesActivated: current.isHobbiesActivated,
+          activeModuleId: current.activeModuleId,
+        );
 
-    final bool valid = currentlyAuthenticated &&
-        currentlyActivated &&
-        activeModule == HobbiesProfile.moduleScope &&
-        expectedUserId != null &&
-        (_profile == null ||
-            HobbiesProfile.isTrustedProfile(
-              _profile,
-              expectedHobbiesUserId: expectedUserId,
-              isAuthenticated: currentlyAuthenticated,
-              isHobbiesActivated: currentlyActivated,
-              activeModuleId: activeModule,
-            ));
-
-    if (!valid) {
-      _loadEpoch++;
-      _purgeProtectedData(HobbiesProfileStatus.accessDenied);
+    if (!current.isTrusted || !contextMatches || !profileMatches) {
+      _invalidateAndPurgeAccessDenied();
     }
   }
 
   /// Purges all cached private profile and media preview state.
   void clearProtectedData() {
     if (_disposed) return;
+    _invalidateAndPurgeAccessDenied();
+  }
+
+  void _invalidateAndPurgeAccessDenied() {
     _loadEpoch++;
+    _trustedAuthorizationContext = null;
     _purgeProtectedData(HobbiesProfileStatus.accessDenied);
   }
 
@@ -272,6 +350,7 @@ class HobbiesProfileViewModel extends ChangeNotifier {
     _profile = null;
     _galleryPreview = const <HobbiesMedia>[];
     _isGalleryUnavailable = false;
+    _isGalleryAccessDenied = false;
     _errorMessage = null;
     _status = nextStatus;
     _notifySafe();
@@ -287,9 +366,52 @@ class HobbiesProfileViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _loadEpoch++;
+    _trustedAuthorizationContext = null;
+    _authorizationListenable?.removeListener(handleAuthorizationChange);
     _profile = null;
     _galleryPreview = const <HobbiesMedia>[];
+    _isGalleryUnavailable = false;
+    _isGalleryAccessDenied = false;
     _errorMessage = null;
     super.dispose();
   }
+}
+
+@immutable
+class _AuthorizationSnapshot {
+  final bool isAuthenticated;
+  final bool isHobbiesActivated;
+  final String activeModuleId;
+  final String? expectedHobbiesUserId;
+
+  const _AuthorizationSnapshot({
+    required this.isAuthenticated,
+    required this.isHobbiesActivated,
+    required this.activeModuleId,
+    required this.expectedHobbiesUserId,
+  });
+
+  bool get isTrusted =>
+      isAuthenticated &&
+      isHobbiesActivated &&
+      activeModuleId == HobbiesProfile.moduleScope &&
+      expectedHobbiesUserId != null;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is _AuthorizationSnapshot &&
+        other.isAuthenticated == isAuthenticated &&
+        other.isHobbiesActivated == isHobbiesActivated &&
+        other.activeModuleId == activeModuleId &&
+        other.expectedHobbiesUserId == expectedHobbiesUserId;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        isAuthenticated,
+        isHobbiesActivated,
+        activeModuleId,
+        expectedHobbiesUserId,
+      );
 }

@@ -17,7 +17,6 @@ import '../../features/hobbies/clubs/presentation/screens/hobbies_club_managemen
 import '../../features/hobbies/clubs/presentation/screens/hobbies_clubs_discovery_screen.dart';
 import '../../features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
 import '../../features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
-import '../../features/hobbies/gallery/domain/entities/hobbies_media.dart';
 import '../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
 import '../../features/hobbies/home/screens/hobbies_home_screen.dart';
@@ -104,7 +103,7 @@ GoRouter createHobbiesRouter({
       clubJoinRequestsResolver,
   HobbiesProfile? Function()? hobbiesProfileResolver,
   HobbiesProfileState Function()? hobbiesProfileStateResolver,
-  List<HobbiesMedia>? Function()? profileGalleryPreviewResolver,
+  HobbiesProfileGalleryPreviewResult? Function()? profileGalleryPreviewResolver,
   VoidCallback? onEditHobbiesProfileTap,
   VoidCallback? onEditHobbiesPreferencesTap,
   String initialLocation = HobbiesRoutes.home,
@@ -633,22 +632,38 @@ GoRouter createHobbiesRouter({
                 );
               }
 
-              final List<HobbiesMedia> resolvedGallery =
-                  profileGalleryPreviewResolver?.call() ??
-                      const <HobbiesMedia>[];
+              final HobbiesProfileGalleryPreviewResult? resolvedGalleryResult =
+                  profileGalleryPreviewResolver?.call();
+              final bool isGalleryUnavailable =
+                  profileGalleryPreviewResolver == null ||
+                      resolvedGalleryResult == null ||
+                      !resolvedGalleryResult.isIntegrationAvailable;
+              final bool isGalleryAccessDenied = !isGalleryUnavailable &&
+                  !HobbiesProfileGalleryPreviewResult.isTrustedGalleryPreview(
+                    resolvedGalleryResult,
+                    expectedHobbiesUserId: currentUserId,
+                    isAuthenticated: accessPolicy.isAuthenticated,
+                    isHobbiesActivated: accessPolicy.isHobbiesActivated,
+                  );
 
               return HobbiesProfileScreen(
                 profile: resolvedProfile,
                 state: HobbiesProfileState.ready,
-                galleryPreview: resolvedGallery,
-                isGalleryUnavailable: profileGalleryPreviewResolver == null,
+                galleryPreviewResult:
+                    (!isGalleryUnavailable && !isGalleryAccessDenied)
+                        ? resolvedGalleryResult
+                        : null,
+                isGalleryUnavailable: isGalleryUnavailable,
+                isGalleryAccessDenied: isGalleryAccessDenied,
                 isAuthenticated: accessPolicy.isAuthenticated,
                 isHobbiesActivated: accessPolicy.isHobbiesActivated,
                 currentHobbiesUserId: currentUserId,
                 onBackTap: () => handleBack(ctx),
                 onEditProfileTap: onEditHobbiesProfileTap,
                 onEditPreferencesTap: onEditHobbiesPreferencesTap,
-                onGalleryTap: () => ctx.push(HobbiesRoutes.gallery),
+                onGalleryTap: (!isGalleryUnavailable && !isGalleryAccessDenied)
+                    ? () => ctx.push(HobbiesRoutes.gallery)
+                    : null,
                 onClubsTap: () => ctx.go(HobbiesRoutes.clubs),
                 onConnectionsTap: () => ctx.go(HobbiesRoutes.connections),
                 onTabSelected: handleProfileTabSelected,
