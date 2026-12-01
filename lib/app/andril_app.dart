@@ -13,14 +13,18 @@ import '../shared_core/authentication/data/repositories/supabase_password_securi
 import '../shared_core/authentication/domain/repositories/onboarding_auth_repository.dart';
 import '../shared_core/module_activation/data/repositories/api_starter_module_repository.dart';
 import '../shared_core/module_activation/domain/repositories/starter_module_repository.dart';
+import '../shared_core/module_profile_setup/data/repositories/api_module_profile_repository.dart';
 import '../shared_core/module_profile_setup/domain/models/profile_setup_access.dart';
+import '../shared_core/module_profile_setup/domain/repositories/module_profile_repository.dart';
 import '../shared_core/onboarding/domain/onboarding_status_repository.dart';
 import '../shared_core/onboarding/presentation/screens/onboarding_flow_coordinator.dart';
 import '../shared_core/privacy/data/repositories/api_eligibility_repository.dart';
 import '../shared_core/privacy/domain/repositories/eligibility_repository.dart';
 import '../shared_core/settings/navigation/settings_navigation.dart';
-import 'bootstrap/scaffold_home.dart';
+import 'bootstrap/authenticated_hobbies_boundary.dart';
 import 'bootstrap/authenticated_learning_boundary.dart';
+import 'bootstrap/authenticated_social_boundary.dart';
+import 'bootstrap/scaffold_home.dart';
 import 'dependencies/supabase_bootstrap.dart';
 import 'themes/learning/learning_theme.dart';
 
@@ -60,6 +64,8 @@ class _AndrilAppState extends State<AndrilApp> {
   OnboardingAuthRepository? _authRepository;
   EligibilityRepository? _eligibilityRepository;
   StarterModuleRepository? _starterModuleRepository;
+  ModuleProfileRepository? _moduleProfileRepository;
+  AppConfig? _runtimeConfig;
   String? _error;
 
   @override
@@ -86,8 +92,11 @@ class _AndrilAppState extends State<AndrilApp> {
       OnboardingAuthRepository? authRepo;
       EligibilityRepository? eligibilityRepo;
       StarterModuleRepository? starterRepo;
+      ModuleProfileRepository? moduleProfileRepo;
+      AppConfig? runtimeConfig;
       if (runtime != null) {
         final api = handoff?.api ?? AndrilApiClient(runtime.config, controller);
+        runtimeConfig = runtime.config;
         authRepo = SupabaseOnboardingAuthRepository.fromSession(
           sessionController: controller,
           authRepository: SupabaseAuthRepository(runtime.auth),
@@ -106,9 +115,11 @@ class _AndrilAppState extends State<AndrilApp> {
         );
         eligibilityRepo = ApiEligibilityRepository(api, controller);
         starterRepo = ApiStarterModuleRepository(api, controller);
+        moduleProfileRepo = ApiModuleProfileRepository(api, controller);
       } else if (handoff != null) {
         eligibilityRepo = ApiEligibilityRepository(handoff.api, controller);
         starterRepo = ApiStarterModuleRepository(handoff.api, controller);
+        moduleProfileRepo = ApiModuleProfileRepository(handoff.api, controller);
       }
       setState(() {
         _session = controller;
@@ -116,6 +127,8 @@ class _AndrilAppState extends State<AndrilApp> {
         _authRepository = authRepo;
         _eligibilityRepository = eligibilityRepo;
         _starterModuleRepository = starterRepo;
+        _moduleProfileRepository = moduleProfileRepo;
+        _runtimeConfig = runtimeConfig;
       });
     } catch (error) {
       if (!mounted) return;
@@ -173,9 +186,11 @@ class _AndrilAppState extends State<AndrilApp> {
       authRepository: _authRepository,
       eligibilityRepository: _eligibilityRepository,
       starterModuleRepository: _starterModuleRepository,
+      moduleProfileRepository: _moduleProfileRepository,
       profileSetupAccess: setupAccess,
       initialStatus: status,
-      isSocialAuthorizedByServer: false,
+      isSocialAuthorizedByServer: handoff?.socialAdultEligible == true &&
+          handoff?.socialOptedIn == true,
       onAuthSuccess: (_) => handoff?.retry(),
       onOnboardingCompleted: (_) => handoff?.retry(),
       onProfileCreationCompleted: (_) => handoff?.retry(),
@@ -204,6 +219,35 @@ class _AndrilAppState extends State<AndrilApp> {
       return AuthenticatedLearningBoundary(
         session: session,
         handoff: handoff,
+        onboardingHome: _buildOnboarding(
+          session: session,
+          handoff: handoff,
+          initialStatus: status,
+        ),
+      );
+    }
+    if (status.selectedModule == 'hobbies' &&
+        status.nextStep == 'profile_setup' &&
+        handoff.hobbiesProfile != null) {
+      return AuthenticatedHobbiesBoundary(
+        session: session,
+        handoff: handoff,
+        onboardingHome: _buildOnboarding(
+          session: session,
+          handoff: handoff,
+          initialStatus: status,
+        ),
+      );
+    }
+    if (status.selectedModule == 'social' &&
+        status.nextStep == 'profile_setup' &&
+        handoff.socialProfile != null &&
+        handoff.socialAdultEligible &&
+        handoff.socialOptedIn) {
+      return AuthenticatedSocialBoundary(
+        session: session,
+        handoff: handoff,
+        appConfig: _runtimeConfig,
         onboardingHome: _buildOnboarding(
           session: session,
           handoff: handoff,
@@ -301,7 +345,10 @@ class _AndrilAppState extends State<AndrilApp> {
 AccountHandoffController? _createAccountHandoff(SessionController session) {
   if (!session.supportsBackend) return null;
   return AccountHandoffController(
-      session, AndrilApiClient(AppConfig.fromEnvironment(), session));
+    session,
+    AndrilApiClient(AppConfig.fromEnvironment(), session),
+    loadExtendedModuleBindings: true,
+  );
 }
 
 class _HandoffErrorScaffold extends StatelessWidget {

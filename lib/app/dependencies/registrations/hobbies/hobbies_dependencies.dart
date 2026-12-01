@@ -1,0 +1,56 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../../core/network/api_client/andril_api_client.dart';
+import '../../../../core/security/session/session_controller.dart';
+import '../../../../features/hobbies/profile/domain/entities/hobbies_profile.dart';
+import '../../../../shared_core/account/data/module_profile_binding.dart';
+
+/// Scoped dependency container for the Hobbies module.
+/// Reuses canonical [SessionController], [AndrilApiClient], and [ModuleProfileBinding].
+class HobbiesDependenciesScope {
+  HobbiesDependenciesScope({
+    required SessionController sessionController,
+    required AndrilApiClient apiClient,
+    required this.hobbiesProfileBinding,
+  })  : _sessionController = sessionController,
+        _apiClient = apiClient {
+    if (hobbiesProfileBinding.module != 'hobbies') {
+      throw ArgumentError('Expected hobbies profile binding.');
+    }
+    _unregisterSessionClearer =
+        _sessionController.registerPrivateStateClearer(dispose);
+  }
+
+  final SessionController _sessionController;
+  final AndrilApiClient _apiClient;
+  final ModuleProfileBinding hobbiesProfileBinding;
+
+  VoidCallback? _unregisterSessionClearer;
+  bool _isDisposed = false;
+
+  bool get isDisposed => _isDisposed;
+  SessionController get sessionController => _sessionController;
+  AndrilApiClient get apiClient => _apiClient;
+
+  HobbiesProfile get hobbiesProfile {
+    if (_isDisposed) {
+      throw StateError('HobbiesDependenciesScope has been disposed.');
+    }
+    return HobbiesProfile(
+      hobbiesUserId: hobbiesProfileBinding.profileId,
+      isHobbiesActivated: _sessionController.moduleHomeAuthorized,
+      displayName: hobbiesProfileBinding.displayName.isEmpty
+          ? null
+          : hobbiesProfileBinding.displayName,
+      interests: const <String>[],
+      isDiscoverable: hobbiesProfileBinding.visibility == 'public',
+    );
+  }
+
+  void dispose() {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    _unregisterSessionClearer?.call();
+    _unregisterSessionClearer = null;
+  }
+}
