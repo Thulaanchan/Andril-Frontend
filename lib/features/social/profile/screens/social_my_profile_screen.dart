@@ -14,6 +14,7 @@ class SocialMyProfileScreen extends StatefulWidget {
   final VoidCallback? onEditProfile;
   final VoidCallback? onTakePersonalityQuiz;
   final VoidCallback? onSettings;
+  final VoidCallback? onDiscoveryPreferences;
 
   const SocialMyProfileScreen({
     super.key,
@@ -21,6 +22,7 @@ class SocialMyProfileScreen extends StatefulWidget {
     this.onEditProfile,
     this.onTakePersonalityQuiz,
     this.onSettings,
+    this.onDiscoveryPreferences,
   });
 
   @override
@@ -127,6 +129,10 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
                     icon: Icons.edit_outlined,
                     onTap: widget.onEditProfile),
                 const SizedBox(height: 10),
+                if (widget.onDiscoveryPreferences != null && vm.isReady) ...[
+                  _buildDiscoveryPreferencesEntry(),
+                  const SizedBox(height: 10),
+                ],
                 _buildPersonalityEntryCard(theme),
                 const SizedBox(height: 20),
                 // Bio & Details Section
@@ -219,6 +225,46 @@ class _SocialMyProfileScreenState extends State<SocialMyProfileScreen> {
           title: 'Personality Quiz',
           icon: Icons.psychology_outlined,
           onTap: widget.onTakePersonalityQuiz);
+
+  Widget _buildDiscoveryPreferencesEntry() => SocialProfileSurface(
+        padding: EdgeInsets.zero,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            key: const Key('social_discovery_preferences_entry'),
+            onTap: widget.onDiscoveryPreferences,
+            borderRadius: BorderRadius.circular(16),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              child: Row(
+                children: [
+                  Icon(Icons.tune_outlined,
+                      size: 36, color: SocialPrototypeColors.primaryPurple),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Discovery Preferences',
+                            style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w600,
+                                color: SocialPrototypeColors.textPrimary)),
+                        Text('Manage interests and matching preferences',
+                            style: TextStyle(
+                                fontSize: 13,
+                                color: SocialPrototypeColors.textMuted)),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: Color(0xFF9E8E85)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 
   Widget _buildBioCard(dynamic profile, ThemeData theme) {
     final bioText = profile.bio as String?;
