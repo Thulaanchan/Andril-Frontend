@@ -425,8 +425,8 @@ void main() {
   group('M5 Personality & Smart Matching Screen Coverage (S25, S28, S37, S77, S82)', () {
     testWidgets('renders S25 PersonalityIntroScreen', (tester) async {
       await tester.pumpWidget(host(PersonalityIntroScreen(onStart: () {}, onSkip: () {})));
-      expect(find.text('Personality Assessment'), findsOneWidget);
-      expect(find.text('Discover Your Vibe'), findsOneWidget);
+      expect(find.textContaining('Discover Your'), findsOneWidget);
+      expect(find.text('Start Personality Quiz'), findsOneWidget);
     });
 
     testWidgets('renders S77 PersonalityQuestionnaireScreen', (tester) async {
