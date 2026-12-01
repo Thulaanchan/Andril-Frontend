@@ -218,14 +218,30 @@ class _AndrilAppState extends State<AndrilApp> {
     );
   }
 
+  bool get _hasApprovedRecoveryFlow {
+    final session = _session;
+    if (session == null || _authRepository == null) return false;
+    final runtime = supabaseRuntimeClientsFor(session);
+    return runtime?.config.authRedirectUrl != null;
+  }
+
   Widget _gate(BuildContext context, Widget? child) {
     if (_error case final error?) return _BootstrapMessage(error);
-    return switch (context.watch<SessionController?>()?.phase) {
+    final session = context.watch<SessionController?>();
+    return switch (session?.phase) {
       null || SessionPhase.restoring => const _BootstrapMessage(null),
       SessionPhase.unavailable =>
         const _BootstrapMessage('Authentication session unavailable.'),
-      SessionPhase.recovery => const _BootstrapMessage(
-          'Password recovery requires the approved recovery flow.'),
+      SessionPhase.recovery => widget.routerConfig == null &&
+              widget.composeAuthenticatedLearning &&
+              _hasApprovedRecoveryFlow
+          ? OnboardingFlowCoordinator(
+              sessionController: session,
+              authRepository: _authRepository,
+              isRecoveryOnlySession: true,
+            )
+          : const _BootstrapMessage(
+              'Password recovery requires the approved recovery flow.'),
       SessionPhase.signedIn ||
       SessionPhase.signedOut =>
         child ?? const _BootstrapMessage('Navigation unavailable.'),
