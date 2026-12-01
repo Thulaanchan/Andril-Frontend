@@ -183,7 +183,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Review Answers'), findsOneWidget);
+      expect(find.text('Questionnaire Review'), findsOneWidget);
       expect(find.text('All Required Questions Answered'), findsOneWidget);
       expect(find.text('Exploring outdoors'), findsOneWidget);
       expect(find.text('Skipped (Optional)'), findsOneWidget);
