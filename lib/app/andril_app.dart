@@ -1,11 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_config.dart';
 import '../core/network/api_client/andril_api_client.dart';
 import '../core/security/session/session_controller.dart';
 import '../shared_core/account/account_handoff_controller.dart';
+import '../shared_core/authentication/data/repositories/native_google_auth_repository.dart';
+import '../shared_core/authentication/data/repositories/supabase_auth_repository.dart';
+import '../shared_core/authentication/data/repositories/supabase_onboarding_auth_repository.dart';
+import '../shared_core/authentication/data/repositories/supabase_password_security_repository.dart';
+import '../shared_core/authentication/domain/repositories/onboarding_auth_repository.dart';
+import '../shared_core/module_activation/data/repositories/api_starter_module_repository.dart';
+import '../shared_core/module_activation/domain/repositories/starter_module_repository.dart';
+import '../shared_core/module_profile_setup/domain/models/profile_setup_access.dart';
+import '../shared_core/onboarding/domain/onboarding_status_repository.dart';
 import '../shared_core/onboarding/presentation/screens/onboarding_flow_coordinator.dart';
+import '../shared_core/privacy/data/repositories/api_eligibility_repository.dart';
+import '../shared_core/privacy/domain/repositories/eligibility_repository.dart';
 import '../shared_core/settings/navigation/settings_navigation.dart';
 import 'bootstrap/scaffold_home.dart';
 import 'bootstrap/authenticated_learning_boundary.dart';
@@ -45,6 +57,9 @@ class AndrilApp extends StatefulWidget {
 class _AndrilAppState extends State<AndrilApp> {
   SessionController? _session;
   AccountHandoffController? _handoff;
+  OnboardingAuthRepository? _authRepository;
+  EligibilityRepository? _eligibilityRepository;
+  StarterModuleRepository? _starterModuleRepository;
   String? _error;
 
   @override
@@ -67,9 +82,40 @@ class _AndrilAppState extends State<AndrilApp> {
         controller.dispose();
         rethrow;
       }
+      final runtime = supabaseRuntimeClientsFor(controller);
+      OnboardingAuthRepository? authRepo;
+      EligibilityRepository? eligibilityRepo;
+      StarterModuleRepository? starterRepo;
+      if (runtime != null) {
+        final api = handoff?.api ?? AndrilApiClient(runtime.config, controller);
+        authRepo = SupabaseOnboardingAuthRepository.fromSession(
+          sessionController: controller,
+          authRepository: SupabaseAuthRepository(runtime.auth),
+          googleAuthRepository: NativeGoogleAuthRepository(
+            GoogleSignIn.instance,
+            runtime.auth,
+            serverClientId: runtime.config.googleServerClientId,
+          ),
+          passwordSecurityRepository: SupabasePasswordSecurityRepository(
+            runtime.auth,
+            controller,
+            recoveryRedirect: runtime.config.authRedirectUrl,
+          ),
+          interactiveAdmission: runtime.admission,
+          onSignOut: runtime.sessionSource.signOutInteractive,
+        );
+        eligibilityRepo = ApiEligibilityRepository(api, controller);
+        starterRepo = ApiStarterModuleRepository(api, controller);
+      } else if (handoff != null) {
+        eligibilityRepo = ApiEligibilityRepository(handoff.api, controller);
+        starterRepo = ApiStarterModuleRepository(handoff.api, controller);
+      }
       setState(() {
         _session = controller;
         _handoff = handoff;
+        _authRepository = authRepo;
+        _eligibilityRepository = eligibilityRepo;
+        _starterModuleRepository = starterRepo;
       });
     } catch (error) {
       if (!mounted) return;
@@ -84,6 +130,92 @@ class _AndrilAppState extends State<AndrilApp> {
     _handoff?.dispose();
     _session?.dispose();
     super.dispose();
+  }
+
+  bool get _hasCustomUnauthenticatedHome =>
+      widget.unauthenticatedHome.runtimeType != OnboardingFlowCoordinator;
+
+  Widget _buildOnboarding({
+    required SessionController session,
+    required AccountHandoffController? handoff,
+    OnboardingStatus? initialStatus,
+  }) {
+    if (_hasCustomUnauthenticatedHome) {
+      return widget.unauthenticatedHome;
+    }
+    if (initialStatus == null &&
+        _authRepository == null &&
+        _eligibilityRepository == null &&
+        _starterModuleRepository == null) {
+      return widget.unauthenticatedHome;
+    }
+
+    final account = handoff?.account;
+    final status = initialStatus ?? handoff?.status;
+    final ProfileSetupAccess? setupAccess;
+    if (account != null &&
+        status != null &&
+        status.selectedModule != null &&
+        status.progress.currentPoliciesAccepted) {
+      setupAccess = ProfileSetupAccess(
+        accountId: account.accountId,
+        eligibleModules: {status.selectedModule!},
+        currentPoliciesAccepted: status.progress.currentPoliciesAccepted,
+        socialOptIn: status.selectedModule == 'social',
+        sessionSubject: session.subject,
+      );
+    } else {
+      setupAccess = null;
+    }
+
+    return OnboardingFlowCoordinator(
+      sessionController: session,
+      authRepository: _authRepository,
+      eligibilityRepository: _eligibilityRepository,
+      starterModuleRepository: _starterModuleRepository,
+      profileSetupAccess: setupAccess,
+      initialStatus: status,
+      isSocialAuthorizedByServer: false,
+      onAuthSuccess: (_) => handoff?.retry(),
+      onOnboardingCompleted: (_) => handoff?.retry(),
+      onProfileCreationCompleted: (_) => handoff?.retry(),
+    );
+  }
+
+  Widget _buildAuthenticatedHome(
+    BuildContext context,
+    SessionController session,
+    AccountHandoffController handoff,
+  ) {
+    if (handoff.loading ||
+        (handoff.account == null && handoff.failure == null)) {
+      return const _BootstrapMessage(null);
+    }
+    if (handoff.failure != null) {
+      return _HandoffErrorScaffold(onRetry: handoff.retry);
+    }
+    final status = handoff.status;
+    if (status == null) {
+      return _HandoffErrorScaffold(onRetry: handoff.retry);
+    }
+    if (status.selectedModule == 'learning' &&
+        status.nextStep == 'profile_setup' &&
+        handoff.learningHome != null) {
+      return AuthenticatedLearningBoundary(
+        session: session,
+        handoff: handoff,
+        onboardingHome: _buildOnboarding(
+          session: session,
+          handoff: handoff,
+          initialStatus: status,
+        ),
+      );
+    }
+    return _buildOnboarding(
+      session: session,
+      handoff: handoff,
+      initialStatus: status,
+    );
   }
 
   Widget _gate(BuildContext context, Widget? child) {
@@ -112,14 +244,22 @@ class _AndrilAppState extends State<AndrilApp> {
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF364B66)),
           useMaterial3: true,
         ),
-        home: _session != null &&
-                _handoff != null &&
-                widget.composeAuthenticatedLearning
-            ? AuthenticatedLearningBoundary(
-                session: _session!,
-                handoff: _handoff!,
-                onboardingHome: widget.unauthenticatedHome)
-            : widget.unauthenticatedHome,
+        home: !widget.composeAuthenticatedLearning
+            ? widget.unauthenticatedHome
+            : Builder(
+                builder: (context) {
+                  final session = context.watch<SessionController?>();
+                  final handoff = context.watch<AccountHandoffController?>();
+                  if (session == null) {
+                    return widget.unauthenticatedHome;
+                  }
+                  if (session.phase == SessionPhase.signedIn &&
+                      handoff != null) {
+                    return _buildAuthenticatedHome(context, session, handoff);
+                  }
+                  return _buildOnboarding(session: session, handoff: handoff);
+                },
+              ),
         onGenerateRoute: SettingsRoutes.onGenerateRoute,
         builder: _gate,
       );
@@ -146,6 +286,35 @@ AccountHandoffController? _createAccountHandoff(SessionController session) {
   if (!session.supportsBackend) return null;
   return AccountHandoffController(
       session, AndrilApiClient(AppConfig.fromEnvironment(), session));
+}
+
+class _HandoffErrorScaffold extends StatelessWidget {
+  const _HandoffErrorScaffold({required this.onRetry});
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('ANDRIL')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Account verification unavailable. Please try again.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: onRetry,
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 class _BootstrapMessage extends StatelessWidget {

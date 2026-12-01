@@ -10,6 +10,14 @@ typedef RecoveryEvidence = ({int generation, AuthState event});
 /// SDK session after awaiting the response. This boundary can discard an
 /// obsolete result; it cannot prevent the SDK mutation or durable writes.
 class SupabasePasswordSecurityRepository implements PasswordSecurityRepository {
+  /// Production constructor wrapping [GoTrueClient] and [SessionController].
+  const SupabasePasswordSecurityRepository(
+    this._auth,
+    this._sessions, {
+    Uri? recoveryRedirect,
+    this.recoveryEvidence,
+  }) : syntheticRecoveryRedirect = recoveryRedirect;
+
   @visibleForTesting
   const SupabasePasswordSecurityRepository.forContractTests(
       this._auth, this._sessions,

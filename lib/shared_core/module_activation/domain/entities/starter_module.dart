@@ -13,6 +13,8 @@ class StarterModule {
     this.isAgeRestricted = false,
     this.minAge = 0,
     this.assetImagePath,
+    this.isAgeEligible = true,
+    this.canSelect = true,
   });
 
   final String id;
@@ -25,6 +27,27 @@ class StarterModule {
   final bool isAgeRestricted;
   final int minAge;
   final String? assetImagePath;
+  final bool isAgeEligible;
+  final bool canSelect;
+
+  StarterModule copyWith({
+    bool? isAgeEligible,
+    bool? canSelect,
+  }) =>
+      StarterModule(
+        id: id,
+        moduleNumber: moduleNumber,
+        title: title,
+        tagline: tagline,
+        badge: badge,
+        accentColor: accentColor,
+        icon: icon,
+        isAgeRestricted: isAgeRestricted,
+        minAge: minAge,
+        assetImagePath: assetImagePath,
+        isAgeEligible: isAgeEligible ?? this.isAgeEligible,
+        canSelect: canSelect ?? this.canSelect,
+      );
 
   static const List<StarterModule> defaults = [
     StarterModule(

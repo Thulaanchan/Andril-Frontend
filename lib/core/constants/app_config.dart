@@ -3,12 +3,20 @@ import 'dart:convert';
 /// Public build configuration only. Never include privileged provider keys.
 class AppConfig {
   AppConfig._(
-      this.environment, this.supabaseUrl, this.publicKey, this.apiBaseUrl);
+    this.environment,
+    this.supabaseUrl,
+    this.publicKey,
+    this.apiBaseUrl, {
+    this.googleServerClientId,
+    this.authRedirectUrl,
+  });
 
   final String environment;
   final Uri supabaseUrl;
   final String publicKey;
   final Uri apiBaseUrl;
+  final String? googleServerClientId;
+  final Uri? authRedirectUrl;
 
   String get storageNamespace =>
       'andril.auth.v1.$environment.${supabaseUrl.host}';
@@ -19,6 +27,10 @@ class AppConfig {
         supabaseUrl: const String.fromEnvironment('ANDRIL_SUPABASE_URL'),
         publicKey: const String.fromEnvironment('ANDRIL_SUPABASE_PUBLIC_KEY'),
         apiBaseUrl: const String.fromEnvironment('ANDRIL_API_BASE_URL'),
+        googleServerClientId:
+            const String.fromEnvironment('ANDRIL_GOOGLE_SERVER_CLIENT_ID'),
+        authRedirectUrl:
+            const String.fromEnvironment('ANDRIL_AUTH_REDIRECT_URL'),
       );
 
   factory AppConfig.fromValues({
@@ -26,6 +38,8 @@ class AppConfig {
     required String supabaseUrl,
     required String publicKey,
     required String apiBaseUrl,
+    String? googleServerClientId,
+    String? authRedirectUrl,
   }) {
     if (!const {'development', 'staging', 'production'}.contains(environment)) {
       throw const ConfigurationException();
@@ -38,7 +52,31 @@ class AppConfig {
         !_isPublicKey(publicKey)) {
       throw const ConfigurationException();
     }
-    return AppConfig._(environment, supabase, publicKey, backend);
+    final trimmedGoogleId = googleServerClientId?.trim();
+    final trimmedRedirect = authRedirectUrl?.trim();
+    Uri? parsedRedirect;
+    if (trimmedRedirect != null && trimmedRedirect.isNotEmpty) {
+      final candidate = Uri.tryParse(trimmedRedirect);
+      if (candidate == null ||
+          candidate.scheme.isEmpty ||
+          (candidate.scheme != 'https' && candidate.scheme != 'andril') ||
+          candidate.host.isEmpty ||
+          candidate.userInfo.isNotEmpty ||
+          candidate.hasFragment) {
+        throw const ConfigurationException();
+      }
+      parsedRedirect = candidate;
+    }
+    return AppConfig._(
+      environment,
+      supabase,
+      publicKey,
+      backend,
+      googleServerClientId: trimmedGoogleId == null || trimmedGoogleId.isEmpty
+          ? null
+          : trimmedGoogleId,
+      authRedirectUrl: parsedRedirect,
+    );
   }
 
   static Uri _httpsUrl(String value) {

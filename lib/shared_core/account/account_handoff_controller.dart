@@ -23,6 +23,7 @@ class AccountHandoffController extends ChangeNotifier {
 
   final SessionController _session;
   final AndrilApiClient _api;
+  AndrilApiClient get api => _api;
   final AccountRepository _accounts;
   final OnboardingStatusRepository _onboarding;
   late final VoidCallback _unregister;

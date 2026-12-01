@@ -9,7 +9,15 @@ import '../../security/session/session_controller.dart';
 enum AccountEndpoint {
   me('GET', '/api/v1/account/me'),
   initialize('POST', '/api/v1/account/initialize'),
-  onboarding('GET', '/api/v1/onboarding/status');
+  onboarding('GET', '/api/v1/onboarding/status'),
+  eligibilityGet('GET', '/api/v1/account/eligibility'),
+  eligibilityPut('PUT', '/api/v1/account/eligibility'),
+  policiesStatus('GET', '/api/v1/account/policies/status'),
+  policiesAcknowledgments('POST', '/api/v1/account/policies/acknowledgments'),
+  starterModuleGet('GET', '/api/v1/account/starter-module'),
+  starterModulePost('POST', '/api/v1/account/starter-module'),
+  languagePreferenceGet('GET', '/api/v1/account/preferences/language'),
+  languagePreferencePatch('PATCH', '/api/v1/account/preferences/language');
 
   const AccountEndpoint(this.method, this.path);
   final String method;
@@ -125,9 +133,9 @@ class AndrilApiClient {
   }
 
   Future<Map<String, Object?>> request(
-          AccountEndpoint endpoint, BackendSession session) =>
+          AccountEndpoint endpoint, BackendSession session, {Object? body}) =>
       _sendAndInterpret(endpoint.method, endpoint.path, session,
-          isMeEndpoint: endpoint == AccountEndpoint.me);
+          isMeEndpoint: endpoint == AccountEndpoint.me, body: body);
 
   Future<Map<String, Object?>> requestSocial(
           SocialEndpoint endpoint, BackendSession session, {Object? body}) =>

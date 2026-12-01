@@ -9,6 +9,12 @@ import '../../domain/repositories/auth_repository.dart';
 /// methods install a returned session before completing their Futures. Live
 /// composition needs an approved guard against late SDK session mutation.
 class SupabaseAuthRepository implements AuthRepository {
+  /// Production constructor wrapping the initialized [GoTrueClient].
+  const SupabaseAuthRepository(
+    this._auth, {
+    this.signupOtpSupported = true,
+  });
+
   @visibleForTesting
   const SupabaseAuthRepository.forContractTests(
     this._auth, {

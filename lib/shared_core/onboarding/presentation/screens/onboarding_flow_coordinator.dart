@@ -94,7 +94,7 @@ class OnboardingFlowCoordinator extends StatefulWidget {
     this.openModulePreferences,
     this.initialVerificationEmail,
     this.recoveryToken,
-    this.isSocialAuthorizedByServer = true,
+    this.isSocialAuthorizedByServer = false,
     this.initialStatus,
     this.isRecoveryOnlySession = false,
   });
@@ -204,10 +204,12 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
   String _activeVerificationEmail = '';
   String? _activeRecoveryToken;
   String _selectedLanguageCode = 'en';
+  late bool _serverSocialAuthorized;
 
   @override
   void initState() {
     super.initState();
+    _serverSocialAuthorized = widget.isSocialAuthorizedByServer;
     _languageRepository =
         widget.languageRepository ?? SharedPrefsLanguagePreferenceRepository();
     _authRepository =
@@ -236,7 +238,7 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
       repository: _moduleProfileRepository,
       access: widget.isRecoveryOnlySession ? null : widget.profileSetupAccess,
       sessionController: widget.sessionController,
-      isSocialAuthorizedByServer: widget.isSocialAuthorizedByServer,
+      isSocialAuthorizedByServer: _serverSocialAuthorized,
     );
 
     if (widget.isRecoveryOnlySession) {
@@ -250,8 +252,7 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
       _currentStep = widget.initialStep ?? 0;
     }
 
-    _activeVerificationEmail =
-        widget.initialVerificationEmail ?? 'user@andril.app';
+    _activeVerificationEmail = widget.initialVerificationEmail ?? '';
     _activeRecoveryToken = widget.recoveryToken;
 
     if (_currentStep == 0) {
@@ -262,6 +263,10 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
   @override
   void didUpdateWidget(covariant OnboardingFlowCoordinator oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isSocialAuthorizedByServer !=
+        widget.isSocialAuthorizedByServer) {
+      _serverSocialAuthorized = widget.isSocialAuthorizedByServer;
+    }
     if (oldWidget.profileSetupAccess != widget.profileSetupAccess ||
         oldWidget.isRecoveryOnlySession != widget.isRecoveryOnlySession) {
       for (final vm in [
@@ -273,6 +278,14 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
             widget.isRecoveryOnlySession ? null : widget.profileSetupAccess);
       }
       if (widget.isRecoveryOnlySession) _currentStep = 7;
+    }
+    if (!widget.isRecoveryOnlySession &&
+        widget.initialStatus != null &&
+        oldWidget.initialStatus != widget.initialStatus) {
+      _currentStep = OnboardingFlowCoordinator.stepFromOnboardingStatus(
+        widget.initialStatus!,
+        isRecoveryOnlySession: widget.isRecoveryOnlySession,
+      );
     }
   }
 
@@ -385,6 +398,10 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
   }
 
   void _onEligibilityConfirmed(EligibilityResult result) {
+    _serverSocialAuthorized = result.isSocialEligible;
+    if (!result.isEligible || result.nextStep == 'age_ineligible') {
+      return;
+    }
     if (result.nextStep == 'starter_selection') {
       _goToStarterModuleSelection();
     } else {
@@ -544,7 +561,7 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
         return StarterModuleSelectionScreen(
           key: const ValueKey('starter_selection_screen'),
           repository: _starterModuleRepository,
-          isSocialAuthorizedByServer: widget.isSocialAuthorizedByServer,
+          isSocialAuthorizedByServer: _serverSocialAuthorized,
           onBack: _goToEligibility,
           onStarterSelectionCompleted: _onStarterSelectionCompleted,
         );
@@ -563,7 +580,7 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
       case 12:
         return SocialWelcomeScreen(
           key: const ValueKey('social_welcome_screen'),
-          isSocialAuthorizedByServer: widget.isSocialAuthorizedByServer,
+          isSocialAuthorizedByServer: _serverSocialAuthorized,
           onGetStarted: () => _handleModuleWelcomeGetStarted('social'),
           onBackToModuleSelection: _backToModuleSelection,
         );
@@ -621,7 +638,7 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
         return SocialProfileScreen(
           key: const ValueKey('social_profile_screen'),
           viewModel: _socialProfileViewModel,
-          isSocialAuthorizedByServer: widget.isSocialAuthorizedByServer,
+          isSocialAuthorizedByServer: _serverSocialAuthorized,
           onBack: _backToSocialWelcome,
           onContinue: () => _handleProfileCreationCompleted('social'),
           onOpenPreferences: (result) async {
