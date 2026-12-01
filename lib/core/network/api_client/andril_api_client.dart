@@ -9,7 +9,15 @@ import '../../security/session/session_controller.dart';
 enum AccountEndpoint {
   me('GET', '/api/v1/account/me'),
   initialize('POST', '/api/v1/account/initialize'),
-  onboarding('GET', '/api/v1/onboarding/status');
+  onboarding('GET', '/api/v1/onboarding/status'),
+  eligibilityGet('GET', '/api/v1/account/eligibility'),
+  eligibilityPut('PUT', '/api/v1/account/eligibility'),
+  policiesStatus('GET', '/api/v1/account/policies/status'),
+  policiesAcknowledgments('POST', '/api/v1/account/policies/acknowledgments'),
+  starterModuleGet('GET', '/api/v1/account/starter-module'),
+  starterModulePost('POST', '/api/v1/account/starter-module'),
+  languagePreferenceGet('GET', '/api/v1/account/preferences/language'),
+  languagePreferencePatch('PATCH', '/api/v1/account/preferences/language');
 
   const AccountEndpoint(this.method, this.path);
   final String method;
@@ -42,6 +50,15 @@ enum LearningEndpoint {
   const LearningEndpoint(this.method, this.path);
   final String method;
   final String path;
+}
+
+enum NotificationModuleWireValue {
+  learning('learning'),
+  hobbies('hobbies'),
+  social('social');
+
+  const NotificationModuleWireValue(this.value);
+  final String value;
 }
 
 enum HandoffIssue {
@@ -125,14 +142,141 @@ class AndrilApiClient {
   }
 
   Future<Map<String, Object?>> request(
-          AccountEndpoint endpoint, BackendSession session) =>
+          AccountEndpoint endpoint, BackendSession session, {Object? body}) =>
       _sendAndInterpret(endpoint.method, endpoint.path, session,
-          isMeEndpoint: endpoint == AccountEndpoint.me);
+          isMeEndpoint: endpoint == AccountEndpoint.me, body: body);
 
   Future<Map<String, Object?>> requestSocial(
           SocialEndpoint endpoint, BackendSession session, {Object? body}) =>
       _sendAndInterpret(endpoint.method, endpoint.path, session,
           isMeEndpoint: false, body: body);
+
+  /// Fixed notification operations from the published v1 contract.
+  /// The profile identity remains local request context and is never sent.
+  Future<Object?> listNotifications({
+    required NotificationModuleWireValue module,
+    required int maxItems,
+    required BackendSession session,
+  }) async {
+    if (maxItems < 1 || maxItems > 100) {
+      throw ArgumentError.value(maxItems, 'maxItems', 'Must be 1–100.');
+    }
+    final path = '/api/v1/notifications/${module.value}';
+    final initial = await _send('GET', path, session,
+        query: {'maxItems': '$maxItems'},
+        headers: const {'Cache-Control': 'no-store'});
+    final response = await _retryNotificationReadAfter401(
+        initial, 'GET', path, session,
+        query: {'maxItems': '$maxItems'},
+        headers: const {'Cache-Control': 'no-store'});
+    return _interpretNotificationJson(response, expectList: true);
+  }
+
+  Future<Object?> getNotification({
+    required NotificationModuleWireValue module,
+    required String notificationId,
+    required BackendSession session,
+  }) async {
+    _validateNotificationId(notificationId);
+    final path = '/api/v1/notifications/${module.value}/$notificationId';
+    final initial = await _send('GET', path, session,
+        headers: const {'Cache-Control': 'no-store'});
+    final response = await _retryNotificationReadAfter401(
+        initial, 'GET', path, session,
+        headers: const {'Cache-Control': 'no-store'});
+    return _interpretNotificationJson(response, expectList: false);
+  }
+
+  Future<void> markNotificationRead({
+    required NotificationModuleWireValue module,
+    required String notificationId,
+    required BackendSession session,
+  }) async {
+    _validateNotificationId(notificationId);
+    final path = '/api/v1/notifications/${module.value}/$notificationId/read';
+    final sent = await _send('PATCH', path, session,
+        headers: const {'Cache-Control': 'no-store'});
+    final response = sent.response;
+    if (response.statusCode == 204) {
+      if (response.data == null || response.data!.isEmpty) return;
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    _interpretNotificationJson(response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
+  static void _validateNotificationId(String id) {
+    if (!RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+            .hasMatch(id) ||
+        id.toLowerCase() == '00000000-0000-0000-0000-000000000000') {
+      throw ArgumentError.value(
+          id, 'notificationId', 'Must be a nonempty UUID.');
+    }
+  }
+
+  Future<Response<String>> _retryNotificationReadAfter401(
+    ({Response<String> response, BackendCredential credential}) initial,
+    String method,
+    String path,
+    BackendSession session, {
+    Map<String, String>? query,
+    Map<String, String>? headers,
+  }) async {
+    var response = initial.response;
+    if (response.statusCode == 401 && method == 'GET') {
+      final current = _credential(session);
+      if (current.accessToken == initial.credential.accessToken) {
+        await _refreshOnce(session, current);
+      }
+      final replacement = _credential(session);
+      if (replacement.accessToken != initial.credential.accessToken) {
+        response =
+            (await _send(method, path, session, query: query, headers: headers))
+                .response;
+      }
+    }
+    _credential(session);
+    return response;
+  }
+
+  Object? _interpretNotificationJson(Response<String> response,
+      {required bool expectList}) {
+    final status = response.statusCode;
+    if (status == 204) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    if (status == 200) {
+      final contentTypes = response.headers['content-type'];
+      final mediaType = contentTypes?.length == 1
+          ? contentTypes!.single.split(';').first.trim().toLowerCase()
+          : null;
+      if (mediaType != 'application/json' || response.data == null) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+      try {
+        final value = jsonDecode(response.data!);
+        if (expectList ? value is List : value is Map<String, dynamic>) {
+          return value;
+        }
+      } on FormatException {
+        // Raw response bodies are intentionally not retained in diagnostics.
+      }
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    switch (status) {
+      case 400:
+        throw HandoffFailure(HandoffIssue.badRequest, statusCode: status);
+      case 401:
+        throw HandoffFailure(HandoffIssue.reauthenticationRequired,
+            statusCode: status);
+      case 403:
+        throw HandoffFailure(HandoffIssue.forbidden, statusCode: status);
+      case 404:
+        throw HandoffFailure(HandoffIssue.unavailable, statusCode: status);
+      default:
+        throw HandoffFailure(HandoffIssue.unavailable, statusCode: status);
+    }
+  }
 
   Future<Map<String, Object?>> requestLearning(
           LearningEndpoint endpoint, BackendSession session,
