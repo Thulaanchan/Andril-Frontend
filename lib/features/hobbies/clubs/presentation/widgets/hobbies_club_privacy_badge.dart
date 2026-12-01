@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Small pill indicator denoting Public or Private club status (CF-06 / CF-07).
+/// Small pill indicator denoting Public, Private, or Unavailable club privacy status (CF-06 / CF-07).
 class HobbiesClubPrivacyBadge extends StatelessWidget {
-  final bool isPrivate;
+  final bool? isPrivate;
 
   const HobbiesClubPrivacyBadge({
     super.key,
@@ -11,15 +11,27 @@ class HobbiesClubPrivacyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color bgColor = isPrivate
-        ? const Color(0xFFEFF6FF) // Soft Blue
-        : const Color(0xFFE6FAF4); // Mint
-    final Color fgColor = isPrivate
-        ? const Color(0xFF1D4ED8) // Deep Blue
-        : const Color(0xFF064E3B); // Forest green
-    final IconData icon =
-        isPrivate ? Icons.lock_outline_rounded : Icons.public_rounded;
-    final String text = isPrivate ? 'Private Club' : 'Public Club';
+    final Color bgColor;
+    final Color fgColor;
+    final IconData icon;
+    final String text;
+
+    if (isPrivate == null) {
+      bgColor = const Color(0xFFF1F5F9);
+      fgColor = const Color(0xFF475569);
+      icon = Icons.help_outline_rounded;
+      text = 'Privacy Unavailable';
+    } else if (isPrivate!) {
+      bgColor = const Color(0xFFEFF6FF); // Soft Blue
+      fgColor = const Color(0xFF1D4ED8); // Deep Blue
+      icon = Icons.lock_outline_rounded;
+      text = 'Private Club';
+    } else {
+      bgColor = const Color(0xFFE6FAF4); // Mint
+      fgColor = const Color(0xFF064E3B); // Forest green
+      icon = Icons.public_rounded;
+      text = 'Public Club';
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),

@@ -5,7 +5,7 @@ import '../../domain/entities/hobbies_club.dart';
 
 /// Badge displaying the user's relationship with a club.
 class HobbiesClubMembershipBadge extends StatelessWidget {
-  final HobbiesClubMembershipStatus status;
+  final HobbiesClubMembershipStatus? status;
 
   const HobbiesClubMembershipBadge({
     super.key,
@@ -14,12 +14,18 @@ class HobbiesClubMembershipBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final HobbiesClubMembershipStatus? resolvedStatus = status;
+    if (resolvedStatus == null ||
+        resolvedStatus == HobbiesClubMembershipStatus.notMember) {
+      return const SizedBox.shrink();
+    }
+
     final Color bg;
     final Color fg;
     final String label;
     final IconData icon;
 
-    switch (status) {
+    switch (resolvedStatus) {
       case HobbiesClubMembershipStatus.owner:
         bg = const Color(0xFF064E3B);
         fg = Colors.white;

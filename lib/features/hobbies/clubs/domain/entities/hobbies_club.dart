@@ -29,10 +29,12 @@ enum HobbiesClubPrivacy {
 ///
 /// Complies with:
 /// - M5 Shared Groups Governance: Club represents an interest-based community.
-/// - Defensive immutability: tags and rules are unmodifiable lists.
-/// - Redacts internal diagnostic information in [toString] for privacy.
-/// - Includes approved BRD limits (Free cap: 50, Premium: 100) as display references
-///   without fabricating local mutation authority.
+/// - No fabricated authorization-relevant defaults: location, creation year,
+///   privacy, capacity, membership status, and join capabilities default to
+///   `null` (explicitly unavailable) unless supplied by a trusted source.
+/// - Defensive immutability: [rules] and [tags] are copied into unmodifiable
+///   lists at construction.
+/// - Privacy-safe diagnostics: [toString] excludes identifiable Club fields.
 @immutable
 class HobbiesClub {
   final String id;
@@ -41,66 +43,124 @@ class HobbiesClub {
   final String category;
   final String? coverImageUrl;
   final int bannerIndex;
-  final int memberCount;
-  final int maxCapacity;
-  final bool isPrivate;
-  final bool isPremium;
-  final bool isPremiumExpired;
-  final bool isClosed;
-  final HobbiesClubMembershipStatus membershipStatus;
+  final int? memberCount;
+  final int? maxCapacity;
+  final bool? isPrivate;
+  final bool? isPremium;
+  final bool? isPremiumExpired;
+  final bool? isClosed;
+  final HobbiesClubMembershipStatus? membershipStatus;
+  final bool? canJoin;
+  final bool? canRequestJoin;
   final List<String> rules;
   final List<String> tags;
-  final String location;
-  final int createdAtYear;
+  final String? location;
+  final int? createdAtYear;
 
-  const HobbiesClub({
+  /// Creates a [HobbiesClub] with required core identity/content fields and
+  /// nullable unverified/authorization fields. Defensively copies [rules] and
+  /// [tags] into unmodifiable lists at construction.
+  HobbiesClub({
     required this.id,
     required this.name,
     required this.description,
     required this.category,
     this.coverImageUrl,
     this.bannerIndex = 0,
+    this.memberCount,
+    this.maxCapacity,
+    this.isPrivate,
+    this.isPremium,
+    this.isPremiumExpired,
+    this.isClosed,
+    this.membershipStatus,
+    this.canJoin,
+    this.canRequestJoin,
+    List<String> rules = const <String>[],
+    List<String> tags = const <String>[],
+    this.location,
+    this.createdAtYear,
+  })  : rules = List<String>.unmodifiable(rules),
+        tags = List<String>.unmodifiable(tags);
+
+  /// Internal compile-time constructor strictly for explicit const preview fixtures
+  /// where all list literals are already constant unmodifiable lists.
+  const HobbiesClub._preview({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.category,
+    this.bannerIndex = 0,
     required this.memberCount,
-    this.maxCapacity = 50,
-    this.isPrivate = false,
-    this.isPremium = false,
-    this.isPremiumExpired = false,
-    this.isClosed = false,
-    this.membershipStatus = HobbiesClubMembershipStatus.notMember,
+    required this.maxCapacity,
+    required this.isPrivate,
+    required this.isPremium,
+    required this.isPremiumExpired,
+    required this.isClosed,
+    required this.membershipStatus,
+    required this.canJoin,
+    required this.canRequestJoin,
     this.rules = const <String>[],
     this.tags = const <String>[],
-    this.location = 'Colombo, Sri Lanka',
-    this.createdAtYear = 2026,
-  });
+    required this.location,
+    required this.createdAtYear,
+  }) : coverImageUrl = null;
 
-  /// True when the club has reached or exceeded its maximum allowed member limit.
-  bool get isAtCapacity => memberCount >= maxCapacity;
+  /// True when both current member count and effective capacity cap are available.
+  bool get hasCapacityData =>
+      memberCount != null && maxCapacity != null && maxCapacity! > 0;
 
-  /// True when the club's premium status expired and existing members >= free cap (50).
-  bool get isPremiumExpiredBlocked => isPremiumExpired && memberCount >= 50;
+  /// True when the club has reached or exceeded its verified maximum member limit.
+  bool get isAtCapacity =>
+      memberCount != null &&
+      maxCapacity != null &&
+      memberCount! >= maxCapacity!;
 
-  /// True if user can join directly without organizer approval.
+  /// True when the club's premium status expired and existing members >= free cap (50),
+  /// or when member count is unavailable under expired premium state (fail-closed).
+  bool get isPremiumExpiredBlocked =>
+      isPremiumExpired == true && (memberCount == null || memberCount! >= 50);
+
+  /// True when club admission is explicitly prohibited by lifecycle/capacity state.
+  bool get isAdmissionProhibited =>
+      isClosed == true ||
+      membershipStatus == HobbiesClubMembershipStatus.closed ||
+      membershipStatus == HobbiesClubMembershipStatus.clubFull ||
+      isAtCapacity ||
+      isPremiumExpiredBlocked;
+
+  /// True when user has verified, backend-authorized direct join capability.
   bool get canJoinDirectly =>
-      !isPrivate &&
-      !isAtCapacity &&
-      !isPremiumExpiredBlocked &&
-      !isClosed &&
-      membershipStatus == HobbiesClubMembershipStatus.notMember;
+      !isAdmissionProhibited &&
+      isPrivate == false &&
+      isClosed == false &&
+      memberCount != null &&
+      maxCapacity != null &&
+      membershipStatus == HobbiesClubMembershipStatus.notMember &&
+      canJoin == true;
 
-  /// True if joining requires sending a join request for organizer review.
+  /// True when user has verified, backend-authorized join request capability.
   bool get requiresRequest =>
-      isPrivate &&
-      !isAtCapacity &&
-      !isPremiumExpiredBlocked &&
-      !isClosed &&
-      membershipStatus == HobbiesClubMembershipStatus.notMember;
+      !isAdmissionProhibited &&
+      isPrivate == true &&
+      isClosed == false &&
+      memberCount != null &&
+      maxCapacity != null &&
+      membershipStatus == HobbiesClubMembershipStatus.notMember &&
+      canRequestJoin == true;
 
-  /// Returns remaining available member spots.
-  int get spotsRemaining => (maxCapacity - memberCount).clamp(0, maxCapacity);
+  /// Returns remaining available member spots when capacity data is available,
+  /// otherwise `null`.
+  int? get spotsRemaining => (memberCount != null && maxCapacity != null)
+      ? (maxCapacity! - memberCount!).clamp(0, maxCapacity!)
+      : null;
 
-  /// Capacity occupancy ratio between 0.0 and 1.0.
-  double get capacityRatio =>
-      maxCapacity > 0 ? (memberCount / maxCapacity).clamp(0.0, 1.0) : 0.0;
+  /// Capacity occupancy ratio between 0.0 and 1.0 when capacity data is available,
+  /// otherwise `null`.
+  double? get capacityRatio =>
+      (memberCount != null && maxCapacity != null && maxCapacity! > 0)
+          ? (memberCount! / maxCapacity!).clamp(0.0, 1.0)
+          : null;
 
   HobbiesClub copyWith({
     String? id,
@@ -116,6 +176,8 @@ class HobbiesClub {
     bool? isPremiumExpired,
     bool? isClosed,
     HobbiesClubMembershipStatus? membershipStatus,
+    bool? canJoin,
+    bool? canRequestJoin,
     List<String>? rules,
     List<String>? tags,
     String? location,
@@ -135,21 +197,25 @@ class HobbiesClub {
       isPremiumExpired: isPremiumExpired ?? this.isPremiumExpired,
       isClosed: isClosed ?? this.isClosed,
       membershipStatus: membershipStatus ?? this.membershipStatus,
-      rules: rules != null ? List<String>.unmodifiable(rules) : this.rules,
-      tags: tags != null ? List<String>.unmodifiable(tags) : this.tags,
+      canJoin: canJoin ?? this.canJoin,
+      canRequestJoin: canRequestJoin ?? this.canRequestJoin,
+      rules: rules ?? this.rules,
+      tags: tags ?? this.tags,
       location: location ?? this.location,
       createdAtYear: createdAtYear ?? this.createdAtYear,
     );
   }
 
+  /// Redacts identifiable Club fields (name, description, location, tags, rules)
+  /// from diagnostic output.
   @override
   String toString() {
-    return 'HobbiesClub(id: $id, name: $name, category: $category, members: $memberCount/$maxCapacity)';
+    return 'HobbiesClub(id: $id, status: ${membershipStatus?.name ?? 'unavailable'})';
   }
 
   /// Sample mock clubs strictly restricted to test fixtures and preview contexts.
   static const List<HobbiesClub> samplePreviewClubs = <HobbiesClub>[
-    HobbiesClub(
+    HobbiesClub._preview(
       id: 'hobbies_club_01',
       name: 'Colombo Analog Photographers',
       description:
@@ -159,12 +225,21 @@ class HobbiesClub {
       memberCount: 28,
       maxCapacity: 50,
       isPrivate: false,
+      isPremium: false,
+      isPremiumExpired: false,
+      isClosed: false,
       location: 'Colombo, Western Province',
-      tags: ['Film', '35mm', 'Street'],
-      rules: ['Respect fellow photographers', 'Share original work only'],
+      createdAtYear: 2026,
+      tags: <String>['Film', '35mm', 'Street'],
+      rules: <String>[
+        'Respect fellow photographers',
+        'Share original work only',
+      ],
       membershipStatus: HobbiesClubMembershipStatus.notMember,
+      canJoin: true,
+      canRequestJoin: false,
     ),
-    HobbiesClub(
+    HobbiesClub._preview(
       id: 'hobbies_club_02',
       name: 'Highland Trail Hikers',
       description:
@@ -174,12 +249,18 @@ class HobbiesClub {
       memberCount: 45,
       maxCapacity: 50,
       isPrivate: true,
+      isPremium: false,
+      isPremiumExpired: false,
+      isClosed: false,
       location: 'Kandy, Central Province',
-      tags: ['Hiking', 'Trails', 'Highlands'],
-      rules: ['Leave no trace', 'Follow safety leader guidance'],
+      createdAtYear: 2026,
+      tags: <String>['Hiking', 'Trails', 'Highlands'],
+      rules: <String>['Leave no trace', 'Follow safety leader guidance'],
       membershipStatus: HobbiesClubMembershipStatus.pendingApproval,
+      canJoin: false,
+      canRequestJoin: false,
     ),
-    HobbiesClub(
+    HobbiesClub._preview(
       id: 'hobbies_club_03',
       name: 'Southern Coast Ceramic Studio',
       description:
@@ -189,16 +270,22 @@ class HobbiesClub {
       memberCount: 50,
       maxCapacity: 50,
       isPrivate: false,
+      isPremium: false,
+      isPremiumExpired: false,
+      isClosed: false,
       location: 'Galle, Southern Province',
-      tags: ['Ceramics', 'Pottery', 'Glaze'],
-      rules: ['Clean workstations after firings'],
+      createdAtYear: 2026,
+      tags: <String>['Ceramics', 'Pottery', 'Glaze'],
+      rules: <String>['Clean workstations after firings'],
       membershipStatus: HobbiesClubMembershipStatus.clubFull,
+      canJoin: false,
+      canRequestJoin: false,
     ),
   ];
 
   /// Sample mock clubs joined by current user, strictly for tests and preview.
   static const List<HobbiesClub> samplePreviewMyClubs = <HobbiesClub>[
-    HobbiesClub(
+    HobbiesClub._preview(
       id: 'hobbies_my_club_01',
       name: 'Island Acoustic Guitar Circle',
       description:
@@ -208,11 +295,17 @@ class HobbiesClub {
       memberCount: 16,
       maxCapacity: 50,
       isPrivate: false,
+      isPremium: false,
+      isPremiumExpired: false,
+      isClosed: false,
       location: 'Colombo, Western Province',
-      tags: ['Acoustic', 'Guitar', 'Fingerstyle'],
+      createdAtYear: 2026,
+      tags: <String>['Acoustic', 'Guitar', 'Fingerstyle'],
       membershipStatus: HobbiesClubMembershipStatus.owner,
+      canJoin: false,
+      canRequestJoin: false,
     ),
-    HobbiesClub(
+    HobbiesClub._preview(
       id: 'hobbies_my_club_02',
       name: 'Urban Gardening Collective',
       description:
@@ -222,9 +315,15 @@ class HobbiesClub {
       memberCount: 34,
       maxCapacity: 50,
       isPrivate: false,
+      isPremium: false,
+      isPremiumExpired: false,
+      isClosed: false,
       location: 'Colombo, Western Province',
-      tags: ['UrbanGarden', 'Plants', 'Composting'],
+      createdAtYear: 2026,
+      tags: <String>['UrbanGarden', 'Plants', 'Composting'],
       membershipStatus: HobbiesClubMembershipStatus.member,
+      canJoin: false,
+      canRequestJoin: false,
     ),
   ];
 }
