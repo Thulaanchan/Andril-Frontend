@@ -59,6 +59,15 @@ abstract interface class LearningAccessPolicy {
   bool get isLearningActivated;
 }
 
+/// The persisted Home operation is not blanket activation for other features.
+abstract interface class LearningHomeNavigationPolicy
+    implements LearningAccessPolicy {
+  Future<bool> authorizeHomeNavigation();
+  bool get isHomeReadAuthorized;
+  bool get isHomeUnavailable;
+  String? get homeGoalTitle;
+}
+
 /// Default production access policy failing closed pending M2 integration.
 class ProductionLearningAccessPolicy implements LearningAccessPolicy {
   const ProductionLearningAccessPolicy();
@@ -92,6 +101,7 @@ class SessionLearningAccessPolicy implements LearningAccessPolicy {
 
 /// Creates and configures the [GoRouter] instance for the Learning module.
 GoRouter createLearningRouter({
+  Listenable? refreshListenable,
   LearningAccessPolicy accessPolicy = const ProductionLearningAccessPolicy(),
   LearningDependenciesScope? dependencies,
   String initialLocation = '/learning/welcome',
@@ -104,6 +114,7 @@ GoRouter createLearningRouter({
   return GoRouter(
     initialLocation: initialLocation,
     observers: observers,
+    refreshListenable: refreshListenable,
     redirect: (context, state) => _handleRedirect(context, state, accessPolicy),
     routes: [
       GoRoute(
@@ -126,7 +137,24 @@ GoRouter createLearningRouter({
       GoRoute(
         path: '/learning/access-denied',
         name: 'learning-access-denied',
-        builder: (context, state) => const _AccessDeniedPlaceholderScreen(),
+        builder: (context, state) {
+          if (accessPolicy is LearningHomeNavigationPolicy &&
+              accessPolicy.isHomeUnavailable) {
+            return Scaffold(
+                body: SafeArea(
+                    child: Center(
+                        child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Learning Home unavailable.'),
+                ElevatedButton(
+                    onPressed: () => context.go('/learning/home'),
+                    child: const Text('Retry'))
+              ],
+            ))));
+          }
+          return const _AccessDeniedPlaceholderScreen();
+        },
       ),
       GoRoute(
         path: '/learning/onboarding',
@@ -146,8 +174,7 @@ GoRouter createLearningRouter({
                 repository: const LearningCirclesRepository(),
                 sessionController: dependencies?.sessionController,
                 isLearningActivated: accessPolicy.isLearningActivated,
-                currentProfileId: dependencies?.sessionController?.subject ??
-                    'current_learner_prof',
+                currentProfileId: dependencies?.currentLearningProfileId ?? '',
                 currentDisplayName: 'Current Learner',
               ),
         ),
@@ -283,49 +310,10 @@ GoRouter createLearningRouter({
         ],
       ),
       GoRoute(
-        path: '/learning/discovery',
-        name: 'learning-discovery',
-        builder: (context, state) {
-          final discoveryVm = dependencies?.discoveryViewModel ??
-              LearningPartnerExplorerViewModel(
-                repository: const LearningDiscoveryRepository(),
-              );
-          final connectionsVm = dependencies?.connectionsViewModel;
-          return LearningPartnerExplorerScreen(
-            viewModel: discoveryVm,
-            onConnect: (candidate) async {
-              if (connectionsVm != null) {
-                final sent = await SendConnectionRequestDialog.show(
-                  context,
-                  candidate: candidate,
-                  onSend: (note) async {
-                    return await connectionsVm.sendRequest(
-                      candidate,
-                      note: note,
-                    );
-                  },
-                );
-                if (sent == true && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Connection request sent to ${candidate.displayName}.',
-                      ),
-                    ),
-                  );
-                }
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Connection request to ${candidate.displayName} registered.',
-                    ),
-                  ),
-                );
-              }
-            },
-          );
-        },
+        path: '/learning/explore',
+        name: 'learning-explore',
+        redirect: (context, state) =>
+            state.uri.replace(path: '/learning/discovery').toString(),
       ),
       GoRoute(
         path: '/learning/connections',
@@ -375,11 +363,11 @@ GoRouter createLearningRouter({
         path: '/learning/classrooms/hub',
         name: 'learning-classrooms-hub',
         builder: (context, state) => LearningClassroomsHubScreen(
-          currentUserId:
-              dependencies?.sessionController?.subject ?? 'learner_current',
-          currentAccountId: 'acc_current_user',
-          currentDisplayName: 'Thusa Learner',
-          isLearningActivated: accessPolicy.isLearningActivated,
+          currentUserId: '',
+          currentAccountId: '',
+          currentDisplayName: '',
+          isLearningActivated: false,
+          isUnavailable: true,
           onBack: () =>
               context.canPop() ? context.pop() : context.go('/learning/home'),
         ),
@@ -388,8 +376,14 @@ GoRouter createLearningRouter({
         path: '/learning/profile/editor',
         name: 'learning-profile-editor',
         builder: (context, state) {
-          final session = dependencies?.sessionController;
-          final currentUserId = session?.subject ?? 'lp_current_user';
+          final currentUserId = dependencies?.currentLearningProfileId;
+          if (currentUserId == null) {
+            return const Scaffold(
+                body: SafeArea(
+                    child: Center(
+                        child: Text(
+                            'Learning profile verification unavailable.'))));
+          }
           return LearningProfileScreen(
             isEditMode: true,
             currentUserId: currentUserId,
@@ -441,13 +435,50 @@ GoRouter createLearningRouter({
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/learning/explore',
-                name: 'learning-explore',
-                builder: (context, state) =>
-                    const _LearningDestinationPlaceholder(
-                  destinationName: 'Explore',
-                  icon: Icons.explore_rounded,
-                ),
+                path: '/learning/discovery',
+                name: 'learning-discovery',
+                builder: (context, state) {
+                  final discoveryVm = dependencies?.discoveryViewModel ??
+                      LearningPartnerExplorerViewModel(
+                        repository: const LearningDiscoveryRepository(),
+                      );
+                  final connectionsVm = dependencies?.connectionsViewModel;
+                  return LearningPartnerExplorerScreen(
+                    viewModel: discoveryVm,
+                    embedded: true,
+                    onConnect: (candidate) async {
+                      if (connectionsVm != null) {
+                        final sent = await SendConnectionRequestDialog.show(
+                          context,
+                          candidate: candidate,
+                          onSend: (note) async {
+                            return await connectionsVm.sendRequest(
+                              candidate,
+                              note: note,
+                            );
+                          },
+                        );
+                        if (sent == true && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Connection request sent to ${candidate.displayName}.',
+                              ),
+                            ),
+                          );
+                        }
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Connection request to ${candidate.displayName} registered.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  );
+                },
               ),
             ],
           ),
@@ -561,11 +592,11 @@ GoRouter createLearningRouter({
   );
 }
 
-String? _handleRedirect(
+Future<String?> _handleRedirect(
   BuildContext context,
   GoRouterState state,
   LearningAccessPolicy policy,
-) {
+) async {
   final location = state.uri.path;
   final isWelcome = location == '/learning/welcome';
   final isDenied = location == '/learning/access-denied';
@@ -589,6 +620,12 @@ String? _handleRedirect(
     if (!policy.isAuthenticated) {
       // Unauthenticated access fails closed to Welcome screen
       return '/learning/welcome';
+    }
+    if (policy is LearningHomeNavigationPolicy &&
+        (location == '/learning/home' || location == '/learning/discovery')) {
+      return await policy.authorizeHomeNavigation()
+          ? null
+          : '/learning/access-denied';
     }
     if (!policy.isLearningActivated) {
       // Authenticated but unactivated access is directed to Access Denied

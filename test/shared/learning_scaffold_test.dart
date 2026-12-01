@@ -52,7 +52,7 @@ void main() {
       const expectedLabels = [
         'Home',
         'Classrooms',
-        'Explore',
+        'Discover',
         'Chat',
         'Profile',
       ];
@@ -106,12 +106,12 @@ void main() {
       expect(navBar.selectedIndex, 1);
     });
 
-    testWidgets('5. Explore selection (index 2)', (tester) async {
+    testWidgets('5. Discover selection (index 2)', (tester) async {
       await tester.pumpWidget(
         _buildTestApp(
           const LearningScaffold(
             currentIndex: 2,
-            child: Text('Explore Content'),
+            child: Text('Discover Content'),
           ),
         ),
       );
@@ -171,7 +171,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Explore'));
+      await tester.tap(find.text('Discover'));
       await tester.pumpAndSettle();
 
       expect(selectedTab, 2);

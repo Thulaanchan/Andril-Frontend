@@ -120,6 +120,38 @@ void main() {
       fakeSession = FakeSessionController(phase: SessionPhase.signedIn);
     });
 
+    testWidgets('embedded Discover reuses parent scaffold and refresh action',
+        (tester) async {
+      final vm = LearningPartnerExplorerViewModel(
+        repository: fakeRepository,
+        sessionController: fakeSession,
+        isLearningActivated: true,
+        initialCandidates: _createSampleCandidates(),
+      );
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(title: const Text('Learning')),
+          body: LearningPartnerExplorerScreen(viewModel: vm, embedded: true),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byType(Scaffold), findsOneWidget);
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.text('Learning Partner Explorer'), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('input_partner_search')), findsOneWidget);
+      expect(find.byKey(const ValueKey('btn_open_filters')), findsOneWidget);
+      expect(find.byTooltip('Refresh'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('btn_refresh_explorer')));
+      await tester.pumpAndSettle();
+      expect(find.byType(Scaffold), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('btn_refresh_explorer')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      vm.dispose();
+    });
+
     testWidgets(
         'renders all initial screen components and disconnected notice banner',
         (tester) async {

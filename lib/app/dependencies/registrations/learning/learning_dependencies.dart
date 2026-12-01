@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../../../shared_core/account/data/learning_profile_binding.dart';
 import '../../../../features/learning/documents/learning_document_repository.dart';
 
 import '../../../../core/constants/app_config.dart';
@@ -35,6 +36,7 @@ import '../../../router/learning_router.dart';
 /// - Discards state and prevents post-disposal invocation on logout or session change.
 /// - Disposal is idempotent.
 class LearningDependenciesScope {
+  final LearningProfileBinding? learningProfileBinding;
   final SessionController? _sessionController;
   final AndrilApiClient? _apiClient;
   final AppConfig? _appConfig;
@@ -66,6 +68,7 @@ class LearningDependenciesScope {
     SessionController? sessionController,
     AndrilApiClient? apiClient,
     AppConfig? appConfig,
+    this.learningProfileBinding,
   })  : _sessionController = sessionController,
         _appConfig = appConfig,
         _apiClient =
@@ -102,6 +105,11 @@ class LearningDependenciesScope {
 
   /// The active session controller if bound.
   SessionController? get sessionController => _sessionController;
+  String? get currentLearningProfileId => !_isDisposed &&
+          _sessionController != null &&
+          learningProfileBinding?.isCurrent(_sessionController) == true
+      ? learningProfileBinding!.profileId
+      : null;
   AndrilApiClient? get diaryApiClient => _isDisposed ? null : _apiClient;
 
   /// The application configuration if supplied.
@@ -156,6 +164,7 @@ class LearningDependenciesScope {
       sessionController: session,
       remoteDataSource: remote,
       setupRepository: setupRepository,
+      profileBinding: learningProfileBinding,
     );
   }
 
@@ -193,7 +202,7 @@ class LearningDependenciesScope {
       repository: const LearningCirclesRepository(),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
-      currentProfileId: _sessionController?.subject ?? 'current_learner_prof',
+      currentProfileId: currentLearningProfileId ?? '',
       currentDisplayName: 'Current Learner',
     );
   }

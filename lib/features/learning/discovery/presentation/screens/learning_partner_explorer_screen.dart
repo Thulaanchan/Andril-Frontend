@@ -27,11 +27,15 @@ class LearningPartnerExplorerScreen extends StatefulWidget {
   final ValueChanged<LearningPartnerCandidate>? onConnect;
   final PreferredSizeWidget? appBar;
 
+  /// Render inside the existing Learning shell without another scaffold/header.
+  final bool embedded;
+
   const LearningPartnerExplorerScreen({
     super.key,
     required this.viewModel,
     this.onConnect,
     this.appBar,
+    this.embedded = false,
   });
 
   @override
@@ -115,6 +119,7 @@ class _LearningPartnerExplorerScreenState
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) return _buildBody();
     return Scaffold(
       backgroundColor: LearningColors.background,
       appBar: widget.appBar ??
@@ -141,32 +146,60 @@ class _LearningPartnerExplorerScreenState
               ),
             ],
           ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Disconnected mode notice banner
-            _buildDisconnectedNoticeBanner(),
+      body: _buildBody(),
+    );
+  }
 
-            // Search Bar & Filter trigger button
-            _buildSearchAndFilterHeader(),
-
-            // Applied Filter Chips and Sort Bar
-            if (widget.viewModel.isReady || widget.viewModel.isEmpty)
-              AppliedFilterChipsBar(
-                filters: widget.viewModel.filters,
-                resultCount: widget.viewModel.filteredCount,
-                onSortChanged: (sort) => widget.viewModel.setSortOption(sort),
-                onRemoveFilter: (category, value) => widget.viewModel
-                    .removeFilter(category: category, value: value),
-                onClearAll: () => widget.viewModel.resetFilters(),
+  Widget _buildBody() {
+    return SafeArea(
+      child: Column(
+        children: [
+          if (widget.embedded)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Learning Partner Explorer',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: LearningColors.heading,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('btn_refresh_explorer'),
+                    icon: const Icon(Icons.refresh_rounded),
+                    tooltip: 'Refresh',
+                    onPressed: () => widget.viewModel.initialize(),
+                  ),
+                ],
               ),
-
-            // Main State Switcher
-            Expanded(
-              child: _buildStateContent(),
             ),
-          ],
-        ),
+          // Disconnected mode notice banner
+          _buildDisconnectedNoticeBanner(),
+
+          // Search Bar & Filter trigger button
+          _buildSearchAndFilterHeader(),
+
+          // Applied Filter Chips and Sort Bar
+          if (widget.viewModel.isReady || widget.viewModel.isEmpty)
+            AppliedFilterChipsBar(
+              filters: widget.viewModel.filters,
+              resultCount: widget.viewModel.filteredCount,
+              onSortChanged: (sort) => widget.viewModel.setSortOption(sort),
+              onRemoveFilter: (category, value) => widget.viewModel
+                  .removeFilter(category: category, value: value),
+              onClearAll: () => widget.viewModel.resetFilters(),
+            ),
+
+          // Main State Switcher
+          Expanded(
+            child: _buildStateContent(),
+          ),
+        ],
       ),
     );
   }

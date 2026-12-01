@@ -7,6 +7,9 @@ import 'package:andril_mobile/app/themes/learning/learning_theme.dart';
 import 'package:andril_mobile/features/common/chat/domain/module_config.dart';
 import 'package:andril_mobile/features/common/chat/presentation/screens/andril_chats_list_screen.dart';
 import 'package:andril_mobile/features/learning/profile/screens/learning_welcome_screen.dart';
+import 'package:andril_mobile/features/learning/discovery/presentation/screens/learning_partner_explorer_screen.dart';
+import 'package:andril_mobile/features/learning/connections/presentation/screens/learning_connections_screen.dart';
+import 'package:andril_mobile/features/shared/presentation/scaffolds/learning_scaffold.dart';
 
 class _TestAccessPolicy implements LearningAccessPolicy {
   @override
@@ -42,6 +45,133 @@ Widget _buildRouterApp(GoRouter router) {
 }
 
 void main() {
+  group('NAV-01 Discover canonical and compatibility navigation', () {
+    testWidgets('canonical and legacy deep links resolve one guarded shell',
+        (tester) async {
+      for (final entry in [
+        '/learning/discovery',
+        '/learning/explore',
+        '/learning/explore?skill=Flutter#details',
+      ]) {
+        final router = createLearningRouter(
+          accessPolicy: const _TestAccessPolicy(
+              isAuthenticated: true, isLearningActivated: true),
+          initialLocation: entry,
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(_buildRouterApp(router));
+        await tester.pumpAndSettle();
+        final uri = router.routeInformationProvider.value.uri;
+        expect(uri.path, '/learning/discovery');
+        if (entry.contains('?')) {
+          expect(uri.queryParameters['skill'], 'Flutter');
+          expect(uri.fragment, 'details');
+        }
+        expect(find.byType(LearningPartnerExplorerScreen), findsOneWidget);
+        expect(find.byType(LearningScaffold), findsOneWidget);
+        expect(find.byType(Scaffold), findsOneWidget);
+        expect(find.byType(AppBar), findsOneWidget);
+        expect(find.byType(NavigationBar), findsOneWidget);
+        final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
+        expect(nav.selectedIndex, 2);
+        expect(nav.destinations.length, 5);
+        final destination = nav.destinations[2] as NavigationDestination;
+        expect(destination.label, 'Discover');
+        expect(destination.tooltip, 'Discover');
+        expect(
+            find.byKey(const ValueKey('btn_refresh_explorer')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      }
+    });
+
+    for (final path in ['/learning/discovery', '/learning/explore']) {
+      for (final authenticated in [false, true]) {
+        testWidgets(
+            '$path retains authentication and activation guards: $authenticated',
+            (tester) async {
+          final router = createLearningRouter(
+            accessPolicy: _TestAccessPolicy(
+                isAuthenticated: authenticated, isLearningActivated: false),
+            initialLocation: path,
+          );
+          addTearDown(router.dispose);
+          await tester.pumpWidget(_buildRouterApp(router));
+          await tester.pumpAndSettle();
+          expect(router.routeInformationProvider.value.uri.path,
+              authenticated ? '/learning/access-denied' : '/learning/welcome');
+          expect(find.byType(LearningPartnerExplorerScreen), findsNothing);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('legacy named route retains canonical selection and back stack',
+        (tester) async {
+      final router = createLearningRouter(
+        accessPolicy: const _TestAccessPolicy(
+            isAuthenticated: true, isLearningActivated: true),
+        initialLocation: '/learning/home',
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(_buildRouterApp(router));
+      await tester.pumpAndSettle();
+      router.goNamed('learning-explore', queryParameters: {'skill': 'Dart'});
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path,
+          '/learning/discovery');
+      expect(router.routeInformationProvider.value.uri.queryParameters['skill'],
+          'Dart');
+      expect(
+          tester
+              .widget<NavigationBar>(find.byType(NavigationBar))
+              .selectedIndex,
+          2);
+      final discoverState =
+          tester.state(find.byType(LearningPartnerExplorerScreen));
+      final rootNavigator = Navigator.of(
+          tester.element(find.byType(LearningPartnerExplorerScreen)),
+          rootNavigator: true);
+      var pushCompleted = false;
+      final pushed = router.push<void>('/learning/connections');
+      pushed.then((_) => pushCompleted = true);
+      await tester.pumpAndSettle();
+      // Imperative pushes need not update the route-information URL. Verify
+      // the actual page and navigator instead, without awaiting push before pop.
+      expect(find.byType(LearningConnectionsScreen), findsOneWidget);
+      final connectionsContext =
+          tester.element(find.byType(LearningConnectionsScreen));
+      expect(GoRouterState.of(connectionsContext).uri.path,
+          '/learning/connections');
+      expect(Navigator.of(connectionsContext), same(rootNavigator));
+      expect(rootNavigator.canPop(), isTrue);
+      expect(router.canPop(), isTrue);
+      expect(pushCompleted, isFalse);
+      router.pop();
+      await tester.pumpAndSettle();
+      await pushed;
+      expect(pushCompleted, isTrue);
+      expect(router.routeInformationProvider.value.uri.path,
+          '/learning/discovery');
+      expect(router.routeInformationProvider.value.uri.queryParameters['skill'],
+          'Dart');
+      expect(find.byType(LearningConnectionsScreen), findsNothing);
+      expect(find.byType(LearningPartnerExplorerScreen), findsOneWidget);
+      expect(tester.state(find.byType(LearningPartnerExplorerScreen)),
+          same(discoverState));
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(
+          tester
+              .widget<NavigationBar>(find.byType(NavigationBar))
+              .selectedIndex,
+          2);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+  });
+
   group('LearningRouter - Security & Route Navigation Tests', () {
     // -------------------------------------------------------------------------
     // Baseline Existing Tests (1 - 10)
@@ -58,7 +188,8 @@ void main() {
 
       expect(
           router.routeInformationProvider.value.uri.path, '/learning/welcome');
-      expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+      expect(
+          router.routeInformationProvider.value.uri.path, '/learning/welcome');
       expect(find.byType(LearningWelcomeScreen), findsOneWidget);
     });
 
@@ -73,7 +204,7 @@ void main() {
       final testCases = [
         ('/learning/home', 'Learning Home'),
         ('/learning/classrooms', 'Learning Classrooms'),
-        ('/learning/explore', 'Learning Explore'),
+        ('/learning/discovery', 'Learning Partner Explorer'),
         ('/learning/chat', 'Learning Chats'),
         ('/learning/profile', 'Learning Profile'),
       ];
@@ -111,7 +242,8 @@ void main() {
       // Protected route /learning/home must fail closed and redirect to Welcome
       expect(
           router.routeInformationProvider.value.uri.path, '/learning/welcome');
-      expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+      expect(
+          router.routeInformationProvider.value.uri.path, '/learning/welcome');
       expect(find.byType(LearningWelcomeScreen), findsOneWidget);
       expect(find.text('Learning Home'), findsNothing);
     });
@@ -134,7 +266,8 @@ void main() {
       // Authenticated but non-activated identity must redirect to access-denied
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/access-denied');
-      expect(router.routeInformationProvider.value.uri.path, '/learning/access-denied');
+      expect(router.routeInformationProvider.value.uri.path,
+          '/learning/access-denied');
       expect(find.text('Access Restricted'), findsOneWidget);
       expect(find.text('Learning Home'), findsNothing);
     });
@@ -155,7 +288,8 @@ void main() {
 
       expect(
           router.routeInformationProvider.value.uri.path, '/learning/welcome');
-      expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+      expect(
+          router.routeInformationProvider.value.uri.path, '/learning/welcome');
       expect(find.byType(LearningWelcomeScreen), findsOneWidget);
       expect(find.text('Learning Classrooms'), findsNothing);
     });
@@ -185,17 +319,19 @@ void main() {
 
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/classrooms');
-      expect(router.routeInformationProvider.value.uri.path, '/learning/classrooms');
+      expect(router.routeInformationProvider.value.uri.path,
+          '/learning/classrooms');
       expect(find.text('Learning Classrooms'), findsOneWidget);
 
-      // Tap on Explore tab
-      await tester.tap(find.text('Explore'));
+      // Tap on Discover tab
+      await tester.tap(find.text('Discover'));
       await tester.pumpAndSettle();
 
-      expect(
-          router.routeInformationProvider.value.uri.path, '/learning/explore');
-      expect(router.routeInformationProvider.value.uri.path, '/learning/explore');
-      expect(find.text('Learning Explore'), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path,
+          '/learning/discovery');
+      expect(router.routeInformationProvider.value.uri.path,
+          '/learning/discovery');
+      expect(find.text('Learning Partner Explorer'), findsOneWidget);
     });
 
     testWidgets('7. Android back behavior does not crash or loop',
@@ -239,7 +375,8 @@ void main() {
       }
     });
 
-    testWidgets('9. Learning chat mounts AndrilChatsListScreen in learning shell',
+    testWidgets(
+        '9. Learning chat mounts AndrilChatsListScreen in learning shell',
         (tester) async {
       const authorizedPolicy = _TestAccessPolicy(
         isAuthenticated: true,
@@ -258,8 +395,8 @@ void main() {
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
       expect(find.text('Learning Chats'), findsOneWidget);
       expect(find.text('Maya'), findsOneWidget);
-      final chatsList =
-          tester.widget<AndrilChatsListScreen>(find.byType(AndrilChatsListScreen));
+      final chatsList = tester
+          .widget<AndrilChatsListScreen>(find.byType(AndrilChatsListScreen));
       expect(chatsList.moduleConfig.type, AndrilModuleType.learning);
     });
 
@@ -280,7 +417,8 @@ void main() {
       // Non-learning route redirected safely to welcome
       expect(
           router.routeInformationProvider.value.uri.path, '/learning/welcome');
-      expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+      expect(
+          router.routeInformationProvider.value.uri.path, '/learning/welcome');
       expect(find.byType(LearningWelcomeScreen), findsOneWidget);
     });
 
@@ -305,7 +443,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
@@ -319,7 +458,7 @@ void main() {
         );
         final protectedBranches = [
           ('/learning/classrooms', 'Learning Classrooms'),
-          ('/learning/explore', 'Learning Explore'),
+          ('/learning/discovery', 'Learning Partner Explorer'),
           ('/learning/chat', 'Learning Chats'),
           ('/learning/profile', 'Learning Profile'),
         ];
@@ -335,7 +474,8 @@ void main() {
 
           expect(router.routeInformationProvider.value.uri.path,
               '/learning/welcome');
-          expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+          expect(router.routeInformationProvider.value.uri.path,
+              '/learning/welcome');
           expect(find.byType(LearningWelcomeScreen), findsOneWidget);
           expect(find.text(title), findsNothing);
         }
@@ -358,8 +498,7 @@ void main() {
 
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
 
-        final continueButton =
-            find.widgetWithText(ElevatedButton, 'Continue');
+        final continueButton = find.widgetWithText(ElevatedButton, 'Continue');
         expect(continueButton, findsOneWidget);
 
         await tester.ensureVisible(continueButton);
@@ -372,7 +511,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/access-denied');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/access-denied');
         expect(find.text('Access Restricted'), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
@@ -397,7 +537,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
@@ -424,7 +565,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/access-denied');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/access-denied');
         expect(find.text('Access Restricted'), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
@@ -438,7 +580,7 @@ void main() {
         );
         final protectedBranches = [
           ('/learning/classrooms', 'Learning Classrooms'),
-          ('/learning/explore', 'Learning Explore'),
+          ('/learning/discovery', 'Learning Partner Explorer'),
           ('/learning/chat', 'Learning Chats'),
           ('/learning/profile', 'Learning Profile'),
         ];
@@ -454,7 +596,8 @@ void main() {
 
           expect(router.routeInformationProvider.value.uri.path,
               '/learning/access-denied');
-          expect(router.routeInformationProvider.value.uri.path, '/learning/access-denied');
+          expect(router.routeInformationProvider.value.uri.path,
+              '/learning/access-denied');
           expect(find.text('Access Restricted'), findsOneWidget);
           expect(find.text(title), findsNothing);
         }
@@ -477,8 +620,7 @@ void main() {
 
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
 
-        final continueButton =
-            find.widgetWithText(ElevatedButton, 'Continue');
+        final continueButton = find.widgetWithText(ElevatedButton, 'Continue');
         expect(continueButton, findsOneWidget);
 
         await tester.ensureVisible(continueButton);
@@ -491,7 +633,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/access-denied');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/access-denied');
         expect(find.text('Access Restricted'), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
@@ -511,14 +654,15 @@ void main() {
         await tester.pumpWidget(_buildRouterApp(router));
         await tester.pumpAndSettle();
 
-        router.go('/learning/explore');
+        router.go('/learning/discovery');
         await tester.pumpAndSettle();
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/access-denied');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/access-denied');
         expect(find.text('Access Restricted'), findsOneWidget);
-        expect(find.text('Learning Explore'), findsNothing);
+        expect(find.text('Learning Partner Explorer'), findsNothing);
       });
     });
 
@@ -544,7 +688,8 @@ void main() {
         // Must fail closed because identity is unauthenticated
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
@@ -566,7 +711,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
         expect(find.text('Learning Classrooms'), findsNothing);
       });
@@ -588,8 +734,7 @@ void main() {
 
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
 
-        final continueButton =
-            find.widgetWithText(ElevatedButton, 'Continue');
+        final continueButton = find.widgetWithText(ElevatedButton, 'Continue');
         expect(continueButton, findsOneWidget);
 
         await tester.ensureVisible(continueButton);
@@ -602,7 +747,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/access-denied');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/access-denied');
         expect(find.text('Access Restricted'), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
@@ -629,8 +775,7 @@ void main() {
 
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
 
-        final continueButton =
-            find.widgetWithText(ElevatedButton, 'Continue');
+        final continueButton = find.widgetWithText(ElevatedButton, 'Continue');
         expect(continueButton, findsOneWidget);
 
         await tester.ensureVisible(continueButton);
@@ -645,7 +790,8 @@ void main() {
             router.routeInformationProvider.value.uri.path, '/learning/home');
         expect(find.byType(LearningWelcomeScreen), findsNothing);
         expect(find.text('Access Restricted'), findsNothing);
-        expect(router.routeInformationProvider.value.uri.path, '/learning/home');
+        expect(
+            router.routeInformationProvider.value.uri.path, '/learning/home');
         expect(find.byType(LearningWelcomeScreen), findsNothing);
         expect(find.text('Access Restricted'), findsNothing);
         expect(find.text('Learning Home'), findsOneWidget);
@@ -661,7 +807,7 @@ void main() {
         final branches = [
           ('/learning/home', 'Learning Home'),
           ('/learning/classrooms', 'Learning Classrooms'),
-          ('/learning/explore', 'Learning Explore'),
+          ('/learning/discovery', 'Learning Partner Explorer'),
           ('/learning/chat', 'Learning Chats'),
           ('/learning/profile', 'Learning Profile'),
         ];
@@ -701,14 +847,15 @@ void main() {
             router.routeInformationProvider.value.uri.path, '/learning/home');
         expect(find.byType(LearningWelcomeScreen), findsNothing);
         expect(find.text('Access Restricted'), findsNothing);
-        expect(router.routeInformationProvider.value.uri.path, '/learning/home');
+        expect(
+            router.routeInformationProvider.value.uri.path, '/learning/home');
         expect(find.byType(LearningWelcomeScreen), findsNothing);
         expect(find.text('Access Restricted'), findsNothing);
         expect(find.text('Learning Home'), findsOneWidget);
 
         final tabs = [
           ('Classrooms', '/learning/classrooms', 'Learning Classrooms'),
-          ('Explore', '/learning/explore', 'Learning Explore'),
+          ('Discover', '/learning/discovery', 'Learning Partner Explorer'),
           ('Chat', '/learning/chat', 'Learning Chats'),
           ('Profile', '/learning/profile', 'Learning Profile'),
           ('Home', '/learning/home', 'Learning Home'),
@@ -744,7 +891,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
@@ -766,7 +914,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/access-denied');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/access-denied');
         expect(find.text('Access Restricted'), findsOneWidget);
         expect(find.text('Learning Profile'), findsNothing);
       });
@@ -791,7 +940,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
         expect(find.text('Learning Chats'), findsNothing);
       });
@@ -801,7 +951,8 @@ void main() {
     // TEST GROUP 6: PRODUCTION FAIL-CLOSED DEFAULTS
     // -------------------------------------------------------------------------
     group('Test Group 6 - Production Fail-Closed Defaults', () {
-      test('TEST-03H2B-PROD-01: ProductionLearningAccessPolicy default instance has false for both flags',
+      test(
+          'TEST-03H2B-PROD-01: ProductionLearningAccessPolicy default instance has false for both flags',
           () {
         const policy = ProductionLearningAccessPolicy();
         expect(policy.isAuthenticated, isFalse);
@@ -820,7 +971,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
@@ -837,7 +989,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
         expect(find.text('Learning Profile'), findsNothing);
       });
@@ -854,8 +1007,7 @@ void main() {
 
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
 
-        final continueButton =
-            find.widgetWithText(ElevatedButton, 'Continue');
+        final continueButton = find.widgetWithText(ElevatedButton, 'Continue');
         expect(continueButton, findsOneWidget);
 
         await tester.ensureVisible(continueButton);
@@ -868,7 +1020,8 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/access-denied');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/access-denied');
         expect(find.text('Access Restricted'), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
@@ -897,7 +1050,8 @@ void main() {
             router.routeInformationProvider.value.uri.path, '/learning/home');
         expect(find.byType(LearningWelcomeScreen), findsNothing);
         expect(find.text('Access Restricted'), findsNothing);
-        expect(router.routeInformationProvider.value.uri.path, '/learning/home');
+        expect(
+            router.routeInformationProvider.value.uri.path, '/learning/home');
         expect(find.byType(LearningWelcomeScreen), findsNothing);
         expect(find.text('Access Restricted'), findsNothing);
         expect(find.text('Learning Home'), findsOneWidget);
@@ -912,7 +1066,8 @@ void main() {
         // Must fail closed to Welcome screen
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
         expect(find.text('Learning Classrooms'), findsNothing);
       });
@@ -936,7 +1091,8 @@ void main() {
             router.routeInformationProvider.value.uri.path, '/learning/home');
         expect(find.byType(LearningWelcomeScreen), findsNothing);
         expect(find.text('Access Restricted'), findsNothing);
-        expect(router.routeInformationProvider.value.uri.path, '/learning/home');
+        expect(
+            router.routeInformationProvider.value.uri.path, '/learning/home');
         expect(find.byType(LearningWelcomeScreen), findsNothing);
         expect(find.text('Access Restricted'), findsNothing);
         expect(find.text('Learning Home'), findsOneWidget);
@@ -951,7 +1107,8 @@ void main() {
         // Must redirect to Access Restricted
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/access-denied');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/access-denied');
         expect(find.text('Access Restricted'), findsOneWidget);
         expect(find.text('Learning Classrooms'), findsNothing);
       });
@@ -975,7 +1132,8 @@ void main() {
             router.routeInformationProvider.value.uri.path, '/learning/home');
         expect(find.byType(LearningWelcomeScreen), findsNothing);
         expect(find.text('Access Restricted'), findsNothing);
-        expect(router.routeInformationProvider.value.uri.path, '/learning/home');
+        expect(
+            router.routeInformationProvider.value.uri.path, '/learning/home');
         expect(find.byType(LearningWelcomeScreen), findsNothing);
         expect(find.text('Access Restricted'), findsNothing);
         expect(find.text('Learning Home'), findsOneWidget);
@@ -988,7 +1146,8 @@ void main() {
         // Refresh triggers re-evaluation, failing closed to Welcome
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
-        expect(router.routeInformationProvider.value.uri.path, '/learning/welcome');
+        expect(router.routeInformationProvider.value.uri.path,
+            '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });

@@ -30,6 +30,7 @@ enum SocialEndpoint {
 }
 
 enum LearningEndpoint {
+  home('GET', '/api/learning/home'),
   setup('GET', '/api/v1/learning/setup'),
   setupSelections('PUT', '/api/v1/learning/setup/selections'),
   setupGoalCreate('POST', '/api/v1/learning/setup/goals'),
@@ -115,6 +116,10 @@ class AndrilApiClient {
     }
     if (!credential.emailConfirmed) {
       throw const HandoffFailure(HandoffIssue.verificationRequired);
+    }
+    final expiry = credential.expiresAtUtc;
+    if (expiry != null && !expiry.isAfter(DateTime.now().toUtc())) {
+      throw const HandoffFailure(HandoffIssue.reauthenticationRequired);
     }
     return credential;
   }

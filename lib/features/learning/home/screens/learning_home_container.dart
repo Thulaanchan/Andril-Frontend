@@ -92,8 +92,15 @@ class _LearningHomeContainerState extends State<LearningHomeContainer> {
 
   Future<void> _checkAccessAndLoad() async {
     final policy = widget.accessPolicy;
+    if (policy is LearningHomeNavigationPolicy) {
+      await policy.authorizeHomeNavigation();
+      if (!mounted) return;
+    }
     if (policy != null &&
-        (!policy.isAuthenticated || !policy.isLearningActivated)) {
+        (!policy.isAuthenticated ||
+            !(policy is LearningHomeNavigationPolicy
+                ? policy.isHomeReadAuthorized
+                : policy.isLearningActivated))) {
       if (mounted) {
         setState(() {
           _isAccessDenied = true;
@@ -260,9 +267,12 @@ class _LearningHomeContainerState extends State<LearningHomeContainer> {
       avatarImage = NetworkImage(avatarUrl);
     }
 
-    final goalTitle = (profile != null && profile.learningGoals.isNotEmpty)
-        ? profile.learningGoals.first
-        : null;
+    final policy = widget.accessPolicy;
+    final goalTitle = policy is LearningHomeNavigationPolicy
+        ? policy.homeGoalTitle
+        : (profile != null && profile.learningGoals.isNotEmpty)
+            ? profile.learningGoals.first
+            : null;
 
     final weeklyCommitmentText = profile?.preferences.availability;
 

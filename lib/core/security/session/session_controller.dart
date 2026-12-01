@@ -88,6 +88,7 @@ class SessionController extends ChangeNotifier {
   bool _disposed = false;
   bool _storageFailed = false;
   bool _settled = false;
+  Timer? _credentialExpiry;
 
   SessionPhase get phase => _phase;
   String? get subject => _subject;
@@ -211,16 +212,39 @@ class SessionController extends ChangeNotifier {
           : _recovery
               ? SessionPhase.recovery
               : SessionPhase.signedIn;
+      if (!_scheduleCredentialExpiry()) return;
       notifyListeners();
     } catch (_) {
       if (isCurrent(ticket)) _fail();
     }
   }
 
+  bool _scheduleCredentialExpiry() {
+    _credentialExpiry?.cancel();
+    _credentialExpiry = null;
+    final owner = backendSession;
+    final expiry = owner == null ? null : credentialFor(owner)?.expiresAtUtc;
+    if (owner == null || expiry == null) return true;
+    final remaining = expiry.difference(DateTime.now().toUtc());
+    if (remaining <= Duration.zero) {
+      _fail();
+      return false;
+    }
+    _credentialExpiry = Timer(remaining, () {
+      if (backendSession == owner &&
+          credentialFor(owner)?.expiresAtUtc == expiry) _fail();
+    });
+    return true;
+  }
+
   bool _clearPrivateState() {
+    _credentialExpiry?.cancel();
+    _credentialExpiry = null;
     ++_backendEpoch;
     var success = true;
     for (final clear in List<VoidCallback>.of(_privateStateClearers)) {
+      // An owning scope can unregister disposed children during this clear pass.
+      if (!_privateStateClearers.contains(clear)) continue;
       try {
         clear();
       } catch (_) {

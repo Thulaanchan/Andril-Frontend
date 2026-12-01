@@ -4,6 +4,9 @@ import 'dart:typed_data';
 
 import 'package:andril_mobile/app/andril_app.dart';
 import 'package:andril_mobile/app/router/learning_router.dart';
+import 'package:andril_mobile/features/learning/home/screens/learning_home_container.dart';
+import 'package:andril_mobile/features/learning/discovery/presentation/screens/learning_partner_explorer_screen.dart';
+import 'package:go_router/go_router.dart';
 import 'package:andril_mobile/core/constants/app_config.dart';
 import 'package:andril_mobile/features/learning/profile/screens/learning_welcome_screen.dart';
 import 'package:flutter/widgets.dart';
@@ -102,18 +105,24 @@ class _Source extends FakeSessionSource implements BackendSessionSource {
 
 class _Transport implements HttpClientAdapter {
   final calls = <RequestOptions>[];
+  final dispatchFailures = <String>[];
   late FutureOr<ResponseBody> Function(RequestOptions) reply;
   @override
   Future<ResponseBody> fetch(RequestOptions options,
       Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     calls.add(options);
-    expect(options.uri.origin, 'https://andril.invalid:8443');
-    expect(options.uri.query, isEmpty);
-    expect(options.data, isNull);
-    expect(requestStream, isNull);
-    expect(options.followRedirects, isFalse);
-    expect(options.maxRedirects, 0);
-    return reply(options);
+    try {
+      expectSync(options.uri.origin, 'https://andril.invalid:8443');
+      expectSync(options.uri.query, isEmpty);
+      expectSync(options.data, isNull);
+      expectSync(requestStream, isNull);
+      expectSync(options.followRedirects, isFalse);
+      expectSync(options.maxRedirects, 0);
+      return await reply(options);
+    } catch (error) {
+      dispatchFailures.add(error.toString());
+      rethrow;
+    }
   }
 
   @override
@@ -144,6 +153,437 @@ TypeMatcher<HandoffFailure> _issue(HandoffIssue issue) =>
     isA<HandoffFailure>().having((e) => e.issue, 'issue', issue);
 
 void main() {
+  test('scope disposal cancels child clearers during the same clear pass',
+      () async {
+    final f = await _setup();
+    late void Function() unregisterChild;
+    var childCalled = false;
+    f.session.registerPrivateStateClearer(() => unregisterChild());
+    unregisterChild = f.session.registerPrivateStateClearer(() {
+      childCalled = true;
+      throw StateError('disposed child must not be notified');
+    });
+    f.source.logout();
+    await flushSessionWork();
+    expect(childCalled, isFalse);
+    expect(f.session.phase, SessionPhase.signedOut);
+    expect(f.session.backendSession, isNull);
+  });
+  test('explicitly expired backend credentials never reach transport',
+      () async {
+    final f = await _setup();
+    f.source.backendCredential = BackendCredential('A', _originalToken,
+        emailConfirmed: true, expiresAtUtc: DateTime.utc(2000));
+    f.http.reply = (_) => throw StateError('expired request dispatched');
+    await expectLater(
+        f.api.request(AccountEndpoint.me, f.session.backendSession!),
+        throwsA(_issue(HandoffIssue.reauthenticationRequired)));
+    expect(f.http.calls, isEmpty);
+  });
+
+  final learningStatus = {
+    ..._status,
+    'selectedModule': 'learning',
+    'blockingDependency': 'approved_profile_contract',
+    'onboardingComplete': false,
+  };
+  const learningProfile = {
+    'profileId': 'e0213243-5465-7687-98a9-bacbdcedfe0f',
+    'module': 'learning',
+    'createdAtUtc': '2026-11-22T03:00:00+00:00',
+  };
+
+  const homeResult = {
+    'state': 1,
+    'home': {
+      'revision': 'server-owned-home-revision',
+      'skills': [
+        {
+          'id': 'a0213243-5465-7687-98a9-bacbdcedfe0f',
+          'skillId': 'b0213243-5465-7687-98a9-bacbdcedfe0f',
+          'kind': 2
+        }
+      ],
+      'goals': [
+        {
+          'id': 'c0213243-5465-7687-98a9-bacbdcedfe0f',
+          'text': 'Owner private goal'
+        }
+      ],
+    },
+  };
+
+  test(
+      'persisted Home read is fresh per use and revocation clears released data',
+      () async {
+    final f = await _setup();
+    var allowed = true;
+    f.http.reply = (r) => switch (r.uri.path) {
+          '/api/v1/account/me' => _response(200, _account),
+          '/api/v1/onboarding/status' => _response(200, learningStatus),
+          '/api/v1/account/profiles/learning' =>
+            _response(200, learningProfile),
+          '/api/learning/home' => allowed
+              ? _response(200, homeResult)
+              : _problem(403, 'Learning Home unavailable.'),
+          _ => throw StateError('unexpected endpoint'),
+        };
+    final handoff = AccountHandoffController(f.session, f.api);
+    addTearDown(handoff.dispose);
+    await handoff.retry();
+    final profile = handoff.learningProfile!;
+    expect(handoff.learningHome?.goals, ['Owner private goal']);
+    expect(
+        handoff.learningHome.toString(), isNot(contains('Owner private goal')));
+    expect(f.session.moduleHomeAuthorized, isFalse);
+    allowed = false;
+    expect(await handoff.authorizeLearningHome(profile), isFalse);
+    expect(handoff.learningHome, isNull);
+    expect(handoff.learningHomeFailure?.issue, HandoffIssue.forbidden);
+    expect(f.http.calls.where((r) => r.uri.path == '/api/learning/home'),
+        hasLength(2));
+  });
+
+  for (final code in [401, 403, 404, 503]) {
+    test('Home HTTP $code never grants admission or hides availability failure',
+        () async {
+      final f = await _setup();
+      f.http.reply = (r) => switch (r.uri.path) {
+            '/api/v1/account/me' => _response(200, _account),
+            '/api/v1/onboarding/status' => _response(200, learningStatus),
+            '/api/v1/account/profiles/learning' =>
+              _response(200, learningProfile),
+            '/api/learning/home' => _response(code, null),
+            _ => throw StateError('unexpected endpoint'),
+          };
+      final handoff = AccountHandoffController(f.session, f.api);
+      addTearDown(handoff.dispose);
+      await handoff.retry();
+      expect(handoff.learningHome, isNull);
+      expect(handoff.learningHomeFailure, isNotNull);
+      expect(handoff.learningProfile?.profileId, learningProfile['profileId']);
+      expect(f.session.moduleHomeAuthorized, isFalse);
+    });
+  }
+
+  for (final invalid in <Map<String, Object?>>[
+    {'state': 2, 'home': homeResult['home']},
+    {'state': 3, 'home': homeResult['home']},
+    {'state': 1, 'home': null},
+    {
+      'state': 1,
+      'home': {'revision': '', 'skills': [], 'goals': []}
+    },
+  ]) {
+    test('invalid or non-Available Home payload grants no access: $invalid',
+        () async {
+      final f = await _setup();
+      f.http.reply = (r) => _response(
+          200,
+          switch (r.uri.path) {
+            '/api/v1/account/me' => _account,
+            '/api/v1/onboarding/status' => learningStatus,
+            '/api/v1/account/profiles/learning' => learningProfile,
+            '/api/learning/home' => invalid,
+            _ => throw StateError('unexpected endpoint'),
+          });
+      final handoff = AccountHandoffController(f.session, f.api);
+      addTearDown(handoff.dispose);
+      await handoff.retry();
+      expect(handoff.learningHome, isNull);
+      expect(handoff.learningHomeFailure?.issue, HandoffIssue.invalidResponse);
+    });
+  }
+
+  test('late Home response cannot survive logout', () async {
+    final f = await _setup();
+    final entered = Completer<void>();
+    final response = Completer<ResponseBody>();
+    f.http.reply = (r) {
+      if (r.uri.path.endsWith('/me')) return _response(200, _account);
+      if (r.uri.path.endsWith('/status')) return _response(200, learningStatus);
+      if (r.uri.path.endsWith('/learning'))
+        return _response(200, learningProfile);
+      expect(r.uri.path, '/api/learning/home');
+      entered.complete();
+      return response.future;
+    };
+    final handoff = AccountHandoffController(f.session, f.api);
+    addTearDown(handoff.dispose);
+    final work = handoff.retry();
+    await entered.future;
+    f.source.logout();
+    await flushSessionWork();
+    response.complete(_response(200, homeResult));
+    await work;
+    expect(handoff.learningHome, isNull);
+    expect(handoff.learningProfile, isNull);
+    expect(handoff.account, isNull);
+  });
+
+  test('credential expiry invalidates the canonical session and private state',
+      () async {
+    final f = await _setup();
+    final expired = Completer<void>();
+    var cleared = false;
+    f.session.registerPrivateStateClearer(() => cleared = true);
+    f.session.addListener(() {
+      if (f.session.phase == SessionPhase.unavailable && !expired.isCompleted)
+        expired.complete();
+    });
+    f.source.backendCredential = BackendCredential('A', _originalToken,
+        emailConfirmed: true,
+        expiresAtUtc:
+            DateTime.now().toUtc().add(const Duration(milliseconds: 100)));
+    f.source.signals
+        .add(const SessionEvent(SessionEventKind.refreshed, subject: 'A'));
+    await expired.future.timeout(const Duration(seconds: 2));
+    expect(cleared, isTrue);
+    expect(f.session.backendSession, isNull);
+    expect(f.session.subject, isNull);
+  });
+
+  testWidgets(
+      'production composition consumes persisted Home without granting unrelated capabilities',
+      (tester) async {
+    final source = _Source();
+    source.backendCredential = BackendCredential('A', _originalToken,
+        emailConfirmed: true,
+        expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)));
+    final session = SessionController(source);
+    final http = _Transport();
+    Completer<ResponseBody>? revalidation;
+    http.reply = (r) => switch (r.uri.path) {
+          '/api/v1/account/me' => _response(200, _account),
+          '/api/v1/onboarding/status' => _response(200, learningStatus),
+          '/api/v1/account/profiles/learning' => _response(
+              200, {...learningProfile, 'displayName': 'Verified Learner'}),
+          '/api/learning/home' =>
+            revalidation?.future ?? _response(200, homeResult),
+          '/api/v1/learning/setup' => _response(503, null),
+          '/api/v1/account/profiles/learning/photos/current' =>
+            _response(503, null),
+          _ => throw StateError('unexpected endpoint'),
+        };
+    AccountHandoffController? handoff;
+    await tester.pumpWidget(AndrilApp(
+        unauthenticatedHome: const Text('original onboarding'),
+        initialize: () async {
+          await session.start();
+          return session;
+        },
+        createHandoff: (s) => handoff = AccountHandoffController(
+            s, AndrilApiClient(_config(), s, adapter: http))));
+    await tester.pumpAndSettle();
+    expect(session.moduleHomeAuthorized, isFalse);
+    expect(handoff?.status?.onboardingComplete, isFalse);
+    expect(find.byType(LearningHomeContainer), findsOneWidget);
+    expect(find.text('Owner private goal'), findsOneWidget);
+    final router =
+        GoRouter.of(tester.element(find.byType(LearningHomeContainer)));
+    router.go('/learning/discovery');
+    // Async server authorization need not schedule a Flutter frame immediately.
+    for (var i = 0;
+        i < 10 &&
+            router.routerDelegate.currentConfiguration.uri.path !=
+                '/learning/discovery';
+        i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(LearningPartnerExplorerScreen), findsOneWidget,
+        reason: 'effective=${router.routerDelegate.currentConfiguration.uri} '
+            'home=${handoff?.learningHome != null} failure=${handoff?.learningHomeFailure} '
+            'status=${handoff?.learningHomeFailure?.statusCode} '
+            'onboarding=${find.text("original onboarding").evaluate().length} '
+            'requests=${http.calls.map((r) => r.uri.path).toList()} '
+            'transportFailures=${http.dispatchFailures}');
+    // A Home read never grants capability to send/join or access other modules.
+    expect(session.moduleHomeAuthorized, isFalse);
+    router.go('/learning/classrooms/hub');
+    await tester.pumpAndSettle();
+    expect(find.text('Access Restricted'), findsOneWidget);
+    router.go('/learning/home');
+    await tester.pumpAndSettle();
+    expect(find.byType(LearningHomeContainer), findsOneWidget);
+    revalidation = Completer<ResponseBody>();
+    router.go('/learning/discovery');
+    await tester.pump();
+    expect(
+        router.routerDelegate.currentConfiguration.uri.path, '/learning/home');
+    expect(find.byType(LearningPartnerExplorerScreen), findsNothing);
+    expect(session.moduleHomeAuthorized, isFalse);
+    revalidation.complete(_problem(403, 'Learning Home unavailable.'));
+    await tester.pumpAndSettle();
+    expect(find.text('Access Restricted'), findsOneWidget);
+    expect(find.text('Owner private goal'), findsNothing);
+    expect(handoff?.learningHome, isNull);
+    source.logout();
+    await tester.pumpAndSettle();
+    expect(find.text('original onboarding'), findsOneWidget);
+    expect(find.text('Owner private goal'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await source.signals.close();
+  });
+
+  for (final complete in [false, true]) {
+    testWidgets(
+        'default bootstrap preserves onboarding when Home is unavailable with completion=$complete',
+        (tester) async {
+      final source = _Source();
+      source.backendCredential = BackendCredential('A', _originalToken,
+          emailConfirmed: true,
+          expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)));
+      final session = SessionController(source);
+      final http = _Transport();
+      http.reply = (r) => _response(
+          200,
+          switch (r.uri.path) {
+            '/api/v1/account/me' => _account,
+            '/api/v1/onboarding/status' => {
+                ...learningStatus,
+                'onboardingComplete': complete
+              },
+            '/api/v1/account/profiles/learning' => learningProfile,
+            '/api/learning/home' => null,
+            _ => throw StateError('unexpected endpoint'),
+          });
+      AccountHandoffController? handoff;
+      await tester.pumpWidget(AndrilApp(
+        unauthenticatedHome: const Text('original onboarding'),
+        initialize: () async {
+          await session.start();
+          return session;
+        },
+        createHandoff: (s) => handoff = AccountHandoffController(
+            s, AndrilApiClient(_config(), s, adapter: http)),
+      ));
+      await tester.pumpAndSettle();
+      expect(handoff?.learningProfile?.profileId, learningProfile['profileId']);
+      expect(session.moduleHomeAuthorized, isFalse);
+      expect(find.text('Learning Home'), findsNothing);
+      expect(find.text('original onboarding'), findsOneWidget);
+      source.logout();
+      await tester.pumpAndSettle();
+      expect(handoff?.learningProfile, isNull);
+      expect(find.text('original onboarding'), findsOneWidget);
+      expect(find.text('Access Restricted'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await source.signals.close();
+    });
+  }
+
+  test(
+      'binds backend Learning identity to account and session without Home admission',
+      () async {
+    final f = await _setup();
+    f.http.reply = (r) => switch (r.uri.path) {
+          '/api/v1/account/me' => _response(200, _account),
+          '/api/v1/onboarding/status' => _response(200, learningStatus),
+          '/api/v1/account/profiles/learning' => _response(200, {
+              ...learningProfile,
+              'isActivated': true,
+            }),
+          '/api/learning/home' => _response(503, null),
+          _ => throw StateError('unexpected endpoint'),
+        };
+    final handoff = AccountHandoffController(f.session, f.api);
+    addTearDown(handoff.dispose);
+    await handoff.retry();
+    expect(handoff.learningProfile?.profileId, learningProfile['profileId']);
+    expect(handoff.learningProfile?.accountId, _account['accountId']);
+    expect(handoff.learningProfile?.accountId, isNot(f.session.subject));
+    expect(handoff.learningProfile?.owner, f.session.backendSession);
+    expect(handoff.learningProfileFailure, isNull);
+    expect(f.session.moduleHomeAuthorized, isFalse);
+    expect(handoff.status?.moduleHomeAuthorized, isFalse);
+    expect(f.http.calls.map((r) => r.method), everyElement('GET'));
+    expect(f.http.calls.last.uri.path, '/api/learning/home');
+  });
+
+  for (final patch in <Map<String, Object?>>[
+    {'profileId': null},
+    {'profileId': 'lp_A'},
+    {'profileId': '00000000-0000-0000-0000-000000000000'},
+    {'module': 'hobbies'},
+    {'module': 'social'},
+    {'createdAtUtc': 'not-a-date'},
+  ]) {
+    test('rejects invalid or foreign-module Learning identity $patch',
+        () async {
+      final f = await _setup();
+      f.http.reply = (r) => _response(
+          200,
+          switch (r.uri.path) {
+            '/api/v1/account/me' => _account,
+            '/api/v1/onboarding/status' => learningStatus,
+            '/api/v1/account/profiles/learning' => {
+                ...learningProfile,
+                ...patch
+              },
+            _ => throw StateError('unexpected endpoint'),
+          });
+      final handoff = AccountHandoffController(f.session, f.api);
+      addTearDown(handoff.dispose);
+      await handoff.retry();
+      expect(handoff.account?.accountId, _account['accountId']);
+      expect(handoff.learningProfile, isNull);
+      expect(
+          handoff.learningProfileFailure?.issue, HandoffIssue.invalidResponse);
+      expect(f.session.moduleHomeAuthorized, isFalse);
+    });
+  }
+
+  test('logout rejects a late Learning profile and clears account ownership',
+      () async {
+    final f = await _setup();
+    final pending = Completer<ResponseBody>();
+    final entered = Completer<void>();
+    f.http.reply = (r) {
+      if (r.uri.path.endsWith('/me')) return _response(200, _account);
+      if (r.uri.path.endsWith('/status')) return _response(200, learningStatus);
+      expect(r.uri.path, '/api/v1/account/profiles/learning');
+      entered.complete();
+      return pending.future;
+    };
+    final handoff = AccountHandoffController(f.session, f.api);
+    addTearDown(handoff.dispose);
+    final work = handoff.retry();
+    await entered.future;
+    f.source.logout();
+    await Future<void>.delayed(Duration.zero);
+    pending.complete(_response(200, learningProfile));
+    await work;
+    expect(handoff.account, isNull);
+    expect(handoff.status, isNull);
+    expect(handoff.learningProfile, isNull);
+    expect(handoff.learningProfileFailure, isNull);
+    expect(f.session.backendSession, isNull);
+  });
+
+  test('profile denial preserves account handoff but clears the prior binding',
+      () async {
+    final f = await _setup();
+    var deny = false;
+    f.http.reply = (r) => switch (r.uri.path) {
+          '/api/v1/account/me' => _response(200, _account),
+          '/api/v1/onboarding/status' => _response(200, learningStatus),
+          '/api/v1/account/profiles/learning' =>
+            deny ? _problem(403, 'Forbidden') : _response(200, learningProfile),
+          _ => throw StateError('unexpected endpoint'),
+        };
+    final handoff = AccountHandoffController(f.session, f.api);
+    addTearDown(handoff.dispose);
+    await handoff.retry();
+    expect(handoff.learningProfile, isNotNull);
+    deny = true;
+    await handoff.retry();
+    expect(handoff.learningProfile, isNull);
+    expect(handoff.learningProfileFailure?.issue, HandoffIssue.forbidden);
+    expect(handoff.account?.accountId, _account['accountId']);
+    expect(f.session.moduleHomeAuthorized, isFalse);
+  });
+
   test(
       'sends only the token current at dispatch and parses authoritative account',
       () async {

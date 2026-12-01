@@ -52,8 +52,8 @@ class LearningScaffold extends StatelessWidget {
     NavigationDestination(
       icon: Icon(Icons.explore_outlined),
       selectedIcon: Icon(Icons.explore),
-      label: 'Explore',
-      tooltip: 'Explore',
+      label: 'Discover',
+      tooltip: 'Discover',
     ),
     NavigationDestination(
       icon: Icon(Icons.chat_bubble_outline),
