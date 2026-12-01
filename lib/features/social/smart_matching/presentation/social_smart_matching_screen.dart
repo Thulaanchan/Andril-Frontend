@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:andril_mobile/features/social/profile/screens/social_profile_prototype.dart';
 
 /// Presentation state for authoritative smart matching results.
 enum SmartMatchingState {
@@ -55,26 +56,32 @@ class SocialSmartMatchingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = SocialProfilePresentation.theme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Why We Matched'),
-        leading: IconButton(
-          key: const Key('why_we_matched_back_button'),
-          icon: const Icon(Icons.arrow_back),
-          tooltip: 'Back',
-          onPressed: () {
-            if (onBack != null) {
-              onBack!();
-            } else {
-              Navigator.of(context).maybePop();
-            }
-          },
+    return Theme(
+      data: theme,
+      child: Scaffold(
+        backgroundColor: SocialPrototypeColors.creamBackground,
+        appBar: AppBar(
+          backgroundColor: SocialPrototypeColors.creamBackground,
+          elevation: 0,
+          title: const Text('Andril'),
+          leading: IconButton(
+            key: const Key('why_we_matched_back_button'),
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'Back',
+            onPressed: () {
+              if (onBack != null) {
+                onBack!();
+              } else {
+                Navigator.of(context).maybePop();
+              }
+            },
+          ),
         ),
-      ),
-      body: SafeArea(
-        child: _buildContent(context, theme),
+        body: SafeArea(
+          child: _buildContent(context, theme),
+        ),
       ),
     );
   }
@@ -113,102 +120,44 @@ class SocialSmartMatchingScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primaryContainer.withAlpha(128),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.auto_awesome,
-                        size: 40,
-                        color: theme.colorScheme.primary,
-                      ),
+                  const Text(
+                    'Why We Matched',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: SocialPrototypeColors.textPrimary,
+                      letterSpacing: -.3,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Center(
-                    child: Text(
-                      'Compatibility Highlights',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'A clear explanation, without private answers.',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: SocialPrototypeColors.textMuted,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Center(
-                    child: Text(
-                      'Shared preferences between you and ${explanation.matchedCandidateName}',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
+                  const SizedBox(height: 18),
+                  _privacyNotice(
+                    icon: Icons.shield_outlined,
+                    title: 'Why this person appears',
+                    text:
+                        'Only non-sensitive common preferences are described.',
+                    background: const Color(0xFFF4ECFF),
+                    foreground: SocialPrototypeColors.primaryPurple,
                   ),
-                  const SizedBox(height: 28),
-                  if (explanation.sharedGoals.isNotEmpty) ...[
-                    Text(
-                      'Shared Connection Goals',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: explanation.sharedGoals.map((goal) {
-                        return Chip(
-                          label: Text(goal),
-                          avatar: const Icon(Icons.check, size: 16),
-                          backgroundColor: theme.colorScheme.surfaceContainerHighest.withAlpha(128),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-                  if (explanation.commonInterests.isNotEmpty) ...[
-                    Text(
-                      'Common Interests',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: explanation.commonInterests.map((interest) {
-                        return Chip(
-                          label: Text(interest),
-                          backgroundColor: theme.colorScheme.surfaceContainerHighest.withAlpha(128),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-                  if (explanation.approximateDistance != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest.withAlpha(128),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.location_on_outlined, size: 20, color: theme.colorScheme.primary),
-                          const SizedBox(width: 8),
-                          Text(
-                            explanation.approximateDistance!,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 18),
+                  _buildBreakdownCard(explanation, theme),
+                  const SizedBox(height: 18),
+                  _privacyNotice(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'Your answers stay private',
+                    text:
+                        'Private questionnaire responses are not shown to other members.',
+                    background: const Color(0xFFF9F6F0),
+                    foreground: SocialPrototypeColors.copperAccent,
+                  ),
+                  const SizedBox(height: 24),
                   if (onExplore != null)
                     SizedBox(
                       width: double.infinity,
@@ -228,6 +177,169 @@ class SocialSmartMatchingScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildBreakdownCard(
+    ServerMatchExplanation explanation,
+    ThemeData theme,
+  ) {
+    final rows = <Widget>[];
+    if (explanation.sharedGoals.isNotEmpty) {
+      rows.add(_buildExplanationTile(
+        icon: Icons.handshake_outlined,
+        title: 'Compatible connection goals',
+        subtitle: explanation.sharedGoals.join(', '),
+        showDivider: true,
+      ));
+    }
+    if (explanation.commonInterests.isNotEmpty) {
+      rows.add(_buildExplanationTile(
+        icon: Icons.chat_bubble_outline_rounded,
+        title: 'Common interests',
+        subtitle: explanation.commonInterests.join(', '),
+        showDivider: explanation.approximateDistance != null,
+      ));
+    }
+    if (explanation.approximateDistance != null) {
+      rows.add(_buildExplanationTile(
+        icon: Icons.location_on_outlined,
+        title: 'Discovery preferences',
+        subtitle: explanation.approximateDistance!,
+        showDivider: false,
+      ));
+    }
+    if (rows.isEmpty) {
+      rows.add(Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          'No shared preference details were provided.',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: SocialPrototypeColors.textSecondary,
+          ),
+        ),
+      ));
+    }
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: SocialPrototypeColors.borderLight),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .025),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(children: rows),
+    );
+  }
+
+  Widget _buildExplanationTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool showDivider,
+  }) =>
+      Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF4ECFF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: SocialPrototypeColors.primaryPurple,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: SocialPrototypeColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          height: 1.35,
+                          color: SocialPrototypeColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (showDivider)
+            const Divider(
+                height: 1,
+                thickness: 1,
+                color: SocialPrototypeColors.borderLight),
+        ],
+      );
+
+  Widget _privacyNotice({
+    required IconData icon,
+    required String title,
+    required String text,
+    required Color background,
+    required Color foreground,
+  }) =>
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: SocialPrototypeColors.borderLight),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: foreground, size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: SocialPrototypeColors.textPrimary)),
+                  const SizedBox(height: 3),
+                  Text(text,
+                      style: const TextStyle(
+                          fontSize: 12.5,
+                          height: 1.35,
+                          color: SocialPrototypeColors.textMuted)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
   Widget _buildUnavailableState(ThemeData theme) {
     return Center(
       child: Padding(
@@ -235,11 +347,13 @@ class SocialSmartMatchingScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.cloud_off_outlined, size: 56, color: theme.colorScheme.secondary),
+            Icon(Icons.cloud_off_outlined,
+                size: 56, color: theme.colorScheme.secondary),
             const SizedBox(height: 16),
             Text(
               'Smart Matching Preparing',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
@@ -279,11 +393,13 @@ class SocialSmartMatchingScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.info_outline, size: 56, color: theme.colorScheme.outline),
+            Icon(Icons.info_outline,
+                size: 56, color: theme.colorScheme.outline),
             const SizedBox(height: 16),
             Text(
               'No Criteria Available',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(

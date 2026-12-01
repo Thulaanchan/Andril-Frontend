@@ -474,8 +474,8 @@ void main() {
         ),
       )));
       expect(find.text('Why We Matched'), findsOneWidget);
-      expect(find.text('Compatibility Highlights'), findsOneWidget);
-      expect(find.text('Shared preferences between you and Ananya'), findsOneWidget);
+      expect(find.text('Common interests'), findsOneWidget);
+      expect(find.text('Photography'), findsOneWidget);
     });
   });
 
