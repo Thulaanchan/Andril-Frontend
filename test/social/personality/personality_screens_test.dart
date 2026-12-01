@@ -143,6 +143,8 @@ void main() {
 
       // Now Next button enabled
       expect(tester.widget<FilledButton>(nextBtn).onPressed, isNotNull);
+      await tester.ensureVisible(nextBtn);
+      await tester.pumpAndSettle();
       await tester.tap(nextBtn);
       await tester.pumpAndSettle();
 
@@ -153,6 +155,8 @@ void main() {
       // Since Q2 is optional, finish button is enabled
       final finishBtn = find.byKey(const Key('finish_quiz_button'));
       expect(tester.widget<FilledButton>(finishBtn).onPressed, isNotNull);
+      await tester.ensureVisible(finishBtn);
+      await tester.pumpAndSettle();
 
       await tester.tap(finishBtn);
       expect(completed, isTrue);
