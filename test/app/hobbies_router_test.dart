@@ -27,6 +27,8 @@ import 'package:andril_mobile/features/hobbies/home/screens/hobbies_home_screen.
 import 'package:andril_mobile/features/hobbies/home/widgets/hobbies_xp_card.dart';
 import 'package:andril_mobile/features/hobbies/presentation/screens/hobbies_gallery_screen.dart';
 import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_bottom_nav_bar.dart';
+import 'package:andril_mobile/features/hobbies/profile/domain/entities/hobbies_profile.dart';
+import 'package:andril_mobile/features/hobbies/profile/screens/hobbies_profile_screen.dart';
 
 /// Test access policy implementation for verifying static route guards.
 class _TestHobbiesAccessPolicy implements HobbiesAccessPolicy {
@@ -1116,7 +1118,7 @@ void main() {
       final Semantics profileTab =
           tester.widget<Semantics>(find.byKey(HobbiesNavTab.profile.key));
       expect(profileTab.properties.selected, isFalse);
-      expect(profileTab.properties.enabled, isFalse);
+      expect(profileTab.properties.enabled, isTrue);
     });
 
     // -------------------------------------------------------------------------
@@ -1176,16 +1178,15 @@ void main() {
           tester.widget<Semantics>(find.byKey(HobbiesNavTab.clubs.key));
       expect(clubsTab.properties.enabled, isTrue);
 
-      // Two remaining unavailable tabs remain disabled
-      for (final HobbiesNavTab tab in const <HobbiesNavTab>[
-        HobbiesNavTab.chat,
-        HobbiesNavTab.profile,
-      ]) {
-        final Semantics tabSemantics =
-            tester.widget<Semantics>(find.byKey(tab.key));
-        expect(tabSemantics.properties.enabled, isFalse,
-            reason: '${tab.label} tab must remain disabled after Gallery pop');
-      }
+      final Semantics profileTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.profile.key));
+      expect(profileTab.properties.enabled, isTrue);
+
+      // Remaining unavailable tab (Chat owned by M4) stays disabled
+      final Semantics chatTabSemantics =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.chat.key));
+      expect(chatTabSemantics.properties.enabled, isFalse,
+          reason: 'Chat tab must remain disabled after Gallery pop');
     });
 
     // -------------------------------------------------------------------------
@@ -1526,15 +1527,14 @@ void main() {
       expect(clubsTab.properties.selected, isFalse);
       expect(clubsTab.properties.enabled, isTrue);
 
-      for (final HobbiesNavTab tab in const <HobbiesNavTab>[
-        HobbiesNavTab.chat,
-        HobbiesNavTab.profile,
-      ]) {
-        final Semantics tabSemantics =
-            tester.widget<Semantics>(find.byKey(tab.key));
-        expect(tabSemantics.properties.enabled, isFalse,
-            reason: '${tab.label} tab must be disabled on Discovery');
-      }
+      final Semantics profileTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.profile.key));
+      expect(profileTab.properties.enabled, isTrue);
+
+      final Semantics chatTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.chat.key));
+      expect(chatTab.properties.enabled, isFalse,
+          reason: 'Chat tab must be disabled on Discovery');
     });
 
     // -------------------------------------------------------------------------
@@ -1918,15 +1918,14 @@ void main() {
       expect(clubsTab.properties.selected, isTrue);
       expect(clubsTab.properties.enabled, isTrue);
 
-      for (final HobbiesNavTab tab in const <HobbiesNavTab>[
-        HobbiesNavTab.chat,
-        HobbiesNavTab.profile,
-      ]) {
-        final Semantics tabSemantics =
-            tester.widget<Semantics>(find.byKey(tab.key));
-        expect(tabSemantics.properties.enabled, isFalse,
-            reason: '${tab.label} tab must remain disabled on Clubs');
-      }
+      final Semantics profileTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.profile.key));
+      expect(profileTab.properties.enabled, isTrue);
+
+      final Semantics chatTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.chat.key));
+      expect(chatTab.properties.enabled, isFalse,
+          reason: 'Chat tab must remain disabled on Clubs');
 
       // Return to Home via bottom nav Home tab
       await tester.tap(find.byKey(HobbiesNavTab.home.key));
@@ -2776,6 +2775,336 @@ void main() {
         find.byKey(const Key('hobbies_club_details_manage_action')),
       );
       expect(manageBtn.onPressed, isNull);
+    });
+
+    // -------------------------------------------------------------------------
+    // 71. M3-CP-03E-09: /hobbies/profile fails closed when unauthenticated or inactive
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '71. Direct navigation to /hobbies/profile fails closed with zero resolver calls for unauthenticated and inactive users',
+        (WidgetTester tester) async {
+      int profileCalls = 0;
+      int galleryCalls = 0;
+
+      final unauthRouter = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: false,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.profile,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_01',
+        hobbiesProfileResolver: () {
+          profileCalls++;
+          return HobbiesProfile.samplePreviewProfile(
+            hobbiesUserId: 'hobbies_owner_01',
+          );
+        },
+        profileGalleryPreviewResolver: () {
+          galleryCalls++;
+          return <HobbiesMedia>[testItem1];
+        },
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(unauthRouter));
+      await tester.pumpAndSettle();
+      expect(unauthRouter.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.welcome);
+      expect(find.byType(HobbiesProfileScreen), findsNothing);
+      expect(profileCalls, 0);
+      expect(galleryCalls, 0);
+
+      final inactiveRouter = createHobbiesRouter(
+        accessPolicy: const _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.profile,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_01',
+        hobbiesProfileResolver: () {
+          profileCalls++;
+          return HobbiesProfile.samplePreviewProfile(
+            hobbiesUserId: 'hobbies_owner_01',
+          );
+        },
+        profileGalleryPreviewResolver: () {
+          galleryCalls++;
+          return <HobbiesMedia>[testItem1];
+        },
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(inactiveRouter));
+      await tester.pumpAndSettle();
+      expect(inactiveRouter.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.accessDenied);
+      expect(find.byType(HobbiesProfileScreen), findsNothing);
+      expect(profileCalls, 0);
+      expect(galleryCalls, 0);
+    });
+
+    // -------------------------------------------------------------------------
+    // 72. M3-CP-03E-09: Profile Bottom Nav transitions and safe return
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '72. Bottom Navigation Profile tab navigates from Home, Explore, and Clubs to /hobbies/profile',
+        (WidgetTester tester) async {
+      final profile = HobbiesProfile.samplePreviewProfile(
+        hobbiesUserId: 'hobbies_owner_01',
+      );
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_01',
+        hobbiesProfileResolver: () => profile,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(HobbiesNavTab.profile.key));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.profile);
+      expect(find.byType(HobbiesProfileScreen), findsOneWidget);
+      expect(find.text('Nethmi Perera'), findsOneWidget);
+
+      final Semantics profileTab =
+          tester.widget<Semantics>(find.byKey(HobbiesNavTab.profile.key));
+      expect(profileTab.properties.selected, isTrue);
+
+      // Navigate back to Home cleanly
+      await tester.tap(find.byKey(const Key('hobbies_profile_back_button')));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.home);
+      expect(find.byType(HobbiesHomeScreen), findsOneWidget);
+
+      // Explore -> Profile
+      await tester.tap(find.byKey(HobbiesNavTab.explore.key));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(HobbiesNavTab.profile.key));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.profile);
+
+      // Profile -> Clubs -> Profile
+      await tester.tap(find.byKey(HobbiesNavTab.clubs.key));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.clubs);
+      await tester.tap(find.byKey(HobbiesNavTab.profile.key));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.profile);
+    });
+
+    // -------------------------------------------------------------------------
+    // 73. P01-T07 & P01-T13: Missing identity denies without resolver calls;
+    //     valid identity with omitted profile resolver ignores state.extra
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '73. Missing identity resolver denies /hobbies/profile with zero resolver calls and state.extra is ignored (P01-T07, P01-T13)',
+        (WidgetTester tester) async {
+      int profileCalls = 0;
+      int galleryCalls = 0;
+
+      // P01-T07 & P01-T13: Supplied profile/gallery data without trusted identity denies exposure.
+      final missingIdentityRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.profile,
+        hobbiesProfileResolver: () {
+          profileCalls++;
+          return HobbiesProfile.samplePreviewProfile(
+            hobbiesUserId: 'hobbies_owner_01',
+          );
+        },
+        profileGalleryPreviewResolver: () {
+          galleryCalls++;
+          return <HobbiesMedia>[testItem1];
+        },
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(missingIdentityRouter));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('hobbies_profile_access_denied')),
+        findsOneWidget,
+      );
+      expect(find.text('Nethmi Perera'), findsNothing);
+      expect(find.text('Ceramic Glazing Workshop'), findsNothing);
+      expect(profileCalls, 0);
+      expect(galleryCalls, 0);
+
+      // Valid identity + omitted profile resolver stays unavailable and ignores state.extra.
+      final unintegratedRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.home,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_01',
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(unintegratedRouter));
+      await tester.pumpAndSettle();
+
+      unintegratedRouter.go(
+        HobbiesRoutes.profile,
+        extra: <String, Object?>{
+          'hobbiesUserId': 'forged_user',
+          'displayName': 'Spoofed Name',
+          'moduleId': 'social',
+        },
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('hobbies_profile_unavailable')),
+        findsOneWidget,
+      );
+      expect(find.text('Spoofed Name'), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 74. M3-CP-03E-09: Cross-user or inactive profile fails closed
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '74. Mismatched identity or inactive HobbiesProfile fails closed on /hobbies/profile with zero gallery resolver calls',
+        (WidgetTester tester) async {
+      int galleryCalls = 0;
+      final mismatchedProfile = HobbiesProfile.samplePreviewProfile(
+        hobbiesUserId: 'different_user_02',
+      );
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.profile,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_01',
+        hobbiesProfileResolver: () => mismatchedProfile,
+        profileGalleryPreviewResolver: () {
+          galleryCalls++;
+          return <HobbiesMedia>[testItem1];
+        },
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('hobbies_profile_access_denied')),
+        findsOneWidget,
+      );
+      expect(find.text('Nethmi Perera'), findsNothing);
+      expect(find.byType(HobbiesBottomNavBar), findsNothing);
+      expect(galleryCalls, 0);
+    });
+
+    // -------------------------------------------------------------------------
+    // 75. M3-CP-03E-09: Reactive session & identity withdrawal purges /hobbies/profile
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '75. Reactive session revocation and refreshListenable withdrawal purge /hobbies/profile',
+        (WidgetTester tester) async {
+      final policy = _MutableReactiveHobbiesAccessPolicy(
+        isAuthenticated: true,
+        isHobbiesActivated: true,
+      );
+      final profile = HobbiesProfile.samplePreviewProfile(
+        hobbiesUserId: 'hobbies_owner_01',
+      );
+
+      final sessionRouter = createHobbiesRouter(
+        accessPolicy: policy,
+        initialLocation: HobbiesRoutes.profile,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_01',
+        hobbiesProfileResolver: () => profile,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(sessionRouter));
+      await tester.pumpAndSettle();
+      expect(find.text('Nethmi Perera'), findsOneWidget);
+
+      policy.setHobbiesActivated(false);
+      await tester.pumpAndSettle();
+
+      expect(sessionRouter.routeInformationProvider.value.uri.path,
+          HobbiesRoutes.accessDenied);
+      expect(find.byType(HobbiesProfileScreen), findsNothing);
+      expect(find.text('Nethmi Perera'), findsNothing);
+
+      final identityRefresh = ValueNotifier<String?>('hobbies_owner_01');
+      addTearDown(identityRefresh.dispose);
+
+      final identityRouter = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.profile,
+        currentHobbiesUserIdResolver: () => identityRefresh.value,
+        hobbiesProfileResolver: () => profile,
+        refreshListenable: identityRefresh,
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(identityRouter));
+      await tester.pumpAndSettle();
+      expect(find.text('Nethmi Perera'), findsOneWidget);
+
+      identityRefresh.value = 'other_user_99';
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('hobbies_profile_access_denied')),
+        findsOneWidget,
+      );
+      expect(find.text('Nethmi Perera'), findsNothing);
+    });
+
+    // -------------------------------------------------------------------------
+    // 76. M3-CP-03E-09: Profile Gallery CTA pushes /hobbies/gallery and returns safely
+    // -------------------------------------------------------------------------
+    testWidgets(
+        '76. Opening Gallery from /hobbies/profile uses imperative push semantics and returns safely',
+        (WidgetTester tester) async {
+      final profile = HobbiesProfile.samplePreviewProfile(
+        hobbiesUserId: 'hobbies_owner_01',
+      );
+      final fakeRepo =
+          _FakeHobbiesGalleryRepository(media: <HobbiesMedia>[testItem1]);
+      final useCase = GetHobbiesGalleryMediaUseCase(fakeRepo);
+
+      final router = createHobbiesRouter(
+        accessPolicy: authorizedPolicy,
+        initialLocation: HobbiesRoutes.profile,
+        currentHobbiesUserIdResolver: () => 'hobbies_owner_01',
+        hobbiesProfileResolver: () => profile,
+        profileGalleryPreviewResolver: () => <HobbiesMedia>[testItem1],
+        galleryViewModelBuilder: () => HobbiesGalleryViewModel(useCase),
+      );
+
+      await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pumpAndSettle();
+
+      final galleryBtn =
+          find.byKey(const Key('hobbies_profile_gallery_button'));
+      await tester.ensureVisible(galleryBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(galleryBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HobbiesGalleryBinding), findsOneWidget);
+      expect(
+        GoRouterState.of(
+          tester.element(find.byType(HobbiesGalleryBinding)),
+        ).uri.path,
+        HobbiesRoutes.gallery,
+      );
+      expect(router.canPop(), isTrue);
+
+      router.pop();
+      await tester.pumpAndSettle();
+
+      expect(router.canPop(), isFalse);
+      expect(find.byType(HobbiesProfileScreen), findsOneWidget);
+      expect(
+        router.routerDelegate.currentConfiguration.uri.path,
+        HobbiesRoutes.profile,
+      );
     });
   });
 }
