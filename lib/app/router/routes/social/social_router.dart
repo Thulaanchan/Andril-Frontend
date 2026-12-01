@@ -115,10 +115,22 @@ class SocialAccessDeniedScreen extends StatelessWidget {
 class SocialRouter {
   final SocialDependenciesScope scope;
   final ValueChanged<String>? onChatHandoff;
+  final ValueChanged<SocialRelationship>? onMutualMatchSendMessage;
+  final ValueChanged<int>? onChatDestinationSelected;
+  final ValueChanged<int> Function(BuildContext)? chatDestinationHandlerBuilder;
+  final ValueChanged<SocialRelationship> Function(BuildContext)?
+      mutualMatchHandlerBuilder;
+  final ValueChanged<String> Function(BuildContext)?
+      connectionsChatHandlerBuilder;
 
   const SocialRouter({
     required this.scope,
     this.onChatHandoff,
+    this.onMutualMatchSendMessage,
+    this.onChatDestinationSelected,
+    this.chatDestinationHandlerBuilder,
+    this.mutualMatchHandlerBuilder,
+    this.connectionsChatHandlerBuilder,
   });
 
   /// Generates a [Route] for the given [RouteSettings].
@@ -141,8 +153,7 @@ class SocialRouter {
       return MaterialPageRoute<void>(
         settings: settings,
         builder: (_) => const SocialAccessDeniedScreen(
-          message:
-              'Active adult opt-in is required to access Social features.',
+          message: 'Active adult opt-in is required to access Social features.',
         ),
       );
     }
@@ -160,10 +171,14 @@ class SocialRouter {
     final args = settings.arguments;
 
     final Widget screen = switch (path) {
-      SocialRoutes.home => SocialShellScreen(
-          scope: scope,
-          onChatHandoff: onChatHandoff,
-        ),
+      SocialRoutes.home => Builder(
+          builder: (context) => SocialShellScreen(
+                scope: scope,
+                onChatHandoff: onChatHandoff,
+                onChatDestinationSelected:
+                    chatDestinationHandlerBuilder?.call(context) ??
+                        onChatDestinationSelected,
+              )),
       SocialRoutes.accessDenied => SocialAccessDeniedScreen(
           message: args is String ? args : null,
         ),
@@ -206,13 +221,16 @@ class SocialRouter {
               ? args
               : scope.createSearchViewModel(),
         ),
-      SocialRoutes.connections => SocialConnectionsScreen(
-          viewModel: args is SocialRelationshipViewModel
-              ? args
-              : scope.createRelationshipViewModel(),
-          onOpenChat: onChatHandoff,
-        ),
-      SocialRoutes.likes || SocialRoutes.receivedLikes =>
+      SocialRoutes.connections => Builder(
+          builder: (context) => SocialConnectionsScreen(
+                viewModel: args is SocialRelationshipViewModel
+                    ? args
+                    : scope.createRelationshipViewModel(),
+                onOpenChat: connectionsChatHandlerBuilder?.call(context) ??
+                    onChatHandoff,
+              )),
+      SocialRoutes.likes ||
+      SocialRoutes.receivedLikes =>
         SocialReceivedLikesScreen(
           viewModel: args is SocialRelationshipViewModel
               ? args
@@ -224,10 +242,13 @@ class SocialRouter {
               : scope.createRelationshipViewModel(),
         ),
       SocialRoutes.mutualMatch => args is SocialRelationship
-          ? SocialMutualMatchScreen(
-              relationship: args,
-              communicationBoundary: scope.communicationBoundary,
-            )
+          ? Builder(
+              builder: (context) => SocialMutualMatchScreen(
+                    relationship: args,
+                    communicationBoundary: scope.communicationBoundary,
+                    onSendMessage: mutualMatchHandlerBuilder?.call(context) ??
+                        onMutualMatchSendMessage,
+                  ))
           : SocialConnectionsScreen(
               viewModel: scope.createRelationshipViewModel(),
             ),
@@ -241,8 +262,7 @@ class SocialRouter {
       SocialRoutes.preferences => SocialPreferencesScreen(
           initialPreferences: args is SocialPreferencesModel ? args : null,
         ),
-      SocialRoutes.discoveryLanguages =>
-        const SocialDiscoveryLanguagesScreen(),
+      SocialRoutes.discoveryLanguages => const SocialDiscoveryLanguagesScreen(),
       SocialRoutes.zones => SocialZonesScreen(
           viewModel: scope.zonesViewModel,
         ),
@@ -289,14 +309,14 @@ class SocialRouter {
             : PersonalityQuestionnaireScreen(
                 viewModel: scope.createPersonalityQuestionnaireViewModel(),
               ),
-      SocialRoutes.personalityReview => args
-              is PersonalityQuestionnaireViewModel
-          ? PersonalityReviewScreen(viewModel: args)
-          : PersonalityIntroScreen(onStart: () {}, onSkip: () {}),
-      SocialRoutes.personalityAnswers => args
-              is PersonalityQuestionnaireViewModel
-          ? PersonalityAnswersScreen(viewModel: args)
-          : PersonalityIntroScreen(onStart: () {}, onSkip: () {}),
+      SocialRoutes.personalityReview =>
+        args is PersonalityQuestionnaireViewModel
+            ? PersonalityReviewScreen(viewModel: args)
+            : PersonalityIntroScreen(onStart: () {}, onSkip: () {}),
+      SocialRoutes.personalityAnswers =>
+        args is PersonalityQuestionnaireViewModel
+            ? PersonalityAnswersScreen(viewModel: args)
+            : PersonalityIntroScreen(onStart: () {}, onSkip: () {}),
       SocialRoutes.smartMatching => const SocialSmartMatchingScreen(),
       SocialRoutes.myProfile => args is SocialProfileManagementViewModel
           ? SocialMyProfileScreen(viewModel: args)
