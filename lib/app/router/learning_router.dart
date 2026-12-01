@@ -4,6 +4,7 @@ import '../../features/common/diary/presentation/screens/learning_private_diary_
 
 import '../../core/security/session/session_controller.dart';
 import '../../features/common/chat/domain/module_config.dart';
+import '../../features/common/chat/presentation/lifecycle/module_chat_lifecycle.dart';
 import '../../features/common/chat/presentation/navigation/chat_navigation_contract.dart';
 import '../../features/common/chat/presentation/screens/andril_chat_screen.dart';
 import '../../features/common/chat/presentation/screens/andril_chats_list_screen.dart';
@@ -95,7 +96,11 @@ GoRouter createLearningRouter({
   LearningDependenciesScope? dependencies,
   String initialLocation = '/learning/welcome',
   List<NavigatorObserver>? observers,
+  ModuleChatLifecycle? chatPreview,
 }) {
+  Widget bindChat(Widget child) => chatPreview == null
+      ? child
+      : ModuleChatScope(lifecycle: chatPreview, child: child);
   return GoRouter(
     initialLocation: initialLocation,
     observers: observers,
@@ -451,16 +456,21 @@ GoRouter createLearningRouter({
               GoRoute(
                 path: '/learning/chat',
                 name: 'learning-chat',
-                builder: (context, state) => AndrilChatsListScreen(
+                builder: (context, state) => bindChat(AndrilChatsListScreen(
                   key: const ValueKey('learning_chats_list_screen'),
                   moduleConfig: AndrilModuleConfig.learning,
                   onOpenConversation: (item) {
+                    if (!context.mounted ||
+                        !(chatPreview?.canOpen(item.id) ?? true) ||
+                        (chatPreview != null &&
+                            chatPreview.moduleType !=
+                                AndrilModuleType.learning)) return;
                     context.go(
                       '/learning/chat/${item.id}',
                       extra: item.partner,
                     );
                   },
-                ),
+                )),
                 routes: [
                   GoRoute(
                     path: ':conversationId',
@@ -519,13 +529,13 @@ GoRouter createLearningRouter({
                         }
                       }
 
-                      return AndrilChatScreen(
+                      return bindChat(AndrilChatScreen(
                         key: ValueKey('learning_chat_${params.conversationId}'),
                         moduleConfig: params.moduleConfig,
                         partner: catalogPartner,
                         conversationId: params.conversationId,
                         onBackPressed: () => context.go('/learning/chat'),
-                      );
+                      ));
                     },
                   ),
                 ],
