@@ -401,15 +401,15 @@ class _HobbiesClubDetailsScreenState extends State<HobbiesClubDetailsScreen> {
             borderRadius: BorderRadius.circular(16.0),
             border: Border.all(color: const Color(0xFFFDE68A)),
           ),
-          child: Row(
+          child: const Row(
             children: <Widget>[
-              const Icon(
+              Icon(
                 Icons.hourglass_top_rounded,
                 size: 20.0,
                 color: Color(0xFF92400E),
               ),
-              const SizedBox(width: 10.0),
-              const Expanded(
+              SizedBox(width: 10.0),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
