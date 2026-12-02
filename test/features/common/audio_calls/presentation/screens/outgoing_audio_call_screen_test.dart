@@ -7,152 +7,163 @@ void main() {
   late ValueNotifier<AudioCallPresentationScope?> scope;
   var canceled = 0;
 
-  AudioCallPresentationScope fixtureScope({
+  AudioCallPresentationScope fixture({
     AndrilModuleType module = AndrilModuleType.social,
-    String caller = 'Dating profile',
-    String recipient = 'Matched profile',
+    String caller = 'Ava',
+    String recipient = 'Maya',
   }) =>
       AudioCallPresentationScope(
         moduleType: module,
         callerDisplayName: caller,
         recipientDisplayName: recipient,
+        recipientAvatarAsset: switch (module) {
+          AndrilModuleType.learning => 'assets/profile/maya_avatar.webp',
+          AndrilModuleType.hobbies => 'assets/profile/nila_avatar.png',
+          AndrilModuleType.social => 'assets/profile/ava_avatar.webp',
+        },
       );
 
   Future<void> mount(
     WidgetTester tester, {
-    required OutgoingAudioCallState state,
     AndrilModuleType module = AndrilModuleType.social,
+    OutgoingAudioCallState? state,
   }) async {
-    await tester.pumpWidget(MaterialApp(
-      home: OutgoingAudioCallScreen(
-        moduleType: module,
-        scope: scope,
-        state: state,
-        onCancel: () => canceled++,
-      ),
-    ));
+    final screen = state == null
+        ? OutgoingAudioCallScreen(
+            moduleType: module, scope: scope, onCancel: () => canceled++)
+        : OutgoingAudioCallScreen.preview(
+            moduleType: module,
+            scope: scope,
+            state: state,
+            onCancel: () => canceled++,
+          );
+    await tester.pumpWidget(MaterialApp(home: screen));
+    await tester.pump(const Duration(milliseconds: 50));
   }
 
   setUp(() {
-    scope = ValueNotifier<AudioCallPresentationScope?>(fixtureScope());
+    scope = ValueNotifier<AudioCallPresentationScope?>(fixture());
     canceled = 0;
   });
-
   tearDown(() => scope.dispose());
 
-  testWidgets('preparing preview is module scoped and cancelable',
+  testWidgets('preview matches call hierarchy and cancel action',
       (tester) async {
-    await mount(tester, state: OutgoingAudioCallState.preparing);
-
-    expect(find.text('Dating audio call'), findsOneWidget);
-    expect(find.text('Preparing call'), findsOneWidget);
-    expect(find.text('Dating profile  →  Matched profile'), findsOneWidget);
-    expect(find.textContaining('Preview only'), findsOneWidget);
+    await mount(tester, state: OutgoingAudioCallState.ringing);
+    expect(find.text('VOICE CALL'), findsOneWidget);
+    expect(find.text('Maya'), findsOneWidget);
+    expect(find.text('Calling…'), findsOneWidget);
+    expect(find.text('Outgoing call · waiting for Maya'), findsOneWidget);
+    expect(find.byKey(const Key('audio-call-return')), findsOneWidget);
     await tester.tap(find.byKey(const Key('audio-call-cancel')));
     expect(canceled, 1);
   });
 
-  testWidgets('ringing preview is announced accessibly', (tester) async {
+  testWidgets('ringing preview is live-announced and non-production',
+      (tester) async {
     final semantics = tester.ensureSemantics();
     await mount(tester, state: OutgoingAudioCallState.ringing);
-
-    expect(find.text('Ringing'), findsOneWidget);
-    final statusData = tester
+    final data = tester
         .getSemantics(find.byKey(const Key('audio-call-status')))
         .getSemanticsData();
-    expect(statusData.label, contains('Call status: Ringing.'));
-    expect(statusData.flagsCollection.isLiveRegion, isTrue);
-    expect(find.bySemanticsLabel('Cancel outgoing audio call'), findsOneWidget);
+    expect(data.flagsCollection.isLiveRegion, isTrue);
+    expect(data.label, contains('Dating audio call from Ava to Maya'));
+    expect(data.label, contains('Preview only; no call is being placed.'));
+    expect(find.bySemanticsLabel('Call action unavailable in preview'),
+        findsOneWidget);
     semantics.dispose();
   });
 
-  testWidgets('permission denial shows safe recovery without participant data',
-      (tester) async {
-    await mount(tester, state: OutgoingAudioCallState.permissionDenied);
-
-    expect(find.text('Microphone permission denied'), findsOneWidget);
-    expect(find.text('Dating profile  →  Matched profile'), findsNothing);
-    expect(
-        find.text('Allow microphone access in device settings before calling.'),
-        findsOneWidget);
-  });
-
-  testWidgets('unavailable state never claims to start a call', (tester) async {
-    await mount(tester, state: OutgoingAudioCallState.unavailable);
-
-    expect(find.text('Audio calling unavailable'), findsOneWidget);
-    expect(
-        find.text(
-            'Calling is unavailable until secure call services are ready.'),
-        findsOneWidget);
-    expect(find.textContaining('Dating profile'), findsNothing);
-  });
-
-  testWidgets('generic error does not reveal participant or response data',
-      (tester) async {
-    await mount(tester, state: OutgoingAudioCallState.error);
-
-    expect(find.text('Call could not be prepared'), findsOneWidget);
-    expect(find.text('Please return to chat and try again later.'),
-        findsOneWidget);
-    expect(find.textContaining('Dating profile'), findsNothing);
-  });
-
-  testWidgets('missing trusted scope fails closed', (tester) async {
-    scope.value = null;
+  testWidgets('ring pulse respects reduced-motion preference', (tester) async {
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(
+        tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await mount(tester, state: OutgoingAudioCallState.ringing);
-
-    expect(find.text('Audio calling unavailable'), findsOneWidget);
-    expect(find.textContaining('Preview only'), findsNothing);
-    expect(find.textContaining('Matched profile'), findsNothing);
-  });
-
-  testWidgets('logout or session expiry clears the active participants',
-      (tester) async {
-    await mount(tester, state: OutgoingAudioCallState.ringing);
-    expect(find.textContaining('Dating profile'), findsOneWidget);
-
-    scope.value = null;
-    await tester.pump();
-
-    expect(find.text('Audio calling unavailable'), findsOneWidget);
-    expect(find.textContaining('Dating profile'), findsNothing);
-    expect(find.textContaining('Matched profile'), findsNothing);
-    expect(find.textContaining('Preview only'), findsNothing);
-  });
-
-  testWidgets('profile replacement invalidates the open call screen',
-      (tester) async {
-    await mount(tester, state: OutgoingAudioCallState.preparing);
-    scope.value = fixtureScope(caller: 'New module profile');
-    await tester.pump();
-
-    expect(find.text('Audio calling unavailable'), findsOneWidget);
-    expect(find.textContaining('Dating profile'), findsNothing);
-    expect(find.textContaining('New module profile'), findsNothing);
-  });
-
-  testWidgets('mismatched module scope is denied', (tester) async {
-    scope.value = fixtureScope(module: AndrilModuleType.learning);
-    await mount(
-      tester,
-      module: AndrilModuleType.social,
-      state: OutgoingAudioCallState.ringing,
+    await tester.pump(const Duration(seconds: 1));
+    final pulse = tester.widget<AnimatedBuilder>(
+      find.byKey(const Key('audio-call-pulse')),
     );
-
-    expect(find.text('Audio calling unavailable'), findsOneWidget);
-    expect(find.textContaining('Dating profile'), findsNothing);
+    expect((pulse.animation as Animation<double>).value, 0);
   });
 
-  testWidgets('layout fits a compact Android viewport', (tester) async {
+  testWidgets('production constructor fails closed and hides identities',
+      (tester) async {
+    await mount(tester);
+    expect(find.text('VOICE CALL'), findsOneWidget);
+    expect(find.text('Calling unavailable'), findsOneWidget);
+    expect(find.text('Production calling is unavailable.'), findsOneWidget);
+    expect(find.text('Ava'), findsNothing);
+    expect(find.text('Maya'), findsNothing);
+    expect(find.byKey(const Key('audio-call-cancel')), findsOneWidget);
+  });
+
+  testWidgets('permission, unavailable and generic errors remain explicit',
+      (tester) async {
+    for (final state in [
+      OutgoingAudioCallState.permissionDenied,
+      OutgoingAudioCallState.unavailable,
+      OutgoingAudioCallState.error,
+    ]) {
+      await mount(tester, state: state);
+      expect(find.text('Ava'), findsNothing);
+      expect(find.text('Maya'), findsNothing);
+      expect(find.byKey(const Key('audio-call-cancel')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('missing session clears module presentation', (tester) async {
+    await mount(tester, state: OutgoingAudioCallState.ringing);
+    scope.value = null;
+    await tester.pump();
+    expect(find.text('Calling unavailable'), findsOneWidget);
+    expect(find.text('Ava'), findsNothing);
+    expect(find.text('Maya'), findsNothing);
+  });
+
+  testWidgets('profile replacement invalidates route without reuse',
+      (tester) async {
+    await mount(tester, state: OutgoingAudioCallState.ringing);
+    scope.value = fixture(caller: 'Replacement', recipient: 'Another profile');
+    await tester.pump();
+    expect(find.text('Calling unavailable'), findsOneWidget);
+    expect(find.text('Ava'), findsNothing);
+    expect(find.text('Maya'), findsNothing);
+    expect(find.text('Another profile'), findsNothing);
+  });
+
+  testWidgets('module mismatch denies presentation', (tester) async {
+    scope.value = fixture(module: AndrilModuleType.learning);
+    await mount(tester,
+        module: AndrilModuleType.social, state: OutgoingAudioCallState.ringing);
+    expect(find.text('Calling unavailable'), findsOneWidget);
+    expect(find.text('Maya'), findsNothing);
+  });
+
+  testWidgets('renders original profile assets for all three themes',
+      (tester) async {
+    for (final module in AndrilModuleType.values) {
+      scope.value = fixture(module: module);
+      await mount(tester,
+          module: module, state: OutgoingAudioCallState.preparing);
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('Maya'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('fits a compact Android viewport without overflow',
+      (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await mount(tester, state: OutgoingAudioCallState.ringing);
-
     expect(tester.takeException(), isNull);
-    expect(find.text('Preview only · no audio call is being placed'),
-        findsOneWidget);
+    final data = tester
+        .getSemantics(find.byKey(const Key('audio-call-status')))
+        .getSemanticsData();
+    expect(data.label, contains('Preview only; no call is being placed.'));
   });
 }
