@@ -7,23 +7,46 @@ import '../../features/common/chat/presentation/navigation/chat_entry_handoff.da
 import '../../features/common/chat/presentation/screens/andril_chat_screen.dart';
 import '../../features/common/chat/presentation/screens/andril_chats_list_screen.dart';
 
+import '../../features/hobbies/activation/presentation/screens/hobbies_module_inactive_screen.dart';
+import '../../features/hobbies/andril_map/domain/entities/hobbies_map_attraction.dart';
+import '../../features/hobbies/andril_map/domain/entities/hobbies_map_contribution.dart';
+import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_browse_screen.dart';
+import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_place_details_screen.dart';
+import '../../features/hobbies/andril_map/presentation/screens/hobbies_my_map_submissions_screen.dart';
 import '../../features/hobbies/clubs/domain/entities/hobbies_club.dart';
 import '../../features/hobbies/clubs/domain/entities/hobbies_club_creation_policy.dart';
 import '../../features/hobbies/clubs/domain/entities/hobbies_club_join_request_preview.dart';
 import '../../features/hobbies/clubs/domain/entities/hobbies_club_member_preview.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_club_create_screen.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_club_details_screen.dart';
+import '../../features/hobbies/clubs/presentation/screens/hobbies_club_discussion_screen.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_club_management_screen.dart';
+import '../../features/hobbies/clubs/presentation/screens/hobbies_club_reports_screen.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_clubs_discovery_screen.dart';
 import '../../features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
+import '../../features/hobbies/diary/domain/entities/hobbies_diary_entry.dart';
+import '../../features/hobbies/diary/presentation/screens/hobbies_diary_screen.dart';
+import '../../features/hobbies/discovery/domain/entities/hobbies_discovery_person.dart';
 import '../../features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
+import '../../features/hobbies/discovery/presentation/screens/hobbies_visitor_profile_screen.dart';
+import '../../features/hobbies/flight_points/domain/entities/hobbies_flight_point_transaction.dart';
+import '../../features/hobbies/flight_points/presentation/screens/hobbies_flight_points_history_screen.dart';
+import '../../features/hobbies/flight_points/presentation/screens/hobbies_flight_points_overview_screen.dart';
 import '../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
 import '../../features/hobbies/home/screens/hobbies_home_screen.dart';
+import '../../features/hobbies/interests_goals/presentation/screens/hobbies_preferences_screen.dart';
+import '../../features/hobbies/notifications/domain/entities/hobbies_notification.dart';
+import '../../features/hobbies/notifications/presentation/screens/hobbies_notifications_screen.dart';
 import '../../features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
 import '../../features/hobbies/presentation/widgets/hobbies_bottom_nav_bar.dart';
 import '../../features/hobbies/profile/domain/entities/hobbies_profile.dart';
 import '../../features/hobbies/profile/screens/hobbies_profile_screen.dart';
+import '../../features/hobbies/safety/presentation/screens/hobbies_safety_screen.dart';
+import '../../features/hobbies/shared_integrations/presentation/screens/hobbies_shared_integrations_screen.dart';
+import '../../features/hobbies/xp/domain/entities/hobbies_xp_models.dart';
+import '../../features/hobbies/xp/presentation/screens/hobbies_xp_history_screen.dart';
+import '../../features/hobbies/xp/presentation/screens/hobbies_xp_overview_screen.dart';
 import '../themes/hobbies/hobbies_colors.dart';
 import '../themes/hobbies/hobbies_theme.dart';
 import '../themes/hobbies/hobbies_typography.dart';
@@ -57,16 +80,44 @@ abstract final class HobbiesRoutes {
 
   static const String welcome = '/hobbies/welcome';
   static const String accessDenied = '/hobbies/access-denied';
+  static const String inactive = '/hobbies/inactive';
   static const String home = '/hobbies/home';
   static const String gallery = '/hobbies/gallery';
+  static const String map = '/hobbies/map';
+  static const String mapSubmissions = '/hobbies/map/submissions';
+  static const String mapPlaceDetails = '/hobbies/map/places/:placeId';
+  static const String flightPoints = '/hobbies/flight-points';
+  static const String flightPointsHistory = '/hobbies/flight-points/history';
+  static const String xp = '/hobbies/xp';
+  static const String xpHistory = '/hobbies/xp/history';
+  static const String diary = '/hobbies/diary';
+  static const String notifications = '/hobbies/notifications';
+  static const String safety = '/hobbies/safety';
+  static const String preferences = '/hobbies/preferences';
+  static const String integrations = '/hobbies/integrations';
   static const String peopleDiscovery = '/hobbies/people';
+  static const String visitorProfile = '/hobbies/people/:memberId';
   static const String chat = '/hobbies/chat';
   static const String connections = '/hobbies/connections';
   static const String clubs = '/hobbies/clubs';
   static const String clubCreate = '/hobbies/clubs/create';
   static const String clubDetails = '/hobbies/clubs/:clubId';
   static const String clubManage = '/hobbies/clubs/:clubId/manage';
+  static const String clubDiscussion = '/hobbies/clubs/:clubId/discussions';
+  static const String clubReports = '/hobbies/clubs/:clubId/reports';
   static const String profile = '/hobbies/profile';
+
+  static String mapPlaceDetailsLocation(String placeId) =>
+      '/hobbies/map/places/${Uri.encodeComponent(placeId)}';
+
+  static String visitorProfileLocation(String memberId) =>
+      '/hobbies/people/${Uri.encodeComponent(memberId)}';
+
+  static String clubDiscussionLocation(String clubId) =>
+      '/hobbies/clubs/${Uri.encodeComponent(clubId)}/discussions';
+
+  static String clubReportsLocation(String clubId) =>
+      '/hobbies/clubs/${Uri.encodeComponent(clubId)}/reports';
 
   static String clubDetailsLocation(String clubId) =>
       '/hobbies/clubs/${Uri.encodeComponent(clubId)}';
@@ -106,6 +157,17 @@ GoRouter createHobbiesRouter({
   HobbiesProfileGalleryPreviewResult? Function()? profileGalleryPreviewResolver,
   VoidCallback? onEditHobbiesProfileTap,
   VoidCallback? onEditHobbiesPreferencesTap,
+  List<HobbiesMapAttraction>? Function()? mapAttractionsResolver,
+  HobbiesMapAttraction? Function(String placeId)? mapAttractionByIdResolver,
+  List<HobbiesMapContribution>? Function()? mapSubmissionsResolver,
+  HobbiesFlightPointsSummary? Function()? flightPointsSummaryResolver,
+  List<HobbiesFlightPointTransaction>? Function()?
+      flightPointsTransactionsResolver,
+  HobbiesXpProfile? Function()? xpProfileResolver,
+  List<HobbiesXpTransaction>? Function()? xpTransactionsResolver,
+  List<HobbiesDiaryEntry>? Function()? diaryEntriesResolver,
+  List<HobbiesNotificationItem>? Function()? notificationsResolver,
+  HobbiesDiscoveryPerson? Function(String memberId)? visitorProfileResolver,
   String initialLocation = HobbiesRoutes.home,
   List<NavigatorObserver>? observers,
   Listenable? refreshListenable,
@@ -113,6 +175,8 @@ GoRouter createHobbiesRouter({
 }) {
   final Listenable? effectiveRefresh = refreshListenable ??
       (accessPolicy is Listenable ? accessPolicy as Listenable : null);
+
+  final Set<HobbiesNavTab> navTabs = _availableHobbiesNavTabs(chatPreview);
 
   return GoRouter(
     initialLocation: initialLocation,
@@ -145,39 +209,44 @@ GoRouter createHobbiesRouter({
             const _HobbiesAccessDeniedScreen(),
       ),
       GoRoute(
+        path: HobbiesRoutes.inactive,
+        name: 'hobbies-inactive',
+        builder: (BuildContext context, GoRouterState state) =>
+            HobbiesModuleInactiveScreen(
+          onBackToHubTap: () => context.go(HobbiesRoutes.welcome),
+        ),
+      ),
+      GoRoute(
         path: HobbiesRoutes.home,
         name: 'hobbies-home',
         builder: (BuildContext context, GoRouterState state) =>
             HobbiesHomeScreen(
+          onNotificationTap: notificationsResolver != null
+              ? () => context.push(HobbiesRoutes.notifications)
+              : null,
+          onMapTap: mapAttractionsResolver != null
+              ? () => context.push(HobbiesRoutes.map)
+              : null,
+          onXpTap: xpProfileResolver != null
+              ? () => context.push(HobbiesRoutes.xp)
+              : null,
+          onDiaryTap: diaryEntriesResolver != null
+              ? () => context.push(HobbiesRoutes.diary)
+              : null,
           onGalleryTap: () => context.push(HobbiesRoutes.gallery),
           onExploreTap: () => context.go(HobbiesRoutes.peopleDiscovery),
           onSeeAllRecommendationsTap: () =>
               context.go(HobbiesRoutes.peopleDiscovery),
+          onPersonTap: (String memberId) =>
+              context.push(HobbiesRoutes.visitorProfileLocation(memberId)),
           onConnectionsTap: () => context.go(HobbiesRoutes.connections),
-          onNavTabSelected: (HobbiesNavTab tab) {
-            if (tab == HobbiesNavTab.explore) {
-              context.go(HobbiesRoutes.peopleDiscovery);
-            } else if (tab == HobbiesNavTab.clubs) {
-              context.go(HobbiesRoutes.clubs);
-            } else if (tab == HobbiesNavTab.chat &&
-                chatPreview != null &&
-                chatPreview.moduleType == AndrilModuleType.hobbies &&
-                chatPreview.isActive) {
-              context.push(HobbiesRoutes.chat);
-            } else if (tab == HobbiesNavTab.profile) {
-              context.go(HobbiesRoutes.profile);
-            }
-          },
-          availableNavTabs: <HobbiesNavTab>{
-            HobbiesNavTab.home,
-            HobbiesNavTab.explore,
-            HobbiesNavTab.clubs,
-            if (chatPreview != null &&
-                chatPreview.moduleType == AndrilModuleType.hobbies &&
-                chatPreview.isActive)
-              HobbiesNavTab.chat,
-            HobbiesNavTab.profile,
-          },
+          onNavTabSelected: (HobbiesNavTab tab) => _handleHobbiesNavTabSelected(
+            context,
+            tab,
+            currentTab: HobbiesNavTab.home,
+            chatPreview: chatPreview,
+          ),
+          availableNavTabs: navTabs,
         ),
       ),
       GoRoute(
@@ -187,22 +256,49 @@ GoRouter createHobbiesRouter({
             HobbiesPeopleDiscoveryScreen(
           onBackTap: () => context.go(HobbiesRoutes.home),
           onConnectionsTap: () => context.go(HobbiesRoutes.connections),
-          onTabSelected: (HobbiesNavTab tab) {
-            if (tab == HobbiesNavTab.home) {
-              context.go(HobbiesRoutes.home);
-            } else if (tab == HobbiesNavTab.clubs) {
-              context.go(HobbiesRoutes.clubs);
-            } else if (tab == HobbiesNavTab.profile) {
-              context.go(HobbiesRoutes.profile);
-            }
-          },
-          availableNavTabs: const <HobbiesNavTab>{
-            HobbiesNavTab.home,
-            HobbiesNavTab.explore,
-            HobbiesNavTab.clubs,
-            HobbiesNavTab.profile,
-          },
+          onTabSelected: (HobbiesNavTab tab) => _handleHobbiesNavTabSelected(
+            context,
+            tab,
+            currentTab: HobbiesNavTab.explore,
+            chatPreview: chatPreview,
+          ),
+          availableNavTabs: navTabs,
         ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.visitorProfile,
+        name: 'hobbies-visitor-profile',
+        builder: (BuildContext context, GoRouterState state) {
+          final String memberId =
+              (state.pathParameters['memberId'] ?? '').trim();
+          return _ReactiveHobbiesRouteBoundary(
+            refreshListenable: effectiveRefresh,
+            accessPolicy: accessPolicy,
+            unauthenticatedFallback: (_) => const HobbiesVisitorProfileScreen(
+              state: HobbiesVisitorProfileState.accessDenied,
+            ),
+            builder: (BuildContext ctx) {
+              if (memberId.isEmpty) {
+                return const HobbiesVisitorProfileScreen(
+                  state: HobbiesVisitorProfileState.unavailable,
+                );
+              }
+              final HobbiesDiscoveryPerson? person =
+                  visitorProfileResolver?.call(memberId);
+              if (person == null) {
+                return const HobbiesVisitorProfileScreen(
+                  state: HobbiesVisitorProfileState.unavailable,
+                );
+              }
+              return HobbiesVisitorProfileScreen(
+                person: person,
+                state: HobbiesVisitorProfileState.ready,
+                onBackTap: () =>
+                    ctx.canPop() ? ctx.pop() : ctx.go(HobbiesRoutes.home),
+              );
+            },
+          );
+        },
       ),
       GoRoute(
         path: HobbiesRoutes.connections,
@@ -210,23 +306,13 @@ GoRouter createHobbiesRouter({
         builder: (BuildContext context, GoRouterState state) =>
             HobbiesConnectionsScreen(
           onBackTap: () => context.go(HobbiesRoutes.home),
-          onTabSelected: (HobbiesNavTab tab) {
-            if (tab == HobbiesNavTab.explore) {
-              context.go(HobbiesRoutes.peopleDiscovery);
-            } else if (tab == HobbiesNavTab.home) {
-              context.go(HobbiesRoutes.home);
-            } else if (tab == HobbiesNavTab.clubs) {
-              context.go(HobbiesRoutes.clubs);
-            } else if (tab == HobbiesNavTab.profile) {
-              context.go(HobbiesRoutes.profile);
-            }
-          },
-          availableNavTabs: const <HobbiesNavTab>{
-            HobbiesNavTab.home,
-            HobbiesNavTab.explore,
-            HobbiesNavTab.clubs,
-            HobbiesNavTab.profile,
-          },
+          onTabSelected: (HobbiesNavTab tab) => _handleHobbiesNavTabSelected(
+            context,
+            tab,
+            currentTab: null,
+            chatPreview: chatPreview,
+          ),
+          availableNavTabs: navTabs,
         ),
       ),
       GoRoute(
@@ -235,8 +321,7 @@ GoRouter createHobbiesRouter({
         builder: (BuildContext context, GoRouterState state) {
           final HobbiesClubCreationQuota? quota =
               clubCreationQuotaResolver?.call();
-          final bool canCreate =
-              quota != null && quota.isCreationAuthorized;
+          final bool canCreate = quota != null && quota.isCreationAuthorized;
 
           return HobbiesClubsDiscoveryScreen(
             onBackTap: () => context.go(HobbiesRoutes.home),
@@ -244,22 +329,14 @@ GoRouter createHobbiesRouter({
                 canCreate ? () => context.push(HobbiesRoutes.clubCreate) : null,
             onClubTap: (String clubId) =>
                 context.push(HobbiesRoutes.clubDetailsLocation(clubId)),
-            onTabSelected: (HobbiesNavTab tab) {
-              if (tab == HobbiesNavTab.home) {
-                context.go(HobbiesRoutes.home);
-              } else if (tab == HobbiesNavTab.explore) {
-                context.go(HobbiesRoutes.peopleDiscovery);
-              } else if (tab == HobbiesNavTab.profile) {
-                context.go(HobbiesRoutes.profile);
-              }
-            },
+            onTabSelected: (HobbiesNavTab tab) => _handleHobbiesNavTabSelected(
+              context,
+              tab,
+              currentTab: HobbiesNavTab.clubs,
+              chatPreview: chatPreview,
+            ),
             currentTab: HobbiesNavTab.clubs,
-            availableNavTabs: const <HobbiesNavTab>{
-              HobbiesNavTab.home,
-              HobbiesNavTab.explore,
-              HobbiesNavTab.clubs,
-              HobbiesNavTab.profile,
-            },
+            availableNavTabs: navTabs,
           );
         },
       ),
@@ -568,15 +645,13 @@ GoRouter createHobbiesRouter({
                 );
               }
 
-              void handleProfileTabSelected(HobbiesNavTab tab) {
-                if (tab == HobbiesNavTab.home) {
-                  ctx.go(HobbiesRoutes.home);
-                } else if (tab == HobbiesNavTab.explore) {
-                  ctx.go(HobbiesRoutes.peopleDiscovery);
-                } else if (tab == HobbiesNavTab.clubs) {
-                  ctx.go(HobbiesRoutes.clubs);
-                }
-              }
+              void handleProfileTabSelected(HobbiesNavTab tab) =>
+                  _handleHobbiesNavTabSelected(
+                    ctx,
+                    tab,
+                    currentTab: HobbiesNavTab.profile,
+                    chatPreview: chatPreview,
+                  );
 
               final HobbiesProfile? resolvedProfile =
                   hobbiesProfileResolver?.call();
@@ -593,7 +668,8 @@ GoRouter createHobbiesRouter({
                               resolvedProfile,
                               expectedHobbiesUserId: currentUserId,
                               isAuthenticated: accessPolicy.isAuthenticated,
-                              isHobbiesActivated: accessPolicy.isHobbiesActivated,
+                              isHobbiesActivated:
+                                  accessPolicy.isHobbiesActivated,
                             ))
                         ? HobbiesProfileState.accessDenied
                         : requestedState;
@@ -606,12 +682,7 @@ GoRouter createHobbiesRouter({
                   onBackTap: () => handleBack(ctx),
                   onTabSelected: handleProfileTabSelected,
                   currentNavTab: HobbiesNavTab.profile,
-                  availableNavTabs: const <HobbiesNavTab>{
-                    HobbiesNavTab.home,
-                    HobbiesNavTab.explore,
-                    HobbiesNavTab.clubs,
-                    HobbiesNavTab.profile,
-                  },
+                  availableNavTabs: navTabs,
                 );
               }
 
@@ -660,27 +731,347 @@ GoRouter createHobbiesRouter({
                 currentHobbiesUserId: currentUserId,
                 onBackTap: () => handleBack(ctx),
                 onEditProfileTap: onEditHobbiesProfileTap,
-                onEditPreferencesTap: onEditHobbiesPreferencesTap,
+                onEditPreferencesTap: onEditHobbiesPreferencesTap ??
+                    () => ctx.push(HobbiesRoutes.preferences),
                 onGalleryTap: (!isGalleryUnavailable && !isGalleryAccessDenied)
                     ? () => ctx.push(HobbiesRoutes.gallery)
                     : null,
+                onFlightPointsTap: () => ctx.push(HobbiesRoutes.flightPoints),
+                onXpTap: () => ctx.push(HobbiesRoutes.xp),
+                onMapContributionsTap: () =>
+                    ctx.push(HobbiesRoutes.mapSubmissions),
                 onClubsTap: () => ctx.go(HobbiesRoutes.clubs),
                 onConnectionsTap: () => ctx.go(HobbiesRoutes.connections),
                 onTabSelected: handleProfileTabSelected,
                 currentNavTab: HobbiesNavTab.profile,
-                availableNavTabs: const <HobbiesNavTab>{
-                  HobbiesNavTab.home,
-                  HobbiesNavTab.explore,
-                  HobbiesNavTab.clubs,
-                  HobbiesNavTab.profile,
-                },
+                availableNavTabs: navTabs,
               );
             },
           );
         },
       ),
+      GoRoute(
+        path: HobbiesRoutes.map,
+        name: 'hobbies-map',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final List<HobbiesMapAttraction>? attractions =
+                mapAttractionsResolver?.call();
+            return HobbiesMapBrowseScreen(
+              initialAttractions: attractions,
+              state: attractions == null
+                  ? HobbiesMapBrowseState.unavailable
+                  : (attractions.isEmpty
+                      ? HobbiesMapBrowseState.empty
+                      : HobbiesMapBrowseState.ready),
+              onAttractionTap: (HobbiesMapAttraction place) =>
+                  ctx.push(HobbiesRoutes.mapPlaceDetailsLocation(place.id)),
+              onSubmissionsTap: () => ctx.push(HobbiesRoutes.mapSubmissions),
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.mapSubmissions,
+        name: 'hobbies-map-submissions',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final List<HobbiesMapContribution>? items =
+                mapSubmissionsResolver?.call();
+            return HobbiesMyMapSubmissionsScreen(
+              submissions: items,
+              state: items == null
+                  ? HobbiesMapSubmissionsState.unavailable
+                  : (items.isEmpty
+                      ? HobbiesMapSubmissionsState.empty
+                      : HobbiesMapSubmissionsState.ready),
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.mapPlaceDetails,
+        name: 'hobbies-map-place-details',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final String placeId =
+                (state.pathParameters['placeId'] ?? '').trim();
+            final HobbiesMapAttraction? place = placeId.isEmpty
+                ? null
+                : mapAttractionByIdResolver?.call(placeId);
+            return HobbiesMapPlaceDetailsScreen(attraction: place);
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.flightPoints,
+        name: 'hobbies-flight-points',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final HobbiesFlightPointsSummary? summary =
+                flightPointsSummaryResolver?.call();
+            final List<HobbiesFlightPointTransaction>? txs =
+                flightPointsTransactionsResolver?.call();
+            return HobbiesFlightPointsOverviewScreen(
+              summary: summary,
+              recentTransactions: txs,
+              state: summary == null
+                  ? HobbiesFlightPointsState.unavailable
+                  : HobbiesFlightPointsState.ready,
+              onExploreMapTap: () => ctx.push(HobbiesRoutes.map),
+              onViewHistoryTap: () =>
+                  ctx.push(HobbiesRoutes.flightPointsHistory),
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.flightPointsHistory,
+        name: 'hobbies-flight-points-history',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final List<HobbiesFlightPointTransaction>? txs =
+                flightPointsTransactionsResolver?.call();
+            return HobbiesFlightPointsHistoryScreen(
+              transactions: txs,
+              state: txs == null
+                  ? HobbiesFlightPointsState.unavailable
+                  : (txs.isEmpty
+                      ? HobbiesFlightPointsState.empty
+                      : HobbiesFlightPointsState.ready),
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.xp,
+        name: 'hobbies-xp',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final HobbiesXpProfile? xp = xpProfileResolver?.call();
+            return HobbiesXpOverviewScreen(
+              profile: xp,
+              screenState: xp == null
+                  ? HobbiesXpScreenState.unavailable
+                  : HobbiesXpScreenState.ready,
+              onViewHistoryTap: () => ctx.push(HobbiesRoutes.xpHistory),
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.xpHistory,
+        name: 'hobbies-xp-history',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final List<HobbiesXpTransaction>? txs =
+                xpTransactionsResolver?.call();
+            return HobbiesXpHistoryScreen(
+              isAvailable: txs != null,
+              transactions: txs ?? const <HobbiesXpTransaction>[],
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.diary,
+        name: 'hobbies-diary',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final List<HobbiesDiaryEntry>? entries =
+                diaryEntriesResolver?.call();
+            return HobbiesDiaryScreen(
+              screenState: entries == null
+                  ? HobbiesDiaryScreenState.unavailable
+                  : HobbiesDiaryScreenState.ready,
+              entries: entries ?? const <HobbiesDiaryEntry>[],
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.notifications,
+        name: 'hobbies-notifications',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final List<HobbiesNotificationItem>? items =
+                notificationsResolver?.call();
+            return HobbiesNotificationsScreen(
+              screenState: items == null
+                  ? HobbiesNotificationsScreenState.unavailable
+                  : HobbiesNotificationsScreenState.ready,
+              notifications: items ?? const <HobbiesNotificationItem>[],
+              onOpenRoute: (String route) {
+                if (route.startsWith('/hobbies/')) {
+                  ctx.push(route);
+                }
+              },
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.safety,
+        name: 'hobbies-safety',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (_) => const HobbiesSafetyScreen(),
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.preferences,
+        name: 'hobbies-preferences',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) => HobbiesPreferencesScreen(
+            onBack: () =>
+                ctx.canPop() ? ctx.pop() : ctx.go(HobbiesRoutes.profile),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.integrations,
+        name: 'hobbies-integrations',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (_) => const HobbiesSharedIntegrationsScreen(),
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.clubDiscussion,
+        name: 'hobbies-club-discussion',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final String clubId = (state.pathParameters['clubId'] ?? '').trim();
+            final HobbiesClub? club =
+                clubId.isEmpty ? null : clubDetailsResolver?.call(clubId);
+            final bool isMember = club != null &&
+                club.id == clubId &&
+                (club.membershipStatus?.isMemberOrOwner ?? false);
+            return HobbiesClubDiscussionScreen(
+              clubId: clubId,
+              clubName: club?.name ?? 'Club Discussions',
+              isMemberAuthorized: isMember,
+              isBackendAvailable: false,
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.clubReports,
+        name: 'hobbies-club-reports',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final String clubId = (state.pathParameters['clubId'] ?? '').trim();
+            final HobbiesClub? club =
+                clubId.isEmpty ? null : clubDetailsResolver?.call(clubId);
+            final bool? explicitAuthority = clubId.isEmpty
+                ? null
+                : clubManagementAuthorityResolver?.call(clubId);
+            final bool canModerate =
+                HobbiesClubManagementScreen.isTrustedManagementAuthorized(
+              club: club,
+              canManageClub: explicitAuthority,
+              expectedClubId: clubId,
+            );
+            return HobbiesClubReportsScreen(
+              clubId: clubId,
+              isModeratorAuthorized: canModerate,
+              isBackendAvailable: false,
+            );
+          },
+        ),
+      ),
     ],
   );
+}
+
+Widget _guardedHobbiesRoute({
+  required Listenable? refreshListenable,
+  required HobbiesAccessPolicy accessPolicy,
+  required WidgetBuilder builder,
+}) {
+  return _ReactiveHobbiesRouteBoundary(
+    refreshListenable: refreshListenable,
+    accessPolicy: accessPolicy,
+    unauthenticatedFallback: (_) => const _HobbiesAccessDeniedScreen(),
+    builder: builder,
+  );
+}
+
+Set<HobbiesNavTab> _availableHobbiesNavTabs(ModuleChatLifecycle? chatPreview) {
+  return <HobbiesNavTab>{
+    HobbiesNavTab.home,
+    HobbiesNavTab.explore,
+    HobbiesNavTab.clubs,
+    if (chatPreview != null &&
+        chatPreview.moduleType == AndrilModuleType.hobbies &&
+        chatPreview.isActive)
+      HobbiesNavTab.chat,
+    HobbiesNavTab.profile,
+  };
+}
+
+void _handleHobbiesNavTabSelected(
+  BuildContext context,
+  HobbiesNavTab tab, {
+  required HobbiesNavTab? currentTab,
+  required ModuleChatLifecycle? chatPreview,
+}) {
+  if (tab == currentTab) return;
+  if (tab == HobbiesNavTab.home) {
+    context.go(HobbiesRoutes.home);
+  } else if (tab == HobbiesNavTab.explore) {
+    context.go(HobbiesRoutes.peopleDiscovery);
+  } else if (tab == HobbiesNavTab.clubs) {
+    context.go(HobbiesRoutes.clubs);
+  } else if (tab == HobbiesNavTab.chat &&
+      chatPreview != null &&
+      chatPreview.moduleType == AndrilModuleType.hobbies &&
+      chatPreview.isActive) {
+    context.push(HobbiesRoutes.chat);
+  } else if (tab == HobbiesNavTab.profile) {
+    context.go(HobbiesRoutes.profile);
+  }
 }
 
 /// Explicit preview only. Extras cannot provide identity or authority.
@@ -797,9 +1188,7 @@ String? _handleHobbiesRedirect(
 class _HobbiesGalleryRouteEntry extends StatefulWidget {
   final HobbiesGalleryViewModel Function()? viewModelBuilder;
 
-  const _HobbiesGalleryRouteEntry({
-    this.viewModelBuilder,
-  });
+  const _HobbiesGalleryRouteEntry({this.viewModelBuilder});
 
   @override
   State<_HobbiesGalleryRouteEntry> createState() =>
@@ -831,10 +1220,7 @@ class _HobbiesGalleryRouteEntryState extends State<_HobbiesGalleryRouteEntry> {
       return const _HobbiesGalleryPendingScreen();
     }
 
-    return HobbiesGalleryBinding(
-      viewModel: vm,
-      autoLoad: true,
-    );
+    return HobbiesGalleryBinding(viewModel: vm, autoLoad: true);
   }
 }
 
@@ -842,9 +1228,7 @@ class _HobbiesGalleryRouteEntryState extends State<_HobbiesGalleryRouteEntry> {
 class _HobbiesWelcomeScreen extends StatelessWidget {
   final VoidCallback onContinue;
 
-  const _HobbiesWelcomeScreen({
-    required this.onContinue,
-  });
+  const _HobbiesWelcomeScreen({required this.onContinue});
 
   @override
   Widget build(BuildContext context) {
