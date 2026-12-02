@@ -18,11 +18,16 @@ import 'package:dio/dio.dart';
 import '../../../shared_core/authentication/foundation_fakes.dart';
 
 class _LearningPolicy implements LearningAccessPolicy {
-  @override
-  bool get isAuthenticated => true;
+  _LearningPolicy({
+    this.isAuthenticated = true,
+    this.isLearningActivated = true,
+  });
 
   @override
-  bool get isLearningActivated => true;
+  final bool isAuthenticated;
+
+  @override
+  final bool isLearningActivated;
 }
 
 class _SessionSource extends FakeSessionSource implements BackendSessionSource {
@@ -77,18 +82,26 @@ class _RecordingAdapter implements HttpClientAdapter {
 void main() {
   testWidgets('Learning notification route preserves Learning admission',
       (tester) async {
-    final router = createLearningRouter(
-      accessPolicy: _LearningPolicy(),
-      initialLocation: '/learning/notifications',
-    );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-    await tester.pumpAndSettle();
+    for (final policy in [
+      _LearningPolicy(isAuthenticated: false, isLearningActivated: false),
+      _LearningPolicy(isAuthenticated: true, isLearningActivated: false),
+    ]) {
+      final router = createLearningRouter(
+        accessPolicy: policy,
+        initialLocation: '/learning/notifications',
+      );
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
 
-    expect(router.routeInformationProvider.value.uri.path,
-        '/learning/notifications');
-    expect(find.byType(NotificationsUnavailableScreen), findsOneWidget);
-    expect(find.text('Learning notifications'), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path,
+          policy.isAuthenticated
+              ? '/learning/access-denied'
+              : '/learning/welcome');
+      expect(find.byType(NotificationInboxScreen), findsNothing);
+      expect(find.byType(NotificationsUnavailableScreen), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+    }
   });
 
   testWidgets('authorized Social entry opens Dating notifications safely',
