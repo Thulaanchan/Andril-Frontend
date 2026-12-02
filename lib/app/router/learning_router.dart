@@ -6,7 +6,6 @@ import '../../features/common/notifications/domain/notification_request_context.
 import '../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 import '../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
 
-
 import '../../core/security/session/session_controller.dart';
 import '../../features/common/chat/domain/module_config.dart';
 import '../../features/common/chat/presentation/lifecycle/module_chat_lifecycle.dart';
