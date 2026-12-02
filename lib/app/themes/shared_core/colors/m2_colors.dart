@@ -7,10 +7,10 @@ import 'package:flutter/material.dart';
 /// `03 Andril Welcome_screen.png`).
 abstract final class M2Colors {
   // Background gradient tones
-  static const Color backgroundTop = Color(0xFFF0FDF9);
-  static const Color backgroundMid1 = Color(0xFFE6F7F2);
-  static const Color backgroundMid2 = Color(0xFFE1F4F0);
-  static const Color backgroundBottom = Color(0xFFD4EDE7);
+  static const Color backgroundTop = Color(0xFFF2FFFD);
+  static const Color backgroundMid1 = Color(0xFFFBFFFF);
+  static const Color backgroundMid2 = Color(0xFFF9FFFE);
+  static const Color backgroundBottom = Color(0xFFE8FAF7);
 
   static const LinearGradient backgroundGradient = LinearGradient(
     begin: Alignment.topCenter,

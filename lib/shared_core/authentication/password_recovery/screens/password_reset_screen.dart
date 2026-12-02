@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/themes/shared_core/colors/m2_colors.dart';
 import '../../../../app/themes/shared_core/components/m2_background_scaffold.dart';
+import '../../../../app/themes/shared_core/components/m2_onboarding_scroll.dart';
 import '../../../../app/themes/shared_core/components/m2_buttons.dart';
 import '../../../../app/themes/shared_core/spacing/m2_spacing.dart';
 import '../../../../app/themes/shared_core/typography/m2_typography.dart';
@@ -91,7 +92,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
     return M2BackgroundScaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
+          physics: m2OnboardingScrollPhysics(context),
           padding: const EdgeInsets.symmetric(horizontal: M2Spacing.xl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -282,7 +283,9 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
 
               // Primary "Update Password" Action Button
               M2PrimaryButton(
-                text: _viewModel.isSuccess ? 'Return to Log In' : 'Update Password',
+                text: _viewModel.isSuccess
+                    ? 'Return to Log In'
+                    : 'Update Password',
                 isLoading: _viewModel.isLoading,
                 onPressed: _viewModel.isSuccess
                     ? widget.onBackToLogin

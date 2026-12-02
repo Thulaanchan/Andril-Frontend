@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../colors/m2_colors.dart';
+import 'm2_motion.dart';
 
 /// ANDRIL Member-02 Background Scaffold.
 ///
@@ -21,6 +22,7 @@ class M2BackgroundScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: M2Colors.backgroundTop,
+      resizeToAvoidBottomInset: false,
       bottomNavigationBar: bottomNavigationBar,
       body: Stack(
         fit: StackFit.expand,
@@ -41,13 +43,21 @@ class M2BackgroundScaffold extends StatelessWidget {
             ),
           ),
 
-          // Main Body
-          if (safeArea)
-            SafeArea(
-              child: body,
-            )
-          else
-            body,
+          // Keep the background fixed while the foreground moves above the
+          // keyboard. Reduced-motion settings disable this transition.
+          Builder(
+            builder: (context) {
+              final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+              final reduceMotion = MediaQuery.disableAnimationsOf(context);
+              final foreground = safeArea ? SafeArea(child: body) : body;
+              return AnimatedPadding(
+                duration: reduceMotion ? Duration.zero : M2Motion.standard,
+                curve: Curves.easeOut,
+                padding: EdgeInsets.only(bottom: keyboardInset),
+                child: foreground,
+              );
+            },
+          ),
         ],
       ),
     );

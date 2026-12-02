@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../app/themes/shared_core/colors/m2_colors.dart';
 import '../../../../app/themes/shared_core/components/m2_background_scaffold.dart';
 import '../../../../app/themes/shared_core/components/m2_buttons.dart';
+import '../../../../app/themes/shared_core/components/m2_onboarding_scroll.dart';
 import '../../../../app/themes/shared_core/spacing/m2_spacing.dart';
 import '../../data/repositories/api_starter_module_repository.dart';
+import '../../domain/entities/starter_module.dart';
 import '../../domain/entities/starter_selection_result.dart';
 import '../../domain/repositories/starter_module_repository.dart';
 import '../viewmodels/starter_module_viewmodel.dart';
@@ -46,6 +49,8 @@ class StarterModuleSelectionScreen extends StatefulWidget {
 class _StarterModuleSelectionScreenState
     extends State<StarterModuleSelectionScreen> {
   late final StarterModuleViewModel _viewModel;
+  late final PageController _pageController;
+  Timer? _tourTimer;
 
   @override
   void initState() {
@@ -55,6 +60,10 @@ class _StarterModuleSelectionScreenState
           repository: widget.repository!,
           isSocialAuthorizedByServer: widget.isSocialAuthorizedByServer,
         );
+    _pageController = PageController(
+      initialPage: _viewModel.currentIndex,
+      viewportFraction: 0.82,
+    );
     _viewModel.addListener(_onViewModelChanged);
     if (widget.viewModel == null &&
         widget.repository is ApiStarterModuleRepository) {
@@ -64,10 +73,24 @@ class _StarterModuleSelectionScreenState
 
   void _onViewModelChanged() {
     if (mounted) setState(() {});
+    if (_viewModel.isTourMode) {
+      _tourTimer ??= Timer.periodic(const Duration(seconds: 3), (_) {
+        if (!mounted || !_viewModel.isTourMode) return;
+        _navigateToCard(
+          (_viewModel.currentIndex + 1) % _viewModel.modules.length,
+          stopTour: false,
+        );
+      });
+    } else {
+      _tourTimer?.cancel();
+      _tourTimer = null;
+    }
   }
 
   @override
   void dispose() {
+    _tourTimer?.cancel();
+    _pageController.dispose();
     _viewModel.removeListener(_onViewModelChanged);
     if (widget.viewModel == null) {
       _viewModel.dispose();
@@ -84,19 +107,231 @@ class _StarterModuleSelectionScreenState
     );
   }
 
+  void _navigateToCard(int index, {bool stopTour = true}) {
+    if (index < 0 || index >= _viewModel.modules.length) return;
+    if (stopTour && _viewModel.isTourMode) _viewModel.toggleTourMode();
+    if (!_pageController.hasClients) {
+      _viewModel.goToCard(index);
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pageController.jumpToPage(index);
+    } else {
+      _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  void _handleModuleTap(int index) {
+    if (_viewModel.isTourMode) _viewModel.toggleTourMode();
+    _viewModel.selectModuleIndex(index);
+  }
+
+  Widget _buildModuleCard(
+    StarterModule module,
+    int index,
+    bool isSelected,
+    bool reduceMotion,
+    double height,
+  ) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _handleModuleTap(index),
+      child: AnimatedContainer(
+        duration:
+            reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        height: height,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.97),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(
+            color: isSelected ? module.accentColor : const Color(0xFFE2E8F0),
+            width: isSelected ? 2.5 : 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: isSelected
+                  ? module.accentColor.withValues(alpha: 0.25)
+                  : Colors.black.withValues(alpha: 0.06),
+              blurRadius: isSelected ? 20 : 12,
+              offset: const Offset(0, 7),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(25),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                flex: height >= 340 ? 70 : 60,
+                child: ColoredBox(
+                  color: module.accentColor.withValues(alpha: 0.08),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (module.assetImagePath != null)
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Image.asset(
+                            module.assetImagePath!,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => Icon(
+                              module.icon,
+                              size: 56,
+                              color: module.accentColor,
+                            ),
+                          ),
+                        )
+                      else
+                        Icon(module.icon, size: 56, color: module.accentColor),
+                      if (isSelected)
+                        Positioned(
+                          top: 10,
+                          right: 10,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: module.accentColor,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Padding(
+                              padding: EdgeInsets.all(6),
+                              child: Icon(Icons.check_rounded,
+                                  size: 18, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: height >= 340 ? 30 : 40,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: M2Spacing.sm,
+                    vertical: M2Spacing.xs,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            module.moduleNumber,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: module.accentColor,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          if (module.isAgeRestricted)
+                            const Text(
+                              '18+ ONLY',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                        ],
+                      ),
+                      Text(
+                        module.title,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      Text(
+                        module.tagline,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF64748B),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color:
+                                    module.accentColor.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                module.badge,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: module.accentColor,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            isSelected ? 'Selected' : 'Tap to select',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: isSelected
+                                  ? module.accentColor
+                                  : const Color(0xFF94A3B8),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final activeModule = _viewModel.currentModule;
-    final isSelected =
-        _viewModel.selectedModuleIndex == _viewModel.currentIndex;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    final carouselHeight = viewportHeight >= 840
+        ? 360.0
+        : viewportHeight >= 800
+            ? 320.0
+            : 280.0;
+    final bottomGap = viewportHeight >= 880
+        ? 70.0
+        : viewportHeight >= 840
+            ? 40.0
+            : viewportHeight >= 800
+                ? 24.0
+                : 8.0;
 
     return M2BackgroundScaffold(
       body: SafeArea(
         child: Stack(
           children: [
             SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: M2Spacing.xl),
+              physics: m2OnboardingScrollPhysics(context),
+              padding: const EdgeInsets.symmetric(horizontal: M2Spacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -229,7 +464,11 @@ class _StarterModuleSelectionScreenState
                     textAlign: TextAlign.center,
                   ),
 
-                  const SizedBox(height: M2Spacing.md),
+                  SizedBox(
+                    height: viewportHeight >= 840
+                        ? M2Spacing.xxl
+                        : M2Spacing.md,
+                  ),
 
                   // Error Banner if present
                   if (_viewModel.errorMessage != null) ...[
@@ -264,274 +503,83 @@ class _StarterModuleSelectionScreenState
                     const SizedBox(height: M2Spacing.md),
                   ],
 
-                  // Module Card Carousel Viewport
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // Left Carousel Arrow
-                      IconButton(
-                        icon: const Icon(
-                          Icons.arrow_back_ios_rounded,
-                          size: 20.0,
-                          color: Color(0xFF0D9488),
-                        ),
-                        onPressed: _viewModel.prevCard,
-                        tooltip: 'Previous Module',
-                      ),
-
-                      // Center Module Card
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => _viewModel.selectModuleIndex(
-                            _viewModel.currentIndex,
-                          ),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeOut,
-                            height: 360.0,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.95),
-                              borderRadius: BorderRadius.circular(28.0),
-                              border: Border.all(
-                                color: isSelected
-                                    ? activeModule.accentColor
-                                    : const Color(0xFFE2E8F0),
-                                width: isSelected ? 2.5 : 1.2,
+                  // Native horizontal carousel with neighboring cards visible.
+                  SizedBox(
+                    height: carouselHeight,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        PageView.builder(
+                          controller: _pageController,
+                          itemCount: _viewModel.modules.length,
+                          onPageChanged: _viewModel.goToCard,
+                          itemBuilder: (context, index) {
+                            final module = _viewModel.modules[index];
+                            final selected =
+                                _viewModel.selectedModuleIndex == index;
+                            final current = _viewModel.currentIndex == index;
+                            return Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              child: AnimatedScale(
+                                scale: current ? 1 : 0.92,
+                                duration: reduceMotion
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 220),
+                                curve: Curves.easeOut,
+                                child: _buildModuleCard(
+                                  module,
+                                  index,
+                                  selected,
+                                  reduceMotion,
+                                  carouselHeight,
+                                ),
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: isSelected
-                                      ? activeModule.accentColor
-                                          .withValues(alpha: 0.28)
-                                      : Colors.black.withValues(alpha: 0.06),
-                                  blurRadius: isSelected ? 22.0 : 12.0,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
+                            );
+                          },
+                        ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: IconButton(
+                            style: IconButton.styleFrom(
+                              backgroundColor:
+                                  Colors.white.withValues(alpha: 0.94),
+                              foregroundColor: M2Colors.primaryTeal,
+                              minimumSize: const Size(40, 40),
+                              elevation: 2,
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                // Top Visual Art Container
-                                Expanded(
-                                  flex: 65,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: activeModule.accentColor
-                                          .withValues(alpha: 0.08),
-                                      borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(26.0),
-                                      ),
-                                    ),
-                                    child: Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        // Themed Vector Illustration
-                                        Center(
-                                          child: Container(
-                                            width: 104.0,
-                                            height: 104.0,
-                                            decoration: BoxDecoration(
-                                              color: activeModule.accentColor
-                                                  .withValues(alpha: 0.15),
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: Icon(
-                                              activeModule.icon,
-                                              size: 56.0,
-                                              color: activeModule.accentColor,
-                                            ),
-                                          ),
-                                        ),
-
-                                        // Selected Checkmark Badge
-                                        if (isSelected)
-                                          Positioned(
-                                            top: 12.0,
-                                            right: 12.0,
-                                            child: Container(
-                                              width: 32.0,
-                                              height: 32.0,
-                                              decoration: BoxDecoration(
-                                                color: activeModule.accentColor,
-                                                shape: BoxShape.circle,
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color: activeModule
-                                                        .accentColor
-                                                        .withValues(alpha: 0.4),
-                                                    blurRadius: 8.0,
-                                                    offset: const Offset(0, 2),
-                                                  ),
-                                                ],
-                                              ),
-                                              child: const Icon(
-                                                Icons.check_rounded,
-                                                size: 20.0,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-
-                                // Bottom Details Container
-                                Expanded(
-                                  flex: 35,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(M2Spacing.md),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Row(
-                                              children: [
-                                                Container(
-                                                  width: 8.0,
-                                                  height: 8.0,
-                                                  decoration: BoxDecoration(
-                                                    color: activeModule
-                                                        .accentColor,
-                                                    shape: BoxShape.circle,
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 6.0),
-                                                Text(
-                                                  activeModule.moduleNumber,
-                                                  style: TextStyle(
-                                                    fontSize: 10.5,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: activeModule
-                                                        .accentColor,
-                                                    letterSpacing: 0.5,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            if (activeModule.isAgeRestricted)
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 6.0,
-                                                  vertical: 1.5,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color:
-                                                      const Color(0xFFFEF3C7),
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          6.0),
-                                                  border: Border.all(
-                                                    color:
-                                                        const Color(0xFFFDE68A),
-                                                  ),
-                                                ),
-                                                child: const Text(
-                                                  '18+ ONLY',
-                                                  style: TextStyle(
-                                                    fontSize: 9.5,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: Color(0xFFB45309),
-                                                  ),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        Text(
-                                          activeModule.title,
-                                          style: const TextStyle(
-                                            fontSize: 20.0,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF0F172A),
-                                          ),
-                                        ),
-                                        Text(
-                                          activeModule.tagline,
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            color: Color(0xFF64748B),
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Flexible(
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 6.0,
-                                                  vertical: 2.0,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: activeModule
-                                                      .accentColor
-                                                      .withValues(alpha: 0.1),
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          6.0),
-                                                ),
-                                                child: Text(
-                                                  activeModule.badge,
-                                                  style: TextStyle(
-                                                    fontSize: 10.0,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: activeModule
-                                                        .accentColor,
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4.0),
-                                            Text(
-                                              isSelected
-                                                  ? 'Selected'
-                                                  : 'Tap to select',
-                                              style: TextStyle(
-                                                fontSize: 11.0,
-                                                fontWeight: FontWeight.w700,
-                                                color: isSelected
-                                                    ? activeModule.accentColor
-                                                    : const Color(0xFF94A3B8),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            onPressed: () => _navigateToCard(
+                              (_viewModel.currentIndex -
+                                      1 +
+                                      _viewModel.modules.length) %
+                                  _viewModel.modules.length,
                             ),
+                            icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                                size: 16),
+                            tooltip: 'Previous Module',
                           ),
                         ),
-                      ),
-
-                      // Right Carousel Arrow
-                      IconButton(
-                        icon: const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 20.0,
-                          color: Color(0xFF0D9488),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: IconButton(
+                            style: IconButton.styleFrom(
+                              backgroundColor:
+                                  Colors.white.withValues(alpha: 0.94),
+                              foregroundColor: M2Colors.primaryTeal,
+                              minimumSize: const Size(40, 40),
+                              elevation: 2,
+                            ),
+                            onPressed: () => _navigateToCard(
+                              (_viewModel.currentIndex + 1) %
+                                  _viewModel.modules.length,
+                            ),
+                            icon: const Icon(Icons.arrow_forward_ios_rounded,
+                                size: 16),
+                            tooltip: 'Next Module',
+                          ),
                         ),
-                        onPressed: _viewModel.nextCard,
-                        tooltip: 'Next Module',
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
 
                   const SizedBox(height: M2Spacing.sm),
@@ -544,18 +592,21 @@ class _StarterModuleSelectionScreenState
                       (index) {
                         final isDotActive = _viewModel.currentIndex == index;
                         return GestureDetector(
-                          onTap: () => _viewModel.goToCard(index),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _navigateToCard(index),
                           child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 250),
-                            margin: const EdgeInsets.symmetric(horizontal: 4.0),
-                            width: isDotActive ? 24.0 : 8.0,
-                            height: 8.0,
+                            duration: reduceMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 250),
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            width: isDotActive ? 24 : 8,
+                            height: 8,
                             decoration: BoxDecoration(
                               color: isDotActive
                                   ? M2Colors.primaryTeal
                                   : M2Colors.primaryTeal
                                       .withValues(alpha: 0.25),
-                              borderRadius: BorderRadius.circular(4.0),
+                              borderRadius: BorderRadius.circular(4),
                             ),
                           ),
                         );
@@ -564,7 +615,6 @@ class _StarterModuleSelectionScreenState
                   ),
 
                   const SizedBox(height: M2Spacing.md),
-
                   // Info Panel Banner
                   Container(
                     padding: const EdgeInsets.all(M2Spacing.md),
@@ -665,7 +715,7 @@ class _StarterModuleSelectionScreenState
                     ),
                   ),
 
-                  const SizedBox(height: M2Spacing.lg),
+                  SizedBox(height: bottomGap),
 
                   // Primary "Continue" Button
                   M2PrimaryButton(

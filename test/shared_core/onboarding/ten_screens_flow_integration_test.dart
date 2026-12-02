@@ -103,8 +103,7 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      final continueEligBtn =
-          find.widgetWithText(M2PrimaryButton, 'Continue');
+      final continueEligBtn = find.widgetWithText(M2PrimaryButton, 'Continue');
       await tester.ensureVisible(continueEligBtn);
       await tester.pumpAndSettle();
       await tester.tap(continueEligBtn);
@@ -126,7 +125,8 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    testWidgets('Password Recovery Journey: Request -> Reset -> Success to Login',
+    testWidgets(
+        'Password Recovery Journey: Request -> Reset -> Success to Login',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -157,8 +157,7 @@ void main() {
       await tester.enterText(passFields.at(1), 'BrandNewPass123!');
       await tester.pump();
 
-      final updateBtn =
-          find.widgetWithText(M2PrimaryButton, 'Update Password');
+      final updateBtn = find.widgetWithText(M2PrimaryButton, 'Update Password');
       await tester.ensureVisible(updateBtn);
       await tester.tap(updateBtn);
       await tester.pumpAndSettle();
@@ -186,11 +185,16 @@ void main() {
 
   group('Responsive Layout & Localization Verification for All 10 Screens', () {
     const testViewports = [
-      Size(320, 568), // Ultra-compact (iPhone SE 1st gen)
-      Size(360, 640), // Standard Android compact
-      Size(390, 844), // Standard modern phone (iPhone 12/13/14)
-      Size(412, 915), // Large Android flagship (Pixel 7 Pro)
-      Size(768, 1024), // Tablet
+      Size(320, 568),
+      Size(320, 640),
+      Size(360, 640),
+      Size(360, 800),
+      Size(390, 844),
+      Size(393, 852),
+      Size(412, 892),
+      Size(412, 915),
+      Size(432, 936),
+      Size(768, 1024),
     ];
 
     const testLocales = ['en', 'ta', 'si'];
@@ -226,5 +230,35 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
     }
+  });
+
+  testWidgets('Large accessibility text stays usable across all ten screens',
+      (tester) async {
+    tester.view.physicalSize = const Size(360 * 2, 800 * 2);
+    tester.view.devicePixelRatio = 2;
+
+    for (var step = 0; step <= 9; step++) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 800),
+              devicePixelRatio: 2,
+              textScaler: TextScaler.linear(1.3),
+            ),
+            child: OnboardingFlowCoordinator(initialStep: step),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Screen step $step threw with accessibility text scaling.',
+      );
+    }
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
   });
 }
