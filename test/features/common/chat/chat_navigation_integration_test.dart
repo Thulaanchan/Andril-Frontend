@@ -309,13 +309,22 @@ void main() {
       await tester.pumpWidget(MainAppChatRoutePreviewApp(router: router));
       await tester.pumpAndSettle();
 
+      void expectPreviewBalance40() {
+        final balance = find.descendant(
+          of: find.byKey(const Key('gift_picker_sheet')),
+          matching: find.byKey(const Key('coin_balance')),
+        );
+        expect(balance, findsOneWidget);
+        expect(tester.widget<Text>(balance).data, '40');
+      }
+
       // 1. Open gift picker sheet
       await tester.tap(find.byKey(const Key('open_gifts_button')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('gift_picker_sheet')), findsOneWidget);
       expect(find.byKey(const Key('gift_tile_0')), findsOneWidget);
-      expect(find.text('40 Coins'), findsOneWidget);
+      expectPreviewBalance40();
 
       // 2. Tap first gift tile to open confirmation
       await tester.tap(find.byKey(const Key('gift_tile_0')));
@@ -328,7 +337,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('confirm_gift_dialog')), findsNothing);
-      expect(find.text('40 Coins'), findsOneWidget);
+      expectPreviewBalance40();
 
       // 4. GiftPickerSheet remains open; tap visible gift tile again
       expect(find.byKey(const Key('gift_picker_sheet')), findsOneWidget);
