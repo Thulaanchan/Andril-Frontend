@@ -18,7 +18,10 @@ enum AccountEndpoint {
   starterModulePost('POST', '/api/v1/account/starter-module'),
   languagePreferenceGet('GET', '/api/v1/account/preferences/language'),
   languagePreferencePatch('PATCH', '/api/v1/account/preferences/language'),
-  locationsGet('GET', '/api/v1/account/locations');
+  locationsGet('GET', '/api/v1/account/locations'),
+  moduleStatusGet('GET', '/api/v1/account/modules/status'),
+  sessionCurrentGet('GET', '/api/v1/account/sessions/current'),
+  sessionRevokePost('POST', '/api/v1/account/sessions/revoke');
 
   const AccountEndpoint(this.method, this.path);
   final String method;
@@ -30,7 +33,9 @@ enum SocialEndpoint {
   profile('GET', '/api/v1/account/profiles/social'),
   updateProfile('PUT', '/api/v1/account/profiles/social'),
   submitQuestionnaireResponse(
-      'POST', '/api/v1/social/questionnaires/responses'),
+    'POST',
+    '/api/v1/social/questionnaires/responses',
+  ),
   myQuestionnaireResponse('GET', '/api/v1/social/questionnaires/responses/me');
 
   const SocialEndpoint(this.method, this.path);
@@ -88,12 +93,14 @@ class HandoffFailure implements Exception {
 
 class AndrilApiClient {
   AndrilApiClient(AppConfig config, this._session, {HttpClientAdapter? adapter})
-      : _origin = _validateOrigin(config.apiBaseUrl),
-        _dio = Dio(BaseOptions(
+    : _origin = _validateOrigin(config.apiBaseUrl),
+      _dio = Dio(
+        BaseOptions(
           connectTimeout: const Duration(seconds: 8),
           sendTimeout: const Duration(seconds: 8),
           receiveTimeout: const Duration(seconds: 12),
-        )) {
+        ),
+      ) {
     _dio.httpClientAdapter = _DispatchAdapter(
       adapter ?? _dio.httpClientAdapter,
       _credential,
@@ -143,9 +150,60 @@ class AndrilApiClient {
   }
 
   Future<Map<String, Object?>> request(
-          AccountEndpoint endpoint, BackendSession session, {Object? body}) =>
-      _sendAndInterpret(endpoint.method, endpoint.path, session,
-          isMeEndpoint: endpoint == AccountEndpoint.me, body: body);
+    AccountEndpoint endpoint,
+    BackendSession session, {
+    Object? body,
+    Map<String, String>? headers,
+  }) => _sendAndInterpret(
+    endpoint.method,
+    endpoint.path,
+    session,
+    isMeEndpoint: endpoint == AccountEndpoint.me,
+    body: body,
+    headers: headers,
+  );
+
+  /// Queries backend-authoritative module Home admission (`GET /api/v1/onboarding/modules/{module}/admission`).
+  Future<Map<String, Object?>> requestModuleAdmission(
+    String module,
+    BackendSession session,
+  ) {
+    final normModule = module.trim().toLowerCase();
+    if (!const {'learning', 'hobbies', 'social'}.contains(normModule)) {
+      throw ArgumentError('Unsupported module: $module');
+    }
+    return _sendAndInterpret(
+      'GET',
+      '/api/v1/onboarding/modules/$normModule/admission',
+      session,
+      isMeEndpoint: false,
+    );
+  }
+
+  /// Executes an idempotent module lifecycle transition (`activate`, `reactivate`, `deactivate`).
+  Future<Map<String, Object?>> requestModuleLifecycle(
+    String module,
+    String operation,
+    BackendSession session, {
+    required Map<String, Object?> body,
+    required String idempotencyKey,
+  }) {
+    final normModule = module.trim().toLowerCase();
+    if (!const {'learning', 'hobbies', 'social'}.contains(normModule)) {
+      throw ArgumentError('Unsupported module: $module');
+    }
+    if (!const {'activate', 'reactivate', 'deactivate'}.contains(operation)) {
+      throw ArgumentError('Unsupported lifecycle operation: $operation');
+    }
+    return _sendAndInterpret(
+      'POST',
+      '/api/v1/account/modules/$normModule/$operation',
+      session,
+      isMeEndpoint: false,
+      body: body,
+      headers: <String, String>{'Idempotency-Key': idempotencyKey},
+    );
+  }
 
   /// Scoped module-profile operations allowlisted by module and fixed operation suffix.
   Future<Map<String, Object?>> requestModuleProfile(
@@ -175,15 +233,23 @@ class AndrilApiClient {
     final basePath = '/api/v1/account/profiles/$normModule$suffix';
     final Map<String, String>? query =
         queryString != null && queryString.isNotEmpty
-            ? Uri.splitQueryString(queryString)
-            : null;
-    return _sendAndInterpret(method, basePath, session,
-        isMeEndpoint: false, body: body, query: query);
+        ? Uri.splitQueryString(queryString)
+        : null;
+    return _sendAndInterpret(
+      method,
+      basePath,
+      session,
+      isMeEndpoint: false,
+      body: body,
+      query: query,
+    );
   }
 
   /// Reads an unboxed JSON array (such as `/api/v1/account/locations`).
   Future<List<Object?>> requestAccountList(
-      AccountEndpoint endpoint, BackendSession session) async {
+    AccountEndpoint endpoint,
+    BackendSession session,
+  ) async {
     if (endpoint != AccountEndpoint.locationsGet) {
       throw ArgumentError('Unsupported list endpoint.');
     }
@@ -200,9 +266,16 @@ class AndrilApiClient {
   }
 
   Future<Map<String, Object?>> requestSocial(
-          SocialEndpoint endpoint, BackendSession session, {Object? body}) =>
-      _sendAndInterpret(endpoint.method, endpoint.path, session,
-          isMeEndpoint: false, body: body);
+    SocialEndpoint endpoint,
+    BackendSession session, {
+    Object? body,
+  }) => _sendAndInterpret(
+    endpoint.method,
+    endpoint.path,
+    session,
+    isMeEndpoint: false,
+    body: body,
+  );
 
   /// Fixed notification operations from the published v1 contract.
   /// The profile identity remains local request context and is never sent.
@@ -215,13 +288,21 @@ class AndrilApiClient {
       throw ArgumentError.value(maxItems, 'maxItems', 'Must be 1–100.');
     }
     final path = '/api/v1/notifications/${module.value}';
-    final initial = await _send('GET', path, session,
-        query: {'maxItems': '$maxItems'},
-        headers: const {'Cache-Control': 'no-store'});
+    final initial = await _send(
+      'GET',
+      path,
+      session,
+      query: {'maxItems': '$maxItems'},
+      headers: const {'Cache-Control': 'no-store'},
+    );
     final response = await _retryNotificationReadAfter401(
-        initial, 'GET', path, session,
-        query: {'maxItems': '$maxItems'},
-        headers: const {'Cache-Control': 'no-store'});
+      initial,
+      'GET',
+      path,
+      session,
+      query: {'maxItems': '$maxItems'},
+      headers: const {'Cache-Control': 'no-store'},
+    );
     return _interpretNotificationJson(response, expectList: true);
   }
 
@@ -232,11 +313,19 @@ class AndrilApiClient {
   }) async {
     _validateNotificationId(notificationId);
     final path = '/api/v1/notifications/${module.value}/$notificationId';
-    final initial = await _send('GET', path, session,
-        headers: const {'Cache-Control': 'no-store'});
+    final initial = await _send(
+      'GET',
+      path,
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+    );
     final response = await _retryNotificationReadAfter401(
-        initial, 'GET', path, session,
-        headers: const {'Cache-Control': 'no-store'});
+      initial,
+      'GET',
+      path,
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+    );
     return _interpretNotificationJson(response, expectList: false);
   }
 
@@ -247,8 +336,12 @@ class AndrilApiClient {
   }) async {
     _validateNotificationId(notificationId);
     final path = '/api/v1/notifications/${module.value}/$notificationId/read';
-    final sent = await _send('PATCH', path, session,
-        headers: const {'Cache-Control': 'no-store'});
+    final sent = await _send(
+      'PATCH',
+      path,
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+    );
     final response = sent.response;
     if (response.statusCode == 204) {
       if (response.data == null || response.data!.isEmpty) return;
@@ -259,11 +352,15 @@ class AndrilApiClient {
   }
 
   static void _validateNotificationId(String id) {
-    if (!RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
-            .hasMatch(id) ||
+    if (!RegExp(
+          r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+        ).hasMatch(id) ||
         id.toLowerCase() == '00000000-0000-0000-0000-000000000000') {
       throw ArgumentError.value(
-          id, 'notificationId', 'Must be a nonempty UUID.');
+        id,
+        'notificationId',
+        'Must be a nonempty UUID.',
+      );
     }
   }
 
@@ -283,17 +380,23 @@ class AndrilApiClient {
       }
       final replacement = _credential(session);
       if (replacement.accessToken != initial.credential.accessToken) {
-        response =
-            (await _send(method, path, session, query: query, headers: headers))
-                .response;
+        response = (await _send(
+          method,
+          path,
+          session,
+          query: query,
+          headers: headers,
+        )).response;
       }
     }
     _credential(session);
     return response;
   }
 
-  Object? _interpretNotificationJson(Response<String> response,
-      {required bool expectList}) {
+  Object? _interpretNotificationJson(
+    Response<String> response, {
+    required bool expectList,
+  }) {
     final status = response.statusCode;
     if (status == 204) {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
@@ -320,8 +423,10 @@ class AndrilApiClient {
       case 400:
         throw HandoffFailure(HandoffIssue.badRequest, statusCode: status);
       case 401:
-        throw HandoffFailure(HandoffIssue.reauthenticationRequired,
-            statusCode: status);
+        throw HandoffFailure(
+          HandoffIssue.reauthenticationRequired,
+          statusCode: status,
+        );
       case 403:
         throw HandoffFailure(HandoffIssue.forbidden, statusCode: status);
       case 404:
@@ -332,22 +437,34 @@ class AndrilApiClient {
   }
 
   Future<Map<String, Object?>> requestLearning(
-          LearningEndpoint endpoint, BackendSession session,
-          {Object? body, Map<String, String>? headers}) =>
-      _sendAndInterpret(endpoint.method, endpoint.path, session,
-          isMeEndpoint: false, body: body, headers: headers);
+    LearningEndpoint endpoint,
+    BackendSession session, {
+    Object? body,
+    Map<String, String>? headers,
+  }) => _sendAndInterpret(
+    endpoint.method,
+    endpoint.path,
+    session,
+    isMeEndpoint: false,
+    body: body,
+    headers: headers,
+  );
 
   Future<Map<String, Object?>> requestLearningPath(
-      String method, String path, BackendSession session,
-      {Object? body, Map<String, String>? headers}) {
+    String method,
+    String path,
+    BackendSession session, {
+    Object? body,
+    Map<String, String>? headers,
+  }) {
     // Dynamic identifiers select only existing approved resource operations. A
     // Learning prefix is not permission for arbitrary paths, queries or traversal.
     const id =
         r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
-    final goal =
-        RegExp('^/api/v1/learning/setup/goals/($id)\$').firstMatch(path);
-    final review =
-        RegExp('^/api/v1/learning/cv-imports/($id)/confirm\$').firstMatch(path);
+    final goal = RegExp('^/api/v1/learning/setup/goals/($id)\$')
+        .firstMatch(path);
+    final review = RegExp('^/api/v1/learning/cv-imports/($id)/confirm\$')
+        .firstMatch(path);
     final selected = goal?.group(1) ?? review?.group(1);
     if (selected == null ||
         selected == '00000000-0000-0000-0000-000000000000' ||
@@ -355,15 +472,24 @@ class AndrilApiClient {
             (review != null && method == 'POST'))) {
       throw ArgumentError('Unsupported Learning resource operation.');
     }
-    return _sendAndInterpret(method, path, session,
-        isMeEndpoint: false, body: body, headers: headers);
+    return _sendAndInterpret(
+      method,
+      path,
+      session,
+      isMeEndpoint: false,
+      body: body,
+      headers: headers,
+    );
   }
 
   /// Fixed inventory-owned private document operations. No arbitrary URLs,
   /// owner/module arguments, credential override, redirects or write retries.
   Future<Map<String, Object?>> requestLearningDocument(
-      String method, String path, BackendSession session,
-      {Object? body}) async {
+    String method,
+    String path,
+    BackendSession session, {
+    Object? body,
+  }) async {
     if (!_documentRoute(method, path, output: false)) {
       throw ArgumentError('Unsupported private Learning document operation.');
     }
@@ -379,8 +505,10 @@ class AndrilApiClient {
   }
 
   Future<Uint8List> readLearningDocumentOutput(
-      String path, BackendSession session,
-      {required bool pdf}) async {
+    String path,
+    BackendSession session, {
+    required bool pdf,
+  }) async {
     if (!_documentRoute('GET', path, output: true) ||
         (pdf ? !path.endsWith('/pdf') : !path.endsWith('/preview'))) {
       throw ArgumentError('Unsupported private Learning output operation.');
@@ -389,15 +517,18 @@ class AndrilApiClient {
     final dispatch = _Dispatch(session);
     Response<List<int>> response;
     try {
-      response = await _dio.requestUri<List<int>>(_origin.replace(path: path),
-          options: Options(
-              method: 'GET',
-              responseType: ResponseType.bytes,
-              headers: {'Accept': pdf ? 'application/pdf' : 'text/html'},
-              extra: {_Dispatch.key: dispatch},
-              validateStatus: (_) => true,
-              followRedirects: false,
-              maxRedirects: 0));
+      response = await _dio.requestUri<List<int>>(
+        _origin.replace(path: path),
+        options: Options(
+          method: 'GET',
+          responseType: ResponseType.bytes,
+          headers: {'Accept': pdf ? 'application/pdf' : 'text/html'},
+          extra: {_Dispatch.key: dispatch},
+          validateStatus: (_) => true,
+          followRedirects: false,
+          maxRedirects: 0,
+        ),
+      );
     } catch (_) {
       _credential(session);
       throw const HandoffFailure(HandoffIssue.unavailable);
@@ -422,27 +553,31 @@ class AndrilApiClient {
     }
     // Status mapping remains the same sanitized boundary; never return error bytes.
     _interpret(
-        path,
-        Response<String>(
-            requestOptions: response.requestOptions,
-            statusCode: response.statusCode,
-            headers: response.headers,
-            data: bytes == null
-                ? null
-                : utf8.decode(bytes, allowMalformed: true)),
-        isMeEndpoint: false);
+      path,
+      Response<String>(
+        requestOptions: response.requestOptions,
+        statusCode: response.statusCode,
+        headers: response.headers,
+        data: bytes == null ? null : utf8.decode(bytes, allowMalformed: true),
+      ),
+      isMeEndpoint: false,
+    );
     throw const HandoffFailure(HandoffIssue.invalidResponse);
   }
 
-  static bool _documentRoute(String method, String path,
-      {required bool output}) {
+  static bool _documentRoute(
+    String method,
+    String path, {
+    required bool output,
+  }) {
     const id =
         r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
     if (path.contains('00000000-0000-0000-0000-000000000000')) return false;
     if (output)
       return method == 'GET' &&
-          RegExp('^/api/learning/(cvs/$id/(preview|pdf)|portfolios/$id/preview)\$')
-              .hasMatch(path);
+          RegExp(
+            '^/api/learning/(cvs/$id/(preview|pdf)|portfolios/$id/preview)\$',
+          ).hasMatch(path);
     if (RegExp(r'^/api/learning/(cvs|portfolios)$').hasMatch(path))
       return method == 'GET' || method == 'POST';
     if (RegExp('^/api/learning/(cvs|portfolios)/$id\$').hasMatch(path)) {
@@ -450,12 +585,15 @@ class AndrilApiClient {
           (method == 'DELETE' && path.startsWith('/api/learning/portfolios/'));
     }
     if (RegExp('^/api/learning/cvs/$id/(template|contact-consent)\$')
-        .hasMatch(path)) return method == 'PUT';
+        .hasMatch(path))
+      return method == 'PUT';
     if (RegExp(
-            '^/api/learning/cvs/$id/sections/(PersonalInformation|ProfessionalSummary|Education|WorkExperience|Skills|Projects|CertificationsAndAchievements)/structured\$')
-        .hasMatch(path)) return method == 'POST';
+      '^/api/learning/cvs/$id/sections/(PersonalInformation|ProfessionalSummary|Education|WorkExperience|Skills|Projects|CertificationsAndAchievements)/structured\$',
+    ).hasMatch(path))
+      return method == 'POST';
     if (RegExp('^/api/learning/portfolios/$id/(template|project-order)\$')
-        .hasMatch(path)) return method == 'PUT';
+        .hasMatch(path))
+      return method == 'PUT';
     if (RegExp('^/api/learning/portfolios/$id/projects\$').hasMatch(path))
       return method == 'POST';
     return method == 'PUT' &&
@@ -464,8 +602,12 @@ class AndrilApiClient {
 
   /// Fixed Learning Diary inventory; dates are literal ISO calendar values.
   Future<Map<String, Object?>?> requestLearningDiary(
-      String method, BackendSession session,
-      {required String date, String? through, Object? body}) async {
+    String method,
+    BackendSession session, {
+    required String date,
+    String? through,
+    Object? body,
+  }) async {
     bool valid(String value) {
       if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return false;
       final parsed = DateTime.tryParse(value);
@@ -481,11 +623,16 @@ class AndrilApiClient {
                 through.compareTo(date) < 0))) {
       throw ArgumentError('Unsupported Learning Diary operation.');
     }
-    final path =
-        through == null ? '/api/learning/diary/$date' : '/api/learning/diary';
-    final sent = await _send(method, path, session,
-        body: body,
-        query: through == null ? null : {'from': date, 'through': through});
+    final path = through == null
+        ? '/api/learning/diary/$date'
+        : '/api/learning/diary';
+    final sent = await _send(
+      method,
+      path,
+      session,
+      body: body,
+      query: through == null ? null : {'from': date, 'through': through},
+    );
     if (sent.response.statusCode == 404 && method == 'GET' && through == null)
       return null;
     if (sent.response.statusCode == 200 &&
@@ -496,13 +643,22 @@ class AndrilApiClient {
   }
 
   Future<Map<String, Object?>> _sendAndInterpret(
-      String method, String path, BackendSession session,
-      {required bool isMeEndpoint,
-      Object? body,
-      Map<String, String>? headers,
-      Map<String, String>? query}) async {
-    final initial = await _send(method, path, session,
-        body: body, headers: headers, query: query);
+    String method,
+    String path,
+    BackendSession session, {
+    required bool isMeEndpoint,
+    Object? body,
+    Map<String, String>? headers,
+    Map<String, String>? query,
+  }) async {
+    final initial = await _send(
+      method,
+      path,
+      session,
+      body: body,
+      headers: headers,
+      query: query,
+    );
     final dispatched = initial.credential;
     var response = initial.response;
     // Automatic replay is limited to reads. An uncertain initialize can be
@@ -514,16 +670,23 @@ class AndrilApiClient {
       }
       final replacement = _credential(session);
       if (replacement.accessToken != dispatched.accessToken) {
-        response = (await _send(method, path, session,
-                body: body, headers: headers, query: query))
-            .response;
+        response = (await _send(
+          method,
+          path,
+          session,
+          body: body,
+          headers: headers,
+          query: query,
+        )).response;
       }
     }
     return _interpret(path, response, isMeEndpoint: isMeEndpoint);
   }
 
   Future<void> _refreshOnce(
-      BackendSession session, BackendCredential rejected) {
+    BackendSession session,
+    BackendCredential rejected,
+  ) {
     final active = _refresh;
     if (active != null &&
         active.session == session &&
@@ -539,10 +702,13 @@ class AndrilApiClient {
   }
 
   Future<({Response<String> response, BackendCredential credential})> _send(
-      String method, String path, BackendSession session,
-      {Object? body,
-      Map<String, String>? headers,
-      Map<String, String>? query}) async {
+    String method,
+    String path,
+    BackendSession session, {
+    Object? body,
+    Map<String, String>? headers,
+    Map<String, String>? query,
+  }) async {
     _credential(session);
     final dispatch = _Dispatch(session);
     Response<String> response;
@@ -577,8 +743,11 @@ class AndrilApiClient {
     return (response: response, credential: dispatch.credential!);
   }
 
-  Map<String, Object?> _interpret(String path, Response<String> response,
-      {required bool isMeEndpoint}) {
+  Map<String, Object?> _interpret(
+    String path,
+    Response<String> response, {
+    required bool isMeEndpoint,
+  }) {
     final status = response.statusCode;
     final contentTypes = response.headers['content-type'];
     final mediaType = contentTypes?.length == 1
@@ -597,20 +766,25 @@ class AndrilApiClient {
       case 400:
         throw HandoffFailure(HandoffIssue.badRequest, statusCode: status);
       case 401:
-        throw HandoffFailure(HandoffIssue.reauthenticationRequired,
-            statusCode: status);
+        throw HandoffFailure(
+          HandoffIssue.reauthenticationRequired,
+          statusCode: status,
+        );
       case 403:
         throw HandoffFailure(
-            problem && json?['title'] == 'Email confirmation required'
-                ? HandoffIssue.verificationRequired
-                : HandoffIssue.forbidden,
-            statusCode: status);
+          problem && json?['title'] == 'Email confirmation required'
+              ? HandoffIssue.verificationRequired
+              : HandoffIssue.forbidden,
+          statusCode: status,
+        );
       case 404:
         if (isMeEndpoint &&
             problem &&
             json?['title'] == 'Account not initialized') {
-          throw HandoffFailure(HandoffIssue.accountNotInitialized,
-              statusCode: status);
+          throw HandoffFailure(
+            HandoffIssue.accountNotInitialized,
+            statusCode: status,
+          );
         }
         throw HandoffFailure(HandoffIssue.unavailable, statusCode: status);
       case 409:
@@ -621,9 +795,11 @@ class AndrilApiClient {
         final seconds = value != null && RegExp(r'^[0-9]{1,9}$').hasMatch(value)
             ? int.tryParse(value)
             : null;
-        throw HandoffFailure(HandoffIssue.rateLimited,
-            retryAfter: seconds == null ? null : Duration(seconds: seconds),
-            statusCode: status);
+        throw HandoffFailure(
+          HandoffIssue.rateLimited,
+          retryAfter: seconds == null ? null : Duration(seconds: seconds),
+          statusCode: status,
+        );
       case 200:
         throw HandoffFailure(HandoffIssue.invalidResponse, statusCode: status);
       default:
@@ -664,8 +840,11 @@ class _DispatchAdapter implements HttpClientAdapter {
   final BackendCredential Function(BackendSession) _credentialFor;
 
   @override
-  Future<ResponseBody> fetch(RequestOptions options,
-      Stream<Uint8List>? requestStream, Future<void>? cancelFuture) {
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
     final dispatch = options.extra.remove(_Dispatch.key) as _Dispatch;
     final credential = _credentialFor(dispatch.session);
     dispatch.credential = credential;

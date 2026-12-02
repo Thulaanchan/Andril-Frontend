@@ -6,6 +6,7 @@ import '../core/constants/app_config.dart';
 import '../core/network/api_client/andril_api_client.dart';
 import '../core/security/session/session_controller.dart';
 import '../shared_core/account/account_handoff_controller.dart';
+import '../shared_core/authentication/domain/canonical_logout_service.dart';
 import '../shared_core/authentication/data/repositories/native_google_auth_repository.dart';
 import '../shared_core/authentication/data/repositories/supabase_auth_repository.dart';
 import '../shared_core/authentication/data/repositories/supabase_onboarding_auth_repository.dart';
@@ -66,6 +67,7 @@ class _AndrilAppState extends State<AndrilApp> {
   StarterModuleRepository? _starterModuleRepository;
   ModuleProfileRepository? _moduleProfileRepository;
   AppConfig? _runtimeConfig;
+  CanonicalLogoutService? _logoutService;
   String? _error;
 
   @override
@@ -129,12 +131,23 @@ class _AndrilAppState extends State<AndrilApp> {
         _starterModuleRepository = starterRepo;
         _moduleProfileRepository = moduleProfileRepo;
         _runtimeConfig = runtimeConfig;
+        _logoutService = CanonicalLogoutService(
+          session: controller,
+          api:
+              handoff?.api ??
+              (runtime != null
+                  ? AndrilApiClient(runtime.config, controller)
+                  : null),
+          onProviderSignOut: runtime?.sessionSource.signOutInteractive,
+        );
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error is ConfigurationException
-          ? 'Authentication configuration required.'
-          : 'Authentication setup unavailable.');
+      setState(
+        () => _error = error is ConfigurationException
+            ? 'Authentication configuration required.'
+            : 'Authentication setup unavailable.',
+      );
     }
   }
 
@@ -165,16 +178,17 @@ class _AndrilAppState extends State<AndrilApp> {
 
     final account = handoff?.account;
     final status = initialStatus ?? handoff?.status;
+    final activeModule = handoff?.activeModule ?? status?.selectedModule;
     final ProfileSetupAccess? setupAccess;
     if (account != null &&
         status != null &&
-        status.selectedModule != null &&
+        activeModule != null &&
         status.progress.currentPoliciesAccepted) {
       setupAccess = ProfileSetupAccess(
         accountId: account.accountId,
-        eligibleModules: {status.selectedModule!},
+        eligibleModules: {activeModule},
         currentPoliciesAccepted: status.progress.currentPoliciesAccepted,
-        socialOptIn: status.selectedModule == 'social',
+        socialOptIn: activeModule == 'social',
         sessionSubject: session.subject,
       );
     } else {
@@ -189,7 +203,8 @@ class _AndrilAppState extends State<AndrilApp> {
       moduleProfileRepository: _moduleProfileRepository,
       profileSetupAccess: setupAccess,
       initialStatus: status,
-      isSocialAuthorizedByServer: handoff?.socialAdultEligible == true &&
+      isSocialAuthorizedByServer:
+          handoff?.socialAdultEligible == true &&
           handoff?.socialOptedIn == true,
       onAuthSuccess: (_) => handoff?.retry(),
       onOnboardingCompleted: (_) => handoff?.retry(),
@@ -213,8 +228,13 @@ class _AndrilAppState extends State<AndrilApp> {
     if (status == null) {
       return _HandoffErrorScaffold(onRetry: handoff.retry);
     }
-    if (status.selectedModule == 'learning' &&
-        status.nextStep == 'profile_setup' &&
+    final activeModule = handoff.activeModule;
+    final canEnterModule =
+        status.nextStep == 'profile_setup' ||
+        status.nextStep == 'onboarding_complete' ||
+        (activeModule != null && activeModule != status.selectedModule);
+    if (activeModule == 'learning' &&
+        canEnterModule &&
         handoff.learningHome != null) {
       return AuthenticatedLearningBoundary(
         session: session,
@@ -226,8 +246,8 @@ class _AndrilAppState extends State<AndrilApp> {
         ),
       );
     }
-    if (status.selectedModule == 'hobbies' &&
-        status.nextStep == 'profile_setup' &&
+    if (activeModule == 'hobbies' &&
+        canEnterModule &&
         handoff.hobbiesProfile != null) {
       return AuthenticatedHobbiesBoundary(
         session: session,
@@ -239,8 +259,8 @@ class _AndrilAppState extends State<AndrilApp> {
         ),
       );
     }
-    if (status.selectedModule == 'social' &&
-        status.nextStep == 'profile_setup' &&
+    if (activeModule == 'social' &&
+        canEnterModule &&
         handoff.socialProfile != null &&
         handoff.socialAdultEligible &&
         handoff.socialOptedIn) {
@@ -274,20 +294,22 @@ class _AndrilAppState extends State<AndrilApp> {
     final session = context.watch<SessionController?>();
     return switch (session?.phase) {
       null || SessionPhase.restoring => const _BootstrapMessage(null),
-      SessionPhase.unavailable =>
-        const _BootstrapMessage('Authentication session unavailable.'),
-      SessionPhase.recovery => widget.routerConfig == null &&
-              widget.composeAuthenticatedLearning &&
-              _hasApprovedRecoveryFlow
-          ? OnboardingFlowCoordinator(
-              sessionController: session,
-              authRepository: _authRepository,
-              isRecoveryOnlySession: true,
-            )
-          : const _BootstrapMessage(
-              'Password recovery requires the approved recovery flow.'),
-      SessionPhase.signedIn ||
-      SessionPhase.signedOut =>
+      SessionPhase.unavailable => const _BootstrapMessage(
+        'Authentication session unavailable.',
+      ),
+      SessionPhase.recovery =>
+        widget.routerConfig == null &&
+                widget.composeAuthenticatedLearning &&
+                _hasApprovedRecoveryFlow
+            ? OnboardingFlowCoordinator(
+                sessionController: session,
+                authRepository: _authRepository,
+                isRecoveryOnlySession: true,
+              )
+            : const _BootstrapMessage(
+                'Password recovery requires the approved recovery flow.',
+              ),
+      SessionPhase.signedIn || SessionPhase.signedOut =>
         child ?? const _BootstrapMessage('Navigation unavailable.'),
     };
   }
@@ -332,12 +354,15 @@ class _AndrilAppState extends State<AndrilApp> {
         builder: _gate,
       );
     }
-    return ChangeNotifierProvider<SessionController?>.value(
-      value: _session,
-      child: ChangeNotifierProvider<AccountHandoffController?>.value(
-        value: _handoff,
-        child: app,
-      ),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<SessionController?>.value(value: _session),
+        ChangeNotifierProvider<AccountHandoffController?>.value(
+          value: _handoff,
+        ),
+        Provider<CanonicalLogoutService?>.value(value: _logoutService),
+      ],
+      child: app,
     );
   }
 }
@@ -357,27 +382,24 @@ class _HandoffErrorScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('ANDRIL')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Account verification unavailable. Please try again.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: onRetry,
-                  child: const Text('Retry'),
-                ),
-              ],
+    appBar: AppBar(title: const Text('ANDRIL')),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Account verification unavailable. Please try again.',
+              textAlign: TextAlign.center,
             ),
-          ),
+            const SizedBox(height: 16),
+            ElevatedButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _BootstrapMessage extends StatelessWidget {
@@ -386,15 +408,16 @@ class _BootstrapMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('ANDRIL')),
-        body: Center(
-          child: message == null
-              ? const CircularProgressIndicator(
-                  semanticsLabel: 'Restoring authentication')
-              : Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(message!, textAlign: TextAlign.center),
-                ),
-        ),
-      );
+    appBar: AppBar(title: const Text('ANDRIL')),
+    body: Center(
+      child: message == null
+          ? const CircularProgressIndicator(
+              semanticsLabel: 'Restoring authentication',
+            )
+          : Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(message!, textAlign: TextAlign.center),
+            ),
+    ),
+  );
 }
