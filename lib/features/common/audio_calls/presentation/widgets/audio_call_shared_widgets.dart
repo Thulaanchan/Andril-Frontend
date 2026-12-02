@@ -61,10 +61,14 @@ class AudioCallBackButton extends StatelessWidget {
 }
 
 class AudioCallVoicePill extends StatelessWidget {
-  const AudioCallVoicePill({required this.accent, required this.background});
+  const AudioCallVoicePill(
+      {required this.accent,
+      required this.background,
+      this.label = 'VOICE CALL'});
 
   final Color accent;
   final Color background;
+  final String label;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -75,7 +79,7 @@ class AudioCallVoicePill extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
-          'VOICE CALL',
+          label,
           style: TextStyle(
             color: accent,
             fontSize: 12,
