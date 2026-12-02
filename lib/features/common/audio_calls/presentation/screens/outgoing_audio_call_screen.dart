@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../chat/domain/module_config.dart';
+import '../widgets/audio_call_shared_widgets.dart';
 
 /// Display-only identities from the active, trusted private module profile.
 /// It carries no account ID, signaling token, or call credential.
@@ -155,7 +156,7 @@ class _OutgoingAudioCallScreenState extends State<OutgoingAudioCallScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colors = _CallPalette.forModule(widget.moduleType);
+    final colors = AudioCallPalette.forModule(widget.moduleType);
     final scopeIsUsable = !_scopeInvalidated &&
         _visibleScope != null &&
         _visibleScope!.moduleType == widget.moduleType &&
@@ -166,7 +167,7 @@ class _OutgoingAudioCallScreenState extends State<OutgoingAudioCallScreen>
     final showRecipient = previewState &&
         (state == OutgoingAudioCallState.preparing ||
             state == OutgoingAudioCallState.ringing);
-    final moduleName = _moduleName(widget.moduleType);
+    final moduleName = audioCallModuleName(widget.moduleType);
     final content = _stateCopy(state, scopeIsUsable: scopeIsUsable);
 
     return Scaffold(
@@ -191,7 +192,7 @@ class _OutgoingAudioCallScreenState extends State<OutgoingAudioCallScreen>
                 padding: const EdgeInsets.fromLTRB(20, 18, 16, 10),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: _BackButton(
+                  child: AudioCallBackButton(
                     color: colors.ink,
                     onPressed: _cancel,
                   ),
@@ -217,15 +218,15 @@ class _OutgoingAudioCallScreenState extends State<OutgoingAudioCallScreen>
                           constraints: const BoxConstraints(maxWidth: 420),
                           child: Column(
                             children: [
-                              _VoiceCallPill(
+                              AudioCallVoicePill(
                                 accent: colors.accent,
                                 background: colors.background,
                               ),
                               const SizedBox(height: 10),
                               if (showRecipient)
-                                _RecipientAvatar(
+                                AudioCallRecipientAvatar(
                                   asset: _visibleScope!.recipientAvatarAsset,
-                                  size: _avatarSize(
+                                  size: audioCallAvatarSize(
                                       MediaQuery.sizeOf(context).width),
                                   accent: colors.accent,
                                   pulse: _pulseController,
@@ -259,7 +260,7 @@ class _OutgoingAudioCallScreenState extends State<OutgoingAudioCallScreen>
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           color: colors.ink,
-                                          fontSize: _nameSize(
+                                          fontSize: audioCallNameSize(
                                               MediaQuery.sizeOf(context).width),
                                           height: 1.12,
                                           fontWeight: FontWeight.w800,
@@ -340,134 +341,6 @@ class _OutgoingAudioCallScreenState extends State<OutgoingAudioCallScreen>
   }
 }
 
-class _CallPalette {
-  const _CallPalette(this.accent, this.background, this.ink);
-
-  final Color accent;
-  final Color background;
-  final Color ink;
-
-  static _CallPalette forModule(AndrilModuleType module) => switch (module) {
-        AndrilModuleType.learning => const _CallPalette(
-            Color(0xFF2563EB), Color(0xFFEEF2FF), Color(0xFF162B56)),
-        AndrilModuleType.hobbies => const _CallPalette(
-            Color(0xFF16A34A), Color(0xFFECFDF5), Color(0xFF123E2C)),
-        AndrilModuleType.social => const _CallPalette(
-            Color(0xFF330099), Color(0xFFFAF7F2), Color(0xFF2B1551)),
-      };
-}
-
-class _BackButton extends StatelessWidget {
-  const _BackButton({required this.color, required this.onPressed});
-
-  final Color color;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: 'Back to chat',
-        child: SizedBox(
-          width: 43,
-          height: 43,
-          child: OutlinedButton(
-            key: const Key('audio-call-back'),
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(
-              shape: const CircleBorder(),
-              side: BorderSide(color: color),
-              padding: EdgeInsets.zero,
-              foregroundColor: color,
-            ),
-            child: const Icon(Icons.arrow_back_ios_new, size: 21),
-          ),
-        ),
-      );
-}
-
-class _VoiceCallPill extends StatelessWidget {
-  const _VoiceCallPill({required this.accent, required this.background});
-
-  final Color accent;
-  final Color background;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: Color.lerp(background, Colors.white, .88),
-          border: Border.all(color: accent.withValues(alpha: .35)),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          'VOICE CALL',
-          style: TextStyle(
-            color: accent,
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: .24,
-          ),
-        ),
-      );
-}
-
-class _RecipientAvatar extends StatelessWidget {
-  const _RecipientAvatar({
-    required this.asset,
-    required this.size,
-    required this.accent,
-    required this.pulse,
-  });
-
-  final String asset;
-  final double size;
-  final Color accent;
-  final Animation<double> pulse;
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        key: const Key('audio-call-pulse'),
-        animation: pulse,
-        builder: (context, child) {
-          final t = Curves.easeInOut.transform(pulse.value);
-          final innerSpread = 13 + (18 - 13) * t;
-          final outerSpread = 31 + (36 - 31) * t;
-          return Container(
-            width: size,
-            height: size,
-            margin: const EdgeInsets.fromLTRB(0, 23, 0, 22),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 4),
-              boxShadow: [
-                BoxShadow(
-                  color: accent.withValues(alpha: .12 - (.01 * t)),
-                  blurRadius: 0,
-                  spreadRadius: innerSpread,
-                ),
-                BoxShadow(
-                  color: accent.withValues(alpha: .05 - (.01 * t)),
-                  blurRadius: 0,
-                  spreadRadius: outerSpread,
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: child,
-          );
-        },
-        child: Image.asset(
-          asset,
-          fit: BoxFit.cover,
-          semanticLabel: 'Recipient profile photo',
-          errorBuilder: (context, error, stackTrace) => const ColoredBox(
-            color: Color(0xFFE7EAF1),
-            child: Center(child: Icon(Icons.person_outline, size: 52)),
-          ),
-        ),
-      );
-}
-
 class _StateIcon extends StatelessWidget {
   const _StateIcon({required this.icon, required this.color});
 
@@ -503,7 +376,7 @@ class _CallControls extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _ControlButton(
+            AudioCallIconButton(
               key: const Key('audio-call-return'),
               icon: Icons.chat_bubble_outline,
               label: 'Return to chat',
@@ -565,7 +438,7 @@ class _CallControls extends StatelessWidget {
               ),
             ),
             SizedBox(width: MediaQuery.sizeOf(context).width * .0654),
-            _ControlButton(
+            AudioCallIconButton(
               key: const Key('audio-call-cancel'),
               icon: Icons.call_end,
               label: 'Cancel outgoing audio call',
@@ -578,66 +451,6 @@ class _CallControls extends StatelessWidget {
         ),
       );
 }
-
-class _ControlButton extends StatelessWidget {
-  const _ControlButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    required this.foreground,
-    required this.size,
-    required this.background,
-    this.border,
-    this.shadow,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-  final Color foreground;
-  final double size;
-  final Color background;
-  final Color? border;
-  final Color? shadow;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: label,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: IconButton(
-            onPressed: onPressed,
-            tooltip: label,
-            style: IconButton.styleFrom(
-              backgroundColor: background,
-              foregroundColor: foreground,
-              side:
-                  border == null ? BorderSide.none : BorderSide(color: border!),
-              shadowColor: shadow ?? Colors.transparent,
-              elevation: shadow == null ? 0 : 4,
-              shape: const CircleBorder(),
-              padding: EdgeInsets.zero,
-            ),
-            icon: Icon(icon, size: 26),
-          ),
-        ),
-      );
-}
-
-String _moduleName(AndrilModuleType module) => switch (module) {
-      AndrilModuleType.learning => 'Learning',
-      AndrilModuleType.hobbies => 'Hobbies',
-      AndrilModuleType.social => 'Dating',
-    };
-
-double _avatarSize(double width) =>
-    (width * .33 * 1.308).clamp(76, 132).toDouble();
-
-double _nameSize(double width) =>
-    (width * .08 * 1.308).clamp(26, 36).toDouble();
 
 String _statusAnnouncement({
   required String moduleName,
