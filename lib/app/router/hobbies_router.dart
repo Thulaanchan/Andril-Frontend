@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/network/api_client/andril_api_client.dart';
+import '../../core/security/session/session_controller.dart';
+
 import '../../features/common/chat/domain/module_config.dart';
 import '../../features/common/chat/presentation/lifecycle/module_chat_lifecycle.dart';
 import '../../features/common/chat/presentation/navigation/chat_entry_handoff.dart';
 import '../../features/common/chat/presentation/screens/andril_chat_screen.dart';
 import '../../features/common/chat/presentation/screens/andril_chats_list_screen.dart';
+import '../../features/common/notifications/domain/notification_request_context.dart';
+import '../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 
 import '../../features/hobbies/activation/presentation/screens/hobbies_module_inactive_screen.dart';
 import '../../features/hobbies/andril_map/domain/entities/hobbies_map_attraction.dart';
@@ -172,7 +177,25 @@ GoRouter createHobbiesRouter({
   List<NavigatorObserver>? observers,
   Listenable? refreshListenable,
   ModuleChatLifecycle? chatPreview,
+  NotificationsRouteFactory? notifications,
+  SessionController? notificationSessionController,
+  AndrilApiClient? notificationApiClient,
+  Listenable? notificationProfileChanges,
 }) {
+  final notificationRoutes = notifications ??
+      (() {
+        final session = notificationSessionController;
+        final api = notificationApiClient;
+        if (session == null || api == null) return null;
+        return NotificationsRouteFactory(
+          sessionController: session,
+          apiClient: api,
+          profileChanges: notificationProfileChanges,
+          moduleProfileId: (module) => module == NotificationModule.hobbies
+              ? currentHobbiesUserIdResolver?.call()
+              : null,
+        );
+      })();
   final Listenable? effectiveRefresh = refreshListenable ??
       (accessPolicy is Listenable ? accessPolicy as Listenable : null);
 
@@ -221,9 +244,10 @@ GoRouter createHobbiesRouter({
         name: 'hobbies-home',
         builder: (BuildContext context, GoRouterState state) =>
             HobbiesHomeScreen(
-          onNotificationTap: notificationsResolver != null
-              ? () => context.push(HobbiesRoutes.notifications)
-              : null,
+          onNotificationTap:
+              notificationRoutes != null || notificationsResolver != null
+                  ? () => context.push(HobbiesRoutes.notifications)
+                  : null,
           onMapTap: mapAttractionsResolver != null
               ? () => context.push(HobbiesRoutes.map)
               : null,
@@ -921,6 +945,15 @@ GoRouter createHobbiesRouter({
           refreshListenable: effectiveRefresh,
           accessPolicy: accessPolicy,
           builder: (BuildContext ctx) {
+            if (notificationRoutes != null) {
+              return Theme(
+                data: HobbiesTheme.lightTheme,
+                child: notificationRoutes.build(
+                  ctx,
+                  NotificationModule.hobbies,
+                ),
+              );
+            }
             final List<HobbiesNotificationItem>? items =
                 notificationsResolver?.call();
             return HobbiesNotificationsScreen(

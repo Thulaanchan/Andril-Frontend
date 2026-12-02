@@ -90,6 +90,7 @@ class _HobbiesRouterHostState extends State<_HobbiesRouterHost> {
       apiClient: widget.handoff.api,
       hobbiesProfileBinding: widget.binding,
     );
+    final profileChanges = Listenable.merge([widget.session, widget.handoff]);
     _router = createHobbiesRouter(
       accessPolicy: _BoundHobbiesPolicy(
         widget.session,
@@ -99,7 +100,10 @@ class _HobbiesRouterHostState extends State<_HobbiesRouterHost> {
       ),
       hobbiesProfileResolver: () => _dependencies.hobbiesProfile,
       currentHobbiesUserIdResolver: () => widget.binding.profileId,
-      refreshListenable: Listenable.merge([widget.session, widget.handoff]),
+      refreshListenable: profileChanges,
+      notificationSessionController: widget.session,
+      notificationApiClient: widget.handoff.api,
+      notificationProfileChanges: profileChanges,
       initialLocation: HobbiesRoutes.home,
     );
   }
