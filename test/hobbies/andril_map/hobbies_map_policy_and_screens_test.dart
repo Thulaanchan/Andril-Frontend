@@ -153,6 +153,8 @@ void main() {
             distanceMeters: 30.0,
             gpsAccuracyMeters: 10.0,
             liveCaptureProvider: () => 'live_cam_ref_001',
+            onPhotoCaptured: (
+                {required capturedTokenOrPath, required elapsedSeconds}) {},
           ),
         ),
       );
@@ -223,6 +225,7 @@ void main() {
       expect(captured, isFalse);
       expect(find.text('Live camera capture is currently unavailable.'),
           findsOneWidget);
+      expect(find.text('--:--'), findsOneWidget);
     });
   });
 }
