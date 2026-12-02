@@ -21,6 +21,10 @@ import '../../../../features/social/zones/group_contracts/social_zone_repository
 import '../../../../features/social/zones/presentation/social_zone_management_viewmodel.dart';
 import '../../../../features/social/zones/presentation/social_zones_viewmodel.dart';
 
+class _NotificationAuthorizationSignal extends ChangeNotifier {
+  void invalidate() => notifyListeners();
+}
+
 /// Scoped dependency container managing lifecycle and instances of Social module services.
 ///
 /// Follows M5 Fast Feature Delivery Governance (Task 103, 148):
@@ -32,7 +36,7 @@ import '../../../../features/social/zones/presentation/social_zones_viewmodel.da
 class SocialDependenciesScope {
   final SessionController? _sessionController;
   final bool _isSocialOptedIn;
-  final SocialAccessEvidence? _accessEvidence;
+  SocialAccessEvidence? _accessEvidence;
   final ISocialAccessBoundary _accessBoundary;
   final ISocialMatchCommunicationBoundary _communicationBoundary;
   final ISocialProfileManagementRepository? _profileManagementRepository;
@@ -40,6 +44,8 @@ class SocialDependenciesScope {
   final ISocialPreferencesRepository? _explicitPreferencesRepository;
   final AndrilApiClient? _apiClient;
   final AppConfig? _appConfig;
+  final _NotificationAuthorizationSignal _notificationAuthorizationChanges =
+      _NotificationAuthorizationSignal();
 
   // Lazily initialized instances within the scope
   ISocialZoneRepository? _zoneRepository;
@@ -96,10 +102,25 @@ class SocialDependenciesScope {
     return _sessionController;
   }
 
+  AndrilApiClient? get notificationApiClient {
+    _checkDisposed();
+    return _apiClient;
+  }
+
   /// Authoritative Social access evidence.
   SocialAccessEvidence? get accessEvidence {
     _checkDisposed();
     return _accessEvidence;
+  }
+
+  Listenable get notificationAuthorizationChanges =>
+      _notificationAuthorizationChanges;
+
+  void updateAccessEvidence(SocialAccessEvidence? evidence) {
+    _checkDisposed();
+    _accessEvidence = evidence;
+    _navigationCoordinator?.updateAccessEvidence(evidence);
+    _notificationAuthorizationChanges.invalidate();
   }
 
   /// Raw unauthoritative client opt-in preference flag.
@@ -333,6 +354,8 @@ class SocialDependenciesScope {
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
+    _accessEvidence = null;
+    _notificationAuthorizationChanges.invalidate();
 
     _navigationCoordinator?.dispose();
     _navigationCoordinator = null;
@@ -366,5 +389,6 @@ class SocialDependenciesScope {
 
     _unregisterSessionClearer?.call();
     _unregisterSessionClearer = null;
+    _notificationAuthorizationChanges.dispose();
   }
 }
