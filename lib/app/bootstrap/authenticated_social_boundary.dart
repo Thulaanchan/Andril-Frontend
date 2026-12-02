@@ -27,44 +27,44 @@ class AuthenticatedSocialBoundary extends StatelessWidget {
   final Widget onboardingHome;
   final AppConfig? appConfig;
   final bool Function(AccountHandoffController, ModuleProfileBinding)?
-      isHomeAuthorized;
+  isHomeAuthorized;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([session, handoff]),
-        builder: (context, _) {
-          if (session.phase != SessionPhase.signedIn) return onboardingHome;
-          final status = handoff.status;
-          if (status == null || status.selectedModule != 'social') {
-            return onboardingHome;
-          }
-          if (!handoff.socialAdultEligible || !handoff.socialOptedIn) {
-            return const SocialAccessDeniedScreen(
-              message:
-                  'Social requires confirmed 18+ eligibility and explicit opt-in.',
-            );
-          }
-          final binding = handoff.socialProfile;
-          if (binding == null) {
-            return onboardingHome;
-          }
-          if (handoff.account?.accountId != binding.accountId ||
-              !binding.isCurrent(session) ||
-              binding.module != 'social') {
-            return const SocialAccessDeniedScreen(
-              message: 'Social profile verification unavailable.',
-            );
-          }
-          return _SocialRouterHost(
-            key: ValueKey((binding.owner, binding.profileId)),
-            session: session,
-            handoff: handoff,
-            binding: binding,
-            appConfig: appConfig,
-            isHomeAuthorized: isHomeAuthorized,
-          );
-        },
+    listenable: Listenable.merge([session, handoff]),
+    builder: (context, _) {
+      if (session.phase != SessionPhase.signedIn) return onboardingHome;
+      final status = handoff.status;
+      if (status == null || handoff.activeModule != 'social') {
+        return onboardingHome;
+      }
+      if (!handoff.socialAdultEligible || !handoff.socialOptedIn) {
+        return const SocialAccessDeniedScreen(
+          message:
+              'Social requires confirmed 18+ eligibility and explicit opt-in.',
+        );
+      }
+      final binding = handoff.socialProfile;
+      if (binding == null) {
+        return onboardingHome;
+      }
+      if (handoff.account?.accountId != binding.accountId ||
+          !binding.isCurrent(session) ||
+          binding.module != 'social') {
+        return const SocialAccessDeniedScreen(
+          message: 'Social profile verification unavailable.',
+        );
+      }
+      return _SocialRouterHost(
+        key: ValueKey((binding.owner, binding.profileId)),
+        session: session,
+        handoff: handoff,
+        binding: binding,
+        appConfig: appConfig,
+        isHomeAuthorized: isHomeAuthorized,
       );
+    },
+  );
 }
 
 class _SocialRouterHost extends StatefulWidget {
@@ -82,7 +82,7 @@ class _SocialRouterHost extends StatefulWidget {
   final ModuleProfileBinding binding;
   final AppConfig? appConfig;
   final bool Function(AccountHandoffController, ModuleProfileBinding)?
-      isHomeAuthorized;
+  isHomeAuthorized;
 
   @override
   State<_SocialRouterHost> createState() => _SocialRouterHostState();
@@ -95,12 +95,10 @@ class _SocialRouterHostState extends State<_SocialRouterHost> {
   @override
   void initState() {
     super.initState();
-    final status = widget.handoff.status;
     final authorized = widget.isHomeAuthorized != null
         ? widget.isHomeAuthorized!(widget.handoff, widget.binding)
-        : (status?.onboardingComplete == true &&
-            status?.moduleHomeAuthorized == true &&
-            widget.session.moduleHomeAuthorized);
+        : (widget.handoff.isModuleHomeAuthorized('social') &&
+              widget.session.isModuleHomeAuthorized('social'));
 
     final SocialAccessEvidence? evidence = authorized
         ? SocialAccessEvidence(
@@ -132,10 +130,10 @@ class _SocialRouterHostState extends State<_SocialRouterHost> {
 
   @override
   Widget build(BuildContext context) => Theme(
-        data: SocialPrototypeTheme.lightTheme,
-        child: Navigator(
-          initialRoute: SocialRoutes.home,
-          onGenerateRoute: _router.onGenerateRoute,
-        ),
-      );
+    data: SocialPrototypeTheme.lightTheme,
+    child: Navigator(
+      initialRoute: SocialRoutes.home,
+      onGenerateRoute: _router.onGenerateRoute,
+    ),
+  );
 }

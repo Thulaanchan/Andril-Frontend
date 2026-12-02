@@ -22,41 +22,41 @@ class AuthenticatedHobbiesBoundary extends StatelessWidget {
   final AccountHandoffController handoff;
   final Widget onboardingHome;
   final bool Function(AccountHandoffController, ModuleProfileBinding)?
-      isHomeAuthorized;
+  isHomeAuthorized;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([session, handoff]),
-        builder: (context, _) {
-          if (session.phase != SessionPhase.signedIn) return onboardingHome;
-          final status = handoff.status;
-          if (status == null || status.selectedModule != 'hobbies') {
-            return onboardingHome;
-          }
-          final binding = handoff.hobbiesProfile;
-          if (binding == null) {
-            return onboardingHome;
-          }
-          if (handoff.account?.accountId != binding.accountId ||
-              !binding.isCurrent(session) ||
-              binding.module != 'hobbies') {
-            return const Scaffold(
-              body: SafeArea(
-                child: Center(
-                  child: Text('Hobbies profile verification unavailable.'),
-                ),
-              ),
-            );
-          }
-          return _HobbiesRouterHost(
-            key: ValueKey((binding.owner, binding.profileId)),
-            session: session,
-            handoff: handoff,
-            binding: binding,
-            isHomeAuthorized: isHomeAuthorized,
-          );
-        },
+    listenable: Listenable.merge([session, handoff]),
+    builder: (context, _) {
+      if (session.phase != SessionPhase.signedIn) return onboardingHome;
+      final status = handoff.status;
+      if (status == null || handoff.activeModule != 'hobbies') {
+        return onboardingHome;
+      }
+      final binding = handoff.hobbiesProfile;
+      if (binding == null) {
+        return onboardingHome;
+      }
+      if (handoff.account?.accountId != binding.accountId ||
+          !binding.isCurrent(session) ||
+          binding.module != 'hobbies') {
+        return const Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: Text('Hobbies profile verification unavailable.'),
+            ),
+          ),
+        );
+      }
+      return _HobbiesRouterHost(
+        key: ValueKey((binding.owner, binding.profileId)),
+        session: session,
+        handoff: handoff,
+        binding: binding,
+        isHomeAuthorized: isHomeAuthorized,
       );
+    },
+  );
 }
 
 class _HobbiesRouterHost extends StatefulWidget {
@@ -72,7 +72,7 @@ class _HobbiesRouterHost extends StatefulWidget {
   final AccountHandoffController handoff;
   final ModuleProfileBinding binding;
   final bool Function(AccountHandoffController, ModuleProfileBinding)?
-      isHomeAuthorized;
+  isHomeAuthorized;
 
   @override
   State<_HobbiesRouterHost> createState() => _HobbiesRouterHostState();
@@ -113,9 +113,9 @@ class _HobbiesRouterHostState extends State<_HobbiesRouterHost> {
 
   @override
   Widget build(BuildContext context) => Theme(
-        data: HobbiesTheme.lightTheme,
-        child: Router.withConfig(config: _router),
-      );
+    data: HobbiesTheme.lightTheme,
+    child: Router.withConfig(config: _router),
+  );
 }
 
 class _BoundHobbiesPolicy implements HobbiesAccessPolicy {
@@ -130,7 +130,7 @@ class _BoundHobbiesPolicy implements HobbiesAccessPolicy {
   final AccountHandoffController handoff;
   final ModuleProfileBinding binding;
   final bool Function(AccountHandoffController, ModuleProfileBinding)?
-      isHomeAuthorized;
+  isHomeAuthorized;
 
   @override
   bool get isAuthenticated {
@@ -148,14 +148,13 @@ class _BoundHobbiesPolicy implements HobbiesAccessPolicy {
     if (!isAuthenticated ||
         !identical(handoff.hobbiesProfile, binding) ||
         handoff.account?.accountId != binding.accountId ||
-        handoff.status?.selectedModule != 'hobbies') {
+        handoff.activeModule != 'hobbies') {
       return false;
     }
     if (isHomeAuthorized != null) {
       return isHomeAuthorized!(handoff, binding);
     }
-    return handoff.status?.onboardingComplete == true &&
-        handoff.status?.moduleHomeAuthorized == true &&
-        session.moduleHomeAuthorized;
+    return handoff.isModuleHomeAuthorized('hobbies') &&
+        session.isModuleHomeAuthorized('hobbies');
   }
 }
