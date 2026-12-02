@@ -546,7 +546,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
           ),
         ),
         content: const Text(
-          'Coin checkout is not connected in this Flutter frontend demo. No purchase or credit occurs.',
+          'This is a UI prototype. Real coin purchases, prices and wallet billing are not connected or approved in this demo.',
           textAlign: TextAlign.center,
         ),
         actions: [
@@ -1656,6 +1656,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
     final ticket = _revision;
     final showMood = widget.moduleConfig.supportsMoodTone &&
         _composer.text.trim().isNotEmpty;
+    final narrowComposer = MediaQuery.sizeOf(context).width < 365;
 
     // Gift button background and icon color per module
     final giftBg = widget.moduleConfig.type == AndrilModuleType.learning
@@ -1711,7 +1712,12 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
               ),
 
             Padding(
-              padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+              padding: EdgeInsets.fromLTRB(
+                narrowComposer ? 7 : 10,
+                9,
+                narrowComposer ? 7 : 10,
+                2,
+              ),
               child: Row(
                 children: [
                   // 1. [Gift Button] on the LEFT matching HTML: <button id="giftBtn" class="giftbtn">
@@ -1740,7 +1746,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                   // 2. [Input Shell] in the CENTER containing (Input + Emoji + Paperclip)
                   Expanded(
                     child: Container(
-                      height: 44,
+                      height: 42,
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(23),
@@ -1883,12 +1889,13 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
       right: 48,
       child: Material(
         elevation: 8,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(15),
         color: Colors.white,
         child: Container(
-          width: 140,
+          key: const Key('attachment_menu'),
+          width: 165,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(15),
             border: Border.all(color: const Color(0xFFDCEFEA)),
           ),
           child: Column(
@@ -1897,6 +1904,9 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
               ListTile(
                 key: const Key('pick_image_button'),
                 dense: true,
+                visualDensity: const VisualDensity(vertical: -1),
+                minTileHeight: 43,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 13),
                 leading: Icon(
                   Icons.image_outlined,
                   color: theme.primary,
@@ -1914,6 +1924,9 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
               ListTile(
                 key: const Key('pick_file_button'),
                 dense: true,
+                visualDensity: const VisualDensity(vertical: -1),
+                minTileHeight: 43,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 13),
                 leading: Icon(
                   Icons.description_outlined,
                   color: theme.primary,
@@ -1938,19 +1951,21 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
     final ticket = _revision;
     return Positioned(
       bottom: 8,
-      right: 30,
+      left: 70,
+      right: 45,
       child: Material(
         elevation: 8,
         borderRadius: BorderRadius.circular(20),
         color: Colors.white,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: const Color(0xFFDCEFEA)),
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               for (final emoji in ['😊', '❤️', '😂', '🥰', '💗', '🌹'])
                 InkWell(
@@ -1963,7 +1978,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
                     padding: const EdgeInsets.all(6),
-                    child: Text(emoji, style: const TextStyle(fontSize: 22)),
+                    child: Text(emoji, style: const TextStyle(fontSize: 24)),
                   ),
                 ),
             ],

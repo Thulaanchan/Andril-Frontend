@@ -228,8 +228,8 @@ void main() {
       // Profile click on Ava
       await tester.tap(find.byKey(const Key('ava_profile')));
       await tester.pumpAndSettle();
-      expect(find.text('Offline · Private Social identity (MOCK)'),
-          findsOneWidget);
+      expect(
+          find.text('Offline · Private Social identity (MOCK)'), findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
 
@@ -356,9 +356,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('gift_picker_sheet')), findsOneWidget);
-      expect(find.text('Virtual Gifts'), findsOneWidget);
+      expect(find.text('Choose a Gift'), findsOneWidget);
       expect(find.byKey(const Key('gift_grid')), findsOneWidget);
-      expect(find.text('40 Coins'), findsOneWidget);
+      expect(find.text('40'), findsOneWidget);
 
       for (var i = 0; i < 10; i++) {
         expect(find.byKey(Key('gift_tile_$i')), findsOneWidget);
@@ -396,7 +396,7 @@ void main() {
 
       // Dialog dismissed, sheet still shows 40 coins
       expect(find.byKey(const Key('confirm_gift_dialog')), findsNothing);
-      expect(find.text('40 Coins'), findsOneWidget);
+      expect(find.text('40'), findsOneWidget);
       expect(find.byKey(const Key('sent_gift_4')), findsNothing);
     });
 
@@ -434,7 +434,7 @@ void main() {
       // Verify demo balance deducted from 40 to 39
       await tester.tap(find.byKey(const Key('open_gifts_button')));
       await tester.pumpAndSettle();
-      expect(find.text('39 Coins'), findsOneWidget);
+      expect(find.text('39'), findsOneWidget);
     });
 
     testWidgets(
@@ -468,7 +468,7 @@ void main() {
       expect(find.byKey(const Key('close_buy_coins')), findsOneWidget);
       expect(
           find.textContaining(
-              'Coin checkout is not connected in this Flutter frontend demo'),
+              'Real coin purchases, prices and wallet billing are not connected'),
           findsOneWidget);
 
       await tester.tap(find.byKey(const Key('close_buy_coins')));
@@ -514,6 +514,26 @@ void main() {
       await tester.pump();
 
       expect(find.text('😊'), findsWidgets);
+    });
+
+    testWidgets('Attachment menu matches prototype width and actions',
+        (tester) async {
+      await tester.pumpWidget(
+        const AndrilM4DemoApp(moduleConfig: AndrilModuleConfig.learning),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('attach_plus_button')));
+      await tester.pumpAndSettle();
+
+      final imageAction = find.byKey(const Key('pick_image_button'));
+      final fileAction = find.byKey(const Key('pick_file_button'));
+      expect(imageAction, findsOneWidget);
+      expect(fileAction, findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const Key('attachment_menu'))).width,
+        165,
+      );
     });
 
     testWidgets(
