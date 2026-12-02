@@ -202,5 +202,27 @@ void main() {
       );
       expect(find.byType(HobbiesMyMapSubmissionsScreen), findsOneWidget);
     });
+
+    testWidgets('camera never forwards an unavailable capture as a live photo',
+        (tester) async {
+      var captured = false;
+      await tester.pumpWidget(MaterialApp(
+        home: HobbiesMapCameraCaptureScreen(
+          attraction: testPlace,
+          distanceMeters: 30,
+          gpsAccuracyMeters: 10,
+          isCameraPermissionGranted: true,
+          onPhotoCaptured: (
+              {required capturedTokenOrPath, required elapsedSeconds}) {
+            captured = true;
+          },
+        ),
+      ));
+      await tester.tap(find.byKey(const Key('hobbies_map_camera_shutter_btn')));
+      await tester.pump();
+      expect(captured, isFalse);
+      expect(find.text('Live camera capture is currently unavailable.'),
+          findsOneWidget);
+    });
   });
 }

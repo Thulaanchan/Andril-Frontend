@@ -31,8 +31,8 @@ class HobbiesMapCameraCaptureScreen extends StatefulWidget {
     super.key,
     required this.attraction,
     this.distanceMeters,
-    this.gpsAccuracyMeters = 8.5,
-    this.isCameraPermissionGranted = true,
+    this.gpsAccuracyMeters,
+    this.isCameraPermissionGranted = false,
     this.onPhotoCaptured,
     this.liveCaptureProvider,
   });
@@ -145,11 +145,27 @@ class _HobbiesMapCameraCaptureScreenState
       return;
     }
 
+    if (widget.liveCaptureProvider == null || widget.onPhotoCaptured == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Live camera capture is currently unavailable.'),
+      ));
+      return;
+    }
+    String captured;
+    try {
+      captured = widget.liveCaptureProvider!.call().trim();
+    } catch (_) {
+      captured = '';
+    }
+    if (captured.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Live camera capture failed. Please try again.'),
+      ));
+      return;
+    }
     _timer?.cancel();
     final int elapsed = HobbiesMapContributionPolicy.maxCaptureWindowSeconds -
         _remainingSeconds;
-    final String captured =
-        widget.liveCaptureProvider?.call() ?? 'live_camera_capture_unavailable';
     widget.onPhotoCaptured?.call(
       capturedTokenOrPath: captured,
       elapsedSeconds: elapsed,

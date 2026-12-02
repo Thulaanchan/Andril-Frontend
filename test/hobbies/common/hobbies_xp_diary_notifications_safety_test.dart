@@ -127,6 +127,30 @@ void main() {
       },
     );
 
+    testWidgets('failed safety report retains the draft', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: HobbiesSafetyScreen(
+          screenState: HobbiesSafetyScreenState.ready,
+          onSubmitReport: (_) async => false,
+        ),
+      ));
+      await tester.enterText(
+          find.byKey(const Key('hobbies_safety_target_field')), 'member_1');
+      await tester.enterText(
+          find.byKey(const Key('hobbies_safety_details_field')), 'Incident');
+      await tester
+          .ensureVisible(find.byKey(const Key('hobbies_safety_submit_report')));
+      await tester.tap(find.byKey(const Key('hobbies_safety_submit_report')));
+      await tester.pumpAndSettle();
+      expect(
+          find.text('Report could not be submitted. Please try again later.'),
+          findsOneWidget);
+      expect(find.text('member_1'), findsOneWidget);
+      expect(find.text('Incident'), findsOneWidget);
+      expect(find.textContaining('Report submitted to moderation queue'),
+          findsNothing);
+    });
+
     testWidgets(
       'Inactive module and unauthorized Club Discussion/Reports fail closed',
       (tester) async {
