@@ -92,6 +92,9 @@ void main() {
       expect(find.text('Social Chats'), findsOneWidget);
       expect(find.text('Aira'), findsOneWidget);
       expect(find.text('Ava'), findsOneWidget);
+      expect(find.byKey(const Key('conversation_Aira')), findsOneWidget);
+      expect(find.byKey(const Key('conversation_Ava')), findsOneWidget);
+      expect(find.byKey(const Key('online_status_Ava')), findsOneWidget);
       expect(find.text('Maya'), findsNothing);
       expect(find.text('Nila'), findsNothing);
     });
