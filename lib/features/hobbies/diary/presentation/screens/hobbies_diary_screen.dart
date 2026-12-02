@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
 import 'package:andril_mobile/features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
+import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_motion.dart';
 
 import '../../domain/entities/hobbies_diary_entry.dart';
 
@@ -11,13 +12,14 @@ enum HobbiesDiaryScreenState {
   loading,
   ready,
   error,
-  accessDenied,
+  accessDenied
 }
 
 /// Hobbies Private Diary Screen (`CF-13` / H37-H42).
 ///
 /// Enforces `'hobbies'` module isolation, single-entry-per-date cardinality,
-/// unsaved-changes confirmation, and 2-step delete confirmation.
+/// aligned 7-column Mon–Sun calendar layout, unsaved-changes confirmation, and
+/// 2-step delete confirmation.
 class HobbiesDiaryScreen extends StatefulWidget {
   const HobbiesDiaryScreen({
     super.key,
@@ -43,6 +45,16 @@ class HobbiesDiaryScreen extends StatefulWidget {
 }
 
 class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
+  static const List<String> _weekdayHeaders = <String>[
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
   late DateTime _selectedDate;
   late DateTime _displayedMonth;
 
@@ -72,6 +84,9 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
     final result = await showModalBottomSheet<HobbiesDiaryEntry>(
       context: context,
       isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
+      ),
       builder: (sheetContext) => _DiaryEditorSheet(
         dateKey: HobbiesDiaryEntry.formatDateKey(_selectedDate),
         existing: existing,
@@ -87,6 +102,7 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Delete Diary Entry?'),
         content: Text(
           'Delete your private Hobbies diary entry for ${entry.dateKey}?',
@@ -119,55 +135,57 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
     final selectedEntry = entriesMap[selectedKey];
     final canEdit = widget.screenState == HobbiesDiaryScreenState.ready &&
         widget.onSaveEntry != null;
+    final bool isAuthorized =
+        widget.screenState != HobbiesDiaryScreenState.accessDenied;
 
     return AndrilHobbiesScaffold(
-      title: 'Hobbies Private Diary',
-      body: switch (widget.screenState) {
-        HobbiesDiaryScreenState.loading => const Center(
-            child: CircularProgressIndicator(),
-          ),
-        HobbiesDiaryScreenState.accessDenied => const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'Private Diary access denied for this account.',
-                textAlign: TextAlign.center,
-              ),
+      title: 'Hobbies Diary',
+      body: HobbiesAnimatedStateSwitcher(
+        isAuthorized: isAuthorized,
+        child: switch (widget.screenState) {
+          HobbiesDiaryScreenState.loading => const Center(
+              key: ValueKey<String>('diary_loading'),
+              child: CircularProgressIndicator(color: HobbiesColors.primary),
             ),
-          ),
-        HobbiesDiaryScreenState.error => Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          HobbiesDiaryScreenState.accessDenied => const HobbiesStatusNoticeCard(
+              key: ValueKey<String>('diary_denied'),
+              icon: Icons.lock_outline_rounded,
+              iconColor: HobbiesTheme.errorColor,
+              title: 'Diary Access Denied',
+              message: 'Private Diary access denied for this account.',
+            ),
+          HobbiesDiaryScreenState.error => HobbiesStatusNoticeCard(
+              key: const ValueKey<String>('diary_error'),
+              icon: Icons.error_outline_rounded,
+              iconColor: HobbiesTheme.errorColor,
+              title: 'Unable to Load Diary',
+              message: widget.errorMessage ?? 'Unable to load diary entries.',
+              actionLabel: widget.onRetry != null ? 'Retry' : null,
+              onAction: widget.onRetry,
+            ),
+          _ => ListView(
+              key: const ValueKey<String>('diary_content'),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: <Widget>[
-                Text(widget.errorMessage ?? 'Unable to load diary entries.'),
-                if (widget.onRetry != null)
-                  TextButton(
-                    onPressed: widget.onRetry,
-                    child: const Text('Retry'),
+                if (widget.screenState == HobbiesDiaryScreenState.unavailable)
+                  Container(
+                    key: const Key('hobbies_diary_unavailable_banner'),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFF59E0B)),
+                    ),
+                    child: const Text(
+                      HobbiesDiaryPolicy.unavailableNotice,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: Color(0xFF78350F),
+                      ),
+                    ),
                   ),
-              ],
-            ),
-          ),
-        _ => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            children: <Widget>[
-              if (widget.screenState == HobbiesDiaryScreenState.unavailable)
-                Container(
-                  key: const Key('hobbies_diary_unavailable_banner'),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFF59E0B)),
-                  ),
-                  child: const Text(
-                    HobbiesDiaryPolicy.unavailableNotice,
-                    style: TextStyle(fontSize: 12.5, color: Color(0xFF78350F)),
-                  ),
-                ),
-              Card(
-                child: Padding(
+                HobbiesSurfaceCard(
                   padding: const EdgeInsets.all(14),
                   child: Column(
                     children: <Widget>[
@@ -175,6 +193,7 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: <Widget>[
                           IconButton(
+                            tooltip: 'Previous month',
                             onPressed: () {
                               setState(() {
                                 _displayedMonth = DateTime(
@@ -190,11 +209,12 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
                             '${_displayedMonth.year}-${_displayedMonth.month.toString().padLeft(2, '0')}',
                             style: const TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               color: HobbiesTheme.textDark,
                             ),
                           ),
                           IconButton(
+                            tooltip: 'Next month',
                             onPressed: () {
                               setState(() {
                                 _displayedMonth = DateTime(
@@ -209,15 +229,12 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      _buildMonthGrid(entriesMap),
+                      _buildCalendarTable(entriesMap),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+                const SizedBox(height: 12),
+                HobbiesSurfaceCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -243,7 +260,7 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       if (selectedEntry == null)
                         const Text(
                           'No private Hobbies reflection logged for this date.',
@@ -254,7 +271,7 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
                           selectedEntry.title,
                           style: const TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             color: HobbiesTheme.textDark,
                           ),
                         ),
@@ -264,12 +281,14 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
                           style: const TextStyle(
                             fontSize: 13.5,
                             color: HobbiesTheme.textDark,
+                            height: 1.4,
                           ),
                         ),
                         if (selectedEntry.tags.isNotEmpty) ...<Widget>[
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           Wrap(
                             spacing: 6,
+                            runSpacing: 6,
                             children: selectedEntry.tags
                                 .map((tag) => Chip(label: Text(tag)))
                                 .toList(growable: false),
@@ -299,61 +318,116 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
                     ],
                   ),
                 ),
-              ),
-            ],
-          ),
-      },
+              ],
+            ),
+        },
+      ),
     );
   }
 
-  Widget _buildMonthGrid(Map<String, HobbiesDiaryEntry> entriesMap) {
-    final daysInMonth = DateUtils.getDaysInMonth(
+  Widget _buildCalendarTable(Map<String, HobbiesDiaryEntry> entriesMap) {
+    final int daysInMonth = DateUtils.getDaysInMonth(
       _displayedMonth.year,
       _displayedMonth.month,
     );
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: List<Widget>.generate(daysInMonth, (index) {
-        final day = index + 1;
-        final date = DateTime(_displayedMonth.year, _displayedMonth.month, day);
-        final key = HobbiesDiaryEntry.formatDateKey(date);
-        final isSelected = _selectedDate.year == date.year &&
-            _selectedDate.month == date.month &&
-            _selectedDate.day == date.day;
-        final hasEntry = entriesMap.containsKey(key);
+    final int leadingEmpty = _displayedMonth.weekday - 1;
+    final int totalCells = ((leadingEmpty + daysInMonth + 6) ~/ 7) * 7;
 
-        return InkWell(
-          onTap: () => setState(() => _selectedDate = date),
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? HobbiesColors.primary
-                  : hasEntry
-                      ? const Color(0xFFDCFCE7)
-                      : const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isSelected
-                    ? HobbiesColors.primary
-                    : const Color(0xFFE2E8F0),
+    final List<TableRow> rows = <TableRow>[
+      TableRow(
+        children: _weekdayHeaders
+            .map(
+              (day) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Center(
+                  child: Text(
+                    day,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: HobbiesTheme.textSecondary,
+                    ),
+                  ),
+                ),
               ),
-            ),
-            child: Text(
-              '$day',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: isSelected ? Colors.white : HobbiesTheme.textDark,
+            )
+            .toList(growable: false),
+      ),
+    ];
+
+    for (int offset = 0; offset < totalCells; offset += 7) {
+      rows.add(
+        TableRow(
+          children: List<Widget>.generate(7, (col) {
+            final int day = offset + col - leadingEmpty + 1;
+            if (day < 1 || day > daysInMonth) {
+              return const SizedBox(height: 44);
+            }
+            final DateTime date = DateTime(
+              _displayedMonth.year,
+              _displayedMonth.month,
+              day,
+            );
+            final String key = HobbiesDiaryEntry.formatDateKey(date);
+            final bool isSelected = _selectedDate.year == date.year &&
+                _selectedDate.month == date.month &&
+                _selectedDate.day == date.day;
+            final bool hasEntry = entriesMap.containsKey(key);
+
+            return Semantics(
+              button: true,
+              selected: isSelected,
+              label: 'Day $day',
+              child: InkWell(
+                onTap: () => setState(() => _selectedDate = date),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  margin: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? HobbiesColors.primary
+                        : hasEntry
+                            ? const Color(0xFFECFDF5)
+                            : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        '$day',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color:
+                              isSelected ? Colors.white : HobbiesTheme.textDark,
+                        ),
+                      ),
+                      if (hasEntry)
+                        Container(
+                          width: 5,
+                          height: 5,
+                          margin: const EdgeInsets.only(top: 2),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? Colors.white
+                                : HobbiesColors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-        );
-      }),
-    );
+            );
+          }),
+        ),
+      );
+    }
+
+    return Table(children: rows);
   }
 }
 
@@ -370,6 +444,7 @@ class _DiaryEditorSheet extends StatefulWidget {
 class _DiaryEditorSheetState extends State<_DiaryEditorSheet> {
   late final TextEditingController _titleController;
   late final TextEditingController _contentController;
+  bool _hasSubmitted = false;
 
   @override
   void initState() {
@@ -423,10 +498,12 @@ class _DiaryEditorSheetState extends State<_DiaryEditorSheet> {
   }
 
   void _save() {
+    if (_hasSubmitted) return;
     final title = _titleController.text.trim();
     final content = _contentController.text.trim();
     if (title.isEmpty || content.isEmpty) return;
 
+    _hasSubmitted = true;
     final entry = HobbiesDiaryEntry(
       id: widget.existing?.id ?? 'diary_${widget.dateKey}',
       dateKey: widget.dateKey,
@@ -447,48 +524,51 @@ class _DiaryEditorSheetState extends State<_DiaryEditorSheet> {
         16,
         MediaQuery.of(context).viewInsets.bottom + 16,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            'Hobbies Diary — ${widget.dateKey}',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('hobbies_diary_title_field'),
-            controller: _titleController,
-            decoration: const InputDecoration(labelText: 'Entry Title'),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            key: const Key('hobbies_diary_content_field'),
-            controller: _contentController,
-            maxLength: HobbiesDiaryPolicy.maxContentLength,
-            maxLines: 4,
-            decoration: const InputDecoration(labelText: 'Private Reflection'),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _handleCancel,
-                  child: const Text('Cancel'),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              'Hobbies Diary — ${widget.dateKey}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('hobbies_diary_title_field'),
+              controller: _titleController,
+              decoration: const InputDecoration(labelText: 'Entry Title'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('hobbies_diary_content_field'),
+              controller: _contentController,
+              maxLength: HobbiesDiaryPolicy.maxContentLength,
+              maxLines: 4,
+              decoration:
+                  const InputDecoration(labelText: 'Private Reflection'),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _handleCancel,
+                    child: const Text('Cancel'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  key: const Key('hobbies_diary_save_button'),
-                  onPressed: _save,
-                  child: const Text('Save Entry'),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    key: const Key('hobbies_diary_save_button'),
+                    onPressed: _save,
+                    child: const Text('Save Entry'),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

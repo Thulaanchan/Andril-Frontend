@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
 import 'package:andril_mobile/features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
+import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_motion.dart';
 
 import '../../domain/entities/hobbies_safety_models.dart';
 
@@ -87,52 +88,56 @@ class _HobbiesSafetyScreenState extends State<HobbiesSafetyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isAuthorized =
+        widget.screenState != HobbiesSafetyScreenState.accessDenied;
+
     return AndrilHobbiesScaffold(
       title: 'Safety & Community',
-      body: switch (widget.screenState) {
-        HobbiesSafetyScreenState.loading => const Center(
-            child: CircularProgressIndicator(),
-          ),
-        HobbiesSafetyScreenState.accessDenied => const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('Safety settings restricted for this account.'),
+      body: HobbiesAnimatedStateSwitcher(
+        isAuthorized: isAuthorized,
+        child: switch (widget.screenState) {
+          HobbiesSafetyScreenState.loading => const Center(
+              key: ValueKey<String>('safety_loading'),
+              child: CircularProgressIndicator(color: HobbiesColors.primary),
             ),
-          ),
-        HobbiesSafetyScreenState.error => Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          HobbiesSafetyScreenState.accessDenied =>
+            const HobbiesStatusNoticeCard(
+              key: ValueKey<String>('safety_denied'),
+              icon: Icons.lock_outline_rounded,
+              iconColor: HobbiesTheme.errorColor,
+              title: 'Safety Settings Restricted',
+              message: 'Safety settings restricted for this account.',
+            ),
+          HobbiesSafetyScreenState.error => HobbiesStatusNoticeCard(
+              key: const ValueKey<String>('safety_error'),
+              icon: Icons.error_outline_rounded,
+              iconColor: HobbiesTheme.errorColor,
+              title: 'Unable to Load Safety',
+              message: widget.errorMessage ?? 'Unable to load safety settings.',
+              actionLabel: widget.onRetry != null ? 'Retry' : null,
+              onAction: widget.onRetry,
+            ),
+          _ => ListView(
+              key: const ValueKey<String>('safety_content'),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: <Widget>[
-                Text(widget.errorMessage ?? 'Unable to load safety settings.'),
-                if (widget.onRetry != null)
-                  TextButton(
-                    onPressed: widget.onRetry,
-                    child: const Text('Retry'),
+                if (widget.screenState == HobbiesSafetyScreenState.unavailable)
+                  Container(
+                    key: const Key('hobbies_safety_unavailable_banner'),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFF59E0B)),
+                    ),
+                    child: const Text(
+                      'Safety & Privacy backend endpoints are gated/unavailable in this environment. Reporting and unblock mutations require server connection.',
+                      style:
+                          TextStyle(fontSize: 12.5, color: Color(0xFF78350F)),
+                    ),
                   ),
-              ],
-            ),
-          ),
-        _ => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            children: <Widget>[
-              if (widget.screenState == HobbiesSafetyScreenState.unavailable)
-                Container(
-                  key: const Key('hobbies_safety_unavailable_banner'),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFF59E0B)),
-                  ),
-                  child: const Text(
-                    'Safety & Privacy backend endpoints are gated/unavailable in this environment. Reporting and unblock mutations require server connection.',
-                    style: TextStyle(fontSize: 12.5, color: Color(0xFF78350F)),
-                  ),
-                ),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+                HobbiesSurfaceCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -164,11 +169,8 @@ class _HobbiesSafetyScreenState extends State<HobbiesSafetyScreen> {
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+                const SizedBox(height: 12),
+                HobbiesSurfaceCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -191,13 +193,17 @@ class _HobbiesSafetyScreenState extends State<HobbiesSafetyScreen> {
                       const SizedBox(height: 10),
                       DropdownButtonFormField<HobbiesSafetyReportReason>(
                         initialValue: _reason,
+                        isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Reason'),
                         items: HobbiesSafetyReportReason.values
                             .map(
                               (r) =>
                                   DropdownMenuItem<HobbiesSafetyReportReason>(
                                 value: r,
-                                child: Text(r.label),
+                                child: Text(
+                                  r.label,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             )
                             .toList(growable: false),
@@ -227,22 +233,22 @@ class _HobbiesSafetyScreenState extends State<HobbiesSafetyScreen> {
                             ),
                           ),
                         ),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          key: const Key('hobbies_safety_submit_report'),
-                          onPressed: _submitReport,
-                          child: const Text('Submit Report'),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            key: const Key('hobbies_safety_submit_report'),
+                            onPressed: _submitReport,
+                            child: const Text('Submit Report'),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+                const SizedBox(height: 12),
+                HobbiesSurfaceCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -276,10 +282,10 @@ class _HobbiesSafetyScreenState extends State<HobbiesSafetyScreen> {
                     ],
                   ),
                 ),
-              ),
-            ],
-          ),
-      },
+              ],
+            ),
+        },
+      ),
     );
   }
 }

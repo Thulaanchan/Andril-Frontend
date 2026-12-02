@@ -61,6 +61,7 @@ class _HobbiesMapContributionFormScreenState
     extends State<HobbiesMapContributionFormScreen> {
   final TextEditingController _captionController = TextEditingController();
   String? _validationError;
+  bool _hasSubmitted = false;
 
   @override
   void dispose() {
@@ -69,6 +70,7 @@ class _HobbiesMapContributionFormScreenState
   }
 
   void _handleSubmit() {
+    if (_hasSubmitted) return;
     final String? error = HobbiesMapContributionPolicy.validateSubmission(
       elapsedSeconds: widget.elapsedSeconds,
       accuracyMeters: widget.gpsAccuracyMeters,
@@ -81,7 +83,10 @@ class _HobbiesMapContributionFormScreenState
       return;
     }
 
-    setState(() => _validationError = null);
+    setState(() {
+      _validationError = null;
+      _hasSubmitted = true;
+    });
     widget.onSubmit?.call(
       HobbiesMapContributionDraft(
         attractionId: widget.attraction.id,
@@ -205,7 +210,9 @@ class _HobbiesMapContributionFormScreenState
               width: double.infinity,
               child: ElevatedButton(
                 key: const Key('hobbies_map_form_submit_btn'),
-                onPressed: widget.onSubmit == null ? null : _handleSubmit,
+                onPressed: (widget.onSubmit == null || _hasSubmitted)
+                    ? null
+                    : _handleSubmit,
                 child: Text(
                   widget.onSubmit == null
                       ? 'Submission Integration Pending'

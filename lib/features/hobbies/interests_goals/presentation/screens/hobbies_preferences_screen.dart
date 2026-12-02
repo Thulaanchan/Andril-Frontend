@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
 import 'package:andril_mobile/features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
+import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_motion.dart';
 
 import '../../domain/entities/hobbies_preferences.dart';
 
@@ -160,84 +161,48 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
             onPressed: widget.onBack,
           ),
       ],
-      body: switch (widget.screenState) {
-        HobbiesPreferencesScreenState.loading => const Center(
-            child: CircularProgressIndicator(),
-          ),
-        HobbiesPreferencesScreenState.accessDenied => _buildStatusState(
-            icon: Icons.lock_outline_rounded,
-            title: 'Preferences Access Restricted',
-            message:
-                'You do not have permission to view or modify this Hobbies preferences profile.',
-          ),
-        HobbiesPreferencesScreenState.error => _buildStatusState(
-            icon: Icons.error_outline_rounded,
-            title: 'Unable to Load Preferences',
-            message: widget.errorMessage ??
-                'Failed to load your Hobbies preferences. Existing saved data remains unchanged.',
-            actionLabel: widget.onRetry != null ? 'Retry' : null,
-            onAction: widget.onRetry,
-          ),
-        HobbiesPreferencesScreenState.unavailable
-            when !widget.catalogue.isAcceptedForProduction =>
-          _buildContent(isUnavailableNoticeVisible: true),
-        HobbiesPreferencesScreenState.unavailable => _buildStatusState(
-            icon: Icons.tune_rounded,
-            title: 'Hobbies Preferences Unavailable',
-            message: HobbiesPreferencesPolicy.provisionalCatalogueNotice,
-          ),
-        HobbiesPreferencesScreenState.ready => _buildContent(
-            isUnavailableNoticeVisible:
-                !widget.catalogue.isAcceptedForProduction,
-          ),
-      },
-    );
-  }
-
-  Widget _buildStatusState({
-    required IconData icon,
-    required String title,
-    required String message,
-    String? actionLabel,
-    VoidCallback? onAction,
-  }) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(icon, size: 40, color: HobbiesColors.primary),
-                const SizedBox(height: 12),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: HobbiesTheme.textDark,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  message,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: HobbiesTheme.textSecondary,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                if (actionLabel != null && onAction != null) ...<Widget>[
-                  const SizedBox(height: 16),
-                  FilledButton(onPressed: onAction, child: Text(actionLabel)),
-                ],
-              ],
+      body: HobbiesAnimatedStateSwitcher(
+        isAuthorized:
+            widget.screenState != HobbiesPreferencesScreenState.accessDenied,
+        child: switch (widget.screenState) {
+          HobbiesPreferencesScreenState.loading => const Center(
+              key: ValueKey<String>('prefs_loading'),
+              child: CircularProgressIndicator(color: HobbiesColors.primary),
             ),
-          ),
-        ),
+          HobbiesPreferencesScreenState.accessDenied =>
+            const HobbiesStatusNoticeCard(
+              key: ValueKey<String>('prefs_denied'),
+              icon: Icons.lock_outline_rounded,
+              iconColor: HobbiesTheme.errorColor,
+              title: 'Preferences Access Restricted',
+              message:
+                  'You do not have permission to view or modify this Hobbies preferences profile.',
+            ),
+          HobbiesPreferencesScreenState.error => HobbiesStatusNoticeCard(
+              key: const ValueKey<String>('prefs_error'),
+              icon: Icons.error_outline_rounded,
+              iconColor: HobbiesTheme.errorColor,
+              title: 'Unable to Load Preferences',
+              message: widget.errorMessage ??
+                  'Failed to load your Hobbies preferences. Existing saved data remains unchanged.',
+              actionLabel: widget.onRetry != null ? 'Retry' : null,
+              onAction: widget.onRetry,
+            ),
+          HobbiesPreferencesScreenState.unavailable
+              when !widget.catalogue.isAcceptedForProduction =>
+            _buildContent(isUnavailableNoticeVisible: true),
+          HobbiesPreferencesScreenState.unavailable =>
+            const HobbiesStatusNoticeCard(
+              key: ValueKey<String>('prefs_unavailable'),
+              icon: Icons.tune_rounded,
+              title: 'Hobbies Preferences Unavailable',
+              message: HobbiesPreferencesPolicy.provisionalCatalogueNotice,
+            ),
+          HobbiesPreferencesScreenState.ready => _buildContent(
+              isUnavailableNoticeVisible:
+                  !widget.catalogue.isAcceptedForProduction,
+            ),
+        },
       ),
     );
   }
@@ -429,29 +394,44 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
                                 ),
                               ),
                             ),
-                            DropdownButton<HobbiesInterestExperienceLevel?>(
-                              value: _experienceLevels[interest.id],
-                              hint: const Text('Optional'),
-                              items: <DropdownMenuItem<
-                                  HobbiesInterestExperienceLevel?>>[
-                                const DropdownMenuItem<
-                                        HobbiesInterestExperienceLevel?>(
-                                    value: null, child: Text('Unspecified')),
-                                for (final level
-                                    in HobbiesInterestExperienceLevel.values)
-                                  DropdownMenuItem<
+                            Flexible(
+                              child: DropdownButton<
+                                  HobbiesInterestExperienceLevel?>(
+                                value: _experienceLevels[interest.id],
+                                isExpanded: true,
+                                hint: const Text(
+                                  'Optional',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                items: <DropdownMenuItem<
+                                    HobbiesInterestExperienceLevel?>>[
+                                  const DropdownMenuItem<
                                           HobbiesInterestExperienceLevel?>(
-                                      value: level, child: Text(level.label)),
-                              ],
-                              onChanged: (value) {
-                                setState(() {
-                                  if (value == null) {
-                                    _experienceLevels.remove(interest.id);
-                                  } else {
-                                    _experienceLevels[interest.id] = value;
-                                  }
-                                });
-                              },
+                                      value: null,
+                                      child: Text(
+                                        'Unspecified',
+                                        overflow: TextOverflow.ellipsis,
+                                      )),
+                                  for (final level
+                                      in HobbiesInterestExperienceLevel.values)
+                                    DropdownMenuItem<
+                                            HobbiesInterestExperienceLevel?>(
+                                        value: level,
+                                        child: Text(
+                                          level.label,
+                                          overflow: TextOverflow.ellipsis,
+                                        )),
+                                ],
+                                onChanged: (value) {
+                                  setState(() {
+                                    if (value == null) {
+                                      _experienceLevels.remove(interest.id);
+                                    } else {
+                                      _experienceLevels[interest.id] = value;
+                                    }
+                                  });
+                                },
+                              ),
                             ),
                           ],
                         ),
