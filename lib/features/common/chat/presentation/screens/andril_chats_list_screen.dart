@@ -229,6 +229,18 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
       case AndrilModuleType.social:
         return [
           const ConversationItem(
+            id: 'soc_ava',
+            partner: AndrilModuleProfile(
+              name: 'Ava',
+              status: 'Online',
+              avatarAsset: 'assets/profile/ava_avatar.webp',
+              moduleType: AndrilModuleType.social,
+            ),
+            lastMessage: 'See you at the coffee shop tomorrow! ☕',
+            lastMessageTime: 'Yesterday',
+            unreadCount: 0,
+          ),
+          const ConversationItem(
             id: 'soc_aira',
             partner: AndrilModuleProfile(
               name: 'Aira',
@@ -239,18 +251,6 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
             lastMessage: 'What about you?',
             lastMessageTime: '05:24 PM',
             unreadCount: 0,
-          ),
-          const ConversationItem(
-            id: 'soc_ava',
-            partner: AndrilModuleProfile(
-              name: 'Ava',
-              status: 'Offline',
-              avatarAsset: 'assets/profile/ava_avatar.webp',
-              moduleType: AndrilModuleType.social,
-            ),
-            lastMessage: 'See you at the coffee shop tomorrow! ☕',
-            lastMessageTime: 'Yesterday',
-            unreadCount: 1,
           ),
         ];
     }
@@ -621,6 +621,7 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
                         right: 2,
                         bottom: 2,
                         child: Container(
+                          key: Key('online_status_${partner.name}'),
                           width: 12,
                           height: 12,
                           decoration: BoxDecoration(
