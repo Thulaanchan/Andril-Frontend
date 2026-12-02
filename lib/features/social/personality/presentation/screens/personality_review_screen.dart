@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:andril_mobile/features/social/profile/screens/social_profile_prototype.dart';
+
 import '../viewmodels/personality_questionnaire_viewmodel.dart';
 
 /// Presentation screen for reviewing answers before final completion (S82 Questionnaire Review).
@@ -31,7 +32,8 @@ class PersonalityReviewScreen extends StatelessWidget {
       return Scaffold(
         appBar: AppBar(title: const Text('Review Answers')),
         body: const Center(
-            child: Text('No active questionnaire draft to review.')),
+          child: Text('No active questionnaire draft to review.'),
+        ),
       );
     }
 
@@ -50,11 +52,14 @@ class PersonalityReviewScreen extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               return SingleChildScrollView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
                 child: ConstrainedBox(
-                  constraints:
-                      BoxConstraints(minHeight: constraints.maxHeight - 32),
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight - 32,
+                  ),
                   child: IntrinsicHeight(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,17 +67,19 @@ class PersonalityReviewScreen extends StatelessWidget {
                         const Text(
                           'Questionnaire Review',
                           style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -.3,
-                              color: SocialPrototypeColors.textPrimary),
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -.3,
+                            color: SocialPrototypeColors.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         const Text(
                           'Review or skip optional personality questions.',
                           style: TextStyle(
-                              fontSize: 14,
-                              color: SocialPrototypeColors.textSecondary),
+                            fontSize: 14,
+                            color: SocialPrototypeColors.textSecondary,
+                          ),
                         ),
                         const SizedBox(height: 20),
                         _buildHeaderCard(theme, isDraftComplete),
@@ -115,12 +122,15 @@ class PersonalityReviewScreen extends StatelessWidget {
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 2),
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: theme
                                               .colorScheme.primaryContainer,
-                                          borderRadius:
-                                              BorderRadius.circular(6),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
                                         ),
                                         child: Text(
                                           'Q${index + 1}',
@@ -135,8 +145,10 @@ class PersonalityReviewScreen extends StatelessWidget {
                                       const Spacer(),
                                       IconButton(
                                         key: Key('edit_question_$index'),
-                                        icon: const Icon(Icons.edit_outlined,
-                                            size: 20),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 20,
+                                        ),
                                         tooltip: 'Edit Answer',
                                         onPressed: () {
                                           viewModel.goToQuestion(index);
@@ -156,7 +168,9 @@ class PersonalityReviewScreen extends StatelessWidget {
                                   Container(
                                     width: double.infinity,
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 8),
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: chosenOption != null
                                           ? theme.colorScheme
@@ -199,7 +213,7 @@ class PersonalityReviewScreen extends StatelessWidget {
                           child: FilledButton(
                             key: const Key('save_review_button'),
                             onPressed: isDraftComplete ? onDone : null,
-                            child: const Text('Save & Return to Profile'),
+                            child: const Text('Return to Profile'),
                           ),
                         ),
                       ],
@@ -211,9 +225,10 @@ class PersonalityReviewScreen extends StatelessWidget {
           ),
         ),
         bottomNavigationBar: const SizedBox(
-            height: 44,
-            width: double.infinity,
-            child: CustomPaint(painter: SocialSetupWavesPainter())),
+          height: 44,
+          width: double.infinity,
+          child: CustomPaint(painter: SocialSetupWavesPainter()),
+        ),
       ),
     );
   }
@@ -274,12 +289,15 @@ class PersonalityReviewScreen extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline,
-              size: 20, color: SocialPrototypeColors.copperAccent),
+          const Icon(
+            Icons.info_outline,
+            size: 20,
+            color: SocialPrototypeColors.copperAccent,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Your responses are saved locally. Cloud synchronization will activate once server response processing is enabled.',
+              'Your answers remain a private draft in this session. Submission is unavailable until server response processing is enabled.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: SocialPrototypeColors.textSecondary,
               ),

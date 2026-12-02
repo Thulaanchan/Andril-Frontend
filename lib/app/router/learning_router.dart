@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../core/widgets/feedback/andril_access_denied_view.dart';
+import '../../shared_core/settings/navigation/settings_navigation.dart';
 import '../../features/common/diary/presentation/screens/learning_private_diary_route.dart';
 import '../../features/learning/profile/domain/repositories/profile_repository.dart';
+import '../../features/learning/profile/domain/entities/learning_profile.dart';
 import '../../features/common/notifications/domain/notification_request_context.dart';
 import '../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 import '../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
@@ -43,11 +47,10 @@ import '../../features/learning/pacts/presentation/screens/propose_pact_flow_scr
 import '../../features/learning/pacts/presentation/viewmodels/learning_pacts_viewmodel.dart';
 import '../../features/learning/profile/screens/learning_onboarding_screen.dart';
 import '../../features/learning/profile/screens/learning_profile_screen.dart';
+import '../../features/learning/profile/screens/learning_profile_owner_screen.dart';
 import '../../features/learning/profile/screens/learning_welcome_screen.dart';
 import '../../features/learning/skill_exchange/presentation/screens/skill_exchange_hub_screen.dart';
 import '../../features/shared/presentation/scaffolds/learning_scaffold.dart';
-import '../../features/shared/presentation/widgets/andril_module_app_bar.dart';
-import '../../features/shared/presentation/widgets/error_retry_card.dart';
 import '../dependencies/registrations/learning/learning_dependencies.dart';
 import '../themes/learning/learning_colors.dart';
 
@@ -159,29 +162,41 @@ GoRouter createLearningRouter({
           if (accessPolicy is LearningHomeNavigationPolicy &&
               accessPolicy.isHomeUnavailable) {
             return Scaffold(
-                body: SafeArea(
-                    child: Center(
-                        child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Learning Home unavailable.'),
-                ElevatedButton(
-                    onPressed: () => context.go('/learning/home'),
-                    child: const Text('Retry'))
-              ],
-            ))));
+              backgroundColor: LearningColors.background,
+              body: AndrilAccessDeniedView(
+                moduleName: 'Learning',
+                state: AndrilAccessState.unavailable,
+                accentColor: LearningColors.primary,
+                onReturn: () => context.go('/learning/welcome'),
+                onSwitchModule: accessPolicy.isAuthenticated
+                    ? () => SettingsNavigation.open(context)
+                    : null,
+                onRetry: () => context.go('/learning/home'),
+              ),
+            );
           }
-          return const _AccessDeniedPlaceholderScreen();
+          return Scaffold(
+            backgroundColor: LearningColors.background,
+            body: AndrilAccessDeniedView(
+              moduleName: 'Learning',
+              state: accessPolicy.isAuthenticated &&
+                      !accessPolicy.isLearningActivated
+                  ? AndrilAccessState.setupRequired
+                  : AndrilAccessState.denied,
+              accentColor: LearningColors.primary,
+              onReturn: () => context.go('/learning/welcome'),
+              onSwitchModule: accessPolicy.isAuthenticated
+                  ? () => SettingsNavigation.open(context)
+                  : null,
+            ),
+          );
         },
       ),
       GoRoute(
         path: '/learning/notifications',
         name: 'learning-notifications',
         builder: (context, state) =>
-            notificationRoutes?.build(
-              context,
-              NotificationModule.learning,
-            ) ??
+            notificationRoutes?.build(context, NotificationModule.learning) ??
             const NotificationsUnavailableScreen(
               module: NotificationModule.learning,
             ),
@@ -220,7 +235,7 @@ GoRouter createLearningRouter({
                 tooltip: 'Skill Exchange',
                 icon: const Icon(Icons.swap_horiz),
                 onPressed: () => context.go('/learning/skill-exchange'),
-              )
+              ),
             ],
           ),
           viewModel: dependencies?.pactsViewModel ??
@@ -312,14 +327,17 @@ GoRouter createLearningRouter({
         path: '/learning/cv-maker',
         name: 'learning-cv-maker',
         builder: (context, state) => LearningDocumentsScreen(
-            kind: LearningDocumentKind.cv, repository: dependencies?.documents),
+          kind: LearningDocumentKind.cv,
+          repository: dependencies?.documents,
+        ),
         routes: [
           GoRoute(
             path: 'preview',
             name: 'learning-cv-maker-preview',
             builder: (context, state) => LearningDocumentsScreen(
-                kind: LearningDocumentKind.cv,
-                repository: dependencies?.documents),
+              kind: LearningDocumentKind.cv,
+              repository: dependencies?.documents,
+            ),
           ),
         ],
       ),
@@ -327,15 +345,17 @@ GoRouter createLearningRouter({
         path: '/learning/portfolio-maker',
         name: 'learning-portfolio-maker',
         builder: (context, state) => LearningDocumentsScreen(
-            kind: LearningDocumentKind.portfolio,
-            repository: dependencies?.documents),
+          kind: LearningDocumentKind.portfolio,
+          repository: dependencies?.documents,
+        ),
         routes: [
           GoRoute(
             path: 'preview',
             name: 'learning-portfolio-maker-preview',
             builder: (context, state) => LearningDocumentsScreen(
-                kind: LearningDocumentKind.portfolio,
-                repository: dependencies?.documents),
+              kind: LearningDocumentKind.portfolio,
+              repository: dependencies?.documents,
+            ),
           ),
         ],
       ),
@@ -401,14 +421,20 @@ GoRouter createLearningRouter({
         builder: (context, state) {
           final currentUserId = dependencies?.currentLearningProfileId;
           final profileRepository = dependencies?.profileRepository;
-          if (currentUserId == null || profileRepository == null) {
+          if (!accessPolicy.isAuthenticated ||
+              !accessPolicy.isLearningActivated ||
+              currentUserId == null ||
+              currentUserId.isEmpty ||
+              profileRepository == null) {
             return const Scaffold(
-                body: SafeArea(
-                    child: Center(
-                        child: Text(
-                            'Learning profile verification unavailable.'))));
+              body: SafeArea(
+                child: Center(
+                  child: Text('Learning profile verification unavailable.'),
+                ),
+              ),
+            );
           }
-          return FutureBuilder(
+          return FutureBuilder<ProfileResult<LearningProfile>>(
             future: profileRepository.getProfile(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
@@ -419,9 +445,27 @@ GoRouter createLearningRouter({
                 );
               }
               final result = snapshot.data;
+              if (result is ProfileAccessDenied) {
+                return const Scaffold(
+                  body: AndrilAccessDeniedView(
+                    moduleName: 'Learning',
+                    state: AndrilAccessState.denied,
+                    accentColor: LearningColors.primary,
+                  ),
+                );
+              }
+              if (result is ProfileSuccess<LearningProfile> &&
+                  result.data.profileId != currentUserId) {
+                return const Scaffold(
+                  body: AndrilAccessDeniedView(
+                    moduleName: 'Learning',
+                    state: AndrilAccessState.denied,
+                    accentColor: LearningColors.primary,
+                  ),
+                );
+              }
               if (snapshot.hasError ||
-                  result == null ||
-                  result is! ProfileSuccess) {
+                  result is! ProfileSuccess<LearningProfile>) {
                 return const Scaffold(
                   body: SafeArea(
                     child: Center(
@@ -431,11 +475,16 @@ GoRouter createLearningRouter({
                 );
               }
               return LearningProfileScreen(
-                initialProfile: (result as ProfileSuccess).data,
+                initialProfile: result.data,
                 isEditMode: true,
                 currentUserId: currentUserId,
                 onSaveProfile: (profile) async {
-                  await profileRepository.updateProfile(profile);
+                  if (profile.profileId != currentUserId ||
+                      !accessPolicy.isAuthenticated ||
+                      !accessPolicy.isLearningActivated) return false;
+                  final update = await profileRepository.updateProfile(profile);
+                  return update is ProfileSuccess<LearningProfile> &&
+                      update.data.profileId == currentUserId;
                 },
                 onBack: () {
                   if (context.canPop()) {
@@ -451,9 +500,7 @@ GoRouter createLearningRouter({
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return LearningScaffold(
-            navigationShell: navigationShell,
-          );
+          return LearningScaffold(navigationShell: navigationShell);
         },
         branches: [
           StatefulShellBranch(
@@ -548,17 +595,21 @@ GoRouter createLearningRouter({
                           chatPreview.moduleType != AndrilModuleType.learning) {
                         return;
                       }
-                      context.go('/learning/chat/${item.id}',
-                          extra: item.partner);
+                      context.go(
+                        '/learning/chat/${item.id}',
+                        extra: item.partner,
+                      );
                     },
                   );
-                  return bindChat(chatPreview == null
-                      ? ChatListPreviewScope(
-                          moduleType: AndrilModuleType.learning,
-                          status: ChatListPreviewStatus.unavailable,
-                          child: list,
-                        )
-                      : list);
+                  return bindChat(
+                    chatPreview == null
+                        ? ChatListPreviewScope(
+                            moduleType: AndrilModuleType.learning,
+                            status: ChatListPreviewStatus.unavailable,
+                            child: list,
+                          )
+                        : list,
+                  );
                 },
                 routes: [
                   GoRoute(
@@ -628,13 +679,17 @@ GoRouter createLearningRouter({
                         );
                       }
 
-                      return bindChat(AndrilChatScreen(
-                        key: ValueKey('learning_chat_${params.conversationId}'),
-                        moduleConfig: params.moduleConfig,
-                        partner: catalogPartner,
-                        conversationId: params.conversationId,
-                        onBackPressed: () => context.go('/learning/chat'),
-                      ));
+                      return bindChat(
+                        AndrilChatScreen(
+                          key: ValueKey(
+                            'learning_chat_${params.conversationId}',
+                          ),
+                          moduleConfig: params.moduleConfig,
+                          partner: catalogPartner,
+                          conversationId: params.conversationId,
+                          onBackPressed: () => context.go('/learning/chat'),
+                        ),
+                      );
                     },
                   ),
                 ],
@@ -646,11 +701,55 @@ GoRouter createLearningRouter({
               GoRoute(
                 path: '/learning/profile',
                 name: 'learning-profile',
-                builder: (context, state) =>
-                    const _LearningDestinationPlaceholder(
-                  destinationName: 'Profile',
-                  icon: Icons.person_rounded,
-                ),
+                builder: (context, state) {
+                  final repo = dependencies?.profileRepository;
+                  final expectedId = dependencies?.currentLearningProfileId;
+                  Widget status(AndrilAccessState accessState) =>
+                      AndrilAccessDeniedView(
+                        moduleName: 'Learning',
+                        eyebrow: 'Learning Profile',
+                        state: accessState,
+                        accentColor: LearningColors.primary,
+                        onReturn: () => context.go('/learning/home'),
+                      );
+                  if (repo == null ||
+                      expectedId == null ||
+                      expectedId.isEmpty) {
+                    return status(AndrilAccessState.unavailable);
+                  }
+                  return FutureBuilder<ProfileResult>(
+                    future: repo.getProfile(),
+                    builder: (context, snapshot) {
+                      if (!accessPolicy.isAuthenticated ||
+                          !accessPolicy.isLearningActivated) {
+                        return status(AndrilAccessState.denied);
+                      }
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return status(AndrilAccessState.loading);
+                      }
+                      final result = snapshot.data;
+                      if (result is ProfileSuccess &&
+                          result.data is LearningProfile) {
+                        final profile = result.data as LearningProfile;
+                        if (profile.profileId != expectedId) {
+                          return status(AndrilAccessState.denied);
+                        }
+                        return LearningProfileOwnerScreen(
+                          profile: profile,
+                          onEditProfile: () =>
+                              context.push('/learning/profile/editor'),
+                        );
+                      }
+                      if (result is ProfileNotFound) {
+                        return status(AndrilAccessState.setupRequired);
+                      }
+                      if (result is ProfileAccessDenied) {
+                        return status(AndrilAccessState.denied);
+                      }
+                      return status(AndrilAccessState.unavailable);
+                    },
+                  );
+                },
               ),
             ],
           ),
@@ -704,125 +803,4 @@ Future<String?> _handleRedirect(
 
   // Module isolation: non-learning routes fail closed to learning welcome
   return '/learning/welcome';
-}
-
-/// Lightweight, presentation-only placeholder for unimplemented Learning tab destinations.
-class _LearningDestinationPlaceholder extends StatelessWidget {
-  final String destinationName;
-  final IconData icon;
-
-  const _LearningDestinationPlaceholder({
-    required this.destinationName,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: LearningColors.background,
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: LearningColors.primary.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 32,
-                    color: LearningColors.primary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Learning $destinationName',
-                  style: const TextStyle(
-                    color: LearningColors.heading,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'This feature is currently under active development. No production data or live services are available yet.',
-                  style: TextStyle(
-                    color: LearningColors.secondaryText,
-                    fontSize: 14,
-                    height: 1.4,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
-                  ),
-                  child: const Text(
-                    'Feature Pending Implementation',
-                    style: TextStyle(
-                      color: LearningColors.secondaryText,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                if (destinationName == 'Classrooms') ...[
-                  const SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    key: const ValueKey('btn_open_classrooms_hub'),
-                    onPressed: () => context.go('/learning/classrooms/hub'),
-                    icon: const Icon(Icons.hub_outlined, size: 18),
-                    label: const Text('Open Classrooms Hub'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: LearningColors.primary,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(180, 44),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Presentation-only screen for locked / denied Learning route access states.
-class _AccessDeniedPlaceholderScreen extends StatelessWidget {
-  const _AccessDeniedPlaceholderScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: LearningColors.background,
-      appBar: AndrilModuleAppBar(),
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.all(24.0),
-            child: ErrorRetryCard(
-              title: 'Access Restricted',
-              message:
-                  'Access to Learning destinations requires authentication and module activation.',
-              icon: Icons.lock_outline_rounded,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

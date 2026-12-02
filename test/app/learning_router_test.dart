@@ -272,7 +272,7 @@ void main() {
           '/learning/access-denied');
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/access-denied');
-      expect(find.text('Access Restricted'), findsOneWidget);
+      expect(find.text('Learning setup required'), findsOneWidget);
       expect(find.text('Learning Home'), findsNothing);
     });
 
@@ -579,7 +579,7 @@ void main() {
             '/learning/access-denied');
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(find.text('Access Restricted'), findsOneWidget);
+        expect(find.text('Learning setup required'), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
 
@@ -610,7 +610,7 @@ void main() {
               '/learning/access-denied');
           expect(router.routeInformationProvider.value.uri.path,
               '/learning/access-denied');
-          expect(find.text('Access Restricted'), findsOneWidget);
+          expect(find.text('Learning setup required'), findsOneWidget);
           expect(find.text(title), findsNothing);
         }
       });
@@ -647,7 +647,7 @@ void main() {
             '/learning/access-denied');
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(find.text('Access Restricted'), findsOneWidget);
+        expect(find.text('Learning setup required'), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
 
@@ -673,7 +673,7 @@ void main() {
             '/learning/access-denied');
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(find.text('Access Restricted'), findsOneWidget);
+        expect(find.text('Learning setup required'), findsOneWidget);
         expect(find.text('Learning Partner Explorer'), findsNothing);
       });
     });
@@ -933,7 +933,7 @@ void main() {
             '/learning/access-denied');
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(find.text('Access Restricted'), findsOneWidget);
+        expect(find.text('Learning setup required'), findsOneWidget);
         expect(find.text('Learning Profile'), findsNothing);
       });
 
@@ -1126,7 +1126,7 @@ void main() {
             '/learning/access-denied');
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(find.text('Access Restricted'), findsOneWidget);
+        expect(find.text('Learning setup required'), findsOneWidget);
         expect(find.text('Classrooms Service Unavailable'), findsNothing);
       });
 

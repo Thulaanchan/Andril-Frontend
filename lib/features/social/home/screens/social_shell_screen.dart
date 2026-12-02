@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:andril_mobile/shared_core/settings/navigation/settings_navigation.dart';
+import 'package:andril_mobile/core/widgets/feedback/andril_access_denied_view.dart';
 
 import '../../../../app/dependencies/registrations/social/social_dependencies.dart';
 import '../../../../app/router/routes/social/social_routes.dart';
 import '../../../../app/themes/social/social_theme.dart';
 import '../../discovery/presentation/social_discovery_screen.dart';
+import '../../likes_matches/domain/authorization/social_access_boundary.dart';
 import '../../profile/screens/social_my_profile_screen.dart';
 import '../../zones/presentation/social_zones_screen.dart';
 import '../viewmodels/social_home_viewmodel.dart';
@@ -239,38 +241,25 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
     // Fail closed: enforce authorization at shell boundary
     if (!widget.scope.isSocialAuthorized ||
         _coordinator.currentDestination == SocialDestination.accessDenied) {
-      return const Scaffold(
-        body: Center(
-          child: Padding(
-            padding: EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.lock_outline_rounded,
-                  size: 64,
-                  color: Color(0xFFE63946),
-                ),
-                SizedBox(height: 16),
-                Text(
-                  'Access Restricted',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'Active adult opt-in and authentication are required to access Social features.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Color(0xFF6B7280),
-                  ),
-                ),
-              ],
-            ),
-          ),
+      final access = widget.scope.accessBoundary.evaluateAccess(
+        sessionController: widget.scope.sessionController,
+        evidence: widget.scope.accessEvidence,
+      );
+      return Scaffold(
+        backgroundColor: AndrilSocialColors.cream,
+        body: AndrilAccessDeniedView(
+          moduleName: 'Social',
+          state: switch (access) {
+            SocialAccessStatus.underage => AndrilAccessState.ageRestricted,
+            SocialAccessStatus.optInRequired =>
+              AndrilAccessState.consentRequired,
+            SocialAccessStatus.unavailable ||
+            SocialAccessStatus.stale =>
+              AndrilAccessState.unavailable,
+            _ => AndrilAccessState.denied,
+          },
+          accentColor: AndrilSocialColors.royalPurple,
+          onSwitchModule: () => SettingsNavigation.open(context),
         ),
       );
     }
@@ -295,11 +284,19 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
           // 1: Zones (Communities)
           SocialZonesScreen(
             viewModel: widget.scope.zonesViewModel,
+            onZoneSelected: (zone) => Navigator.of(context)
+                .pushNamed(SocialRoutes.zoneDetails, arguments: zone),
+            onCreateZone: () =>
+                Navigator.of(context).pushNamed(SocialRoutes.createZone),
+            onMyZones: () =>
+                Navigator.of(context).pushNamed(SocialRoutes.myZones),
           ),
 
           // 2: Explore (Candidate Discovery)
           SocialDiscoveryScreen(
             viewModel: widget.scope.createDiscoveryViewModel(),
+            onViewProfileDetails: (candidate) => Navigator.of(context)
+                .pushNamed(SocialRoutes.memberProfile, arguments: candidate),
             onBack: () => _onDestinationSelected(0),
             onOpenFilters: () =>
                 Navigator.of(context).pushNamed(SocialRoutes.discoveryFilters),
