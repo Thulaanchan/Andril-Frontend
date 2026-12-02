@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/common/diary/presentation/screens/learning_private_diary_route.dart';
 import '../../features/learning/profile/domain/repositories/profile_repository.dart';
+import '../../features/common/notifications/domain/notification_request_context.dart';
+import '../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
+import '../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
+
 
 import '../../core/security/session/session_controller.dart';
 import '../../features/common/chat/domain/module_config.dart';
@@ -108,7 +112,21 @@ GoRouter createLearningRouter({
   String initialLocation = '/learning/welcome',
   List<NavigatorObserver>? observers,
   ModuleChatLifecycle? chatPreview,
+  NotificationsRouteFactory? notifications,
 }) {
+  final notificationRoutes = notifications ??
+      (() {
+        final session = dependencies?.sessionController;
+        final api = dependencies?.diaryApiClient;
+        if (session == null || api == null) return null;
+        return NotificationsRouteFactory(
+          sessionController: session,
+          apiClient: api,
+          moduleProfileId: (module) => module == NotificationModule.learning
+              ? dependencies?.currentLearningProfileId
+              : null,
+        );
+      })();
   Widget bindChat(Widget child) => chatPreview == null
       ? child
       : ModuleChatScope(lifecycle: chatPreview, child: child);
@@ -156,6 +174,18 @@ GoRouter createLearningRouter({
           }
           return const _AccessDeniedPlaceholderScreen();
         },
+      ),
+      GoRoute(
+        path: '/learning/notifications',
+        name: 'learning-notifications',
+        builder: (context, state) =>
+            notificationRoutes?.build(
+              context,
+              NotificationModule.learning,
+            ) ??
+            const NotificationsUnavailableScreen(
+              module: NotificationModule.learning,
+            ),
       ),
       GoRoute(
         path: '/learning/onboarding',
@@ -442,6 +472,8 @@ GoRouter createLearningRouter({
                 builder: (context, state) => LearningHomeContainer(
                   dependencies: dependencies,
                   accessPolicy: accessPolicy,
+                  onNotificationTap: () =>
+                      context.push('/learning/notifications'),
                 ),
               ),
             ],
@@ -514,21 +546,29 @@ GoRouter createLearningRouter({
               GoRoute(
                 path: '/learning/chat',
                 name: 'learning-chat',
-                builder: (context, state) => bindChat(AndrilChatsListScreen(
-                  key: const ValueKey('learning_chats_list_screen'),
-                  moduleConfig: AndrilModuleConfig.learning,
-                  onOpenConversation: (item) {
-                    if (!context.mounted ||
-                        !(chatPreview?.canOpen(item.id) ?? true) ||
-                        (chatPreview != null &&
-                            chatPreview.moduleType !=
-                                AndrilModuleType.learning)) return;
-                    context.go(
-                      '/learning/chat/${item.id}',
-                      extra: item.partner,
-                    );
-                  },
-                )),
+                builder: (context, state) {
+                  final list = AndrilChatsListScreen(
+                    key: const ValueKey('learning_chats_list_screen'),
+                    moduleConfig: AndrilModuleConfig.learning,
+                    onOpenConversation: (item) {
+                      if (!context.mounted ||
+                          chatPreview == null ||
+                          !chatPreview.canOpen(item.id) ||
+                          chatPreview.moduleType != AndrilModuleType.learning) {
+                        return;
+                      }
+                      context.go('/learning/chat/${item.id}',
+                          extra: item.partner);
+                    },
+                  );
+                  return bindChat(chatPreview == null
+                      ? ChatListPreviewScope(
+                          moduleType: AndrilModuleType.learning,
+                          status: ChatListPreviewStatus.unavailable,
+                          child: list,
+                        )
+                      : list);
+                },
                 routes: [
                   GoRoute(
                     path: ':conversationId',
@@ -585,6 +625,16 @@ GoRouter createLearningRouter({
                             onReturn: () => context.go('/learning/chat'),
                           );
                         }
+                      }
+
+                      if (chatPreview == null ||
+                          chatPreview.moduleType != AndrilModuleType.learning ||
+                          !chatPreview.canOpen(params.conversationId)) {
+                        return ChatRouteDeniedScreen(
+                          reason:
+                              'Learning chat is unavailable for this session.',
+                          onReturn: () => context.go('/learning/chat'),
+                        );
                       }
 
                       return bindChat(AndrilChatScreen(

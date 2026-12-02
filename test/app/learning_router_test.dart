@@ -224,7 +224,11 @@ void main() {
         expect(find.text(title), findsOneWidget);
         if (path == '/learning/chat') {
           expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-          expect(find.text('Maya'), findsOneWidget);
+          expect(
+            find.byKey(const Key('chats_list_unavailable')),
+            findsOneWidget,
+          );
+          expect(find.text('Maya'), findsNothing);
         }
       }
     });
@@ -391,10 +395,16 @@ void main() {
       await tester.pumpWidget(_buildRouterApp(router));
       await tester.pumpAndSettle();
 
+      expect(
+        find.byKey(const Key('chats_list_unavailable')),
+        findsOneWidget,
+      );
+      expect(find.text('Maya'), findsNothing);
       expect(router.routeInformationProvider.value.uri.path, '/learning/chat');
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
       expect(find.text('Learning Chats'), findsOneWidget);
-      expect(find.text('Maya'), findsOneWidget);
+      expect(find.byKey(const Key('chats_list_unavailable')), findsOneWidget);
+      expect(find.text('Maya'), findsNothing);
       final chatsList = tester
           .widget<AndrilChatsListScreen>(find.byType(AndrilChatsListScreen));
       expect(chatsList.moduleConfig.type, AndrilModuleType.learning);
