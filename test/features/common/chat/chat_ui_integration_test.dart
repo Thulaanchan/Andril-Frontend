@@ -229,7 +229,7 @@ void main() {
       await tester.tap(find.byKey(const Key('ava_profile')));
       await tester.pumpAndSettle();
       expect(
-          find.text('Offline · Private Social identity (MOCK)'), findsOneWidget);
+          find.text('Online · Private Social identity (MOCK)'), findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
 
