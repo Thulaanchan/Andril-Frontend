@@ -65,6 +65,7 @@ class NotificationsViewModel extends ChangeNotifier {
 
   NotificationsState get state => _state;
   NotificationRequestContext? get context => _context;
+  int get scopeRevision => _scopeEpoch;
 
   bool get _hasCurrentSession {
     final context = _context;
