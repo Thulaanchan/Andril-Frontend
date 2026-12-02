@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
 import 'package:andril_mobile/features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
+import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_motion.dart';
 
 import '../widgets/hobbies_ai_assistant_sheet.dart';
 
@@ -34,8 +35,15 @@ class HobbiesSharedIntegrationsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: <Widget>[
-          Card(
+          HobbiesSurfaceCard(
+            onTap: () => HobbiesAiAssistantSheet.show(
+              context,
+              isAvailable: isAiAvailable,
+              onSubmitPrompt: onSubmitAiPrompt,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: ListTile(
+              contentPadding: EdgeInsets.zero,
               leading: const CircleAvatar(
                 backgroundColor: Color(0xFFDCFCE7),
                 child: Icon(
@@ -60,9 +68,11 @@ class HobbiesSharedIntegrationsScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          Card(
+          const SizedBox(height: 10),
+          HobbiesSurfaceCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: ListTile(
+              contentPadding: EdgeInsets.zero,
               leading: const CircleAvatar(
                 backgroundColor: Color(0xFFDCFCE7),
                 child: Icon(
@@ -87,9 +97,11 @@ class HobbiesSharedIntegrationsScreen extends StatelessWidget {
                     ),
             ),
           ),
-          const SizedBox(height: 8),
-          Card(
+          const SizedBox(height: 10),
+          HobbiesSurfaceCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: ListTile(
+              contentPadding: EdgeInsets.zero,
               leading: const CircleAvatar(
                 backgroundColor: Color(0xFFDCFCE7),
                 child: Icon(Icons.call_rounded, color: HobbiesColors.primary),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
 import 'package:andril_mobile/features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
+import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_motion.dart';
 
 /// Dormant / Inactive Hobbies module screen (`H80`).
 class HobbiesModuleInactiveScreen extends StatelessWidget {
@@ -22,10 +23,11 @@ class HobbiesModuleInactiveScreen extends StatelessWidget {
     return AndrilHobbiesScaffold(
       title: 'Hobbies Module Dormant',
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Card(
-            child: Padding(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: HobbiesSurfaceCard(
               padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -55,22 +57,26 @@ class HobbiesModuleInactiveScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       color: HobbiesTheme.textSecondary,
+                      height: 1.4,
                     ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      key: const Key('hobbies_inactive_reactivate_button'),
-                      onPressed: canReactivate ? onReactivateTap : null,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: HobbiesColors.primary,
-                      ),
-                      child: Text(
-                        canReactivate
-                            ? 'Reactivate Hobbies Profile'
-                            : 'Reactivation Unavailable',
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        key: const Key('hobbies_inactive_reactivate_button'),
+                        onPressed: canReactivate ? onReactivateTap : null,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: HobbiesColors.primary,
+                        ),
+                        child: Text(
+                          canReactivate
+                              ? 'Reactivate Hobbies Profile'
+                              : 'Reactivation Unavailable',
+                        ),
                       ),
                     ),
                   ),

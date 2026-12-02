@@ -129,13 +129,15 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
                           size: 22.0,
                         ),
                         SizedBox(width: 8.0),
-                        Text(
-                          'FLIGHT POINTS BALANCE',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
+                        Expanded(
+                          child: Text(
+                            'FLIGHT POINTS BALANCE',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                            ),
                           ),
                         ),
                       ],
@@ -188,27 +190,43 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
               _FlightPointsRulesCard(),
               const SizedBox(height: 16.0),
 
-              // Actions Row
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      key: const Key('hobbies_fp_explore_map_btn'),
-                      onPressed: onExploreMapTap,
-                      icon: const Icon(Icons.map_outlined, size: 18.0),
-                      label: const Text('Discover Places'),
-                    ),
-                  ),
-                  const SizedBox(width: 10.0),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      key: const Key('hobbies_fp_history_btn'),
-                      onPressed: onViewHistoryTap,
-                      icon: const Icon(Icons.receipt_long_rounded, size: 18.0),
-                      label: const Text('Ledger History'),
-                    ),
-                  ),
-                ],
+              // Actions Row (responsive stacking on compact / large-text viewports)
+              LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  final double scale =
+                      MediaQuery.textScalerOf(context).scale(1.0);
+                  final bool stackVertically = constraints.maxWidth < 340.0 ||
+                      (constraints.maxWidth < 400.0 && scale > 1.1);
+                  final Widget exploreBtn = OutlinedButton.icon(
+                    key: const Key('hobbies_fp_explore_map_btn'),
+                    onPressed: onExploreMapTap,
+                    icon: const Icon(Icons.map_outlined, size: 18.0),
+                    label: const Text('Discover Places'),
+                  );
+                  final Widget historyBtn = ElevatedButton.icon(
+                    key: const Key('hobbies_fp_history_btn'),
+                    onPressed: onViewHistoryTap,
+                    icon: const Icon(Icons.receipt_long_rounded, size: 18.0),
+                    label: const Text('Ledger History'),
+                  );
+                  if (stackVertically) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        exploreBtn,
+                        const SizedBox(height: 10.0),
+                        historyBtn,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: <Widget>[
+                      Expanded(child: exploreBtn),
+                      const SizedBox(width: 10.0),
+                      Expanded(child: historyBtn),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 20.0),
 
@@ -270,7 +288,7 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
   Widget _buildUnavailableState() {
     return Center(
       key: const Key('hobbies_fp_unavailable_state'),
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,

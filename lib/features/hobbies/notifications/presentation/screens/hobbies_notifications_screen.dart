@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
 import 'package:andril_mobile/features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
+import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_motion.dart';
 
 import '../../domain/entities/hobbies_notification.dart';
 
@@ -56,6 +57,8 @@ class _HobbiesNotificationsScreenState
         )
         .toList(growable: false);
     final hasUnread = scoped.any((item) => !item.isRead);
+    final bool isAuthorized =
+        widget.screenState != HobbiesNotificationsScreenState.accessDenied;
 
     return AndrilHobbiesScaffold(
       title: 'Notifications',
@@ -68,100 +71,92 @@ class _HobbiesNotificationsScreenState
             onPressed: widget.onMarkAllRead,
             child: const Text(
               'Mark All Read',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
+              style:
+                  TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
             ),
           ),
       ],
-      body: switch (widget.screenState) {
-        HobbiesNotificationsScreenState.loading => const Center(
-            child: CircularProgressIndicator(),
-          ),
-        HobbiesNotificationsScreenState.accessDenied => _statusCard(
-            icon: Icons.lock_outline_rounded,
-            title: 'Notifications Restricted',
-            message:
-                'Sign in with your authorized account to view notifications.',
-          ),
-        HobbiesNotificationsScreenState.error => _statusCard(
-            icon: Icons.error_outline_rounded,
-            title: 'Unable to Load Notifications',
-            message: widget.errorMessage ??
-                'Failed to load /api/v1/notifications/hobbies.',
-            actionLabel: widget.onRetry != null ? 'Retry' : null,
-            onAction: widget.onRetry,
-          ),
-        HobbiesNotificationsScreenState.unavailable => _statusCard(
-            icon: Icons.notifications_off_outlined,
-            title: 'Notifications Feed Disconnected',
-            message:
-                'Connect the authenticated /api/v1/notifications/hobbies client to receive and mark Hobbies notifications.',
-          ),
-        HobbiesNotificationsScreenState.ready => Column(
-            children: <Widget>[
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Row(
-                  children: <Widget>[
-                    for (final category in HobbiesNotificationCategory.values)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(category.label),
-                          selected: _selectedCategory == category,
-                          onSelected: (_) {
-                            setState(() => _selectedCategory = category);
-                          },
-                        ),
-                      ),
-                  ],
+      body: HobbiesAnimatedStateSwitcher(
+        isAuthorized: isAuthorized,
+        child: switch (widget.screenState) {
+          HobbiesNotificationsScreenState.loading => const Center(
+              key: ValueKey<String>('notif_loading'),
+              child: CircularProgressIndicator(color: HobbiesColors.primary),
+            ),
+          HobbiesNotificationsScreenState.accessDenied =>
+            const HobbiesStatusNoticeCard(
+              key: ValueKey<String>('notif_denied'),
+              icon: Icons.lock_outline_rounded,
+              iconColor: HobbiesTheme.errorColor,
+              title: 'Notifications Restricted',
+              message:
+                  'Sign in with your authorized account to view notifications.',
+            ),
+          HobbiesNotificationsScreenState.error => HobbiesStatusNoticeCard(
+              key: const ValueKey<String>('notif_error'),
+              icon: Icons.error_outline_rounded,
+              iconColor: HobbiesTheme.errorColor,
+              title: 'Unable to Load Notifications',
+              message: widget.errorMessage ??
+                  'Failed to load /api/v1/notifications/hobbies.',
+              actionLabel: widget.onRetry != null ? 'Retry' : null,
+              onAction: widget.onRetry,
+            ),
+          HobbiesNotificationsScreenState.unavailable =>
+            const HobbiesStatusNoticeCard(
+              key: ValueKey<String>('notif_unavailable'),
+              icon: Icons.notifications_off_outlined,
+              title: 'Notifications Feed Disconnected',
+              message:
+                  'Connect the authenticated /api/v1/notifications/hobbies client to receive and mark Hobbies notifications.',
+            ),
+          HobbiesNotificationsScreenState.ready => Column(
+              key: const ValueKey<String>('notif_ready'),
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: <Widget>[
+                        for (final category
+                            in HobbiesNotificationCategory.values)
+                          ChoiceChip(
+                            label: Text(category.label),
+                            selected: _selectedCategory == category,
+                            onSelected: (_) {
+                              setState(() => _selectedCategory = category);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: scoped.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'No Hobbies notifications in this category.',
-                          style: TextStyle(color: HobbiesTheme.textSecondary),
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                        itemCount: scoped.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) {
-                          final item = scoped[index];
-                          return Card(
-                            color: item.isRead
-                                ? HobbiesTheme.cardSurface
-                                : const Color(0xFFF0FDF4),
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: const Color(0xFFDCFCE7),
-                                child: Icon(
-                                  item.icon,
-                                  color: HobbiesColors.primary,
-                                ),
-                              ),
-                              title: Text(
-                                item.title,
-                                style: TextStyle(
-                                  fontWeight: item.isRead
-                                      ? FontWeight.w600
-                                      : FontWeight.w800,
-                                ),
-                              ),
-                              subtitle: Text(item.message),
-                              trailing: !item.isRead &&
-                                      widget.onMarkRead != null
-                                  ? TextButton(
-                                      onPressed: () => widget.onMarkRead!(item),
-                                      child: const Text('Mark read'),
-                                    )
-                                  : null,
+                Expanded(
+                  child: scoped.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'No Hobbies notifications in this category.',
+                            style: TextStyle(color: HobbiesTheme.textSecondary),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                          itemCount: scoped.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, index) {
+                            final item = scoped[index];
+                            return HobbiesSurfaceCard(
+                              backgroundColor: item.isRead
+                                  ? HobbiesTheme.cardSurface
+                                  : const Color(0xFFECFDF5),
+                              borderColor: item.isRead
+                                  ? const Color(0xFFE2E8F0)
+                                  : const Color(0xFFA7F3D0),
+                              padding: const EdgeInsets.all(14),
                               onTap: () {
                                 if (!item.isRead && widget.onMarkRead != null) {
                                   widget.onMarkRead!(item);
@@ -171,61 +166,66 @@ class _HobbiesNotificationsScreenState
                                   widget.onOpenRoute!(item.targetRoute!);
                                 }
                               },
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
-      },
-    );
-  }
-
-  Widget _statusCard({
-    required IconData icon,
-    required String title,
-    required String message,
-    String? actionLabel,
-    VoidCallback? onAction,
-  }) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(icon, size: 40, color: HobbiesColors.primary),
-                const SizedBox(height: 12),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: HobbiesTheme.textDark,
-                  ),
-                  textAlign: TextAlign.center,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  CircleAvatar(
+                                    backgroundColor: const Color(0xFFDCFCE7),
+                                    child: Icon(
+                                      item.icon,
+                                      color: HobbiesColors.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Text(
+                                          item.title,
+                                          style: TextStyle(
+                                            fontWeight: item.isRead
+                                                ? FontWeight.w600
+                                                : FontWeight.w800,
+                                            color: HobbiesTheme.textDark,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          item.message,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            color: HobbiesTheme.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (!item.isRead) ...<Widget>[
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      key: Key(
+                                        'hobbies_notification_unread_dot_${item.id}',
+                                      ),
+                                      width: 8,
+                                      height: 8,
+                                      margin: const EdgeInsets.only(top: 6),
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFF0D9488),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  message,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: HobbiesTheme.textSecondary,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                if (actionLabel != null && onAction != null) ...<Widget>[
-                  const SizedBox(height: 16),
-                  FilledButton(onPressed: onAction, child: Text(actionLabel)),
-                ],
               ],
             ),
-          ),
-        ),
+        },
       ),
     );
   }

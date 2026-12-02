@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
 import 'package:andril_mobile/features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
+import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_motion.dart';
 
 import '../../domain/entities/hobbies_xp_models.dart';
 
@@ -26,43 +27,10 @@ class HobbiesXpHistoryScreen extends StatelessWidget {
     return AndrilHobbiesScaffold(
       title: 'Hobbies XP History',
       body: !isAvailable
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(
-                          Icons.history_toggle_off_rounded,
-                          size: 40,
-                          color: HobbiesColors.primary,
-                        ),
-                        SizedBox(height: 12),
-                        Text(
-                          'XP History Unavailable',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: HobbiesTheme.textDark,
-                          ),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          HobbiesXpPolicy.unavailableNotice,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: HobbiesTheme.textSecondary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+          ? const HobbiesStatusNoticeCard(
+              icon: Icons.history_toggle_off_rounded,
+              title: 'XP History Unavailable',
+              message: HobbiesXpPolicy.unavailableNotice,
             )
           : hobbyTransactions.isEmpty
               ? const Center(
@@ -74,29 +42,57 @@ class HobbiesXpHistoryScreen extends StatelessWidget {
               : ListView.separated(
                   padding: const EdgeInsets.all(16),
                   itemCount: hobbyTransactions.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final tx = hobbyTransactions[index];
-                    return Card(
-                      child: ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: Color(0xFFDCFCE7),
-                          child: Icon(
-                            Icons.bolt_rounded,
-                            color: HobbiesColors.primary,
+                    return HobbiesSurfaceCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          const CircleAvatar(
+                            backgroundColor: Color(0xFFDCFCE7),
+                            child: Icon(
+                              Icons.bolt_rounded,
+                              color: HobbiesColors.primary,
+                            ),
                           ),
-                        ),
-                        title: Text(tx.description),
-                        subtitle: Text(
-                          tx.recordedAt.toIso8601String().split('T').first,
-                        ),
-                        trailing: Text(
-                          '+${tx.xpDelta} XP',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: HobbiesColors.primary,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  tx.description,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: HobbiesTheme.textDark,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  tx.recordedAt
+                                      .toIso8601String()
+                                      .split('T')
+                                      .first,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: HobbiesTheme.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                          Text(
+                            '+${tx.xpDelta} XP',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: HobbiesColors.primary,
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },
