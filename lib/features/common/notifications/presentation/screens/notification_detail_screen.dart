@@ -22,14 +22,24 @@ class NotificationDetailScreen extends StatefulWidget {
 
 class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
   bool _loading = true;
+  late final int _scopeRevision;
 
   @override
   void initState() {
     super.initState();
+    _scopeRevision = widget.viewModel.scopeRevision;
     _load();
   }
 
+  bool get _scopeIsCurrent =>
+      widget.viewModel.scopeRevision == _scopeRevision &&
+      widget.viewModel.context != null;
+
   Future<void> _load() async {
+    if (!_scopeIsCurrent) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     setState(() => _loading = true);
     await widget.viewModel.openNotification(widget.notificationId);
     if (mounted) setState(() => _loading = false);
@@ -61,7 +71,10 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(message),
                   const SizedBox(height: 12),
-                  OutlinedButton(onPressed: _load, child: const Text('Retry')),
+                  OutlinedButton(
+                    onPressed: _scopeIsCurrent ? _load : null,
+                    child: const Text('Retry'),
+                  ),
                 ]),
               );
             }
@@ -75,8 +88,9 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
               if (!selected.isRead) ...[
                 const SizedBox(height: 20),
                 FilledButton.icon(
-                  onPressed: () =>
-                      widget.viewModel.markRead(widget.notificationId),
+                  onPressed: _scopeIsCurrent
+                      ? () => widget.viewModel.markRead(widget.notificationId)
+                      : null,
                   icon: const Icon(Icons.done),
                   label: const Text('Mark as read'),
                 ),
