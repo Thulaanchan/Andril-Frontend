@@ -52,7 +52,8 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
           animation: widget.viewModel,
           builder: (context, _) {
             final state = widget.viewModel.state;
-            final selected = state is NotificationsContent &&
+            final selected = _scopeIsCurrent &&
+                    state is NotificationsContent &&
                     state.selected?.id == widget.notificationId
                 ? state.selected
                 : null;

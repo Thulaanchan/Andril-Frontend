@@ -24,10 +24,12 @@ const _token = 'fake.a.token';
 const _id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const _created = '2026-12-01T10:00:00Z';
 
-Map<String, Object?> _json({bool isRead = false}) => {
+Map<String, Object?> _json(
+        {bool isRead = false, String title = 'Private title'}) =>
+    {
       'id': _id,
       'type': 'message',
-      'title': 'Private title',
+      'title': title,
       'preview': null,
       'createdAtUtc': _created,
       'readAtUtc': isRead ? '2026-12-01T11:00:00+01:00' : null,
@@ -75,6 +77,8 @@ class _FakeRepository implements NotificationRepository {
   Completer<Notification>? pendingDetail;
   Object? listError;
   final Map<String, Notification> entries = <String, Notification>{};
+  final Map<(String, String), Notification> scopedEntries =
+      <(String, String), Notification>{};
   int listCalls = 0;
   int detailCalls = 0;
   int readCalls = 0;
@@ -96,7 +100,8 @@ class _FakeRepository implements NotificationRepository {
       required String notificationId}) async {
     detailCalls++;
     if (pendingDetail != null) return pendingDetail!.future;
-    return entries[notificationId]!;
+    return scopedEntries[(context.moduleProfileId, notificationId)] ??
+        entries[notificationId]!;
   }
 
   @override
@@ -155,8 +160,8 @@ void _dispose(_Harness harness) {
   unawaited(harness.source.signals.close());
 }
 
-Notification _entity({bool isRead = false}) =>
-    NotificationDto.fromJson(_json(isRead: isRead)).value;
+Notification _entity({bool isRead = false, String title = 'Private title'}) =>
+    NotificationDto.fromJson(_json(isRead: isRead, title: title)).value;
 
 void main() {
   group('Notification DTO', () {
@@ -471,6 +476,78 @@ void main() {
   });
 
   group('Notification screens', () {
+    testWidgets(
+        'invalidated same-ID detail route renders neither scope and a new route displays its own scope',
+        (tester) async {
+      final h = await _setup();
+      addTearDown(() => _dispose(h));
+      final repository = _FakeRepository()
+        ..scopedEntries[('private-profile-learning', _id)] =
+            _entity(title: 'Scope A private content')
+        ..scopedEntries[('replacement-profile', _id)] =
+            _entity(title: 'Scope B private content');
+      final vm = NotificationsViewModel(
+        sessionController: h.session,
+        repository: repository,
+        context: h.context,
+      );
+      addTearDown(vm.dispose);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Column(children: [
+              TextButton(
+                key: const Key('replace-notification-scope'),
+                onPressed: () {
+                  vm.updateContext(NotificationRequestContext(
+                    module: NotificationModule.learning,
+                    moduleProfileId: 'replacement-profile',
+                    session: h.context.session,
+                  ));
+                  unawaited(vm.openNotification(_id));
+                },
+                child: const Text('Switch scope'),
+              ),
+              Expanded(
+                child: NotificationDetailScreen(
+                  viewModel: vm,
+                  notificationId: _id,
+                  module: NotificationModule.learning,
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Scope A private content'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('replace-notification-scope')));
+      await tester.pumpAndSettle();
+      expect(find.text('Scope A private content'), findsNothing);
+      expect(find.text('Scope B private content'), findsNothing);
+      expect(find.text('This notification is unavailable.'), findsOneWidget);
+      expect(find.text('Mark as read'), findsNothing);
+      final retry = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
+      expect(retry.onPressed, isNull);
+      expect(repository.readCalls, 0);
+      expect(repository.detailCalls, 2);
+
+      await tester.pumpWidget(MaterialApp(
+        home: NotificationDetailScreen(
+          key: const ValueKey('new-scope-detail'),
+          viewModel: vm,
+          notificationId: _id,
+          module: NotificationModule.learning,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Scope A private content'), findsNothing);
+      expect(find.text('Scope B private content'), findsOneWidget);
+      expect(repository.detailCalls, 3);
+    });
+
     testWidgets(
         'an open detail route rejects late content and cannot retry its old ID after scope change',
         (tester) async {
