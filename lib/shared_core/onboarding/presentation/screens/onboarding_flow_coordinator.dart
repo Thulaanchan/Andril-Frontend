@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import '../../../../app/themes/shared_core/components/m2_motion.dart';
 import '../../../../core/security/session/session_controller.dart';
 import '../../../module_profile_setup/domain/models/profile_setup_access.dart';
 import '../../../authentication/data/repositories/unconfigured_auth_repository.dart';
@@ -471,14 +472,33 @@ class _OnboardingFlowCoordinatorState extends State<OnboardingFlowCoordinator> {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Localizations.override(
       context: context,
       locale: Locale(_selectedLanguageCode),
       delegates: GlobalMaterialLocalizations.delegates,
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 350),
+        duration: M2Motion.accessible(context, M2Motion.transition),
         switchInCurve: Curves.easeInOut,
         switchOutCurve: Curves.easeInOut,
+        transitionBuilder: (child, animation) {
+          if (reduceMotion) return child;
+          final curvedAnimation = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curvedAnimation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.02),
+                end: Offset.zero,
+              ).animate(curvedAnimation),
+              child: child,
+            ),
+          );
+        },
         child: _buildCurrentScreen(),
       ),
     );

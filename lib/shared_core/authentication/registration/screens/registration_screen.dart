@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/themes/shared_core/colors/m2_colors.dart';
 import '../../../../app/themes/shared_core/components/m2_background_scaffold.dart';
+import '../../../../app/themes/shared_core/components/m2_onboarding_scroll.dart';
 import '../../../../app/themes/shared_core/components/m2_buttons.dart';
 import '../../../../app/themes/shared_core/spacing/m2_spacing.dart';
 import '../../../../app/themes/shared_core/typography/m2_typography.dart';
@@ -109,7 +110,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     return M2BackgroundScaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
+          physics: m2OnboardingScrollPhysics(context),
           padding: const EdgeInsets.symmetric(horizontal: M2Spacing.xl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,7 +260,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(4.0),
                       ),
-                      onChanged: (_viewModel.isLoading || _viewModel.isGoogleLoading)
+                      onChanged: (_viewModel.isLoading ||
+                              _viewModel.isGoogleLoading)
                           ? null
                           : (val) => _viewModel.setTermsAgreed(val ?? false),
                     ),
@@ -316,7 +318,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     child: Divider(color: Color(0xFFCBD5E1), thickness: 1.0),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: M2Spacing.md),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: M2Spacing.md),
                     child: Text(
                       'OR',
                       style: TextStyle(
@@ -337,9 +340,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               // "Continue with Google" Button
               GoogleSignInButton(
                 isLoading: _viewModel.isGoogleLoading,
-                onPressed: (!_viewModel.isLoading && !_viewModel.isGoogleLoading)
-                    ? _handleGoogleSignIn
-                    : null,
+                onPressed:
+                    (!_viewModel.isLoading && !_viewModel.isGoogleLoading)
+                        ? _handleGoogleSignIn
+                        : null,
               ),
 
               const SizedBox(height: M2Spacing.xl),

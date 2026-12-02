@@ -141,7 +141,7 @@ void main() {
 
       // Tap Next Module
       await tester.tap(find.byTooltip('Next Module'));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       // Shows Hobbies (Module 02)
       expect(find.text('MODULE 02'), findsOneWidget);
@@ -149,7 +149,7 @@ void main() {
 
       // Tap Next Module again
       await tester.tap(find.byTooltip('Next Module'));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       // Shows Social (Module 03)
       expect(find.text('MODULE 03'), findsOneWidget);

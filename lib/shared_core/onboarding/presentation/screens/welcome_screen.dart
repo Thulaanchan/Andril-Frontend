@@ -40,68 +40,73 @@ class WelcomeScreen extends StatelessWidget {
     final l10n = OnboardingLocalizations.of(context);
 
     return M2BackgroundScaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: M2Spacing.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: M2Spacing.xs),
-
-              // Top Compact Brand Logo
-              const Center(
-                child: BrandLogoHeader(
-                  emblemSize: 56.0,
-                  spacing: 4.0,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final compact = constraints.maxHeight < 760 || textScale > 1.1;
+          final emergencyScroll =
+              constraints.maxHeight < 680 || textScale > 1.25;
+          final horizontalPadding =
+              constraints.maxWidth < 360 ? 16.0 : M2Spacing.xl;
+          final content = Padding(
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                Center(
+                  child: BrandLogoHeader(
+                    emblemSize: compact ? 48 : 56,
+                    spacing: 4,
+                  ),
                 ),
-              ),
+                Text(
+                  l10n.welcomeHeading,
+                  style: M2Typography.welcomeHeadline.copyWith(
+                    fontSize:
+                        compact ? 27 : M2Typography.welcomeHeadline.fontSize,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                Text(
+                  l10n.welcomeDescription,
+                  style: M2Typography.welcomeDescription.copyWith(
+                    fontSize:
+                        compact ? 14 : M2Typography.welcomeDescription.fontSize,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                ModuleShowcaseWidget(sizeFactor: compact ? 0.78 : 0.9),
+                const ValuePropositionBar(),
+                M2PrimaryButton(
+                  text: l10n.createAccountButton,
+                  onPressed: effectiveViewModel.createAccount,
+                ),
+                M2SecondaryButton(
+                  text: l10n.logInButton,
+                  onPressed: effectiveViewModel.logIn,
+                ),
+              ],
+            ),
+          );
 
-              const SizedBox(height: M2Spacing.md),
+          if (emergencyScroll) {
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(vertical: M2Spacing.sm),
+              child: content,
+            );
+          }
 
-              // Hero Headings
-              Text(
-                l10n.welcomeHeading,
-                style: M2Typography.welcomeHeadline,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: M2Spacing.xs),
-              Text(
-                l10n.welcomeDescription,
-                style: M2Typography.welcomeDescription,
-                textAlign: TextAlign.center,
-              ),
-
-              const SizedBox(height: M2Spacing.sm),
-
-              // Three-Module Overlapping Circular Showcase
-              const ModuleShowcaseWidget(),
-
-              const SizedBox(height: M2Spacing.sm),
-
-              // Value Proposition Pillars Bar
-              const ValuePropositionBar(),
-
-              const SizedBox(height: M2Spacing.lg),
-
-              // Primary "Create Account" Button
-              M2PrimaryButton(
-                text: l10n.createAccountButton,
-                onPressed: effectiveViewModel.createAccount,
-              ),
-
-              const SizedBox(height: M2Spacing.sm),
-
-              // Secondary "Log In" Button
-              M2SecondaryButton(
-                text: l10n.logInButton,
-                onPressed: effectiveViewModel.logIn,
-              ),
-
-              const SizedBox(height: M2Spacing.xl),
-            ],
-          ),
-        ),
+          return SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: content,
+            ),
+          );
+        },
       ),
     );
   }
