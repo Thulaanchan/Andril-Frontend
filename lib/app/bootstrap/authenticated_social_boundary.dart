@@ -119,7 +119,10 @@ class _SocialRouterHostState extends State<_SocialRouterHost> {
       apiClient: widget.handoff.api,
       appConfig: widget.appConfig,
     );
-    _router = SocialRouter(scope: _dependencies);
+    _router = SocialRouter(
+      scope: _dependencies,
+      datingProfileId: () => widget.binding.profileId,
+    );
   }
 
   @override
