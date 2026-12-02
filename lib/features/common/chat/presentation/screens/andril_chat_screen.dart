@@ -784,7 +784,6 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   }
 
   Future<void> _showReportDialog() async {
-    final ticket = _revision;
     final theme = widget.moduleConfig.theme;
     final partner = effectivePartner;
     String? selectedReason;
@@ -828,7 +827,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Help us keep ANDRIL safe. (MOCK)',
+                'Help us keep ANDRIL safe.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF67798A)),
               ),
             ],
@@ -910,7 +909,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Note: Frontend demo only. Reports are not delivered to a real backend.',
+                  'Report submission is unavailable until a verified moderation service is connected.',
                   style: TextStyle(
                       fontSize: 11,
                       color: Color(0xFF9CA3AF),
@@ -939,16 +938,16 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                 ),
               ),
               onPressed: () {
-                if (!_isCurrent(ticket)) return;
                 if (selectedReason == null || selectedReason!.isEmpty) {
                   setDialogState(() {
                     validationError = 'Please select a reason for reporting.';
                   });
                   return;
                 }
-                Navigator.of(dialogContext).pop();
-                _showSnackbar(
-                    'Report submitted (MOCK) — Not delivered to real server');
+                setDialogState(() {
+                  validationError =
+                      'Report submission is currently unavailable.';
+                });
               },
               child: const Text('Submit Report'),
             ),

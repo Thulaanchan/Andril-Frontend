@@ -227,5 +227,34 @@ void main() {
           findsOneWidget);
       expect(find.text('--:--'), findsOneWidget);
     });
+
+    testWidgets('map submission needs server acceptance and allows retry',
+        (tester) async {
+      var attempts = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: HobbiesMapContributionFormScreen(
+          attraction: testPlace,
+          capturedPhotoRef: 'trusted_live_capture',
+          elapsedSeconds: 20,
+          distanceMeters: 30,
+          gpsAccuracyMeters: 10,
+          onSubmit: (_) async => ++attempts == 2,
+        ),
+      ));
+      final submit = find.byKey(const Key('hobbies_map_form_submit_btn'));
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(
+          find.text('Contribution could not be submitted. Please try again.'),
+          findsOneWidget);
+      expect(attempts, 1);
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(find.textContaining('accepted for admin review'), findsOneWidget);
+      expect(attempts, 2);
+      expect(tester.widget<ElevatedButton>(submit).onPressed, isNull);
+    });
   });
 }
