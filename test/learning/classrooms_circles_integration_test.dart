@@ -11,7 +11,8 @@ import 'package:andril_mobile/features/learning/circles/presentation/viewmodels/
 import 'package:andril_mobile/features/learning/classrooms/domain/entities/classroom_join_request.dart';
 import 'package:andril_mobile/features/learning/classrooms/domain/entities/learning_classroom.dart';
 import 'package:andril_mobile/features/learning/classrooms/group_contracts/learning_group_contract.dart';
-import 'package:andril_mobile/features/learning/classrooms/presentation/screens/learning_classrooms_hub_screen.dart';
+import '../support/learning_classrooms_fixture.dart';
+import 'package:andril_mobile/features/learning/classrooms/presentation/screens/learning_classrooms_screen.dart';
 import 'package:andril_mobile/features/learning/classrooms/presentation/widgets/create_classroom_dialog.dart';
 import 'package:andril_mobile/features/learning/classrooms/presentation/widgets/host_classroom_requests_dialog.dart';
 
@@ -587,21 +588,23 @@ void main() {
       router.go('/learning/classrooms/hub');
       await tester.pumpAndSettle();
 
-      expect(find.byType(LearningClassroomsHubScreen), findsOneWidget);
+      expect(find.byType(LearningClassroomsScreen), findsOneWidget);
 
       // Navigate to shell classrooms tab
       router.go('/learning/classrooms');
       await tester.pumpAndSettle();
 
-      expect(find.text('Learning Classrooms'), findsOneWidget);
-      final hubButton = find.byKey(const ValueKey('btn_open_classrooms_hub'));
-      expect(hubButton, findsOneWidget);
-
-      // Tap open hub button
-      await tester.tap(hubButton);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(LearningClassroomsHubScreen), findsOneWidget);
+      expect(find.byType(LearningClassroomsScreen), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path,
+          '/learning/classrooms');
+      expect(find.text('Classrooms Service Unavailable'), findsOneWidget);
+      // Canonical Classrooms is embedded in exactly one guarded shell.
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(
+          tester
+              .widget<NavigationBar>(find.byType(NavigationBar))
+              .selectedIndex,
+          1);
     });
 
     testWidgets(

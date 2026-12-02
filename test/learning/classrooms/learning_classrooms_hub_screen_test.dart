@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:andril_mobile/features/learning/classrooms/domain/entities/learning_classroom.dart';
-import 'package:andril_mobile/features/learning/classrooms/presentation/screens/learning_classrooms_hub_screen.dart';
+import '../../support/learning_classrooms_fixture.dart';
 import 'package:andril_mobile/features/learning/classrooms/presentation/widgets/classroom_card.dart';
 import 'package:andril_mobile/features/learning/classrooms/presentation/widgets/request_to_join_dialog.dart';
 

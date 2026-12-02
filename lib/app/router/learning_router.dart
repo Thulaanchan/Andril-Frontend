@@ -16,7 +16,7 @@ import '../../features/common/chat/preview/main_app_chat_route_preview.dart';
 import '../../features/learning/circles/data/repositories/learning_circles_repository.dart';
 import '../../features/learning/circles/presentation/screens/learning_circles_hub_screen.dart';
 import '../../features/learning/circles/presentation/viewmodels/learning_circles_viewmodel.dart';
-import '../../features/learning/classrooms/presentation/screens/learning_classrooms_hub_screen.dart';
+import '../../features/learning/classrooms/presentation/screens/learning_classrooms_screen.dart';
 import '../../features/learning/connections/data/repositories/learning_connections_repository.dart';
 import '../../features/learning/connections/presentation/screens/learning_connections_screen.dart';
 import '../../features/learning/connections/presentation/viewmodels/learning_connections_viewmodel.dart';
@@ -392,15 +392,8 @@ GoRouter createLearningRouter({
       GoRoute(
         path: '/learning/classrooms/hub',
         name: 'learning-classrooms-hub',
-        builder: (context, state) => LearningClassroomsHubScreen(
-          currentUserId: '',
-          currentAccountId: '',
-          currentDisplayName: '',
-          isLearningActivated: false,
-          isUnavailable: true,
-          onBack: () =>
-              context.canPop() ? context.pop() : context.go('/learning/home'),
-        ),
+        redirect: (context, state) =>
+            state.uri.replace(path: '/learning/classrooms').toString(),
       ),
       GoRoute(
         path: '/learning/profile/editor',
@@ -482,10 +475,9 @@ GoRouter createLearningRouter({
               GoRoute(
                 path: '/learning/classrooms',
                 name: 'learning-classrooms',
-                builder: (context, state) =>
-                    const _LearningDestinationPlaceholder(
-                  destinationName: 'Classrooms',
-                  icon: Icons.school_rounded,
+                builder: (context, state) => LearningClassroomsScreen(
+                  viewModel: dependencies?.classroomsViewModel,
+                  embedded: true,
                 ),
               ),
             ],

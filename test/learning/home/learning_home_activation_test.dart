@@ -270,7 +270,7 @@ void main() {
       expect(titles, contains('Partner Discovery'));
       expect(titles, contains('Connections'));
       expect(titles, contains('Skill Exchange'));
-      expect(titles, contains('Classrooms Hub'));
+      expect(titles, contains('Classrooms'));
       expect(titles, contains('Edit Profile'));
       expect(titles, contains('AI Study Planner'));
 
