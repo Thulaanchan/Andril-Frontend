@@ -67,6 +67,16 @@ enum NotificationModuleWireValue {
   final String value;
 }
 
+enum ClassroomOperation {
+  discover,
+  details,
+  participation,
+  requestJoin,
+  cancelJoin,
+  admissions,
+  decideAdmission
+}
+
 enum HandoffIssue {
   reauthenticationRequired,
   verificationRequired,
@@ -93,14 +103,14 @@ class HandoffFailure implements Exception {
 
 class AndrilApiClient {
   AndrilApiClient(AppConfig config, this._session, {HttpClientAdapter? adapter})
-    : _origin = _validateOrigin(config.apiBaseUrl),
-      _dio = Dio(
-        BaseOptions(
-          connectTimeout: const Duration(seconds: 8),
-          sendTimeout: const Duration(seconds: 8),
-          receiveTimeout: const Duration(seconds: 12),
-        ),
-      ) {
+      : _origin = _validateOrigin(config.apiBaseUrl),
+        _dio = Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 8),
+            sendTimeout: const Duration(seconds: 8),
+            receiveTimeout: const Duration(seconds: 12),
+          ),
+        ) {
     _dio.httpClientAdapter = _DispatchAdapter(
       adapter ?? _dio.httpClientAdapter,
       _credential,
@@ -154,14 +164,15 @@ class AndrilApiClient {
     BackendSession session, {
     Object? body,
     Map<String, String>? headers,
-  }) => _sendAndInterpret(
-    endpoint.method,
-    endpoint.path,
-    session,
-    isMeEndpoint: endpoint == AccountEndpoint.me,
-    body: body,
-    headers: headers,
-  );
+  }) =>
+      _sendAndInterpret(
+        endpoint.method,
+        endpoint.path,
+        session,
+        isMeEndpoint: endpoint == AccountEndpoint.me,
+        body: body,
+        headers: headers,
+      );
 
   /// Queries backend-authoritative module Home admission (`GET /api/v1/onboarding/modules/{module}/admission`).
   Future<Map<String, Object?>> requestModuleAdmission(
@@ -233,8 +244,8 @@ class AndrilApiClient {
     final basePath = '/api/v1/account/profiles/$normModule$suffix';
     final Map<String, String>? query =
         queryString != null && queryString.isNotEmpty
-        ? Uri.splitQueryString(queryString)
-        : null;
+            ? Uri.splitQueryString(queryString)
+            : null;
     return _sendAndInterpret(
       method,
       basePath,
@@ -269,13 +280,91 @@ class AndrilApiClient {
     SocialEndpoint endpoint,
     BackendSession session, {
     Object? body,
-  }) => _sendAndInterpret(
-    endpoint.method,
-    endpoint.path,
-    session,
-    isMeEndpoint: false,
-    body: body,
-  );
+  }) =>
+      _sendAndInterpret(
+        endpoint.method,
+        endpoint.path,
+        session,
+        isMeEndpoint: false,
+        body: body,
+      );
+
+  /// Closed Learning/Classroom operations from shared-groups v1.1.0.
+  /// Actor identity is resolved by the backend, never supplied by the caller.
+  Future<Object?> requestClassroom(
+    ClassroomOperation operation,
+    BackendSession session, {
+    String? groupId,
+    String search = '',
+    String? requestId,
+    bool? approve,
+  }) async {
+    const scope = <String, Object>{'module': 'learning', 'groupKind': 1};
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'learning' ||
+          !_session.isModuleHomeAuthorized('learning')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+    }
+
+    final query = <String, String>{'module': 'learning', 'groupKind': '1'};
+    if (operation != ClassroomOperation.discover)
+      _validateNotificationId(groupId ?? '');
+    var path = '/api/v1/groups/${groupId ?? ''}';
+    var method = 'GET';
+    Object? body;
+    var list = false;
+    switch (operation) {
+      case ClassroomOperation.discover:
+        if (search.length > 200 ||
+            RegExp(r'[\x00-\x1f\x7f]').hasMatch(search)) {
+          throw ArgumentError('Invalid Classroom search.');
+        }
+        path = '/api/v1/groups/discover';
+        query.addAll({'search': search, 'maximum': '25'});
+        list = true;
+      case ClassroomOperation.details:
+        break;
+      case ClassroomOperation.participation:
+        path += '/participation/me';
+      case ClassroomOperation.requestJoin:
+        path += '/join-requests';
+        method = 'POST';
+        body = scope;
+      case ClassroomOperation.cancelJoin:
+        path += '/join-requests/cancel';
+        method = 'POST';
+        body = scope;
+      case ClassroomOperation.admissions:
+        path += '/admissions';
+        query['maximum'] = '25';
+        list = true;
+      case ClassroomOperation.decideAdmission:
+        _validateNotificationId(requestId ?? '');
+        if (approve == null)
+          throw ArgumentError('Admission decision required.');
+        path += '/admissions';
+        method = 'POST';
+        body = {...scope, 'requestId': requestId, 'approve': approve};
+    }
+    final sent = await _send(method, path, session,
+        body: body,
+        query: method == 'GET' ? query : null,
+        authorize: authorize,
+        headers: const {'Cache-Control': 'no-store'});
+    final response = method == 'GET'
+        ? await _retryNotificationReadAfter401(sent, method, path, session,
+            query: query,
+            authorize: authorize,
+            headers: const {'Cache-Control': 'no-store'})
+        : sent.response;
+    authorize();
+    if (response.statusCode == 409) {
+      throw const HandoffFailure(HandoffIssue.conflict, statusCode: 409);
+    }
+    return _interpretNotificationJson(response, expectList: list);
+  }
 
   /// Fixed notification operations from the published v1 contract.
   /// The profile identity remains local request context and is never sent.
@@ -371,6 +460,7 @@ class AndrilApiClient {
     BackendSession session, {
     Map<String, String>? query,
     Map<String, String>? headers,
+    VoidCallback? authorize,
   }) async {
     var response = initial.response;
     if (response.statusCode == 401 && method == 'GET') {
@@ -386,10 +476,13 @@ class AndrilApiClient {
           session,
           query: query,
           headers: headers,
-        )).response;
+          authorize: authorize,
+        ))
+            .response;
       }
     }
     _credential(session);
+    authorize?.call();
     return response;
   }
 
@@ -441,14 +534,15 @@ class AndrilApiClient {
     BackendSession session, {
     Object? body,
     Map<String, String>? headers,
-  }) => _sendAndInterpret(
-    endpoint.method,
-    endpoint.path,
-    session,
-    isMeEndpoint: false,
-    body: body,
-    headers: headers,
-  );
+  }) =>
+      _sendAndInterpret(
+        endpoint.method,
+        endpoint.path,
+        session,
+        isMeEndpoint: false,
+        body: body,
+        headers: headers,
+      );
 
   Future<Map<String, Object?>> requestLearningPath(
     String method,
@@ -461,10 +555,10 @@ class AndrilApiClient {
     // Learning prefix is not permission for arbitrary paths, queries or traversal.
     const id =
         r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
-    final goal = RegExp('^/api/v1/learning/setup/goals/($id)\$')
-        .firstMatch(path);
-    final review = RegExp('^/api/v1/learning/cv-imports/($id)/confirm\$')
-        .firstMatch(path);
+    final goal =
+        RegExp('^/api/v1/learning/setup/goals/($id)\$').firstMatch(path);
+    final review =
+        RegExp('^/api/v1/learning/cv-imports/($id)/confirm\$').firstMatch(path);
     final selected = goal?.group(1) ?? review?.group(1);
     if (selected == null ||
         selected == '00000000-0000-0000-0000-000000000000' ||
@@ -585,15 +679,12 @@ class AndrilApiClient {
           (method == 'DELETE' && path.startsWith('/api/learning/portfolios/'));
     }
     if (RegExp('^/api/learning/cvs/$id/(template|contact-consent)\$')
-        .hasMatch(path))
-      return method == 'PUT';
+        .hasMatch(path)) return method == 'PUT';
     if (RegExp(
       '^/api/learning/cvs/$id/sections/(PersonalInformation|ProfessionalSummary|Education|WorkExperience|Skills|Projects|CertificationsAndAchievements)/structured\$',
-    ).hasMatch(path))
-      return method == 'POST';
+    ).hasMatch(path)) return method == 'POST';
     if (RegExp('^/api/learning/portfolios/$id/(template|project-order)\$')
-        .hasMatch(path))
-      return method == 'PUT';
+        .hasMatch(path)) return method == 'PUT';
     if (RegExp('^/api/learning/portfolios/$id/projects\$').hasMatch(path))
       return method == 'POST';
     return method == 'PUT' &&
@@ -623,9 +714,8 @@ class AndrilApiClient {
                 through.compareTo(date) < 0))) {
       throw ArgumentError('Unsupported Learning Diary operation.');
     }
-    final path = through == null
-        ? '/api/learning/diary/$date'
-        : '/api/learning/diary';
+    final path =
+        through == null ? '/api/learning/diary/$date' : '/api/learning/diary';
     final sent = await _send(
       method,
       path,
@@ -677,7 +767,8 @@ class AndrilApiClient {
           body: body,
           headers: headers,
           query: query,
-        )).response;
+        ))
+            .response;
       }
     }
     return _interpret(path, response, isMeEndpoint: isMeEndpoint);
@@ -708,9 +799,11 @@ class AndrilApiClient {
     Object? body,
     Map<String, String>? headers,
     Map<String, String>? query,
+    VoidCallback? authorize,
   }) async {
+    authorize?.call();
     _credential(session);
-    final dispatch = _Dispatch(session);
+    final dispatch = _Dispatch(session, authorize: authorize);
     Response<String> response;
     try {
       final requestHeaders = <String, String>{
@@ -736,10 +829,12 @@ class AndrilApiClient {
         ),
       );
     } catch (_) {
+      authorize?.call();
       _credential(session);
       throw const HandoffFailure(HandoffIssue.unavailable);
     }
     _credential(session);
+    authorize?.call();
     return (response: response, credential: dispatch.credential!);
   }
 
@@ -826,10 +921,11 @@ class AndrilApiClient {
 }
 
 class _Dispatch {
-  _Dispatch(this.session);
+  _Dispatch(this.session, {this.authorize});
 
   static const key = 'andril.backend.dispatch';
   final BackendSession session;
+  final VoidCallback? authorize;
   BackendCredential? credential;
 }
 
@@ -846,6 +942,7 @@ class _DispatchAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) {
     final dispatch = options.extra.remove(_Dispatch.key) as _Dispatch;
+    dispatch.authorize?.call();
     final credential = _credentialFor(dispatch.session);
     dispatch.credential = credential;
     options.headers['Authorization'] = 'Bearer ' + credential.accessToken;

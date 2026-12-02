@@ -235,9 +235,9 @@ class _LearningHomeContainerState extends State<LearningHomeContainer> {
       ),
       LearningHomeActionItem(
         id: 'action_classrooms',
-        title: 'Classrooms Hub',
+        title: 'Classrooms',
         icon: Icons.school_rounded,
-        onTap: () => context.go('/learning/classrooms/hub'),
+        onTap: () => context.go('/learning/classrooms'),
       ),
       LearningHomeActionItem(
         id: 'action_profile_editor',

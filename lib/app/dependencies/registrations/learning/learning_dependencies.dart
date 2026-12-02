@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import '../../../../features/learning/classrooms/data/repositories/learning_classrooms_repository.dart';
+import '../../../../features/learning/classrooms/presentation/viewmodels/learning_classrooms_viewmodel.dart';
 import '../../../../shared_core/account/data/learning_profile_binding.dart';
 import '../../../../features/learning/documents/learning_document_repository.dart';
 
@@ -54,6 +56,7 @@ class LearningDependenciesScope {
 
   // Lazily initialized ViewModels
   LearningCirclesViewModel? _circlesViewModel;
+  LearningClassroomsViewModel? _classroomsViewModel;
   LearningPactsViewModel? _pactsViewModel;
   LearningGrowthViewModel? _growthViewModel;
   LearningMentorshipViewModel? _mentorshipViewModel;
@@ -117,6 +120,21 @@ class LearningDependenciesScope {
       ? learningProfileBinding!.accountId
       : null;
   AndrilApiClient? get diaryApiClient => _isDisposed ? null : _apiClient;
+
+  LearningClassroomsViewModel? get classroomsViewModel {
+    if (_isDisposed) return null;
+    final session = _sessionController;
+    final api = _apiClient;
+    final binding = learningProfileBinding;
+    if (session == null ||
+        api == null ||
+        binding == null ||
+        !binding.isCurrent(session)) return null;
+    return _classroomsViewModel ??= LearningClassroomsViewModel(
+        repository: LearningClassroomsRepository(api),
+        session: session,
+        binding: binding);
+  }
 
   /// The application configuration if supplied.
   AppConfig? get appConfig => _appConfig;
@@ -322,6 +340,8 @@ class LearningDependenciesScope {
     _accessPolicy = null;
 
     _circlesViewModel?.dispose();
+    _classroomsViewModel?.dispose();
+    _classroomsViewModel = null;
     _circlesViewModel = null;
     _pactsViewModel?.dispose();
     _pactsViewModel = null;

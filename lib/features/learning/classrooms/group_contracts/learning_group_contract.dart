@@ -10,7 +10,7 @@ enum GroupKind {
 /// Integration contract boundary for M1 Learning Classrooms interfacing with M5 Shared Groups.
 ///
 /// Complies with:
-/// - M5 CF-07 Proposed Shared Groups Contract (`M5_CF07_Groups_Integration_Contract_PROPOSED.md`).
+/// - Published shared-groups.v1.yaml v1.1.0.
 /// - BRD v2.4-R1 §07.1 / §06.1, CF-06, CF-07.
 /// - Module scope: strictly 'learning'.
 /// - GroupKind: strictly 'Classroom'.
@@ -22,15 +22,14 @@ class LearningGroupContract {
   /// Canonical group kind.
   static const GroupKind groupKind = GroupKind.classroom;
 
-  /// Proposed path for Learning classrooms group creation.
-  static const String creationEndpoint = '/api/v1/learning/groups';
+  /// Canonical Shared Groups paths; backend independently verifies scope.
+  static const String creationEndpoint = '/api/v1/groups';
 
-  /// Proposed path for Learning classrooms discovery.
-  static const String discoveryEndpoint = '/api/v1/learning/groups';
+  static const String discoveryEndpoint = '/api/v1/groups/discover';
 
-  /// Proposed path for join request creation.
+  /// Template only. The authenticated API validates resource UUIDs at dispatch.
   static String joinRequestEndpoint(String groupId) =>
-      '/api/v1/learning/groups/$groupId/join-requests';
+      '/api/v1/groups/$groupId/join-requests';
 
   /// Validates whether a given module scope is strictly compatible with Learning Classrooms.
   static bool isCompatible(String candidateModule, GroupKind candidateKind) {
