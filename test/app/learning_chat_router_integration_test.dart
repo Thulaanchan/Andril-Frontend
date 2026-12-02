@@ -58,8 +58,8 @@ void main() {
       expect(chatsList.moduleConfig.type, AndrilModuleType.learning);
     });
 
-    // 2. Maya conversation is visible with mock preview label
-    testWidgets('2. Maya conversation is visible with mock preview label',
+    // 2. Production route fails closed without an authorized backend binding.
+    testWidgets('2. Production chat does not render mock conversations',
         (tester) async {
       final router = createLearningRouter(
         accessPolicy: authorizedPolicy,
@@ -69,15 +69,13 @@ void main() {
       await tester.pumpWidget(_buildRouterApp(router));
       await tester.pumpAndSettle();
 
-      expect(find.text('Maya'), findsOneWidget);
-      expect(find.text('MOCK PREVIEW'), findsOneWidget);
-      expect(find.text("I'll share my study checklist with you too! 📝"),
-          findsOneWidget);
+      expect(find.byKey(const Key('chats_list_unavailable')), findsOneWidget);
+      expect(find.text('Maya'), findsNothing);
     });
 
-    // 3. Tapping Maya navigates to /learning/chat/lrn_maya and mounts AndrilChatScreen
+    // 3. Direct entry cannot bypass the missing production binding.
     testWidgets(
-        '3. Tapping Maya navigates to /learning/chat/lrn_maya and mounts AndrilChatScreen',
+        '3. Direct conversation entry is unavailable without a scoped preview',
         (tester) async {
       final router = createLearningRouter(
         accessPolicy: authorizedPolicy,
@@ -87,17 +85,12 @@ void main() {
       await tester.pumpWidget(_buildRouterApp(router));
       await tester.pumpAndSettle();
 
-      expect(find.text('Maya'), findsOneWidget);
-      await tester.tap(find.text('Maya'));
+      router.go('/learning/chat/lrn_maya');
       await tester.pumpAndSettle();
-
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/chat/lrn_maya');
-      expect(find.byType(AndrilChatScreen), findsOneWidget);
-      final chatScreen =
-          tester.widget<AndrilChatScreen>(find.byType(AndrilChatScreen));
-      expect(chatScreen.effectivePartner.name, 'Maya');
-      expect(chatScreen.moduleConfig.type, AndrilModuleType.learning);
+      expect(find.byType(ChatRouteDeniedScreen), findsOneWidget);
+      expect(find.byType(AndrilChatScreen), findsNothing);
     });
 
     // 4. Back navigation button returns to /learning/chat
@@ -111,16 +104,12 @@ void main() {
       await tester.pumpWidget(_buildRouterApp(router));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Maya'));
+      router.go('/learning/chat/lrn_maya');
       await tester.pumpAndSettle();
-
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/chat/lrn_maya');
-      expect(find.byType(AndrilChatScreen), findsOneWidget);
-
-      final backButton = find.byKey(const Key('back_button'));
-      expect(backButton, findsOneWidget);
-      await tester.tap(backButton);
+      expect(find.byType(ChatRouteDeniedScreen), findsOneWidget);
+      await tester.tap(find.text('Return to Preview'));
       await tester.pumpAndSettle();
 
       expect(router.routeInformationProvider.value.uri.path, '/learning/chat');
@@ -257,9 +246,8 @@ void main() {
       expect(find.byType(AndrilChatScreen), findsNothing);
     });
 
-    // 11. Direct deep link resolves valid mock Learning conversation
-    testWidgets(
-        '11. Direct deep link resolves valid mock Learning conversation',
+    // 11. Deep link cannot expose preview conversation in production routing.
+    testWidgets('11. Direct deep link fails closed without authorized scope',
         (tester) async {
       final router = createLearningRouter(
         accessPolicy: authorizedPolicy,
@@ -271,11 +259,8 @@ void main() {
 
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/chat/lrn_maya');
-      expect(find.byType(AndrilChatScreen), findsOneWidget);
-      final chatScreen =
-          tester.widget<AndrilChatScreen>(find.byType(AndrilChatScreen));
-      expect(chatScreen.effectivePartner.name, 'Maya');
-      expect(chatScreen.moduleConfig.type, AndrilModuleType.learning);
+      expect(find.byType(ChatRouteDeniedScreen), findsOneWidget);
+      expect(find.byType(AndrilChatScreen), findsNothing);
     });
 
     // 12. Spoofed route partner data denied
@@ -334,8 +319,8 @@ void main() {
       expect(find.textContaining('Partner profile mismatch'), findsOneWidget);
     });
 
-    // 13. MOCK labeling preserved on Chat list and detail
-    testWidgets('13. MOCK labeling preserved on Chat list and detail',
+    // 13. Mock content is absent without an explicit preview scope.
+    testWidgets('13. Production route does not label or show mock chat content',
         (tester) async {
       final router = createLearningRouter(
         accessPolicy: authorizedPolicy,
@@ -345,25 +330,13 @@ void main() {
       await tester.pumpWidget(_buildRouterApp(router));
       await tester.pumpAndSettle();
 
-      // Check list has MOCK label
+      expect(find.byKey(const Key('chats_list_unavailable')), findsOneWidget);
       expect(find.text('MOCK PREVIEW'), findsOneWidget);
-
-      // Open detail
-      await tester.tap(find.text('Maya'));
-      await tester.pumpAndSettle();
-
-      // Tap profile to inspect partner info dialog with MOCK indicator
-      await tester.tap(find.byKey(const Key('maya_profile')));
-      await tester.pumpAndSettle();
-
-      // Check detail dialog has MOCK label
-      expect(find.textContaining('(MOCK)'), findsWidgets);
-      await tester.tap(find.text('Close'));
-      await tester.pumpAndSettle();
+      expect(find.text('Maya'), findsNothing);
     });
 
-    // 14. No production API requests (purely mock-backed)
-    testWidgets('14. Resolves purely from mock catalogs without external calls',
+    // 14. The route stays unavailable instead of resolving mock catalog data.
+    testWidgets('14. Production route is fail-closed without backend binding',
         (tester) async {
       final router = createLearningRouter(
         accessPolicy: authorizedPolicy,
@@ -374,11 +347,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Maya'));
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      expect(find.byType(AndrilChatScreen), findsOneWidget);
+      expect(find.byKey(const Key('chats_list_unavailable')), findsOneWidget);
+      expect(find.byType(AndrilChatScreen), findsNothing);
     });
 
     // 15. Responsive and accessible layout across viewports (320x600 and wide) without overflow
@@ -402,11 +372,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      // Navigate to chat detail on compact screen
-      await tester.tap(find.text('Maya'));
-      await tester.pumpAndSettle();
+      // Unavailable state remains safe on compact layout.
       expect(tester.takeException(), isNull);
-      expect(find.byType(AndrilChatScreen), findsOneWidget);
+      expect(find.byKey(const Key('chats_list_unavailable')), findsOneWidget);
 
       // Wide viewport
       tester.view.physicalSize = const Size(1024, 768);
