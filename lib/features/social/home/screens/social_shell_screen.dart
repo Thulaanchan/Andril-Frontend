@@ -30,6 +30,7 @@ class SocialShellScreen extends StatefulWidget {
   final SocialNavigationCoordinator? coordinator;
   final ValueChanged<String>? onChatHandoff;
   final VoidCallback? onDiaryHandoff;
+  final VoidCallback? onNotificationsTap;
   final int initialIndex;
   final ValueChanged<int>? onChatDestinationSelected;
 
@@ -39,6 +40,7 @@ class SocialShellScreen extends StatefulWidget {
     this.coordinator,
     this.onChatHandoff,
     this.onDiaryHandoff,
+    this.onNotificationsTap,
     this.initialIndex = 0,
     this.onChatDestinationSelected,
   });
@@ -280,6 +282,7 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
           // 0: Home (Dashboard)
           SocialHomeScreen(
             viewModel: widget.scope.createHomeViewModel(),
+            onNotificationTap: widget.onNotificationsTap,
             onExplorePeople: () => _onDestinationSelected(2),
             onSearchTap: () =>
                 Navigator.of(context).pushNamed(SocialRoutes.search),

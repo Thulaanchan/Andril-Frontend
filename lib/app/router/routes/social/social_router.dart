@@ -11,6 +11,10 @@ import '../../../../features/social/discovery/presentation/social_saved_profiles
 import '../../../../features/social/discovery/presentation/social_search_screen.dart';
 import '../../../../features/social/discovery/presentation/social_search_viewmodel.dart';
 import '../../../../features/social/home/screens/social_shell_screen.dart';
+import '../../../../features/common/notifications/domain/notification_request_context.dart';
+import '../../../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
+import '../../../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
+import '../../../themes/social/social_prototype_theme.dart';
 import '../../../../features/social/interests_preferences/domain/social_preferences_model.dart';
 import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_screen.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_screen.dart';
@@ -122,6 +126,8 @@ class SocialRouter {
       mutualMatchHandlerBuilder;
   final ValueChanged<String> Function(BuildContext)?
       connectionsChatHandlerBuilder;
+  final NotificationsRouteFactory? notifications;
+  final String? Function()? datingProfileId;
 
   const SocialRouter({
     required this.scope,
@@ -131,6 +137,8 @@ class SocialRouter {
     this.chatDestinationHandlerBuilder,
     this.mutualMatchHandlerBuilder,
     this.connectionsChatHandlerBuilder,
+    this.notifications,
+    this.datingProfileId,
   });
 
   /// Generates a [Route] for the given [RouteSettings].
@@ -169,12 +177,27 @@ class SocialRouter {
     }
 
     final args = settings.arguments;
+    final notificationRoutes = notifications ?? _trustedNotifications();
 
     final Widget screen = switch (path) {
       SocialRoutes.home => Builder(
           builder: (context) => SocialShellScreen(
                 scope: scope,
                 onChatHandoff: onChatHandoff,
+                onNotificationsTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (context) => Theme(
+                      data: SocialPrototypeTheme.lightTheme,
+                      child: notificationRoutes?.build(
+                            context,
+                            NotificationModule.social,
+                          ) ??
+                          const NotificationsUnavailableScreen(
+                            module: NotificationModule.social,
+                          ),
+                    ),
+                  ),
+                ),
                 onChatDestinationSelected:
                     chatDestinationHandlerBuilder?.call(context) ??
                         onChatDestinationSelected,
@@ -341,6 +364,23 @@ class SocialRouter {
     return MaterialPageRoute<void>(
       settings: settings,
       builder: (_) => screen,
+    );
+  }
+
+  NotificationsRouteFactory? _trustedNotifications() {
+    if (!scope.isSocialAuthorized) return null;
+    final session = scope.sessionController;
+    final api = scope.notificationApiClient;
+    final evidence = scope.accessEvidence;
+    if (session == null || api == null || evidence == null) return null;
+    return NotificationsRouteFactory(
+      sessionController: session,
+      apiClient: api,
+      profileChanges: scope.notificationAuthorizationChanges,
+      // Only the authenticated boundary may provide the canonical Dating
+      // profile binding. Access evidence userId is an account subject.
+      moduleProfileId: (module) =>
+          module == NotificationModule.social ? datingProfileId?.call() : null,
     );
   }
 }
