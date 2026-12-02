@@ -93,7 +93,8 @@ void main() {
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
+      expect(
+          router.routeInformationProvider.value.uri.path,
           policy.isAuthenticated
               ? '/learning/access-denied'
               : '/learning/welcome');
@@ -193,7 +194,8 @@ void main() {
         .where((call) => call.uri.path == '/api/v1/notifications/social')
         .toList();
     expect(notificationCalls, hasLength(1));
-    expect(Uri.parse(notificationCalls.single.path).queryParameters['maxItems'], '20');
+    expect(Uri.parse(notificationCalls.single.path).queryParameters['maxItems'],
+        '20');
     expect(notificationCalls.single.headers['Authorization'],
         startsWith('Bearer '));
     expect(find.text('account-subject'), findsNothing);
