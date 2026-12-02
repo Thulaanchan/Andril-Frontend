@@ -939,14 +939,15 @@ void main() {
     });
 
     // -------------------------------------------------------------------------
-    // 22. Unsupported Home actions do not trigger navigation
+    // 22. Notification entry point opens safely; other unsupported actions stay disabled.
     // -------------------------------------------------------------------------
     testWidgets(
-        '22. Unsupported Home actions (notifications, diary, map, xp) do not trigger navigation',
+        '22. Notifications open safely without identity; unsupported actions stay disabled',
         (WidgetTester tester) async {
       final router = createHobbiesRouter(
         accessPolicy: authorizedPolicy,
         initialLocation: HobbiesRoutes.home,
+        notificationsResolver: () => null,
       );
 
       await tester.pumpWidget(_buildHobbiesRouterApp(router));
@@ -954,15 +955,17 @@ void main() {
 
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
-      // 1. Tap disabled notification bell
+      // Missing notification identity opens a safe unavailable screen.
       final notificationBtn =
           find.byKey(const Key('hobbies_app_header_notifications_button'));
       expect(notificationBtn, findsOneWidget);
+      expect(tester.widget<IconButton>(notificationBtn).onPressed, isNotNull);
       await tester.tap(notificationBtn);
       await tester.pumpAndSettle();
 
-      expect(
-          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
+      expect(find.text('Notifications Feed Disconnected'), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
       // 2. Tap disabled XP card (found via verified production InkWell key)
@@ -1271,8 +1274,8 @@ void main() {
       await tester.tap(find.byKey(const Key('hobbies_discovery_back_button')));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.home);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
     });
 
@@ -1362,8 +1365,7 @@ void main() {
 
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
-      final seeAllBtn =
-          find.byKey(const Key('hobbies_home_explore_see_all'));
+      final seeAllBtn = find.byKey(const Key('hobbies_home_explore_see_all'));
       await tester.ensureVisible(seeAllBtn);
       await tester.pumpAndSettle();
       expect(seeAllBtn, findsOneWidget);
@@ -1425,8 +1427,8 @@ void main() {
       await tester.tap(homeTabFinder);
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.home);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
     });
 
@@ -1449,8 +1451,8 @@ void main() {
       // Tap Home while on Home
       await tester.tap(find.byKey(HobbiesNavTab.home.key));
       await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.home);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
 
       // Navigate to Discovery
       await tester.tap(find.byKey(HobbiesNavTab.explore.key));
@@ -1608,8 +1610,7 @@ void main() {
     // -------------------------------------------------------------------------
     // 38. Connections screen Back button returns to /hobbies/home
     // -------------------------------------------------------------------------
-    testWidgets(
-        '38. Connections screen Back button returns to /hobbies/home',
+    testWidgets('38. Connections screen Back button returns to /hobbies/home',
         (WidgetTester tester) async {
       final router = createHobbiesRouter(
         accessPolicy: authorizedPolicy,
@@ -1621,8 +1622,7 @@ void main() {
 
       expect(find.byType(HobbiesConnectionsScreen), findsOneWidget);
 
-      final backBtn =
-          find.byKey(const Key('hobbies_connections_back_button'));
+      final backBtn = find.byKey(const Key('hobbies_connections_back_button'));
       expect(backBtn, findsOneWidget);
 
       await tester.tap(backBtn);
@@ -1636,8 +1636,7 @@ void main() {
     // -------------------------------------------------------------------------
     // 39. Connections screen bottom navigation bar switches tabs
     // -------------------------------------------------------------------------
-    testWidgets(
-        '39. Connections screen bottom navigation bar switches tabs',
+    testWidgets('39. Connections screen bottom navigation bar switches tabs',
         (WidgetTester tester) async {
       final router = createHobbiesRouter(
         accessPolicy: authorizedPolicy,
@@ -1751,8 +1750,8 @@ void main() {
       await tester.pumpWidget(_buildHobbiesRouterApp(router));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.clubs);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.clubs);
       expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
     });
 
@@ -1819,8 +1818,8 @@ void main() {
       await tester.pumpWidget(_buildHobbiesRouterApp(router));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.clubs);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.clubs);
       expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
 
       policy.setAuthenticated(false);
@@ -1834,8 +1833,7 @@ void main() {
     // -------------------------------------------------------------------------
     // 47. Clubs screen Back button returns to /hobbies/home
     // -------------------------------------------------------------------------
-    testWidgets(
-        '47. Clubs screen Back button returns to /hobbies/home',
+    testWidgets('47. Clubs screen Back button returns to /hobbies/home',
         (WidgetTester tester) async {
       final router = createHobbiesRouter(
         accessPolicy: const _TestHobbiesAccessPolicy(
@@ -1848,15 +1846,15 @@ void main() {
       await tester.pumpWidget(_buildHobbiesRouterApp(router));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.clubs);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.clubs);
       expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('hobbies_clubs_back_button')));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.home);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
     });
 
@@ -1877,8 +1875,8 @@ void main() {
       await tester.pumpWidget(_buildHobbiesRouterApp(router));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.clubs);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.clubs);
 
       // Tap Explore tab
       await tester.tap(find.byKey(HobbiesNavTab.explore.key));
@@ -1903,14 +1901,14 @@ void main() {
       await tester.pumpWidget(_buildHobbiesRouterApp(router));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.home);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
 
       await tester.tap(find.byKey(HobbiesNavTab.clubs.key));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.clubs);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.clubs);
       expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
 
       final Semantics clubsTab =
@@ -1931,8 +1929,8 @@ void main() {
       await tester.tap(find.byKey(HobbiesNavTab.home.key));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.home);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
     });
 
@@ -1956,8 +1954,8 @@ void main() {
       await tester.tap(find.byKey(HobbiesNavTab.clubs.key));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.clubs);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.clubs);
       expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
 
       final Semantics clubsTab =
@@ -1997,8 +1995,8 @@ void main() {
       await tester.tap(find.byKey(HobbiesNavTab.clubs.key));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.clubs);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.clubs);
       expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
 
       final Semantics clubsTabOnClubs =
@@ -2020,14 +2018,14 @@ void main() {
       await tester.pumpWidget(_buildHobbiesRouterApp(router));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.clubs);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.clubs);
 
       await tester.tap(find.byKey(HobbiesNavTab.clubs.key));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.clubs);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.clubs);
       expect(find.byType(HobbiesClubsDiscoveryScreen), findsOneWidget);
     });
 
@@ -2156,7 +2154,8 @@ void main() {
       expect(find.text('Colombo Analog Photographers'), findsNothing);
 
       // Back button returns safely to /hobbies/clubs
-      await tester.tap(find.byKey(const Key('hobbies_club_details_back_button')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_club_details_back_button')));
       await tester.pumpAndSettle();
 
       expect(
@@ -2465,7 +2464,8 @@ void main() {
         accessPolicy: authorizedPolicy,
         initialLocation: HobbiesRoutes.clubDetailsLocation(memberClub.id),
         clubDetailsResolver: (_) => memberClub,
-        clubMembersResolver: (_) => HobbiesClubMemberPreview.samplePreviewMembers,
+        clubMembersResolver: (_) =>
+            HobbiesClubMemberPreview.samplePreviewMembers,
       );
 
       await tester.pumpWidget(_buildHobbiesRouterApp(router));
@@ -2657,7 +2657,8 @@ void main() {
       final unknownClosureClub = ownerClub.copyWith(isClosed: null);
       final unknownClosureRouter = createHobbiesRouter(
         accessPolicy: authorizedPolicy,
-        initialLocation: HobbiesRoutes.clubManageLocation(unknownClosureClub.id),
+        initialLocation:
+            HobbiesRoutes.clubManageLocation(unknownClosureClub.id),
         clubDetailsResolver: (_) => unknownClosureClub,
         clubManagementAuthorityResolver: (_) => true,
       );
@@ -2884,8 +2885,8 @@ void main() {
       await tester.tap(find.byKey(const Key('hobbies_profile_back_button')));
       await tester.pumpAndSettle();
 
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.home);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
       // Explore -> Profile
@@ -2899,8 +2900,8 @@ void main() {
       // Profile -> Clubs -> Profile
       await tester.tap(find.byKey(HobbiesNavTab.clubs.key));
       await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path,
-          HobbiesRoutes.clubs);
+      expect(
+          router.routeInformationProvider.value.uri.path, HobbiesRoutes.clubs);
       await tester.tap(find.byKey(HobbiesNavTab.profile.key));
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path,
