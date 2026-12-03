@@ -105,6 +105,33 @@ void main() {
           findsOneWidget);
     });
 
+    testWidgets('adjacent messages from one sender share sender heading',
+        (tester) async {
+      final group = _group(AndrilModuleConfig.learning);
+      final messages = [
+        ...group.messages,
+        GroupChatMessagePreview(
+          id: 'message-2',
+          groupId: group.id,
+          moduleType: AndrilModuleType.learning,
+          senderName: 'Member fixture',
+          text: 'A follow-up',
+          createdAt: DateTime.utc(2026, 12, 2, 10, 2),
+        ),
+      ];
+      await tester.pumpWidget(_app(GroupConversationScreen(
+        moduleConfig: AndrilModuleConfig.learning,
+        group: group,
+        state: GroupChatSurfaceState.content,
+        previewMode: true,
+        previewMembershipAuthorized: true,
+        messages: messages,
+      )));
+      expect(find.text('Member fixture'), findsOneWidget);
+      expect(find.text('Fixture message'), findsOneWidget);
+      expect(find.text('A follow-up'), findsOneWidget);
+    });
+
     testWidgets('missing preview membership withholds all group content',
         (tester) async {
       final group = _group(AndrilModuleConfig.hobbies);
