@@ -30,6 +30,8 @@ class DatingChatPreviewHost extends StatefulWidget {
   final ModuleChatLifecycle? lifecycle;
   final Listenable? accessChanges;
   final SocialRelationship? Function(String)? relationshipLookup;
+  final VoidCallback? onNotificationsTap;
+  final Widget? bottomNavigationBar;
 
   const DatingChatPreviewHost({
     super.key,
@@ -41,6 +43,8 @@ class DatingChatPreviewHost extends StatefulWidget {
     this.lifecycle,
     this.accessChanges,
     this.relationshipLookup,
+    this.onNotificationsTap,
+    this.bottomNavigationBar,
   });
 
   @override
@@ -169,6 +173,8 @@ class _DatingChatPreviewHostState extends State<DatingChatPreviewHost> {
       key: const ValueKey('dating_chats_list_screen'),
       moduleConfig: AndrilModuleConfig.social,
       onBackPressed: _handleBack,
+      onNotificationsTap: widget.onNotificationsTap,
+      bottomNavigationBar: widget.bottomNavigationBar,
       onOpenConversation: (item) {
         if (!mounted ||
             !_allowed ||
