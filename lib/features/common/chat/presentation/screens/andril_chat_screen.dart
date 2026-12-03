@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../widgets/chat_surface_widgets.dart';
 import '../lifecycle/module_chat_lifecycle.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -1209,23 +1210,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   Widget _buildHeader(AndrilChatTheme theme, AndrilModuleProfile partner) {
     final ticket = _revision;
     // Header gradient matching HTML: linear-gradient(110deg,#f3fffb,#e6fbf5), etc.
-    final headerGradient = widget.moduleConfig.type == AndrilModuleType.learning
-        ? const LinearGradient(
-            colors: [Color(0xFFF6F8FF), Color(0xFFE8EEFF)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          )
-        : widget.moduleConfig.type == AndrilModuleType.hobbies
-            ? const LinearGradient(
-                colors: [Color(0xFFF3FFFB), Color(0xFFE6FBF5)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              )
-            : const LinearGradient(
-                colors: [Color(0xFFFFFBFC), Color(0xFFF8E8F3)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              );
+    final headerGradient = ChatSurfaceStyle.header(widget.moduleConfig.type);
 
     return Container(
       decoration: BoxDecoration(
@@ -1498,25 +1483,6 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
     final maxWidth = screenWidth > 80.0 ? screenWidth * 0.80 : 280.0;
 
     // Standard bubble matching HTML: .message.received vs .message.outgoing
-    final outgoingGradient =
-        widget.moduleConfig.type == AndrilModuleType.learning
-            ? const LinearGradient(
-                colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              )
-            : widget.moduleConfig.type == AndrilModuleType.hobbies
-                ? const LinearGradient(
-                    colors: [Color(0xFF009C8F), Color(0xFF007A70)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : const LinearGradient(
-                    colors: [Color(0xFF5B1CDA), Color(0xFF330099)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  );
-
     return Align(
       alignment: alignment,
       child: ConstrainedBox(
@@ -1524,23 +1490,8 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
           maxWidth: maxWidth,
         ),
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: entry.sent ? null : Colors.white,
-            gradient: entry.sent ? outgoingGradient : null,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(18),
-              topRight: const Radius.circular(18),
-              bottomLeft: Radius.circular(entry.sent ? 18 : 6),
-              bottomRight: Radius.circular(entry.sent ? 6 : 18),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF005344).withValues(alpha: 0.09),
-                blurRadius: 6,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
+          decoration:
+              ChatSurfaceStyle.bubble(widget.moduleConfig.type, entry.sent),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 11, 14, 8),
             child: IntrinsicWidth(
@@ -1619,11 +1570,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                   else
                     Text(
                       entry.text,
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        height: 1.34,
-                        color: entry.sent ? Colors.white : theme.ink,
-                      ),
+                      style: ChatSurfaceStyle.messageText(theme, entry.sent),
                     ),
 
                   const SizedBox(height: 5),
@@ -1631,13 +1578,7 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
                     alignment: Alignment.centerRight,
                     child: Text(
                       entry.time,
-                      style: TextStyle(
-                        fontSize: 11.2,
-                        color: entry.sent
-                            ? Colors.white.withValues(alpha: 0.85)
-                            : const Color(0xFF67798A),
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: ChatSurfaceStyle.timestamp(entry.sent),
                     ),
                   ),
                 ],
@@ -1653,337 +1594,70 @@ class _AndrilChatScreenState extends State<AndrilChatScreen> {
   /// [Gift Button] -> [Input Shell: (Input + Emoji + Paperclip)] -> [Send Button]
   Widget _buildComposer(AndrilChatTheme theme) {
     final ticket = _revision;
-    final showMood = widget.moduleConfig.supportsMoodTone &&
-        _composer.text.trim().isNotEmpty;
-    final narrowComposer = MediaQuery.sizeOf(context).width < 365;
-
-    // Gift button background and icon color per module
-    final giftBg = widget.moduleConfig.type == AndrilModuleType.learning
-        ? const Color(0xFFE2EAFF)
-        : widget.moduleConfig.type == AndrilModuleType.hobbies
-            ? const Color(0xFFDFF9F1)
-            : const Color(0xFFF2E3FB);
-
-    final giftIconColor = widget.moduleConfig.type == AndrilModuleType.learning
-        ? const Color(0xFF2563EB)
-        : widget.moduleConfig.type == AndrilModuleType.hobbies
-            ? const Color(0xFF006653)
-            : const Color(0xFF400DA3);
-
-    // Send button gradient per module
-    final sendGradient = widget.moduleConfig.type == AndrilModuleType.learning
-        ? const LinearGradient(
-            colors: [Color(0xFF428BFA), Color(0xFF1D4ED8)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          )
-        : widget.moduleConfig.type == AndrilModuleType.hobbies
-            ? const LinearGradient(
-                colors: [Color(0xFF02AAA0), Color(0xFF006A63)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              )
-            : const LinearGradient(
-                colors: [Color(0xFF5B1CDA), Color(0xFF330099)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              );
-
-    return SafeArea(
-      top: false,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.95),
-          border: Border(top: BorderSide(color: theme.border, width: 1)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Social-only MoodTone Panel (2 rows × 5 columns)
-            if (showMood)
-              MoodToneSelector(
-                selected: _selectedTone,
-                onSelected: (tone) {
-                  if (!_isCurrent(ticket)) return;
-                  setState(() => _selectedTone = tone);
-                  _inputFocus.requestFocus();
-                },
-              ),
-
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                narrowComposer ? 7 : 10,
-                9,
-                narrowComposer ? 7 : 10,
-                2,
-              ),
-              child: Row(
-                children: [
-                  // 1. [Gift Button] on the LEFT matching HTML: <button id="giftBtn" class="giftbtn">
-                  Material(
-                    color: giftBg,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      key: const Key('open_gifts_button'),
-                      onTap: () {
-                        if (_isCurrent(ticket)) _openGifts();
-                      },
-                      child: SizedBox(
-                        width: 42,
-                        height: 42,
-                        child: Icon(
-                          Icons.card_giftcard_rounded,
-                          color: giftIconColor,
-                          size: 24,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-
-                  // 2. [Input Shell] in the CENTER containing (Input + Emoji + Paperclip)
-                  Expanded(
-                    child: Container(
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(23),
-                        border: Border.all(
-                          color: widget.moduleConfig.type ==
-                                  AndrilModuleType.learning
-                              ? const Color(0xFFCCD8F3)
-                              : widget.moduleConfig.type ==
-                                      AndrilModuleType.hobbies
-                                  ? const Color(0xFFCBD9D9)
-                                  : const Color(0xFFEAD5EE),
-                          width: 1.3,
-                        ),
-                      ),
-                      padding: const EdgeInsets.only(left: 14, right: 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              key: const Key('message_input'),
-                              controller: _composer,
-                              focusNode: _inputFocus,
-                              enabled: !_isBlocked,
-                              keyboardType: TextInputType.text,
-                              textInputAction: TextInputAction.send,
-                              onSubmitted: (_) {
-                                if (_isCurrent(ticket)) _sendMessage();
-                              },
-                              style: TextStyle(
-                                fontSize: 15,
-                                color: _isBlocked
-                                    ? theme.ink.withValues(alpha: 0.4)
-                                    : theme.ink,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: _isBlocked
-                                    ? 'You have blocked this user'
-                                    : 'Type a message...',
-                                hintStyle: const TextStyle(
-                                  color: Color(0xFF8E9BA0),
-                                  fontSize: 14.5,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                            ),
-                          ),
-
-                          // [Emoji Button] inside shell matching HTML: <button class="emojibtn" id="emojiBtn">
-                          IconButton(
-                            key: const Key('emoji_btn'),
-                            icon: const Icon(
-                              Icons.sentiment_satisfied_alt_outlined,
-                              color: Color(0xFF4B6360),
-                              size: 23,
-                            ),
-                            tooltip: 'Choose emoji',
-                            onPressed: () {
-                              if (!_isCurrent(ticket)) return;
-                              setState(() {
-                                _emojiMenuOpen = !_emojiMenuOpen;
-                                _attachmentsOpen = false;
-                              });
-                            },
-                            constraints: const BoxConstraints(
-                              minWidth: 32,
-                              minHeight: 38,
-                            ),
-                            padding: EdgeInsets.zero,
-                          ),
-
-                          // [Paperclip Button] inside shell matching HTML: <button id="clipBtn" class="clipbtn">
-                          IconButton(
-                            key: const Key('attach_plus_button'),
-                            icon: const Icon(
-                              Icons.attach_file_rounded,
-                              color: Color(0xFF4B6360),
-                              size: 23,
-                            ),
-                            tooltip: 'Attach image or file',
-                            onPressed: () {
-                              if (!_isCurrent(ticket)) return;
-                              setState(() {
-                                _attachmentsOpen = !_attachmentsOpen;
-                                _emojiMenuOpen = false;
-                              });
-                            },
-                            constraints: const BoxConstraints(
-                              minWidth: 32,
-                              minHeight: 38,
-                            ),
-                            padding: EdgeInsets.zero,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-
-                  // 3. [Send Button] on the RIGHT matching HTML: <button class="sendbtn" id="sendBtn">
-                  Material(
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      key: const Key('send_message_button'),
-                      onTap: () {
-                        if (_isCurrent(ticket)) _sendMessage();
-                      },
-                      child: Ink(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: sendGradient,
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.send_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ChatComposerSurface(
+      module: widget.moduleConfig,
+      controller: _composer,
+      focusNode: _inputFocus,
+      blocked: _isBlocked,
+      onGift: () {
+        if (_isCurrent(ticket)) _openGifts();
+      },
+      onSend: () {
+        if (_isCurrent(ticket)) _sendMessage();
+      },
+      onEmoji: () {
+        if (!_isCurrent(ticket)) return;
+        setState(() {
+          _emojiMenuOpen = !_emojiMenuOpen;
+          _attachmentsOpen = false;
+        });
+      },
+      onAttachment: () {
+        if (!_isCurrent(ticket)) return;
+        setState(() {
+          _attachmentsOpen = !_attachmentsOpen;
+          _emojiMenuOpen = false;
+        });
+      },
+      moodSelector: widget.moduleConfig.supportsMoodTone &&
+              _composer.text.trim().isNotEmpty
+          ? MoodToneSelector(
+              selected: _selectedTone,
+              onSelected: (tone) {
+                if (!_isCurrent(ticket)) return;
+                setState(() => _selectedTone = tone);
+                _inputFocus.requestFocus();
+              })
+          : null,
     );
   }
 
   Widget _buildAttachmentMenu(AndrilChatTheme theme) {
     final ticket = _revision;
     return Positioned(
-      bottom: 8,
-      right: 48,
-      child: Material(
-        elevation: 8,
-        borderRadius: BorderRadius.circular(15),
-        color: Colors.white,
-        child: Container(
-          key: const Key('attachment_menu'),
-          width: 165,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: const Color(0xFFDCEFEA)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                key: const Key('pick_image_button'),
-                dense: true,
-                visualDensity: const VisualDensity(vertical: -1),
-                minTileHeight: 43,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 13),
-                leading: Icon(
-                  Icons.image_outlined,
-                  color: theme.primary,
-                  size: 20,
-                ),
-                title: const Text(
-                  'Image',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                onTap: () {
-                  if (_isCurrent(ticket)) _pickAttachment(image: true);
-                },
-              ),
-              const Divider(height: 1),
-              ListTile(
-                key: const Key('pick_file_button'),
-                dense: true,
-                visualDensity: const VisualDensity(vertical: -1),
-                minTileHeight: 43,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 13),
-                leading: Icon(
-                  Icons.description_outlined,
-                  color: theme.primary,
-                  size: 20,
-                ),
-                title: const Text(
-                  'File',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                onTap: () {
-                  if (_isCurrent(ticket)) _pickAttachment(image: false);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+        bottom: 8,
+        right: 48,
+        child: ChatAttachmentSurface(
+            theme: theme,
+            onImage: () {
+              if (_isCurrent(ticket)) _pickAttachment(image: true);
+            },
+            onFile: () {
+              if (_isCurrent(ticket)) _pickAttachment(image: false);
+            }));
   }
 
   Widget _buildEmojiMenu() {
     final ticket = _revision;
     return Positioned(
-      bottom: 8,
-      left: 70,
-      right: 45,
-      child: Material(
-        elevation: 8,
-        borderRadius: BorderRadius.circular(20),
-        color: Colors.white,
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFDCEFEA)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              for (final emoji in ['😊', '❤️', '😂', '🥰', '💗', '🌹'])
-                InkWell(
-                  onTap: () {
-                    if (!_isCurrent(ticket)) return;
-                    _composer.text += emoji;
-                    setState(() => _emojiMenuOpen = false);
-                    _inputFocus.requestFocus();
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Text(emoji, style: const TextStyle(fontSize: 24)),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
+        bottom: 8,
+        left: 70,
+        right: 45,
+        child: ChatEmojiSurface(onSelected: (emoji) {
+          if (!_isCurrent(ticket)) return;
+          _composer.text += emoji;
+          setState(() => _emojiMenuOpen = false);
+          _inputFocus.requestFocus();
+        }));
   }
 }
