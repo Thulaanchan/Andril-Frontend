@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/notification_request_context.dart';
 import '../viewmodels/notifications_viewmodel.dart';
+import 'notification_presentation.dart';
 
 class NotificationDetailScreen extends StatefulWidget {
   const NotificationDetailScreen({
@@ -33,7 +34,7 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
 
   bool get _scopeIsCurrent =>
       widget.viewModel.scopeRevision == _scopeRevision &&
-      widget.viewModel.context != null;
+      widget.viewModel.context?.module == widget.module;
 
   Future<void> _load() async {
     if (!_scopeIsCurrent) {
@@ -47,7 +48,9 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Notification')),
+        appBar: AppBar(
+            foregroundColor: notificationAccent(widget.module),
+            title: const Text('Notification')),
         body: AnimatedBuilder(
           animation: widget.viewModel,
           builder: (context, _) {
@@ -69,14 +72,16 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                           ? 'This notification could not be loaded.'
                           : 'This notification is unavailable.';
               return Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(message),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: _scopeIsCurrent ? _load : null,
-                    child: const Text('Retry'),
-                  ),
-                ]),
+                child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(message, textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: _scopeIsCurrent ? _load : null,
+                        child: const Text('Retry'),
+                      ),
+                    ])),
               );
             }
             return ListView(padding: const EdgeInsets.all(24), children: [

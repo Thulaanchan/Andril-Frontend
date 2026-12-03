@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart' hide Notification;
 
-import '../../domain/notification.dart';
 import '../../domain/notification_request_context.dart';
 import '../viewmodels/notifications_viewmodel.dart';
 import 'notification_detail_screen.dart';
+import 'notification_presentation.dart';
 
 /// Module-scoped notification inbox. The caller must provide a VM built from
 /// the active authenticated session and the matching trusted module profile.
@@ -33,8 +33,9 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar:
-            AppBar(title: Text('${_moduleLabel(widget.module)} notifications')),
+        appBar: AppBar(
+            foregroundColor: notificationAccent(widget.module),
+            title: Text('${_moduleLabel(widget.module)} notifications')),
         body: AnimatedBuilder(
           animation: widget.viewModel,
           builder: (context, _) => _buildState(context, widget.viewModel.state),
@@ -42,6 +43,9 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
       );
 
   Widget _buildState(BuildContext context, NotificationsState state) {
+    if (widget.viewModel.context?.module != widget.module) {
+      return _retryMessage('Notifications are unavailable for this session.');
+    }
     if (state is NotificationsLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -65,7 +69,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           itemCount: state.items.length,
           separatorBuilder: (_, __) => const Divider(height: 1),
-          itemBuilder: (context, index) => _NotificationTile(
+          itemBuilder: (context, index) => NotificationSummaryTile(
             item: state.items[index],
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => NotificationDetailScreen(
@@ -81,7 +85,15 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
     return _retryMessage('Notifications could not be loaded.');
   }
 
-  Widget _message(String text) => Center(child: Text(text));
+  Widget _message(String text) => RefreshIndicator(
+        onRefresh: widget.viewModel.load,
+        child:
+            ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
+          Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(text, textAlign: TextAlign.center)),
+        ]),
+      );
 
   Widget _retryMessage(String text) => Center(
         child: Padding(
@@ -96,25 +108,6 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
             ),
           ]),
         ),
-      );
-}
-
-class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({required this.item, required this.onTap});
-  final Notification item;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-        onTap: onTap,
-        leading: Icon(item.isRead
-            ? Icons.notifications_none
-            : Icons.notifications_active),
-        title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: item.preview == null
-            ? Text(item.type)
-            : Text(item.preview!, maxLines: 2, overflow: TextOverflow.ellipsis),
-        trailing: item.isRead ? null : const Icon(Icons.circle, size: 9),
       );
 }
 
