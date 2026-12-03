@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../../app/themes/hobbies/hobbies_colors.dart';
 import '../../../../../app/themes/hobbies/hobbies_theme.dart';
 import '../../../presentation/screens/hobbies_gallery_screen.dart';
 import '../widgets/hobbies_gallery_modals.dart';
+import '../widgets/hobbies_gallery_media_preview.dart';
 
 /// Fullscreen Hobbies Photo Lightbox & Metadata Viewer (HOB-01 / H22).
 ///
@@ -162,13 +162,20 @@ class HobbiesPhotoLightboxScreen extends StatelessWidget {
                   color: const Color(0xFF1E293B),
                   borderRadius: BorderRadius.circular(18.0),
                 ),
-                child: Center(
-                  child: Icon(
-                    media.mediaType == HobbiesGalleryMediaType.video
-                        ? Icons.play_circle_outline_rounded
-                        : Icons.photo_outlined,
-                    size: 72.0,
-                    color: HobbiesColors.primary,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: InteractiveViewer(
+                    minScale: 1,
+                    maxScale: 4,
+                    child: SizedBox.expand(
+                      child: HobbiesGalleryMediaPreview(
+                        mediaUrl: media.mediaUrl,
+                        title: media.title,
+                        fit: BoxFit.contain,
+                        isVideo:
+                            media.mediaType == HobbiesGalleryMediaType.video,
+                      ),
+                    ),
                   ),
                 ),
               ),

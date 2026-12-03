@@ -209,11 +209,8 @@ class _OutgoingAudioCallScreenState extends State<OutgoingAudioCallScreen>
                       bottom: 16,
                     ),
                     child: Center(
-                      child: Transform.translate(
-                        offset: Offset(
-                          MediaQuery.sizeOf(context).width * .154,
-                          0,
-                        ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 420),
                           child: Column(
@@ -319,8 +316,7 @@ class _OutgoingAudioCallScreenState extends State<OutgoingAudioCallScreen>
                 accent: colors.accent,
                 onCancel: _cancel,
               ),
-              Transform.translate(
-                offset: Offset(MediaQuery.sizeOf(context).width * .154, 0),
+              Center(
                 child: Container(
                   width: (MediaQuery.sizeOf(context).width * .31 * 1.308)
                       .clamp(0, 130)

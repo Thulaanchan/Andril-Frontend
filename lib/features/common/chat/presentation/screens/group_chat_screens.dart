@@ -317,7 +317,19 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
       resizeToAvoidBottomInset: true,
       backgroundColor: theme.background,
       appBar: AppBar(
-        title: Text(group?.name ?? 'Group chat'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(group?.name ?? 'Group chat',
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (group != null)
+              Text(
+                '${group.participantCount} participants · Preview',
+                style: TextStyle(
+                    color: theme.ink.withValues(alpha: .7), fontSize: 12),
+              ),
+          ],
+        ),
         backgroundColor: theme.background,
         foregroundColor: theme.ink,
         actions: [
@@ -357,10 +369,21 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
                           itemCount: _messages.length,
-                          itemBuilder: (context, index) => _GroupMessageBubble(
-                            message: _messages[index],
-                            theme: theme,
-                          ),
+                          itemBuilder: (context, index) {
+                            final message = _messages[index];
+                            final previous =
+                                index > 0 ? _messages[index - 1] : null;
+                            final next = index + 1 < _messages.length
+                                ? _messages[index + 1]
+                                : null;
+                            return _GroupMessageBubble(
+                              message: message,
+                              theme: theme,
+                              startsGroup:
+                                  !_sameMessageGroup(previous, message),
+                              endsGroup: !_sameMessageGroup(message, next),
+                            );
+                          },
                         ),
                 ),
                 _buildComposer(theme),
@@ -369,6 +392,16 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
         ],
       ),
     );
+  }
+
+  bool _sameMessageGroup(
+      GroupChatMessagePreview? first, GroupChatMessagePreview? second) {
+    if (first == null || second == null) return false;
+    final gap = second.createdAt.difference(first.createdAt).inMinutes;
+    return first.senderName == second.senderName &&
+        first.isOwnMessage == second.isOwnMessage &&
+        gap >= 0 &&
+        gap <= 5;
   }
 
   Widget _statusFor(GroupChatSurfaceState value) => switch (value) {
@@ -665,10 +698,17 @@ class _GroupChatListTile extends StatelessWidget {
 }
 
 class _GroupMessageBubble extends StatelessWidget {
-  const _GroupMessageBubble({required this.message, required this.theme});
+  const _GroupMessageBubble({
+    required this.message,
+    required this.theme,
+    required this.startsGroup,
+    required this.endsGroup,
+  });
 
   final GroupChatMessagePreview message;
   final AndrilChatTheme theme;
+  final bool startsGroup;
+  final bool endsGroup;
 
   @override
   Widget build(BuildContext context) {
@@ -680,7 +720,8 @@ class _GroupMessageBubble extends StatelessWidget {
             BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .78),
         child: Container(
           key: Key('group_message_${message.id}'),
-          margin: const EdgeInsets.symmetric(vertical: 5),
+          margin: EdgeInsets.only(
+              top: startsGroup ? 10 : 2, bottom: endsGroup ? 5 : 2),
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
           decoration: BoxDecoration(
             color: own ? theme.outgoingBubble : theme.incomingBubble,
@@ -695,7 +736,7 @@ class _GroupMessageBubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!own)
+              if (!own && startsGroup)
                 Text(
                   message.senderName,
                   style: TextStyle(
@@ -732,16 +773,18 @@ class _GroupMessageBubble extends StatelessWidget {
                         TextStyle(color: own ? Colors.white70 : theme.primary),
                   ),
                 ),
-              const SizedBox(height: 3),
-              Text(
-                TimeOfDay.fromDateTime(message.createdAt.toLocal())
-                    .format(context),
-                style: TextStyle(
-                  color:
-                      own ? Colors.white70 : theme.ink.withValues(alpha: .62),
-                  fontSize: 10,
+              if (endsGroup) ...[
+                const SizedBox(height: 3),
+                Text(
+                  TimeOfDay.fromDateTime(message.createdAt.toLocal())
+                      .format(context),
+                  style: TextStyle(
+                    color:
+                        own ? Colors.white70 : theme.ink.withValues(alpha: .62),
+                    fontSize: 10,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

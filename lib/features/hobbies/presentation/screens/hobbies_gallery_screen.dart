@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/themes/hobbies/hobbies_colors.dart';
 import '../../../../app/themes/hobbies/hobbies_theme.dart';
 import '../../../../app/themes/hobbies/hobbies_typography.dart';
+import '../../gallery/presentation/widgets/hobbies_gallery_media_preview.dart';
 import '../widgets/andril_hobbies_scaffold.dart';
 
 /// Available presentation states for [HobbiesGalleryScreen].
@@ -677,8 +678,8 @@ class _HobbiesGalleryScreenState extends State<HobbiesGalleryScreen> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 220,
                 crossAxisSpacing: 12.0,
                 mainAxisSpacing: 12.0,
                 childAspectRatio: 0.85,
@@ -756,13 +757,16 @@ class _GalleryGridCard extends StatelessWidget {
                     ),
                     child: Stack(
                       children: <Widget>[
-                        Center(
-                          child: Icon(
-                            isVideo
-                                ? Icons.play_circle_outline_rounded
-                                : Icons.photo_outlined,
-                            size: 36.0,
-                            color: HobbiesColors.primary.withAlpha(180),
+                        Positioned.fill(
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(13.0),
+                            ),
+                            child: HobbiesGalleryMediaPreview(
+                              mediaUrl: item.mediaUrl,
+                              title: item.title,
+                              isVideo: isVideo,
+                            ),
                           ),
                         ),
                         if (item.hobbyTag != null)

@@ -181,54 +181,60 @@ class _VideoLobbyState extends State<_VideoLobby>
                           color: p.ink,
                           onPressed: () => Navigator.of(context).maybePop()))),
               Expanded(
-                  child: Center(
-                      child: Transform.translate(
-                          offset: Offset(
-                              MediaQuery.sizeOf(context).width * .154, 0),
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                            AudioCallVoicePill(
-                                accent: p.accent,
-                                background: p.background,
-                                label: 'VIDEO CALL'),
-                            if (hasPeer)
-                              AudioCallRecipientAvatar(
-                                  asset: _initial!.recipientAvatarAsset,
-                                  size: audioCallAvatarSize(
-                                      MediaQuery.sizeOf(context).width),
-                                  accent: p.accent,
-                                  pulse: _pulse,
-                                  semanticLabel: incoming
-                                      ? 'Caller profile photo'
-                                      : 'Recipient profile photo')
-                            else
-                              const Padding(
-                                  padding: EdgeInsets.all(36),
-                                  child:
-                                      Icon(Icons.videocam_outlined, size: 64)),
-                            if (hasPeer)
-                              Text(_initial!.recipientDisplayName,
-                                  style: TextStyle(
-                                      color: p.ink,
-                                      fontSize: audioCallNameSize(
-                                          MediaQuery.sizeOf(context).width),
-                                      fontWeight: FontWeight.w800)),
-                            const SizedBox(height: 16),
-                            Text(title,
-                                key: const Key('video-call-lobby-status'),
-                                style: TextStyle(
-                                    color: p.ink,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700)),
-                            Text(
-                                incoming
-                                    ? '${_initial!.recipientDisplayName} is calling you'
-                                    : hasPeer
-                                        ? 'Waiting for a response'
-                                        : 'Production calling is unavailable',
-                                style: TextStyle(
-                                    color: p.ink.withValues(alpha: .7)))
-                          ])))),
+                  child: SingleChildScrollView(
+                      child: Center(
+                          child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20),
+                              child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    AudioCallVoicePill(
+                                        accent: p.accent,
+                                        background: p.background,
+                                        label: 'VIDEO CALL'),
+                                    if (hasPeer)
+                                      AudioCallRecipientAvatar(
+                                          asset: _initial!.recipientAvatarAsset,
+                                          size: audioCallAvatarSize(
+                                              MediaQuery.sizeOf(context).width),
+                                          accent: p.accent,
+                                          pulse: _pulse,
+                                          semanticLabel: incoming
+                                              ? 'Caller profile photo'
+                                              : 'Recipient profile photo')
+                                    else
+                                      const Padding(
+                                          padding: EdgeInsets.all(36),
+                                          child: Icon(Icons.videocam_outlined,
+                                              size: 64)),
+                                    if (hasPeer)
+                                      Text(_initial!.recipientDisplayName,
+                                          style: TextStyle(
+                                              color: p.ink,
+                                              fontSize: audioCallNameSize(
+                                                  MediaQuery.sizeOf(context)
+                                                      .width),
+                                              fontWeight: FontWeight.w800)),
+                                    const SizedBox(height: 16),
+                                    Text(title,
+                                        key: const Key(
+                                            'video-call-lobby-status'),
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                            color: p.ink,
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w700)),
+                                    Text(
+                                        incoming
+                                            ? '${_initial!.recipientDisplayName} is calling you'
+                                            : hasPeer
+                                                ? 'Waiting for a response'
+                                                : 'Production calling is unavailable',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                            color: p.ink.withValues(alpha: .7)))
+                                  ]))))),
               Padding(
                   padding: const EdgeInsets.only(bottom: 48),
                   child: Row(

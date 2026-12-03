@@ -476,6 +476,31 @@ void main() {
   });
 
   group('Notification screens', () {
+    testWidgets('detail route rejects a different module before fetching',
+        (tester) async {
+      final h = await _setup();
+      addTearDown(() => _dispose(h));
+      final repository = _FakeRepository()..entries[_id] = _entity();
+      final vm = NotificationsViewModel(
+        sessionController: h.session,
+        repository: repository,
+        context: h.context,
+      );
+      addTearDown(vm.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: NotificationDetailScreen(
+          viewModel: vm,
+          notificationId: _id,
+          module: NotificationModule.hobbies,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(repository.detailCalls, 0);
+      expect(find.text('This notification is unavailable.'), findsOneWidget);
+      expect(
+          tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
+          isNull);
+    });
     testWidgets(
         'invalidated same-ID detail route renders neither scope and a new route displays its own scope',
         (tester) async {

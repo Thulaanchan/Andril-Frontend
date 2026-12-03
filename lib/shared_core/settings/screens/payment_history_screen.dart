@@ -58,45 +58,12 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
   @override
   void initState() {
     super.initState();
-    _records = widget.initialRecords ?? _syntheticRecords();
+    _records = widget.initialRecords ?? const [];
     final session = widget.session;
     if (session != null) {
       _access = SettingsAccessController(session)..addListener(_changed);
     }
   }
-
-  static List<_PaymentRecord> _syntheticRecords() => const [
-        _PaymentRecord(
-          id: 'TXN-20261128-8921',
-          title: 'Premium Membership (1 Month)',
-          category: 'sub',
-          date: '28 Nov 2026, 14:32',
-          amount: 'LKR 1,500.00',
-          status: 'Completed',
-          method: 'Card •••• 4242',
-          icon: Icons.workspace_premium_rounded,
-        ),
-        _PaymentRecord(
-          id: 'TXN-20261115-4412',
-          title: '100 Coins Top-Up Package',
-          category: 'coin',
-          date: '15 Nov 2026, 10:15',
-          amount: 'LKR 950.00',
-          status: 'Completed',
-          method: 'Card •••• 4242',
-          icon: Icons.monetization_on_rounded,
-        ),
-        _PaymentRecord(
-          id: 'TXN-20261028-1092',
-          title: 'Premium Membership (1 Month)',
-          category: 'sub',
-          date: '28 Oct 2026, 14:30',
-          amount: 'LKR 1,500.00',
-          status: 'Completed',
-          method: 'Card •••• 4242',
-          icon: Icons.workspace_premium_rounded,
-        ),
-      ];
 
   void _changed() {
     if (!mounted) return;
@@ -120,7 +87,8 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     return _records;
   }
 
-  void _showTransactionDetails(_PaymentRecord record, SettingsLocalizations strings) {
+  void _showTransactionDetails(
+      _PaymentRecord record, SettingsLocalizations strings) {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -152,17 +120,15 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(strings.ok, style: const TextStyle(color: M2Colors.primaryTeal)),
+            child: Text(strings.ok,
+                style: const TextStyle(color: M2Colors.primaryTeal)),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _refresh() async {
-    await Future.delayed(const Duration(milliseconds: 400));
-    if (mounted) setState(() {});
-  }
+  Future<void> _refresh() async {}
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +179,8 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                       // Filter chips
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
                         child: Row(
                           children: [
                             _FilterChip(
@@ -261,7 +228,9 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                     ),
                                     const SizedBox(height: 16),
                                     Text(
-                                      strings.noPaymentHistory,
+                                      widget.initialRecords == null
+                                          ? 'Payment history unavailable'
+                                          : strings.noPaymentHistory,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 17,
@@ -271,7 +240,9 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
-                                      strings.noPaymentHistoryDesc,
+                                      widget.initialRecords == null
+                                          ? 'Verified transaction history is not connected.'
+                                          : strings.noPaymentHistoryDesc,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 13.5,
@@ -286,15 +257,18 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                 )
                               : ListView.separated(
                                   key: const ValueKey('payment-history-list'),
-                                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 8, 16, 24),
                                   itemCount: items.length,
-                                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 10),
                                   itemBuilder: (context, index) {
                                     final record = items[index];
                                     return _TransactionCard(
                                       key: ValueKey('transaction-${record.id}'),
                                       record: record,
-                                      onTap: () => _showTransactionDetails(record, strings),
+                                      onTap: () => _showTransactionDetails(
+                                          record, strings),
                                     );
                                   },
                                 ),
@@ -435,7 +409,8 @@ class _TransactionCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 1.5),
                     decoration: BoxDecoration(
                       color: const Color(0xFFDCFCE7),
                       borderRadius: BorderRadius.circular(4),

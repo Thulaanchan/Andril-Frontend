@@ -7,6 +7,7 @@ import 'package:andril_mobile/features/hobbies/gallery/domain/repositories/hobbi
 import 'package:andril_mobile/features/hobbies/gallery/domain/usecases/get_hobbies_gallery_media_usecase.dart';
 import 'package:andril_mobile/features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import 'package:andril_mobile/features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
+import 'package:andril_mobile/features/hobbies/gallery/presentation/screens/hobbies_photo_lightbox_screen.dart';
 import 'package:andril_mobile/features/hobbies/presentation/screens/hobbies_gallery_screen.dart';
 
 /// Test-only fake repository simulating media retrieval, errors, and asynchronous delays.
@@ -102,6 +103,30 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(fakeRepo.callCount, equals(1));
+    });
+
+    testWidgets('authorized gallery opens lightbox and revocation hides media',
+        (tester) async {
+      final repository = _FakeGalleryRepository(media: [testItem1]);
+      final viewModel = HobbiesGalleryViewModel(
+        GetHobbiesGalleryMediaUseCase(repository),
+      );
+      await tester.pumpWidget(createTestApp(
+        HobbiesGalleryBinding(viewModel: viewModel),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('gallery_item_hob-media-01')));
+      await tester.pumpAndSettle();
+      expect(find.byType(HobbiesPhotoLightboxScreen), findsOneWidget);
+      expect(find.byKey(const Key('hobbies_authorized_media_image')),
+          findsOneWidget);
+
+      viewModel.handleAccessDenied();
+      await tester.pump();
+      expect(find.byKey(const Key('hobbies_lightbox_access_denied')),
+          findsOneWidget);
+      expect(find.byKey(const Key('hobbies_authorized_media_image')),
+          findsNothing);
     });
 
     testWidgets('3. Rebuilds do not trigger duplicate requests',
