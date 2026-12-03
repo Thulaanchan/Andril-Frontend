@@ -138,7 +138,7 @@ class AiInputValidator {
 
   /// Integration status notice identifying disconnected state.
   static const String disconnectedNotice =
-      'Remote AI repository integration pending. Live AI services are disconnected.';
+      'AI Assistant is currently unavailable. Your prompts will not be sent.';
 
   /// Counts the Unicode text elements (grapheme clusters) in [text].
   ///
