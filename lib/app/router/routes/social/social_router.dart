@@ -162,7 +162,6 @@ class SocialRouter {
     }
 
     final args = settings.arguments;
-    final notificationRoutes = notifications ?? _trustedNotifications();
 
     final Widget screen = switch (path) {
       SocialRoutes.home => Builder(
@@ -171,16 +170,7 @@ class SocialRouter {
             onChatHandoff: onChatHandoff,
             onNotificationsTap: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
-                builder: (context) => Theme(
-                  data: SocialPrototypeTheme.lightTheme,
-                  child: notificationRoutes?.build(
-                        context,
-                        NotificationModule.social,
-                      ) ??
-                      const NotificationsUnavailableScreen(
-                        module: NotificationModule.social,
-                      ),
-                ),
+                builder: buildNotificationInbox,
               ),
             ),
             onChatDestinationSelected:
@@ -557,6 +547,14 @@ class SocialRouter {
         evidence.zoneId == zone.id &&
         evidence.hasPermission(permission);
   }
+
+  Widget buildNotificationInbox(BuildContext context) => Theme(
+        data: SocialPrototypeTheme.lightTheme,
+        child: (notifications ?? _trustedNotifications())
+                ?.build(context, NotificationModule.social) ??
+            const NotificationsUnavailableScreen(
+                module: NotificationModule.social),
+      );
 
   NotificationsRouteFactory? _trustedNotifications() {
     if (!scope.isSocialAuthorized) return null;
