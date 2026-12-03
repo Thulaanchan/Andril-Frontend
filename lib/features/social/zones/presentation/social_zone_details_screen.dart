@@ -17,6 +17,8 @@ class SocialZoneDetailsScreen extends StatelessWidget {
   final VoidCallback? onMembersPressed;
   final VoidCallback? onManagePressed;
   final VoidCallback? onModeratePressed;
+  final VoidCallback? onGroupChatPressed;
+  final VoidCallback? onLiveStagePressed;
 
   const SocialZoneDetailsScreen({
     super.key,
@@ -27,6 +29,8 @@ class SocialZoneDetailsScreen extends StatelessWidget {
     this.onMembersPressed,
     this.onManagePressed,
     this.onModeratePressed,
+    this.onGroupChatPressed,
+    this.onLiveStagePressed,
   });
 
   @override
@@ -131,6 +135,20 @@ class SocialZoneDetailsScreen extends StatelessWidget {
                   leading: const Icon(Icons.shield_outlined),
                   title: const Text('Moderate Zone'),
                   onTap: onModeratePressed,
+                ),
+              if (onGroupChatPressed != null)
+                ListTile(
+                  key: const Key('zone_group_chat_tile'),
+                  leading: const Icon(Icons.forum_outlined),
+                  title: const Text('Group Messaging'),
+                  onTap: onGroupChatPressed,
+                ),
+              if (onLiveStagePressed != null)
+                ListTile(
+                  key: const Key('zone_live_stage_tile'),
+                  leading: const Icon(Icons.live_tv_outlined),
+                  title: const Text('Live Stage'),
+                  onTap: onLiveStagePressed,
                 ),
             ],
           ),

@@ -43,6 +43,9 @@ abstract final class SocialRoutes {
   static const String zoneModeration = '/social/zones/moderation';
   static const String createZone = '/social/zones/create';
   static const String myZones = '/social/zones/my';
+  static const String groupMessages = '/social/zones/messages';
+  static const String liveViewer = '/social/zones/live';
+  static const String reportMember = '/social/members/report';
 
   // Personality & Smart Matching
   static const String personalityIntro = '/social/personality/intro';
@@ -89,7 +92,8 @@ class SocialRouteRegistry {
     SocialRouteDescriptor(
       path: SocialRoutes.home,
       name: 'social-home',
-      description: 'Landing and hub for social activity, discovery, and connections (S21).',
+      description:
+          'Landing and hub for social activity, discovery, and connections (S21).',
     ),
     SocialRouteDescriptor(
       path: SocialRoutes.accessDenied,
@@ -129,7 +133,8 @@ class SocialRouteRegistry {
     SocialRouteDescriptor(
       path: SocialRoutes.discoveryFilters,
       name: 'social-discovery-filters',
-      description: 'Discovery filter controls for gender, age, and location (S29).',
+      description:
+          'Discovery filter controls for gender, age, and location (S29).',
     ),
     SocialRouteDescriptor(
       path: SocialRoutes.search,
@@ -161,7 +166,8 @@ class SocialRouteRegistry {
     SocialRouteDescriptor(
       path: SocialRoutes.mutualMatch,
       name: 'social-matches-mutual',
-      description: 'Mutual match celebration modal and conversation trigger (S27).',
+      description:
+          'Mutual match celebration modal and conversation trigger (S27).',
     ),
     SocialRouteDescriptor(
       path: SocialRoutes.matchHistory,
@@ -178,7 +184,8 @@ class SocialRouteRegistry {
     SocialRouteDescriptor(
       path: SocialRoutes.preferences,
       name: 'social-preferences',
-      description: 'Discovery preferences for gender, age, and languages (S80).',
+      description:
+          'Discovery preferences for gender, age, and languages (S80).',
     ),
     SocialRouteDescriptor(
       path: SocialRoutes.discoveryLanguages,
@@ -215,24 +222,44 @@ class SocialRouteRegistry {
     SocialRouteDescriptor(
       path: SocialRoutes.zoneModeration,
       name: 'social-zone-moderation',
-      description: 'Moderation actions for join requests and member standing (S65).',
+      description:
+          'Moderation actions for join requests and member standing (S65).',
     ),
     SocialRouteDescriptor(
       path: SocialRoutes.createZone,
       name: 'social-create-zone',
-      description: 'Create a new interest zone with rules and guidelines (S63).',
+      description:
+          'Create a new interest zone with rules and guidelines (S63).',
     ),
     SocialRouteDescriptor(
       path: SocialRoutes.myZones,
       name: 'social-my-zones',
       description: 'User joined and managed interest zones (S64).',
     ),
+    SocialRouteDescriptor(
+      path: SocialRoutes.groupMessages,
+      name: 'social-group-messages',
+      description:
+          'Module-scoped group messaging with backend-confirmed membership.',
+    ),
+    SocialRouteDescriptor(
+      path: SocialRoutes.liveViewer,
+      name: 'social-live-viewer',
+      description: 'Authorized live viewer with unavailable-service fallback.',
+    ),
+    SocialRouteDescriptor(
+      path: SocialRoutes.reportMember,
+      name: 'social-report-member',
+      description:
+          'Social member report form with confirmed moderation result.',
+    ),
 
     // Personality & Smart Matching
     SocialRouteDescriptor(
       path: SocialRoutes.personalityIntro,
       name: 'social-personality-intro',
-      description: 'Introduction to the smart matching personality assessment (S25).',
+      description:
+          'Introduction to the smart matching personality assessment (S25).',
     ),
     SocialRouteDescriptor(
       path: SocialRoutes.personalityQuestionnaire,
@@ -252,7 +279,8 @@ class SocialRouteRegistry {
     SocialRouteDescriptor(
       path: SocialRoutes.smartMatching,
       name: 'social-smart-matching',
-      description: 'Algorithmic smart matching explanation and mutual affinity (S28).',
+      description:
+          'Algorithmic smart matching explanation and mutual affinity (S28).',
     ),
 
     // User Profile
@@ -264,12 +292,14 @@ class SocialRouteRegistry {
     SocialRouteDescriptor(
       path: SocialRoutes.editProfile,
       name: 'social-edit-profile',
-      description: 'Edit private social profile bio, photos, and prompts (S76).',
+      description:
+          'Edit private social profile bio, photos, and prompts (S76).',
     ),
     SocialRouteDescriptor(
       path: SocialRoutes.createProfile,
       name: 'social-create-profile',
-      description: 'Initial social profile creation and onboarding setup (S78).',
+      description:
+          'Initial social profile creation and onboarding setup (S78).',
     ),
   ];
 
@@ -293,7 +323,9 @@ class SocialRouteRegistry {
   static bool isGuarded(String path) {
     final descriptor = findByPath(path);
     if (descriptor == null) return true;
-    return descriptor.requiresAuth || descriptor.requiresAdult || descriptor.requiresOptIn;
+    return descriptor.requiresAuth ||
+        descriptor.requiresAdult ||
+        descriptor.requiresOptIn;
   }
 
   /// Validates route arguments against descriptor rules if present.

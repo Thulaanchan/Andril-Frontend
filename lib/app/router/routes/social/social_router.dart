@@ -19,6 +19,10 @@ import '../../../../features/social/home/screens/social_shell_screen.dart';
 import '../../../../features/common/notifications/domain/notification_request_context.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
+import '../../../../features/common/groups/presentation/group_messaging_screen.dart';
+import '../../../../features/common/live_streaming/presentation/live_streaming_screen.dart';
+import '../../../../features/common/safety_reporting/presentation/safety_report_screen.dart';
+import '../../../../features/common/chat/domain/module_config.dart';
 import '../../../themes/social/social_prototype_theme.dart';
 import '../../../../features/social/interests_preferences/domain/social_preferences_model.dart';
 import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_screen.dart';
@@ -107,6 +111,9 @@ class SocialRouter {
       connectionsChatHandlerBuilder;
   final NotificationsRouteFactory? notifications;
   final String? Function()? datingProfileId;
+  final GroupMessagingGateway? groupMessagingGateway;
+  final bool Function(String zoneId)? liveViewerAuthority;
+  final Future<bool> Function(SafetyReportDraft)? onSubmitMemberReport;
 
   const SocialRouter({
     required this.scope,
@@ -118,6 +125,9 @@ class SocialRouter {
     this.connectionsChatHandlerBuilder,
     this.notifications,
     this.datingProfileId,
+    this.groupMessagingGateway,
+    this.liveViewerAuthority,
+    this.onSubmitMemberReport,
   });
 
   /// Generates a [Route] for the given [RouteSettings].
@@ -212,6 +222,12 @@ class SocialRouter {
                             'photos': args.photoUrls,
                             'index': index,
                           },
+                        ),
+                onReport: args.id.trim().isEmpty
+                    ? null
+                    : () => Navigator.of(context).pushNamed(
+                          SocialRoutes.reportMember,
+                          arguments: args,
                         ),
               ),
             )
@@ -372,6 +388,20 @@ class SocialRouter {
                     ? () => Navigator.of(context)
                         .pushNamed(SocialRoutes.zoneModeration, arguments: args)
                     : null,
+                onGroupChatPressed:
+                    args.isJoined && groupMessagingGateway != null
+                        ? () => Navigator.of(context).pushNamed(
+                              SocialRoutes.groupMessages,
+                              arguments: args,
+                            )
+                        : null,
+                onLiveStagePressed: args.isJoined &&
+                        (liveViewerAuthority?.call(args.id) ?? false)
+                    ? () => Navigator.of(context).pushNamed(
+                          SocialRoutes.liveViewer,
+                          arguments: args,
+                        )
+                    : null,
               ),
             )
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
@@ -415,6 +445,33 @@ class SocialRouter {
       SocialRoutes.myZones => SocialMyZonesScreen(
           viewModel: scope.zonesViewModel,
         ),
+      SocialRoutes.groupMessages => args is SocialZone && args.isJoined
+          ? GroupMessagingScreen(
+              groupId: args.id,
+              moduleName: 'Social',
+              accentColor: AndrilSocialColors.royalPurple,
+              gateway: groupMessagingGateway,
+            )
+          : const SocialAccessDeniedScreen(),
+      SocialRoutes.liveViewer => args is SocialZone &&
+              args.isJoined &&
+              (liveViewerAuthority?.call(args.id) ?? false)
+          ? LiveStreamingScreen(
+              role: LiveStreamRole.viewer,
+              status: LiveStreamStatus.unavailable,
+              title: args.name,
+              hasSessionAuthority: true,
+            )
+          : const SocialAccessDeniedScreen(),
+      SocialRoutes.reportMember =>
+        args is SocialCandidate && args.id.trim().isNotEmpty
+            ? SafetyReportScreen(
+                module: AndrilModuleType.social,
+                targetId: args.id,
+                targetLabel: args.displayName,
+                onSubmit: onSubmitMemberReport,
+              )
+            : const SocialAccessDeniedScreen(),
       SocialRoutes.personalityIntro => Builder(
           builder: (context) => PersonalityIntroScreen(
             onStart: () => Navigator.of(context).pushNamed(

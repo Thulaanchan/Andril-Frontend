@@ -29,6 +29,9 @@ import 'package:andril_mobile/features/social/zones/group_contracts/social_zone.
 import 'package:andril_mobile/features/social/zones/group_contracts/social_zone_management.dart';
 import 'package:andril_mobile/features/social/zones/presentation/social_zone_details_screen.dart';
 import 'package:andril_mobile/features/social/zones/presentation/social_zone_members_screen.dart';
+import 'package:andril_mobile/features/common/groups/presentation/group_messaging_screen.dart';
+import 'package:andril_mobile/features/common/live_streaming/presentation/live_streaming_screen.dart';
+import 'package:andril_mobile/features/common/safety_reporting/presentation/safety_report_screen.dart';
 import 'package:andril_mobile/shared_core/settings/screens/main_account_settings_screen.dart';
 import 'package:provider/provider.dart';
 
@@ -46,6 +49,19 @@ class _ProfileRepository implements ISocialProfileManagementRepository {
   @override
   Future<SocialProfileResult> updateProfile(SocialProfileDraft draft) async =>
       SocialProfileResult.success(draft);
+}
+
+class _DeniedGroupGateway implements GroupMessagingGateway {
+  @override
+  Future<GroupMessagingSnapshot> load(String groupId) async =>
+      GroupMessagingSnapshot(
+        groupId: groupId,
+        title: 'Restricted Group',
+        status: GroupMessagingStatus.denied,
+      );
+
+  @override
+  Future<bool> send(String groupId, String text) async => false;
 }
 
 class _MockSessionController extends ChangeNotifier
@@ -162,6 +178,9 @@ void main() {
         SocialRoutes.zoneModeration,
         SocialRoutes.createZone,
         SocialRoutes.myZones,
+        SocialRoutes.groupMessages,
+        SocialRoutes.liveViewer,
+        SocialRoutes.reportMember,
         SocialRoutes.personalityIntro,
         SocialRoutes.personalityQuestionnaire,
         SocialRoutes.personalityReview,
@@ -199,6 +218,71 @@ void main() {
   });
 
   group('SocialRouter Tests (Task 148)', () {
+    testWidgets('member report opens guarded form with unavailable submit',
+        (tester) async {
+      final candidate = SocialCandidate(
+        id: 'candidate-1',
+        displayName: 'Test Member',
+        age: 25,
+      );
+      await tester.pumpWidget(MaterialApp(
+        onGenerateRoute: SocialRouter(scope: scope).onGenerateRoute,
+        home: Builder(
+            builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context).pushNamed(
+                      SocialRoutes.memberProfile,
+                      arguments: candidate),
+                  child: const Text('Open member'),
+                )),
+      ));
+      await tester.tap(find.text('Open member'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Report Profile'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SafetyReportScreen), findsOneWidget);
+      expect(find.text('Report submission is currently unavailable.'),
+          findsOneWidget);
+    });
+
+    testWidgets('zone group and live routes use service authority',
+        (tester) async {
+      const zone = SocialZone(
+        id: 'zone-1',
+        name: 'Travel Friends',
+        description: 'Test',
+        membershipStatus: ZoneMembershipStatus.member,
+      );
+      await tester.pumpWidget(MaterialApp(
+        onGenerateRoute: SocialRouter(
+          scope: scope,
+          groupMessagingGateway: _DeniedGroupGateway(),
+          liveViewerAuthority: (id) => id == zone.id,
+        ).onGenerateRoute,
+        home: Builder(
+            builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context)
+                      .pushNamed(SocialRoutes.zoneDetails, arguments: zone),
+                  child: const Text('Open zone'),
+                )),
+      ));
+      await tester.tap(find.text('Open zone'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('zone_group_chat_tile')));
+      await tester.tap(find.byKey(const Key('zone_group_chat_tile')));
+      await tester.pumpAndSettle();
+      expect(find.byType(GroupMessagingScreen), findsOneWidget);
+      expect(find.text('Group membership is required.'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('zone_live_stage_tile')));
+      await tester.tap(find.byKey(const Key('zone_live_stage_tile')));
+      await tester.pumpAndSettle();
+      expect(find.byType(LiveStreamingScreen), findsOneWidget);
+      expect(find.text('Live streaming is currently unavailable.'),
+          findsOneWidget);
+    });
     testWidgets('member profile opens gallery and photo viewer',
         (tester) async {
       tester.view.physicalSize = const Size(400, 800);
