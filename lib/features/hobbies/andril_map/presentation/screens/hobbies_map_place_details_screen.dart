@@ -21,6 +21,9 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
   final bool isCameraPermissionGranted;
   final bool isAlreadyRewardedForPlace;
   final VoidCallback? onStartLiveCapture;
+
+  /// Device capture performs permission and fresh GPS checks in the camera route.
+  final bool useDeviceCaptureFlow;
   final VoidCallback? onBackTap;
 
   const HobbiesMapPlaceDetailsScreen({
@@ -30,10 +33,15 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
     this.isCameraPermissionGranted = false,
     this.isAlreadyRewardedForPlace = false,
     this.onStartLiveCapture,
+    this.useDeviceCaptureFlow = false,
     this.onBackTap,
   });
 
   void _handleContributeTap(BuildContext context, HobbiesMapAttraction place) {
+    if (useDeviceCaptureFlow) {
+      onStartLiveCapture?.call();
+      return;
+    }
     final HobbiesMapEligibilityResult eligibility =
         HobbiesMapContributionPolicy.evaluateEligibility(
       distanceMeters: place.distanceMeters,

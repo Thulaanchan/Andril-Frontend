@@ -9,6 +9,9 @@ import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/common/chat/domain/module_config.dart';
 import 'package:andril_mobile/features/common/chat/presentation/lifecycle/module_chat_lifecycle.dart';
 import 'package:andril_mobile/features/hobbies/andril_map/presentation/screens/hobbies_map_browse_screen.dart';
+import 'package:andril_mobile/features/hobbies/andril_map/domain/entities/hobbies_map_attraction.dart';
+import 'package:andril_mobile/features/hobbies/andril_map/presentation/screens/hobbies_map_camera_capture_screen.dart';
+import 'package:andril_mobile/features/hobbies/andril_map/presentation/screens/hobbies_map_contribution_form_screen.dart';
 import 'package:andril_mobile/features/hobbies/diary/presentation/screens/hobbies_diary_screen.dart';
 import 'package:andril_mobile/features/hobbies/flight_points/presentation/screens/hobbies_flight_points_overview_screen.dart';
 import 'package:andril_mobile/features/hobbies/interests_goals/presentation/screens/hobbies_preferences_screen.dart';
@@ -168,6 +171,125 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(HobbiesMapBrowseScreen), findsNothing);
       expect(find.textContaining('Welcome to Hobbies'), findsOneWidget);
+    });
+
+    testWidgets('Live camera deep link requires Hobbies authorization',
+        (tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: _TestHobbiesAccessPolicy(
+          isAuthenticated: false,
+          isHobbiesActivated: false,
+        ),
+        initialLocation: HobbiesRoutes.mapCameraLocation('place-1'),
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Welcome to Hobbies'), findsOneWidget);
+    });
+
+    testWidgets('Place details opens the live camera route', (tester) async {
+      const place = HobbiesMapAttraction(
+        id: 'place-1',
+        name: 'Test Place',
+        category: 'Nature',
+        description: 'A mapped attraction.',
+        latitude: 6.9,
+        longitude: 79.8,
+      );
+      final router = createHobbiesRouter(
+        accessPolicy: _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        mapAttractionByIdResolver: (id) => id == place.id ? place : null,
+        mapContributionSubmit: (_) async => false,
+        initialLocation: HobbiesRoutes.mapPlaceDetailsLocation(place.id),
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hobbies_map_contribute_btn')));
+      await tester.pumpAndSettle();
+      expect(find.byType(HobbiesMapCameraCaptureScreen), findsOneWidget);
+    });
+
+    testWidgets('Contribution deep link without a live capture fails closed',
+        (tester) async {
+      final router = createHobbiesRouter(
+        accessPolicy: _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        initialLocation: HobbiesRoutes.mapContributionLocation('place-1'),
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Capture unavailable'), findsOneWidget);
+    });
+
+    testWidgets('Contribution route rejects a forged capture draft',
+        (tester) async {
+      const place = HobbiesMapAttraction(
+        id: 'place-1',
+        name: 'Test Place',
+        category: 'Nature',
+        description: 'A mapped attraction.',
+        latitude: 6.9,
+        longitude: 79.8,
+      );
+      final router = createHobbiesRouter(
+        accessPolicy: _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        mapAttractionByIdResolver: (id) => id == place.id ? place : null,
+        mapContributionSubmit: (_) async => true,
+        initialLocation: HobbiesRoutes.mapPlaceDetailsLocation(place.id),
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      router.go(
+        HobbiesRoutes.mapContributionLocation(place.id),
+        extra: const HobbiesMapContributionDraft(
+          attractionId: 'place-1',
+          photoRef: '/tmp/forged.jpg',
+          caption: '',
+          elapsedSeconds: 1,
+          distanceMeters: 1,
+          gpsAccuracyMeters: 1,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(HobbiesMapContributionFormScreen), findsNothing);
+      expect(find.textContaining('Capture unavailable'), findsOneWidget);
+    });
+
+    testWidgets('Camera stays unavailable without an authorized submitter',
+        (tester) async {
+      const place = HobbiesMapAttraction(
+        id: 'place-1',
+        name: 'Test Place',
+        category: 'Nature',
+        description: 'A mapped attraction.',
+        latitude: 6.9,
+        longitude: 79.8,
+      );
+      final router = createHobbiesRouter(
+        accessPolicy: _TestHobbiesAccessPolicy(
+          isAuthenticated: true,
+          isHobbiesActivated: true,
+        ),
+        mapAttractionByIdResolver: (id) => id == place.id ? place : null,
+        initialLocation: HobbiesRoutes.mapCameraLocation(place.id),
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      expect(find.text('Map contribution is unavailable.'), findsOneWidget);
+      expect(find.byType(HobbiesMapCameraCaptureScreen), findsNothing);
     });
 
     testWidgets(

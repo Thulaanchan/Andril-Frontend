@@ -20,6 +20,8 @@ import '../../features/hobbies/activation/presentation/screens/hobbies_module_in
 import '../../features/hobbies/andril_map/domain/entities/hobbies_map_attraction.dart';
 import '../../features/hobbies/andril_map/domain/entities/hobbies_map_contribution.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_browse_screen.dart';
+import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_camera_capture_screen.dart';
+import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_contribution_form_screen.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_place_details_screen.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_my_map_submissions_screen.dart';
 import '../../features/hobbies/clubs/domain/entities/hobbies_club.dart';
@@ -95,6 +97,9 @@ abstract final class HobbiesRoutes {
   static const String map = '/hobbies/map';
   static const String mapSubmissions = '/hobbies/map/submissions';
   static const String mapPlaceDetails = '/hobbies/map/places/:placeId';
+  static const String mapCamera = '/hobbies/map/places/:placeId/camera';
+  static const String mapContribution =
+      '/hobbies/map/places/:placeId/contribution';
   static const String flightPoints = '/hobbies/flight-points';
   static const String flightPointsHistory = '/hobbies/flight-points/history';
   static const String xp = '/hobbies/xp';
@@ -118,6 +123,12 @@ abstract final class HobbiesRoutes {
 
   static String mapPlaceDetailsLocation(String placeId) =>
       '/hobbies/map/places/${Uri.encodeComponent(placeId)}';
+
+  static String mapCameraLocation(String placeId) =>
+      '${mapPlaceDetailsLocation(placeId)}/camera';
+
+  static String mapContributionLocation(String placeId) =>
+      '${mapPlaceDetailsLocation(placeId)}/contribution';
 
   static String visitorProfileLocation(String memberId) =>
       '/hobbies/people/${Uri.encodeComponent(memberId)}';
@@ -168,6 +179,7 @@ GoRouter createHobbiesRouter({
   VoidCallback? onEditHobbiesPreferencesTap,
   List<HobbiesMapAttraction>? Function()? mapAttractionsResolver,
   HobbiesMapAttraction? Function(String placeId)? mapAttractionByIdResolver,
+  Future<bool> Function(HobbiesMapContributionDraft)? mapContributionSubmit,
   List<HobbiesMapContribution>? Function()? mapSubmissionsResolver,
   HobbiesFlightPointsSummary? Function()? flightPointsSummaryResolver,
   List<HobbiesFlightPointTransaction>? Function()?
@@ -186,6 +198,9 @@ GoRouter createHobbiesRouter({
   AndrilApiClient? notificationApiClient,
   Listenable? notificationProfileChanges,
 }) {
+  // Only a draft issued by this router's live camera callback may reach the
+  // contribution form. Route extras supplied by a deep link are untrusted.
+  HobbiesMapContributionDraft? verifiedMapCapture;
   final notificationRoutes = notifications ??
       (() {
         final session = notificationSessionController;
@@ -211,8 +226,12 @@ GoRouter createHobbiesRouter({
     refreshListenable: chatPreview == null
         ? effectiveRefresh
         : Listenable.merge([effectiveRefresh, chatPreview]),
-    redirect: (BuildContext context, GoRouterState state) =>
-        _handleHobbiesRedirect(context, state, accessPolicy),
+    redirect: (BuildContext context, GoRouterState state) {
+      if (!accessPolicy.isAuthenticated || !accessPolicy.isHobbiesActivated) {
+        verifiedMapCapture = null;
+      }
+      return _handleHobbiesRedirect(context, state, accessPolicy);
+    },
     routes: <RouteBase>[
       GoRoute(
         path: HobbiesRoutes.welcome,
@@ -837,7 +856,96 @@ GoRouter createHobbiesRouter({
             final HobbiesMapAttraction? place = placeId.isEmpty
                 ? null
                 : mapAttractionByIdResolver?.call(placeId);
-            return HobbiesMapPlaceDetailsScreen(attraction: place);
+            return HobbiesMapPlaceDetailsScreen(
+              attraction: place,
+              useDeviceCaptureFlow:
+                  place != null && mapContributionSubmit != null,
+              onStartLiveCapture: place == null || mapContributionSubmit == null
+                  ? null
+                  : () => ctx.push(HobbiesRoutes.mapCameraLocation(place.id)),
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.mapCamera,
+        name: 'hobbies-map-camera',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final placeId = (state.pathParameters['placeId'] ?? '').trim();
+            final place = placeId.isEmpty
+                ? null
+                : mapAttractionByIdResolver?.call(placeId);
+            if (place == null || mapContributionSubmit == null) {
+              return const Scaffold(
+                  body:
+                      Center(child: Text('Map contribution is unavailable.')));
+            }
+            return HobbiesMapCameraCaptureScreen(
+              attraction: place,
+              useDeviceCamera: true,
+              onVerifiedPhotoCaptured: (
+                  {required capturedPath,
+                  required elapsedSeconds,
+                  required distanceMeters,
+                  required gpsAccuracyMeters}) {
+                verifiedMapCapture = HobbiesMapContributionDraft(
+                  attractionId: place.id,
+                  photoRef: capturedPath,
+                  caption: '',
+                  elapsedSeconds: elapsedSeconds,
+                  distanceMeters: distanceMeters,
+                  gpsAccuracyMeters: gpsAccuracyMeters,
+                );
+                ctx.push(HobbiesRoutes.mapContributionLocation(place.id),
+                    extra: verifiedMapCapture);
+              },
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.mapContribution,
+        name: 'hobbies-map-contribution',
+        builder: (BuildContext context, GoRouterState state) =>
+            _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (BuildContext ctx) {
+            final placeId = (state.pathParameters['placeId'] ?? '').trim();
+            final place = placeId.isEmpty
+                ? null
+                : mapAttractionByIdResolver?.call(placeId);
+            final capture = state.extra;
+            if (place == null ||
+                mapContributionSubmit == null ||
+                capture is! HobbiesMapContributionDraft ||
+                !identical(capture, verifiedMapCapture) ||
+                capture.attractionId != place.id) {
+              return const Scaffold(
+                  body: Center(
+                      child: Text(
+                          'Capture unavailable. Start a new live session.')));
+            }
+            return HobbiesMapContributionFormScreen(
+              attraction: place,
+              capturedPhotoRef: capture.photoRef,
+              elapsedSeconds: capture.elapsedSeconds,
+              distanceMeters: capture.distanceMeters,
+              gpsAccuracyMeters: capture.gpsAccuracyMeters,
+              onSubmit: (draft) async {
+                final accepted = await mapContributionSubmit(draft);
+                if (accepted) verifiedMapCapture = null;
+                return accepted;
+              },
+              onRetake: () {
+                verifiedMapCapture = null;
+                ctx.go(HobbiesRoutes.mapCameraLocation(place.id));
+              },
+            );
           },
         ),
       ),
