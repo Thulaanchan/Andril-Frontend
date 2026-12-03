@@ -73,7 +73,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(saved, isNotNull);
     expect(continued, 0);
-    expect(find.text('Failed to save preferences. Please try again.'),
+    expect(
+        find.text(
+            'Preferences could not be saved. This service is unavailable right now.'),
         findsOneWidget);
     expect(find.byType(SocialPreferencesScreen), findsOneWidget);
     expect(tester.takeException(), isNull);

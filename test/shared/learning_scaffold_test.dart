@@ -315,7 +315,8 @@ void main() {
       );
 
       expect(scaffold, isA<StatelessWidget>());
-      expect(scaffold.appBar, isNotNull);
+      await tester.pumpWidget(_buildTestApp(scaffold));
+      expect(find.byType(AndrilModuleAppBar), findsOneWidget);
       expect(scaffold.currentIndex, 0);
     });
   });

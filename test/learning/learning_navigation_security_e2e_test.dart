@@ -100,7 +100,7 @@ void main() {
 
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/access-denied');
-      expect(find.text('Access Restricted'), findsOneWidget);
+      expect(find.text('Learning setup required'), findsOneWidget);
     });
 
     testWidgets('3. Authenticated user can access /learning/onboarding',
