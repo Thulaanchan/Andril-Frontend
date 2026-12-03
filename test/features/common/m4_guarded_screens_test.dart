@@ -1,81 +1,10 @@
 import 'package:andril_mobile/features/common/chat/domain/module_config.dart';
-import 'package:andril_mobile/features/common/groups/presentation/group_messaging_screen.dart';
 import 'package:andril_mobile/features/common/live_streaming/presentation/live_streaming_screen.dart';
 import 'package:andril_mobile/features/common/safety_reporting/presentation/safety_report_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _GroupGateway implements GroupMessagingGateway {
-  GroupMessagingSnapshot snapshot;
-  bool accept = false;
-  int sends = 0;
-
-  _GroupGateway(this.snapshot);
-
-  @override
-  Future<GroupMessagingSnapshot> load(String groupId) async => snapshot;
-
-  @override
-  Future<bool> send(String groupId, String text) async {
-    sends++;
-    return accept;
-  }
-}
-
 void main() {
-  testWidgets('group denies messages and composer without membership',
-      (tester) async {
-    final gateway = _GroupGateway(const GroupMessagingSnapshot(
-      groupId: 'zone-1',
-      title: 'Private Zone',
-      status: GroupMessagingStatus.denied,
-      messages: [
-        GroupMessage(sender: 'Private', text: 'secret', timestamp: 'now'),
-      ],
-    ));
-    await tester.pumpWidget(MaterialApp(
-      home: GroupMessagingScreen(
-        groupId: 'zone-1',
-        moduleName: 'Social',
-        accentColor: Colors.deepPurple,
-        gateway: gateway,
-      ),
-    ));
-    await tester.pumpAndSettle();
-    expect(find.text('Group membership is required.'), findsOneWidget);
-    expect(find.text('secret'), findsNothing);
-    expect(find.byKey(const Key('group_composer')), findsNothing);
-  });
-
-  testWidgets('group send waits for confirmation and retries failure',
-      (tester) async {
-    final gateway = _GroupGateway(const GroupMessagingSnapshot(
-      groupId: 'zone-1',
-      title: 'Travel Friends',
-      status: GroupMessagingStatus.ready,
-    ));
-    await tester.pumpWidget(MaterialApp(
-      home: GroupMessagingScreen(
-        groupId: 'zone-1',
-        moduleName: 'Social',
-        accentColor: Colors.deepPurple,
-        gateway: gateway,
-      ),
-    ));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('group_composer')), 'Hello');
-    await tester.tap(find.byKey(const Key('group_send')));
-    await tester.pumpAndSettle();
-    expect(find.text('Message could not be sent. Retry.'), findsOneWidget);
-    expect(find.text('Hello'), findsOneWidget);
-    gateway.accept = true;
-    await tester.tap(find.byKey(const Key('group_send')));
-    await tester.pumpAndSettle();
-    expect(gateway.sends, 2);
-    expect(find.text('Hello'), findsNothing);
-    expect(find.text('No group messages yet.'), findsOneWidget);
-  });
-
   testWidgets('live preview stays unavailable without a media service',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(

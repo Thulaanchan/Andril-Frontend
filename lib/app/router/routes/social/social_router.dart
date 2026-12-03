@@ -19,7 +19,7 @@ import '../../../../features/social/home/screens/social_shell_screen.dart';
 import '../../../../features/common/notifications/domain/notification_request_context.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
-import '../../../../features/common/groups/presentation/group_messaging_screen.dart';
+import '../../../../features/common/chat/presentation/navigation/group_chat_route_factory.dart';
 import '../../../../features/common/live_streaming/presentation/live_streaming_screen.dart';
 import '../../../../features/common/safety_reporting/presentation/safety_report_screen.dart';
 import '../../../../features/common/chat/domain/module_config.dart';
@@ -111,7 +111,6 @@ class SocialRouter {
       connectionsChatHandlerBuilder;
   final NotificationsRouteFactory? notifications;
   final String? Function()? datingProfileId;
-  final GroupMessagingGateway? groupMessagingGateway;
   final bool Function(String zoneId)? liveViewerAuthority;
   final Future<bool> Function(SafetyReportDraft)? onSubmitMemberReport;
 
@@ -125,7 +124,6 @@ class SocialRouter {
     this.connectionsChatHandlerBuilder,
     this.notifications,
     this.datingProfileId,
-    this.groupMessagingGateway,
     this.liveViewerAuthority,
     this.onSubmitMemberReport,
   });
@@ -388,13 +386,12 @@ class SocialRouter {
                     ? () => Navigator.of(context)
                         .pushNamed(SocialRoutes.zoneModeration, arguments: args)
                     : null,
-                onGroupChatPressed:
-                    args.isJoined && groupMessagingGateway != null
-                        ? () => Navigator.of(context).pushNamed(
-                              SocialRoutes.groupMessages,
-                              arguments: args,
-                            )
-                        : null,
+                onGroupChatPressed: args.isJoined
+                    ? () => Navigator.of(context).pushNamed(
+                          SocialRoutes.groupMessages,
+                          arguments: args,
+                        )
+                    : null,
                 onLiveStagePressed: args.isJoined &&
                         (liveViewerAuthority?.call(args.id) ?? false)
                     ? () => Navigator.of(context).pushNamed(
@@ -446,12 +443,8 @@ class SocialRouter {
           viewModel: scope.zonesViewModel,
         ),
       SocialRoutes.groupMessages => args is SocialZone && args.isJoined
-          ? GroupMessagingScreen(
-              groupId: args.id,
-              moduleName: 'Social',
-              accentColor: AndrilSocialColors.royalPurple,
-              gateway: groupMessagingGateway,
-            )
+          ? GroupChatRouteFactory.productionConversation(
+              AndrilModuleConfig.social)
           : const SocialAccessDeniedScreen(),
       SocialRoutes.liveViewer => args is SocialZone &&
               args.isJoined &&

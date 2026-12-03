@@ -29,7 +29,7 @@ import 'package:andril_mobile/features/social/zones/group_contracts/social_zone.
 import 'package:andril_mobile/features/social/zones/group_contracts/social_zone_management.dart';
 import 'package:andril_mobile/features/social/zones/presentation/social_zone_details_screen.dart';
 import 'package:andril_mobile/features/social/zones/presentation/social_zone_members_screen.dart';
-import 'package:andril_mobile/features/common/groups/presentation/group_messaging_screen.dart';
+import 'package:andril_mobile/features/common/chat/presentation/screens/group_chat_screens.dart';
 import 'package:andril_mobile/features/common/live_streaming/presentation/live_streaming_screen.dart';
 import 'package:andril_mobile/features/common/safety_reporting/presentation/safety_report_screen.dart';
 import 'package:andril_mobile/shared_core/settings/screens/main_account_settings_screen.dart';
@@ -49,19 +49,6 @@ class _ProfileRepository implements ISocialProfileManagementRepository {
   @override
   Future<SocialProfileResult> updateProfile(SocialProfileDraft draft) async =>
       SocialProfileResult.success(draft);
-}
-
-class _DeniedGroupGateway implements GroupMessagingGateway {
-  @override
-  Future<GroupMessagingSnapshot> load(String groupId) async =>
-      GroupMessagingSnapshot(
-        groupId: groupId,
-        title: 'Restricted Group',
-        status: GroupMessagingStatus.denied,
-      );
-
-  @override
-  Future<bool> send(String groupId, String text) async => false;
 }
 
 class _MockSessionController extends ChangeNotifier
@@ -257,7 +244,6 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         onGenerateRoute: SocialRouter(
           scope: scope,
-          groupMessagingGateway: _DeniedGroupGateway(),
           liveViewerAuthority: (id) => id == zone.id,
         ).onGenerateRoute,
         home: Builder(
@@ -272,8 +258,8 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('zone_group_chat_tile')));
       await tester.tap(find.byKey(const Key('zone_group_chat_tile')));
       await tester.pumpAndSettle();
-      expect(find.byType(GroupMessagingScreen), findsOneWidget);
-      expect(find.text('Group membership is required.'), findsOneWidget);
+      expect(find.byType(GroupConversationScreen), findsOneWidget);
+      expect(find.text('Group chat unavailable'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('zone_live_stage_tile')));
