@@ -95,6 +95,7 @@ class GroupChatPreview {
     this.participantCount = 0,
     this.participants = const [],
     this.messages = const [],
+    this.unreadCount = 0,
   });
 
   final String id;
@@ -105,6 +106,7 @@ class GroupChatPreview {
   final int participantCount;
   final List<GroupChatParticipantPreview> participants;
   final List<GroupChatMessagePreview> messages;
+  final int unreadCount;
 
   bool belongsTo(GroupChatScope scope) =>
       scope.accepts(moduleType, groupKind) &&
