@@ -1252,6 +1252,13 @@ Widget _hobbiesChatEntry(
       child: AndrilChatsListScreen(
         moduleConfig: AndrilModuleConfig.hobbies,
         onBackPressed: () => context.go(HobbiesRoutes.home),
+        onNotificationsTap: () => context.push(HobbiesRoutes.notifications),
+        bottomNavigationBar: HobbiesBottomNavBar(
+          currentTab: HobbiesNavTab.chat,
+          availableTabs: _availableHobbiesNavTabs(scope),
+          onTabSelected: (tab) => _handleHobbiesNavTabSelected(context, tab,
+              currentTab: HobbiesNavTab.chat, chatPreview: scope),
+        ),
         onOpenConversation: (item) {
           if (opening ||
               !context.mounted ||
