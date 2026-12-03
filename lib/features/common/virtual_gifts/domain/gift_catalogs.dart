@@ -171,13 +171,13 @@ const socialGifts = <SocialGift>[
   ),
   SocialGift(
     id: 'SOC-G03',
-    name: 'White Heart',
+    name: 'Pink Heart',
     coins: 2,
     assetPath: 'assets/gifts/03_white_heart.png',
   ),
   SocialGift(
     id: 'SOC-G04',
-    name: 'Moon Lamp',
+    name: 'Time Lamp',
     coins: 2,
     assetPath: 'assets/gifts/04_moon_lamp.png',
     stickerOverride: 'assets/stickers/full_moon_sticker.png',
