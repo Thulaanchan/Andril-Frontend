@@ -99,7 +99,18 @@ class LearningScaffold extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: activeIndex,
         onDestinationSelected: _handleDestinationSelected,
-        destinations: destinations,
+        destinations: MediaQuery.sizeOf(context).width < 360
+            ? [
+                destinations.first,
+                const NavigationDestination(
+                  icon: Icon(Icons.school_outlined),
+                  selectedIcon: Icon(Icons.school),
+                  label: 'Class',
+                  tooltip: 'Classrooms',
+                ),
+                ...destinations.skip(2),
+              ]
+            : destinations,
       ),
     );
   }

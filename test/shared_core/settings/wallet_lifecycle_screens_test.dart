@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:andril_mobile/core/security/session/session_controller.dart';
@@ -47,6 +48,19 @@ class _FakeSessionSource implements SessionSource, BackendSessionSource {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(() async {
+    if (Platform.environment['VISUAL_REVIEW_DIR'] == null) return;
+    final root = Platform.environment['FLUTTER_ROOT'];
+    if (root == null) return;
+    final fonts = '$root/bin/cache/artifacts/material_fonts';
+    Future<ByteData> bytes(String name) async =>
+        ByteData.sublistView(await File('$fonts/$name').readAsBytes());
+    await (FontLoader('Roboto')..addFont(bytes('roboto-regular.ttf'))).load();
+    await (FontLoader('MaterialIcons')
+          ..addFont(bytes('materialicons-regular.otf')))
+        .load();
+  });
+
   late SessionController sessions;
   final boundaryKey = GlobalKey();
 
@@ -87,7 +101,8 @@ void main() {
             fontFamily: 'Roboto',
             useMaterial3: true,
           ),
-          onGenerateRoute: (s) => SettingsRoutes.onGenerateRoute(s, session: sessions),
+          onGenerateRoute: (s) =>
+              SettingsRoutes.onGenerateRoute(s, session: sessions),
           home: MediaQuery(
             data: MediaQueryData(
               size: size,
@@ -124,15 +139,17 @@ void main() {
   }
 
   group('SET-05 — Premium Membership Screen Tests', () {
-    testWidgets('renders all plans, benefits, and upgrade button', (tester) async {
+    testWidgets('renders all plans, benefits, and upgrade button',
+        (tester) async {
       await pumpWidget(
         tester,
         PremiumMembershipScreen(session: sessions),
       );
 
-      expect(find.text('Premium Membership'), findsOneWidget);
+      expect(find.text('Premium Membership'), findsAtLeast(1));
       expect(find.text('Current Plan'), findsOneWidget);
-      expect(find.text('Free Plan'), findsOneWidget);
+      expect(find.text('Membership status unavailable'), findsOneWidget);
+      expect(find.text('LKR 1,500'), findsNothing);
 
       expect(find.byKey(const ValueKey('plan-card-1month')), findsOneWidget);
       expect(find.byKey(const ValueKey('plan-card-3months')), findsOneWidget);
@@ -143,34 +160,25 @@ void main() {
       await capture(tester, 'set-05-premium-pixel-7-pro.png');
     });
 
-    testWidgets('plan selection changes highlighted card', (tester) async {
+    testWidgets('premium does not offer purchase without verified catalog',
+        (tester) async {
       await pumpWidget(
         tester,
         PremiumMembershipScreen(session: sessions),
       );
 
-      final plan1Month = find.byKey(const ValueKey('plan-card-1month'));
-      await tester.tap(plan1Month);
-      await tester.pumpAndSettle();
-
       final subscribeBtn = find.byKey(const ValueKey('subscribe-button'));
       await tester.ensureVisible(subscribeBtn);
-      await tester.tap(subscribeBtn);
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.pump();
-
-      expect(find.byType(SnackBar), findsOneWidget);
-      expect(
-        find.text(
-          const SettingsLocalizations(AppLanguage.english).paymentProcessingDeferred,
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Subscriptions unavailable'), findsOneWidget);
+      expect(find.text('LKR 3,900'), findsNothing);
+      expect(find.text('LKR 12,000'), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
     });
   });
 
   group('SET-06 — Payment History Screen Tests', () {
-    testWidgets('renders transaction list, category chips, and detail dialog', (tester) async {
+    testWidgets('unconnected history never displays synthetic transactions',
+        (tester) async {
       await pumpWidget(
         tester,
         PaymentHistoryScreen(session: sessions),
@@ -178,28 +186,20 @@ void main() {
 
       expect(find.text('Payment History'), findsAtLeast(1));
       expect(find.byKey(const ValueKey('filter-all')), findsOneWidget);
-      expect(find.byKey(const ValueKey('filter-subscriptions')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('filter-subscriptions')), findsOneWidget);
       expect(find.byKey(const ValueKey('filter-coins')), findsOneWidget);
 
-      expect(find.byKey(const ValueKey('payment-history-list')), findsOneWidget);
+      expect(find.byKey(const ValueKey('payment-empty-list')), findsOneWidget);
+      expect(find.text('Payment history unavailable'), findsOneWidget);
+      expect(find.text('TXN-20261128-8921'), findsNothing);
 
       await capture(tester, 'set-06-payment-history-pixel-7-pro.png');
-
-      // Tap on first transaction
-      final firstTxn = find.byKey(const ValueKey('transaction-TXN-20261128-8921'));
-      await tester.tap(firstTxn);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Transaction Details'), findsOneWidget);
-      expect(find.text('TXN-20261128-8921'), findsOneWidget);
-
-      // Close dialog
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
-      expect(find.text('Transaction Details'), findsNothing);
     });
 
-    testWidgets('filtering by category filters items and shows empty state when none match', (tester) async {
+    testWidgets(
+        'filtering by category filters items and shows empty state when none match',
+        (tester) async {
       await pumpWidget(
         tester,
         PaymentHistoryScreen(
@@ -214,7 +214,17 @@ void main() {
   });
 
   group('SET-07 — Coin Wallet Screen Tests', () {
-    testWidgets('renders balance card, packages, and buy action', (tester) async {
+    testWidgets('production wallet hides unverified balance and packages',
+        (tester) async {
+      await pumpWidget(tester, CoinWalletScreen(session: sessions));
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(find.byKey(const ValueKey('coin-package-50')), findsNothing);
+      expect(find.byKey(const ValueKey('buy-coins-button')), findsNothing);
+      expect(find.text('LKR 500'), findsNothing);
+    });
+
+    testWidgets('renders balance card, packages, and buy action',
+        (tester) async {
       await pumpWidget(
         tester,
         CoinWalletScreen(session: sessions, initialBalance: 500),
@@ -241,16 +251,18 @@ void main() {
       expect(find.byType(SnackBar), findsOneWidget);
       expect(
         find.text(
-          const SettingsLocalizations(AppLanguage.english).coinWalletDeferredNotice,
+          const SettingsLocalizations(AppLanguage.english)
+              .coinWalletDeferredNotice,
         ),
         findsOneWidget,
       );
     });
 
-    testWidgets('transfer dialog validates input and submits deferred notice', (tester) async {
+    testWidgets('transfer dialog validates input and submits deferred notice',
+        (tester) async {
       await pumpWidget(
         tester,
-        CoinWalletScreen(session: sessions),
+        CoinWalletScreen(session: sessions, initialBalance: 500),
       );
 
       final transferBtn = find.byKey(const ValueKey('transfer-coins-btn'));
@@ -264,7 +276,8 @@ void main() {
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();
 
-      expect(find.text('Recipient username or ID is required.'), findsOneWidget);
+      expect(
+          find.text('Recipient username or ID is required.'), findsOneWidget);
 
       // Enter recipient and amount
       await tester.enterText(
@@ -280,7 +293,9 @@ void main() {
   });
 
   group('SET-08 — Logout Confirmation Tests', () {
-    testWidgets('opens logout confirmation dialog, cancel dismisses, confirm triggers action', (tester) async {
+    testWidgets(
+        'opens logout confirmation dialog, cancel dismisses, confirm triggers action',
+        (tester) async {
       bool confirmed = false;
 
       await pumpWidget(
@@ -301,8 +316,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Log Out of ANDRIL?'), findsOneWidget);
-      expect(find.byKey(const ValueKey('logout-cancel-button')), findsOneWidget);
-      expect(find.byKey(const ValueKey('logout-confirm-button')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('logout-cancel-button')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('logout-confirm-button')), findsOneWidget);
 
       await capture(tester, 'set-08-logout-pixel-7-pro.png');
 
@@ -324,7 +341,8 @@ void main() {
   });
 
   group('SET-09 — Delete Account Screen Tests', () {
-    testWidgets('requires checkbox and DELETE input to enable delete button', (tester) async {
+    testWidgets('requires checkbox and DELETE input to enable delete button',
+        (tester) async {
       await pumpWidget(
         tester,
         DeleteAccountScreen(session: sessions),
@@ -343,7 +361,8 @@ void main() {
       await capture(tester, 'set-09-delete-account-pixel-7-pro.png');
 
       // Check acknowledgment
-      final checkboxTile = find.byKey(const ValueKey('delete-acknowledgment-tile'));
+      final checkboxTile =
+          find.byKey(const ValueKey('delete-acknowledgment-tile'));
       await tester.ensureVisible(checkboxTile);
       await tester.tap(checkboxTile);
       await tester.pumpAndSettle();
@@ -364,7 +383,8 @@ void main() {
 
       expect(
         find.text(
-          const SettingsLocalizations(AppLanguage.english).deleteAccountDeferredNotice,
+          const SettingsLocalizations(AppLanguage.english)
+              .deleteAccountDeferredNotice,
         ),
         findsOneWidget,
       );
@@ -372,7 +392,8 @@ void main() {
   });
 
   group('SET-10 — Invite Friends Screen Tests', () {
-    testWidgets('renders referral code, copy actions and how it works steps', (tester) async {
+    testWidgets('renders referral code, copy actions and how it works steps',
+        (tester) async {
       await pumpWidget(
         tester,
         InviteFriendsScreen(session: sessions, referralCode: 'ANDRIL-TEST'),
@@ -382,8 +403,10 @@ void main() {
       expect(find.byKey(const ValueKey('referral-code-text')), findsOneWidget);
       expect(find.text('ANDRIL-TEST'), findsOneWidget);
 
-      expect(find.byKey(const ValueKey('copy-referral-code-button')), findsOneWidget);
-      expect(find.byKey(const ValueKey('share-invitation-button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('copy-referral-code-button')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('share-invitation-button')),
+          findsOneWidget);
 
       expect(find.text('How It Works'), findsOneWidget);
 
@@ -398,7 +421,9 @@ void main() {
   });
 
   group('SET-11 — About ANDRIL Screen Tests', () {
-    testWidgets('renders branding, version, policy tiles, and opens policy dialog', (tester) async {
+    testWidgets(
+        'renders branding, version, policy tiles, and opens policy dialog',
+        (tester) async {
       await pumpWidget(
         tester,
         AboutAndrilScreen(session: sessions),
@@ -408,9 +433,12 @@ void main() {
       expect(find.text('ANDRIL'), findsOneWidget);
       expect(find.byKey(const ValueKey('about-version-text')), findsOneWidget);
 
-      expect(find.byKey(const ValueKey('tile-terms-of-service')), findsOneWidget);
-      expect(find.byKey(const ValueKey('tile-privacy-policy-doc')), findsOneWidget);
-      expect(find.byKey(const ValueKey('tile-community-guidelines')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('tile-terms-of-service')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tile-privacy-policy-doc')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('tile-community-guidelines')),
+          findsOneWidget);
 
       await capture(tester, 'set-11-about-andril-pixel-7-pro.png');
 
@@ -425,7 +453,8 @@ void main() {
   });
 
   group('Main Account Settings Navigation to All Remaining Screens', () {
-    testWidgets('navigates to Premium, Payment History, Coin Wallet, Delete Account, Invite, About, and Logout',
+    testWidgets(
+        'navigates to Premium, Payment History, Coin Wallet, Delete Account, Invite, About, and Logout',
         (tester) async {
       await pumpWidget(
         tester,
@@ -480,7 +509,8 @@ void main() {
     };
 
     for (final entry in screens.entries) {
-      testWidgets('${entry.key} renders in dark theme without overflow', (tester) async {
+      testWidgets('${entry.key} renders in dark theme without overflow',
+          (tester) async {
         await pumpWidget(
           tester,
           entry.value(),
@@ -495,7 +525,8 @@ void main() {
         await capture(tester, '${entry.key}-dark.png');
       });
 
-      testWidgets('${entry.key} renders on small viewport (320x640)', (tester) async {
+      testWidgets('${entry.key} renders on small viewport (320x640)',
+          (tester) async {
         await pumpWidget(
           tester,
           entry.value(),
@@ -505,7 +536,8 @@ void main() {
         await capture(tester, '${entry.key}-small.png');
       });
 
-      testWidgets('${entry.key} renders with large text scale (1.5x)', (tester) async {
+      testWidgets('${entry.key} renders with large text scale (1.5x)',
+          (tester) async {
         await pumpWidget(
           tester,
           entry.value(),

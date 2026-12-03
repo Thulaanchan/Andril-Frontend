@@ -23,6 +23,7 @@ Widget _buildTestApp(Widget child, {TextScaler? textScaler, Size? size}) {
           )
         : MediaQuery(
             data: MediaQueryData(
+              size: const Size(800, 600),
               textScaler: textScaler ?? TextScaler.noScaling,
             ),
             child: child,
@@ -196,6 +197,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Class'), findsOneWidget);
+      expect(tester.getSize(find.text('Class')).height, lessThan(18));
     });
 
     testWidgets('10. Responsive 360dp layout', (tester) async {

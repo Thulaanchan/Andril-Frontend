@@ -14,8 +14,7 @@ import '../widgets/settings_top_banner.dart';
 
 /// Screen SET-05 — Premium Membership.
 ///
-/// Implements subscription plan selection, premium benefit highlights,
-/// current tier presentation, and controlled mock interaction behavior.
+/// Presents premium information without claiming unverified prices or access.
 class PremiumMembershipScreen extends StatefulWidget {
   const PremiumMembershipScreen({
     super.key,
@@ -33,8 +32,6 @@ class PremiumMembershipScreen extends StatefulWidget {
 
 class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
   SettingsAccessController? _access;
-  int _selectedPlanIndex = 2; // Default to 12 Months (Best Value)
-  bool _isLoading = false;
 
   @override
   void initState() {
@@ -55,24 +52,6 @@ class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
     _access?.removeListener(_changed);
     _access?.dispose();
     super.dispose();
-  }
-
-  void _handleSubscribe(SettingsLocalizations strings) {
-    if (_isLoading) return;
-    setState(() => _isLoading = true);
-
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(strings.paymentProcessingDeferred),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    });
   }
 
   @override
@@ -116,8 +95,9 @@ class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
                         // Top Screen Banner with Crown / Star Icon
                         SettingsTopBanner(
                           icon: Icons.workspace_premium_rounded,
-                          title: strings.upgradeToPremium,
-                          subtitle: strings.premiumSubtitle,
+                          title: strings.premiumTitle,
+                          subtitle:
+                              'Verified plans and entitlements are not connected.',
                         ),
                         const SizedBox(height: M2Spacing.sm),
 
@@ -165,7 +145,7 @@ class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        strings.freePlan,
+                                        'Membership status unavailable',
                                         style: TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.bold,
@@ -183,7 +163,7 @@ class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: const Text(
-                                    'STANDARD',
+                                    'UNVERIFIED',
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
@@ -199,7 +179,7 @@ class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
 
                         // Plans Header
                         Text(
-                          strings.chooseYourPlan,
+                          'Plan catalogue unavailable',
                           style: M2Typography.cardTitle.copyWith(
                             fontSize: 16.5,
                             fontWeight: FontWeight.bold,
@@ -212,10 +192,10 @@ class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
                         _PlanCard(
                           key: const ValueKey('plan-card-1month'),
                           title: strings.plan1Month,
-                          price: 'LKR 1,500',
+                          price: 'Price unavailable',
                           period: '/ month',
-                          isSelected: _selectedPlanIndex == 0,
-                          onTap: () => setState(() => _selectedPlanIndex = 0),
+                          isSelected: false,
+                          onTap: null,
                         ),
                         const SizedBox(height: M2Spacing.sm),
 
@@ -223,12 +203,10 @@ class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
                         _PlanCard(
                           key: const ValueKey('plan-card-3months'),
                           title: strings.plan3Months,
-                          price: 'LKR 3,900',
+                          price: 'Price unavailable',
                           period: '/ 3 months',
-                          badge: strings.save15Percent,
-                          badgeColor: const Color(0xFF10B981),
-                          isSelected: _selectedPlanIndex == 1,
-                          onTap: () => setState(() => _selectedPlanIndex = 1),
+                          isSelected: false,
+                          onTap: null,
                         ),
                         const SizedBox(height: M2Spacing.sm),
 
@@ -236,54 +214,33 @@ class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
                         _PlanCard(
                           key: const ValueKey('plan-card-12months'),
                           title: strings.plan12Months,
-                          price: 'LKR 12,000',
+                          price: 'Price unavailable',
                           period: '/ year',
-                          badge: strings.bestValue,
-                          badgeColor: const Color(0xFFF59E0B),
-                          subBadge: strings.save33Percent,
-                          isSelected: _selectedPlanIndex == 2,
-                          onTap: () => setState(() => _selectedPlanIndex = 2),
+                          isSelected: false,
+                          onTap: null,
                         ),
                         const SizedBox(height: M2Spacing.xl),
 
-                        // Benefits Section
-                        Material(
-                          color: SettingsStyle.surface(context),
-                          borderRadius: SettingsStyle.radius,
-                          clipBehavior: Clip.antiAlias,
-                          elevation: isDark ? 0 : 1,
-                          shadowColor: Colors.black.withValues(alpha: 0.04),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 14),
-                            child: Column(
-                              children: [
-                                _BenefitRow(text: strings.premiumBenefit1),
-                                const Divider(height: 20, thickness: 0.8),
-                                _BenefitRow(text: strings.premiumBenefit2),
-                                const Divider(height: 20, thickness: 0.8),
-                                _BenefitRow(text: strings.premiumBenefit3),
-                                const Divider(height: 20, thickness: 0.8),
-                                _BenefitRow(text: strings.premiumBenefit4),
-                              ],
-                            ),
-                          ),
+                        const SettingsInfoBanner(
+                          icon: Icons.info_outline,
+                          message:
+                              'Premium benefits are unavailable until verified by the membership service.',
                         ),
                         const SizedBox(height: M2Spacing.xl),
 
                         // Action Button
-                        M2PrimaryButton(
+                        const M2PrimaryButton(
                           key: const ValueKey('subscribe-button'),
-                          text: strings.subscribeNow,
-                          isLoading: _isLoading,
-                          onPressed: () => _handleSubscribe(strings),
+                          text: 'Subscriptions unavailable',
+                          onPressed: null,
                         ),
                         const SizedBox(height: M2Spacing.md),
 
                         // Disclaimer / Terms
-                        SettingsInfoBanner(
+                        const SettingsInfoBanner(
                           icon: Icons.info_outline,
-                          message: strings.premiumTermsNotice,
+                          message:
+                              'Verified membership, prices and checkout are not connected for this account.',
                         ),
                       ],
                     ),
@@ -301,9 +258,6 @@ class _PlanCard extends StatelessWidget {
     required this.title,
     required this.price,
     required this.period,
-    this.badge,
-    this.badgeColor,
-    this.subBadge,
     required this.isSelected,
     required this.onTap,
   });
@@ -311,11 +265,8 @@ class _PlanCard extends StatelessWidget {
   final String title;
   final String price;
   final String period;
-  final String? badge;
-  final Color? badgeColor;
-  final String? subBadge;
   final bool isSelected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -348,22 +299,6 @@ class _PlanCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Selection indicator
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected
-                      ? M2Colors.primaryTeal
-                      : const Color(0xFF94A3B8),
-                  width: isSelected ? 6 : 1.5,
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-
             // Title & subBadge
             Expanded(
               child: Column(
@@ -382,47 +317,20 @@ class _PlanCard extends StatelessWidget {
                           color: SettingsStyle.text(context),
                         ),
                       ),
-                      if (badge != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: (badgeColor ?? M2Colors.primaryTeal)
-                                .withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            badge!,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              color: badgeColor ?? M2Colors.primaryTeal,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
-                  if (subBadge != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subBadge!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF10B981),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
 
             // Price & Period
-            Column(
+            Flexible(
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
                   price,
+                  textAlign: TextAlign.end,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -439,53 +347,10 @@ class _PlanCard extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
+            )),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _BenefitRow extends StatelessWidget {
-  const _BenefitRow({required this.text});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 22,
-          height: 22,
-          decoration: const BoxDecoration(
-            color: Color(0xFFDCFCE7),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.check_rounded,
-            size: 14,
-            color: Color(0xFF16A34A),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 13.5,
-              height: 1.35,
-              fontWeight: FontWeight.w500,
-              color: isDark
-                  ? Theme.of(context).colorScheme.onSurface
-                  : const Color(0xFF1E293B),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
