@@ -55,7 +55,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Learning Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Maya'), findsOneWidget);
       expect(find.text('Nila'), findsNothing);
       expect(find.text('Aira'), findsNothing);
@@ -72,7 +72,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Hobbies Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Nila'), findsOneWidget);
       expect(find.text('Maya'), findsNothing);
       expect(find.text('Aira'), findsNothing);
@@ -89,7 +89,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Social Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Aira'), findsOneWidget);
       expect(find.text('Ava'), findsOneWidget);
       expect(find.byKey(const Key('conversation_Aira')), findsOneWidget);
@@ -209,7 +209,7 @@ void main() {
 
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
       expect(router.state.uri.path, '/preview/chat/hobbies');
-      expect(find.text('Hobbies Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
     });
 
     testWidgets(
