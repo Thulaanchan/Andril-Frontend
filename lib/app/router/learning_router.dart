@@ -500,7 +500,14 @@ GoRouter createLearningRouter({
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return LearningScaffold(navigationShell: navigationShell);
+          final chatEntry = state.uri.path == '/learning/chat';
+          return LearningScaffold(
+              navigationShell: navigationShell,
+              roundedNavigation: chatEntry,
+              appBar: chatEntry
+                  ? const PreferredSize(
+                      preferredSize: Size.zero, child: SizedBox.shrink())
+                  : null);
         },
         branches: [
           StatefulShellBranch(
@@ -588,6 +595,9 @@ GoRouter createLearningRouter({
                   final list = AndrilChatsListScreen(
                     key: const ValueKey('learning_chats_list_screen'),
                     moduleConfig: AndrilModuleConfig.learning,
+                    showPreviewBadge: chatPreview != null,
+                    onNotificationsTap: () =>
+                        context.push('/learning/notifications'),
                     onOpenConversation: (item) {
                       if (!context.mounted ||
                           chatPreview == null ||
