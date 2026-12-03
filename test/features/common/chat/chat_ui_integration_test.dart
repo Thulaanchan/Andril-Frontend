@@ -19,7 +19,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Learning Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Maya'), findsOneWidget);
       expect(find.text('Nila'), findsNothing);
       expect(find.text('Aira'), findsNothing);
@@ -36,7 +36,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Hobbies Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Nila'), findsOneWidget);
       expect(find.text('Maya'), findsNothing);
       expect(find.text('Aira'), findsNothing);
@@ -53,7 +53,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Social Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Aira'), findsOneWidget);
       expect(find.text('Ava'), findsOneWidget);
       expect(find.text('Maya'), findsNothing);
@@ -121,7 +121,7 @@ void main() {
       await tester.tap(find.byKey(const Key('back_button')));
       await tester.pumpAndSettle();
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Social Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
     });
 
     testWidgets(
@@ -148,7 +148,7 @@ void main() {
       await tester.tap(find.byKey(const Key('back_button')));
       await tester.pumpAndSettle();
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Social Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
     });
 
     testWidgets('Tapping Maya in Learning opens Maya with study messages',
@@ -677,7 +677,7 @@ void main() {
         expect(find.bySemanticsLabel('Loading mock conversations'),
             findsOneWidget);
         expect(find.byKey(const Key('chats_list_view')), findsNothing);
-        expect(find.text('MOCK PREVIEW'), findsOneWidget);
+        expect(find.text('MOCK PREVIEW'), findsNothing);
       } finally {
         // Flutter checks test-owned handles before registered teardown callbacks.
         semantics.dispose();
