@@ -281,6 +281,35 @@ void main() {
       await tester.tap(find.byKey(const Key('cancel_report_button')));
       await tester.pumpAndSettle();
     });
+
+    testWidgets('report dialog never confirms submission without service',
+        (tester) async {
+      await tester.pumpWidget(const AndrilM4DemoApp(
+        moduleConfig: AndrilModuleConfig.social,
+        startAtChatsList: true,
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('conversation_Aira')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('chat_more_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Report Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('submit_report_button')));
+      await tester.pumpAndSettle();
+      expect(
+          find.text('Please select a reason for reporting.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('report_reason_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Spam or scam').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('submit_report_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Report submission is currently unavailable.'),
+          findsOneWidget);
+      expect(find.byKey(const Key('report_user_dialog')), findsOneWidget);
+      expect(find.textContaining('Report submitted'), findsNothing);
+    });
   });
 
   group('4. Social-Only MoodTone Integration', () {

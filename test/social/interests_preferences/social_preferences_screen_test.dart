@@ -319,7 +319,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Failed to save preferences. Please try again.'),
+        find.text(
+            'Preferences could not be saved. This service is unavailable right now.'),
         findsOneWidget,
       );
     });

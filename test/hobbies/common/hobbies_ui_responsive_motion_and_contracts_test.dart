@@ -260,7 +260,10 @@ void main() {
             elapsedSeconds: 20,
             distanceMeters: 25.0,
             gpsAccuracyMeters: 8.0,
-            onSubmit: (_) => submits++,
+            onSubmit: (_) async {
+              submits++;
+              return true;
+            },
           ),
         ),
       );

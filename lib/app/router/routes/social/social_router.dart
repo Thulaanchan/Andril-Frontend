@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/feedback/andril_access_denied_view.dart';
+import '../../../../shared_core/settings/navigation/settings_navigation.dart';
+import '../../../themes/social/social_theme.dart';
+
 import '../../../../features/social/discovery/domain/social_candidate.dart';
+import '../../../../features/social/likes_matches/domain/authorization/social_access_boundary.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_filters_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_viewmodel.dart';
@@ -14,10 +19,15 @@ import '../../../../features/social/home/screens/social_shell_screen.dart';
 import '../../../../features/common/notifications/domain/notification_request_context.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
+import '../../../../features/common/chat/presentation/navigation/group_chat_route_factory.dart';
+import '../../../../features/common/live_streaming/presentation/live_streaming_screen.dart';
+import '../../../../features/common/safety_reporting/presentation/safety_report_screen.dart';
+import '../../../../features/common/chat/domain/module_config.dart';
 import '../../../themes/social/social_prototype_theme.dart';
 import '../../../../features/social/interests_preferences/domain/social_preferences_model.dart';
 import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_screen.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_screen.dart';
+import '../../../../features/social/interests_preferences/presentation/social_preferences_viewmodel.dart';
 import '../../../../features/social/likes_matches/domain/social_relationship.dart';
 import '../../../../features/social/likes_matches/presentation/social_connections_screen.dart';
 import '../../../../features/social/likes_matches/presentation/social_match_history_screen.dart';
@@ -38,6 +48,7 @@ import '../../../../features/social/profile/viewmodels/social_profile_management
 import '../../../../features/social/profile/viewmodels/social_profile_viewmodel.dart';
 import '../../../../features/social/smart_matching/presentation/social_smart_matching_screen.dart';
 import '../../../../features/social/zones/group_contracts/social_zone.dart';
+import '../../../../features/social/zones/group_contracts/social_zone_management.dart';
 import '../../../../features/social/zones/presentation/social_create_zone_screen.dart';
 import '../../../../features/social/zones/presentation/social_my_zones_screen.dart';
 import '../../../../features/social/zones/presentation/social_zone_details_screen.dart';
@@ -53,57 +64,29 @@ import 'social_routes.dart';
 class SocialAccessDeniedScreen extends StatelessWidget {
   final String? message;
   final VoidCallback? onReturn;
+  final AndrilAccessState state;
 
   const SocialAccessDeniedScreen({
     super.key,
     this.message,
     this.onReturn,
+    this.state = AndrilAccessState.denied,
   });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Access Denied'),
-        leading: onReturn != null
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: onReturn,
-              )
-            : null,
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.lock_outline_rounded,
-                size: 64,
-                color: Color(0xFFE63946),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Access Restricted',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                message ??
-                    'Active adult opt-in and authentication are required to access Social features.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFF6B7280),
-                ),
-              ),
-            ],
-          ),
-        ),
+      backgroundColor: AndrilSocialColors.cream,
+      body: AndrilAccessDeniedView(
+        moduleName: 'Social',
+        state: state,
+        accentColor: AndrilSocialColors.royalPurple,
+        explanation: message,
+        onReturn: onReturn ??
+            (Navigator.of(context).canPop()
+                ? () => Navigator.of(context).maybePop()
+                : null),
+        onSwitchModule: () => SettingsNavigation.open(context),
       ),
     );
   }
@@ -128,6 +111,8 @@ class SocialRouter {
       connectionsChatHandlerBuilder;
   final NotificationsRouteFactory? notifications;
   final String? Function()? datingProfileId;
+  final bool Function(String zoneId)? liveViewerAuthority;
+  final Future<bool> Function(SafetyReportDraft)? onSubmitMemberReport;
 
   const SocialRouter({
     required this.scope,
@@ -139,6 +124,8 @@ class SocialRouter {
     this.connectionsChatHandlerBuilder,
     this.notifications,
     this.datingProfileId,
+    this.liveViewerAuthority,
+    this.onSubmitMemberReport,
   });
 
   /// Generates a [Route] for the given [RouteSettings].
@@ -160,9 +147,7 @@ class SocialRouter {
     if (SocialRouteRegistry.isGuarded(path) && !scope.isSocialAuthorized) {
       return MaterialPageRoute<void>(
         settings: settings,
-        builder: (_) => const SocialAccessDeniedScreen(
-          message: 'Active adult opt-in is required to access Social features.',
-        ),
+        builder: (_) => SocialAccessDeniedScreen(state: _socialAccessState),
       );
     }
 
@@ -182,48 +167,97 @@ class SocialRouter {
     final Widget screen = switch (path) {
       SocialRoutes.home => Builder(
           builder: (context) => SocialShellScreen(
-                scope: scope,
-                onChatHandoff: onChatHandoff,
-                onNotificationsTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (context) => Theme(
-                      data: SocialPrototypeTheme.lightTheme,
-                      child: notificationRoutes?.build(
-                            context,
-                            NotificationModule.social,
-                          ) ??
-                          const NotificationsUnavailableScreen(
-                            module: NotificationModule.social,
-                          ),
-                    ),
-                  ),
+            scope: scope,
+            onChatHandoff: onChatHandoff,
+            onNotificationsTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (context) => Theme(
+                  data: SocialPrototypeTheme.lightTheme,
+                  child: notificationRoutes?.build(
+                        context,
+                        NotificationModule.social,
+                      ) ??
+                      const NotificationsUnavailableScreen(
+                        module: NotificationModule.social,
+                      ),
                 ),
-                onChatDestinationSelected:
-                    chatDestinationHandlerBuilder?.call(context) ??
-                        onChatDestinationSelected,
-              )),
+              ),
+            ),
+            onChatDestinationSelected:
+                chatDestinationHandlerBuilder?.call(context) ??
+                    onChatDestinationSelected,
+          ),
+        ),
       SocialRoutes.accessDenied => SocialAccessDeniedScreen(
           message: args is String ? args : null,
+          state: _socialAccessState,
         ),
-      SocialRoutes.discovery => SocialDiscoveryScreen(
-          viewModel: args is SocialDiscoveryViewModel
-              ? args
-              : scope.createDiscoveryViewModel(),
+      SocialRoutes.discovery => Builder(
+          builder: (context) => SocialDiscoveryScreen(
+            viewModel: args is SocialDiscoveryViewModel
+                ? args
+                : scope.createDiscoveryViewModel(),
+            onViewProfileDetails: (candidate) => Navigator.of(context)
+                .pushNamed(SocialRoutes.memberProfile, arguments: candidate),
+          ),
         ),
       SocialRoutes.memberProfile => args is SocialCandidate
-          ? SocialMemberProfileScreen(candidate: args)
-          : SocialDiscoveryScreen(
-              viewModel: scope.createDiscoveryViewModel(),
-            ),
-      SocialRoutes.memberPhotos => args is Map<String, dynamic>
-          ? SocialMemberPhotoGalleryScreen(
-              memberName: args['name'] as String? ?? 'Member',
-              memberId: args['id'] as String? ?? '',
-              photoUrls: (args['photos'] as List?)?.cast<String>() ?? const [],
+          ? Builder(
+              builder: (context) => SocialMemberProfileScreen(
+                candidate: args,
+                onOpenGallery: args.photoUrls.isEmpty
+                    ? null
+                    : () => Navigator.of(context).pushNamed(
+                          SocialRoutes.memberPhotos,
+                          arguments: args,
+                        ),
+                onPhotoTap: args.photoUrls.isEmpty
+                    ? null
+                    : (index) => Navigator.of(context).pushNamed(
+                          SocialRoutes.photoViewer,
+                          arguments: {
+                            'name': args.displayName,
+                            'photos': args.photoUrls,
+                            'index': index,
+                          },
+                        ),
+                onReport: args.id.trim().isEmpty
+                    ? null
+                    : () => Navigator.of(context).pushNamed(
+                          SocialRoutes.reportMember,
+                          arguments: args,
+                        ),
+              ),
             )
           : SocialDiscoveryScreen(
               viewModel: scope.createDiscoveryViewModel(),
             ),
+      SocialRoutes.memberPhotos => args is SocialCandidate
+          ? Builder(
+              builder: (context) => SocialMemberPhotoGalleryScreen(
+                memberName: args.displayName,
+                memberId: args.id,
+                photoUrls: args.photoUrls,
+                onPhotoSelected: (index) => Navigator.of(context).pushNamed(
+                  SocialRoutes.photoViewer,
+                  arguments: {
+                    'name': args.displayName,
+                    'photos': args.photoUrls,
+                    'index': index,
+                  },
+                ),
+              ),
+            )
+          : args is Map<String, dynamic>
+              ? SocialMemberPhotoGalleryScreen(
+                  memberName: args['name'] as String? ?? 'Member',
+                  memberId: args['id'] as String? ?? '',
+                  photoUrls:
+                      (args['photos'] as List?)?.cast<String>() ?? const [],
+                )
+              : SocialDiscoveryScreen(
+                  viewModel: scope.createDiscoveryViewModel(),
+                ),
       SocialRoutes.photoViewer => args is Map<String, dynamic>
           ? SocialPhotoViewerScreen(
               memberName: args['name'] as String? ?? 'Photo',
@@ -246,12 +280,13 @@ class SocialRouter {
         ),
       SocialRoutes.connections => Builder(
           builder: (context) => SocialConnectionsScreen(
-                viewModel: args is SocialRelationshipViewModel
-                    ? args
-                    : scope.createRelationshipViewModel(),
-                onOpenChat: connectionsChatHandlerBuilder?.call(context) ??
-                    onChatHandoff,
-              )),
+            viewModel: args is SocialRelationshipViewModel
+                ? args
+                : scope.createRelationshipViewModel(),
+            onOpenChat:
+                connectionsChatHandlerBuilder?.call(context) ?? onChatHandoff,
+          ),
+        ),
       SocialRoutes.likes ||
       SocialRoutes.receivedLikes =>
         SocialReceivedLikesScreen(
@@ -267,11 +302,12 @@ class SocialRouter {
       SocialRoutes.mutualMatch => args is SocialRelationship
           ? Builder(
               builder: (context) => SocialMutualMatchScreen(
-                    relationship: args,
-                    communicationBoundary: scope.communicationBoundary,
-                    onSendMessage: mutualMatchHandlerBuilder?.call(context) ??
-                        onMutualMatchSendMessage,
-                  ))
+                relationship: args,
+                communicationBoundary: scope.communicationBoundary,
+                onSendMessage: mutualMatchHandlerBuilder?.call(context) ??
+                    onMutualMatchSendMessage,
+              ),
+            )
           : SocialConnectionsScreen(
               viewModel: scope.createRelationshipViewModel(),
             ),
@@ -282,39 +318,123 @@ class SocialRouter {
       SocialRoutes.unmatched => SocialUnmatchedScreen(
           targetName: args is String ? args : 'Member',
         ),
-      SocialRoutes.preferences => SocialPreferencesScreen(
-          initialPreferences: args is SocialPreferencesModel ? args : null,
+      SocialRoutes.preferences => Builder(
+          builder: (context) {
+            final vm = scope.preferencesViewModel;
+            return FutureBuilder<void>(
+              future: vm.loadPreferences(),
+              builder: (context, snapshot) {
+                if (!scope.isSocialAuthorized) {
+                  return const SocialAccessDeniedScreen();
+                }
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Scaffold(
+                    backgroundColor: AndrilSocialColors.cream,
+                    body: SafeArea(
+                        child: Center(child: CircularProgressIndicator())),
+                  );
+                }
+                final loaded = vm.status == SocialPreferencesStatus.ready ||
+                    vm.status == SocialPreferencesStatus.success;
+                return SocialPreferencesScreen(
+                  initialPreferences: loaded ? vm.preferences : null,
+                  initialErrorMessage: loaded
+                      ? 'Saving Social preferences is unavailable until the service is connected.'
+                      : 'Preferences could not be loaded. Saving is unavailable right now.',
+                  onBack: () => Navigator.of(context).maybePop(),
+                  // The repository currently acknowledges only an in-memory cache
+                  // update. Do not present that as a persisted account preference.
+                  onSave: (_) async => false,
+                  onContinue: (_) => Navigator.of(context).maybePop(),
+                );
+              },
+            );
+          },
         ),
       SocialRoutes.discoveryLanguages => const SocialDiscoveryLanguagesScreen(),
-      SocialRoutes.zones => SocialZonesScreen(
-          viewModel: scope.zonesViewModel,
+      SocialRoutes.zones => Builder(
+          builder: (context) => SocialZonesScreen(
+            viewModel: scope.zonesViewModel,
+            onZoneSelected: (zone) => Navigator.of(context)
+                .pushNamed(SocialRoutes.zoneDetails, arguments: zone),
+            onCreateZone: () =>
+                Navigator.of(context).pushNamed(SocialRoutes.createZone),
+            onMyZones: () =>
+                Navigator.of(context).pushNamed(SocialRoutes.myZones),
+          ),
         ),
       SocialRoutes.zoneDiscovery => SocialZoneDiscoveryScreen(
           viewModel: scope.zonesViewModel,
         ),
       SocialRoutes.zoneDetails => args is SocialZone
-          ? SocialZoneDetailsScreen(
-              zone: args,
-              viewModel: scope.zonesViewModel,
+          ? Builder(
+              builder: (context) => SocialZoneDetailsScreen(
+                zone: args,
+                viewModel: scope.zonesViewModel,
+                onMembersPressed: _canOpenZone(
+                        args, ZoneManagementPermission.viewMembers)
+                    ? () => Navigator.of(context)
+                        .pushNamed(SocialRoutes.zoneMembers, arguments: args)
+                    : null,
+                onManagePressed: _canOpenZone(
+                        args, ZoneManagementPermission.editDetails)
+                    ? () => Navigator.of(context)
+                        .pushNamed(SocialRoutes.zoneManagement, arguments: args)
+                    : null,
+                onModeratePressed: _canOpenZone(
+                        args, ZoneManagementPermission.moderateContent)
+                    ? () => Navigator.of(context)
+                        .pushNamed(SocialRoutes.zoneModeration, arguments: args)
+                    : null,
+                onGroupChatPressed: args.isJoined
+                    ? () => Navigator.of(context).pushNamed(
+                          SocialRoutes.groupMessages,
+                          arguments: args,
+                        )
+                    : null,
+                onLiveStagePressed: args.isJoined &&
+                        (liveViewerAuthority?.call(args.id) ?? false)
+                    ? () => Navigator.of(context).pushNamed(
+                          SocialRoutes.liveViewer,
+                          arguments: args,
+                        )
+                    : null,
+              ),
             )
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
       SocialRoutes.zoneMembers => args is SocialZone
-          ? SocialZoneMembersScreen(
-              zone: args,
-              viewModel: scope.zoneManagementViewModel,
-            )
+          ? _canOpenZone(args, ZoneManagementPermission.viewMembers)
+              ? SocialZoneMembersScreen(
+                  zone: args,
+                  viewModel: scope.zoneManagementViewModel,
+                )
+              : const SocialAccessDeniedScreen()
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
       SocialRoutes.zoneManagement => args is SocialZone
-          ? SocialZoneManagementScreen(
-              zone: args,
-              viewModel: scope.zoneManagementViewModel,
-            )
+          ? _canOpenZone(args, ZoneManagementPermission.editDetails)
+              ? Builder(
+                  builder: (context) => SocialZoneManagementScreen(
+                        zone: args,
+                        viewModel: scope.zoneManagementViewModel,
+                        onManageMembers: () => Navigator.of(context).pushNamed(
+                            SocialRoutes.zoneMembers,
+                            arguments: args),
+                        onModerateZone: _canOpenZone(
+                                args, ZoneManagementPermission.moderateContent)
+                            ? () => Navigator.of(context).pushNamed(
+                                SocialRoutes.zoneModeration,
+                                arguments: args)
+                            : null,
+                      ))
+              : const SocialAccessDeniedScreen()
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
       SocialRoutes.zoneModeration => args is SocialZone
-          ? SocialZoneModerationScreen(
-              zone: args,
-              viewModel: scope.zoneManagementViewModel,
-            )
+          ? _canOpenZone(args, ZoneManagementPermission.moderateContent)
+              ? SocialZoneModerationScreen(
+                  zone: args,
+                  viewModel: scope.zoneManagementViewModel,
+                )
+              : const SocialAccessDeniedScreen()
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
       SocialRoutes.createZone => SocialCreateZoneScreen(
           viewModel: scope.zoneManagementViewModel,
@@ -322,24 +442,71 @@ class SocialRouter {
       SocialRoutes.myZones => SocialMyZonesScreen(
           viewModel: scope.zonesViewModel,
         ),
-      SocialRoutes.personalityIntro => PersonalityIntroScreen(
-          onStart: () {},
-          onSkip: () {},
+      SocialRoutes.groupMessages => args is SocialZone && args.isJoined
+          ? GroupChatRouteFactory.productionConversation(
+              AndrilModuleConfig.social)
+          : const SocialAccessDeniedScreen(),
+      SocialRoutes.liveViewer => args is SocialZone &&
+              args.isJoined &&
+              (liveViewerAuthority?.call(args.id) ?? false)
+          ? LiveStreamingScreen(
+              role: LiveStreamRole.viewer,
+              status: LiveStreamStatus.unavailable,
+              title: args.name,
+              hasSessionAuthority: true,
+            )
+          : const SocialAccessDeniedScreen(),
+      SocialRoutes.reportMember =>
+        args is SocialCandidate && args.id.trim().isNotEmpty
+            ? SafetyReportScreen(
+                module: AndrilModuleType.social,
+                targetId: args.id,
+                targetLabel: args.displayName,
+                onSubmit: onSubmitMemberReport,
+              )
+            : const SocialAccessDeniedScreen(),
+      SocialRoutes.personalityIntro => Builder(
+          builder: (context) => PersonalityIntroScreen(
+            onStart: () => Navigator.of(context).pushNamed(
+              SocialRoutes.personalityQuestionnaire,
+              arguments: scope.createPersonalityQuestionnaireViewModel(),
+            ),
+            onSkip: () => Navigator.of(context).maybePop(),
+          ),
         ),
-      SocialRoutes.personalityQuestionnaire =>
-        args is PersonalityQuestionnaireViewModel
-            ? PersonalityQuestionnaireScreen(viewModel: args)
-            : PersonalityQuestionnaireScreen(
-                viewModel: scope.createPersonalityQuestionnaireViewModel(),
+      SocialRoutes.personalityQuestionnaire => Builder(
+          builder: (context) {
+            final vm = args is PersonalityQuestionnaireViewModel
+                ? args
+                : scope.createPersonalityQuestionnaireViewModel();
+            return PersonalityQuestionnaireScreen(
+              viewModel: vm,
+              onCancel: () => Navigator.of(context).maybePop(),
+              onComplete: () => Navigator.of(context)
+                  .pushNamed(SocialRoutes.personalityReview, arguments: vm),
+            );
+          },
+        ),
+      SocialRoutes.personalityReview => args
+              is PersonalityQuestionnaireViewModel
+          ? Builder(
+              builder: (context) => PersonalityReviewScreen(
+                viewModel: args,
+                onEditQuestion: (index) {
+                  args.goToQuestion(index);
+                  Navigator.of(context).maybePop();
+                },
+                onDone: () => Navigator.of(context).popUntil(
+                  (route) =>
+                      route.settings.name == SocialRoutes.home || route.isFirst,
+                ),
               ),
-      SocialRoutes.personalityReview =>
-        args is PersonalityQuestionnaireViewModel
-            ? PersonalityReviewScreen(viewModel: args)
-            : PersonalityIntroScreen(onStart: () {}, onSkip: () {}),
+            )
+          : const SocialAccessDeniedScreen(),
       SocialRoutes.personalityAnswers =>
         args is PersonalityQuestionnaireViewModel
             ? PersonalityAnswersScreen(viewModel: args)
-            : PersonalityIntroScreen(onStart: () {}, onSkip: () {}),
+            : const SocialAccessDeniedScreen(),
       SocialRoutes.smartMatching => const SocialSmartMatchingScreen(),
       SocialRoutes.myProfile => args is SocialProfileManagementViewModel
           ? SocialMyProfileScreen(viewModel: args)
@@ -361,10 +528,34 @@ class SocialRouter {
         ),
     };
 
-    return MaterialPageRoute<void>(
-      settings: settings,
-      builder: (_) => screen,
+    return MaterialPageRoute<void>(settings: settings, builder: (_) => screen);
+  }
+
+  AndrilAccessState get _socialAccessState {
+    final status = scope.accessBoundary.evaluateAccess(
+      sessionController: scope.sessionController,
+      evidence: scope.accessEvidence,
     );
+    return switch (status) {
+      SocialAccessStatus.underage => AndrilAccessState.ageRestricted,
+      SocialAccessStatus.optInRequired => AndrilAccessState.consentRequired,
+      SocialAccessStatus.unavailable ||
+      SocialAccessStatus.stale =>
+        AndrilAccessState.unavailable,
+      _ => AndrilAccessState.denied,
+    };
+  }
+
+  bool _canOpenZone(SocialZone zone, ZoneManagementPermission permission) {
+    if (!scope.isSocialAuthorized ||
+        !scope.zoneManagementViewModel.isAuthorized) return false;
+    final evidence = scope.zoneManagementViewModel.permissionEvidence;
+    final subject = scope.sessionController?.subject;
+    return evidence != null &&
+        subject != null &&
+        evidence.userId == subject &&
+        evidence.zoneId == zone.id &&
+        evidence.hasPermission(permission);
   }
 
   NotificationsRouteFactory? _trustedNotifications() {

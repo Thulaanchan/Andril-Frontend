@@ -383,7 +383,7 @@ void main() {
         ),
       );
       await _pumpFrame(tester);
-      expect(find.text('Access Restricted'), findsOneWidget);
+      expect(find.text('Hobbies setup required'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(

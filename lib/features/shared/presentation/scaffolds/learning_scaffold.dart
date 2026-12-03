@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/themes/learning/learning_colors.dart';
+import '../../../../shared_core/settings/navigation/settings_navigation.dart';
 import '../widgets/andril_module_app_bar.dart';
 
 /// Top-level responsive scaffold and navigation shell for the ANDRIL Learning module.
@@ -32,7 +33,7 @@ class LearningScaffold extends StatelessWidget {
     this.child,
     this.currentIndex = 0,
     this.onDestinationSelected,
-    this.appBar = const AndrilModuleAppBar(),
+    this.appBar,
   });
 
   /// The five approved Learning module navigation destinations in strict order.
@@ -86,7 +87,10 @@ class LearningScaffold extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: LearningColors.background,
-      appBar: appBar,
+      appBar: appBar ??
+          AndrilModuleAppBar(
+            onSettingsTap: () => SettingsNavigation.open(context),
+          ),
       body: SafeArea(
         top: false,
         bottom: false,

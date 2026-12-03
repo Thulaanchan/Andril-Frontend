@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:andril_mobile/app/andril_app.dart';
+import 'package:andril_mobile/core/widgets/feedback/andril_access_denied_view.dart';
 import 'package:andril_mobile/app/router/learning_router.dart';
 import 'package:andril_mobile/features/learning/home/screens/learning_home_container.dart';
 import 'package:andril_mobile/features/learning/discovery/presentation/screens/learning_partner_explorer_screen.dart';
@@ -470,7 +471,7 @@ void main() {
       expect(session.moduleHomeAuthorized, isFalse);
       router.go('/learning/classrooms/hub');
       await tester.pumpAndSettle();
-      expect(find.text('Access Restricted'), findsOneWidget);
+      expect(find.byType(AndrilAccessDeniedView), findsOneWidget);
       router.go('/learning/home');
       await tester.pumpAndSettle();
       expect(find.byType(LearningHomeContainer), findsOneWidget);
@@ -485,7 +486,7 @@ void main() {
       expect(session.moduleHomeAuthorized, isFalse);
       revalidation.complete(_problem(403, 'Learning Home unavailable.'));
       await tester.pumpAndSettle();
-      expect(find.text('Access Restricted'), findsOneWidget);
+      expect(find.byType(AndrilAccessDeniedView), findsOneWidget);
       expect(find.text('Owner private goal'), findsNothing);
       expect(handoff?.learningHome, isNull);
       source.logout();

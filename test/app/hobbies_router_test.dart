@@ -724,7 +724,7 @@ void main() {
           HobbiesRoutes.accessDenied);
       expect(find.byType(HobbiesGalleryBinding), findsNothing);
       expect(find.text('Ceramic Glazing Workshop'), findsNothing);
-      expect(find.text('Hobbies Profile Inactive'), findsOneWidget);
+      expect(find.text('Hobbies setup required'), findsOneWidget);
       expect(createdViewModel!.isDisposed, isTrue);
     });
 
@@ -935,7 +935,7 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path,
           HobbiesRoutes.accessDenied);
       expect(find.byType(HobbiesHomeScreen), findsNothing);
-      expect(find.text('Hobbies Profile Inactive'), findsOneWidget);
+      expect(find.text('Hobbies setup required'), findsOneWidget);
     });
 
     // -------------------------------------------------------------------------

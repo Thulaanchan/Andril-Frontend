@@ -153,6 +153,8 @@ void main() {
             distanceMeters: 30.0,
             gpsAccuracyMeters: 10.0,
             liveCaptureProvider: () => 'live_cam_ref_001',
+            onPhotoCaptured: (
+                {required capturedTokenOrPath, required elapsedSeconds}) {},
           ),
         ),
       );
@@ -201,6 +203,58 @@ void main() {
         ),
       );
       expect(find.byType(HobbiesMyMapSubmissionsScreen), findsOneWidget);
+    });
+
+    testWidgets('camera never forwards an unavailable capture as a live photo',
+        (tester) async {
+      var captured = false;
+      await tester.pumpWidget(MaterialApp(
+        home: HobbiesMapCameraCaptureScreen(
+          attraction: testPlace,
+          distanceMeters: 30,
+          gpsAccuracyMeters: 10,
+          isCameraPermissionGranted: true,
+          onPhotoCaptured: (
+              {required capturedTokenOrPath, required elapsedSeconds}) {
+            captured = true;
+          },
+        ),
+      ));
+      await tester.tap(find.byKey(const Key('hobbies_map_camera_shutter_btn')));
+      await tester.pump();
+      expect(captured, isFalse);
+      expect(find.text('Live camera capture is currently unavailable.'),
+          findsOneWidget);
+      expect(find.text('--:--'), findsOneWidget);
+    });
+
+    testWidgets('map submission needs server acceptance and allows retry',
+        (tester) async {
+      var attempts = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: HobbiesMapContributionFormScreen(
+          attraction: testPlace,
+          capturedPhotoRef: 'trusted_live_capture',
+          elapsedSeconds: 20,
+          distanceMeters: 30,
+          gpsAccuracyMeters: 10,
+          onSubmit: (_) async => ++attempts == 2,
+        ),
+      ));
+      final submit = find.byKey(const Key('hobbies_map_form_submit_btn'));
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(
+          find.text('Contribution could not be submitted. Please try again.'),
+          findsOneWidget);
+      expect(attempts, 1);
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(find.textContaining('accepted for admin review'), findsOneWidget);
+      expect(attempts, 2);
+      expect(tester.widget<ElevatedButton>(submit).onPressed, isNull);
     });
   });
 }

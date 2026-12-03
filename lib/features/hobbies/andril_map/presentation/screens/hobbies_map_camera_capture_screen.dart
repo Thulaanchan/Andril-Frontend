@@ -31,8 +31,8 @@ class HobbiesMapCameraCaptureScreen extends StatefulWidget {
     super.key,
     required this.attraction,
     this.distanceMeters,
-    this.gpsAccuracyMeters = 8.5,
-    this.isCameraPermissionGranted = true,
+    this.gpsAccuracyMeters,
+    this.isCameraPermissionGranted = false,
     this.onPhotoCaptured,
     this.liveCaptureProvider,
   });
@@ -48,10 +48,13 @@ class _HobbiesMapCameraCaptureScreenState
   Timer? _timer;
   bool _expiredDialogShown = false;
 
+  bool get _captureAvailable =>
+      widget.liveCaptureProvider != null && widget.onPhotoCaptured != null;
+
   @override
   void initState() {
     super.initState();
-    _startSession();
+    if (_captureAvailable) _startSession();
   }
 
   @override
@@ -100,6 +103,7 @@ class _HobbiesMapCameraCaptureScreenState
   bool get _isSessionExpired => _remainingSeconds <= 0;
 
   String get _formattedTimer {
+    if (!_captureAvailable) return '--:--';
     final int mins = _remainingSeconds ~/ 60;
     final int secs = _remainingSeconds % 60;
     return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
@@ -145,11 +149,22 @@ class _HobbiesMapCameraCaptureScreenState
       return;
     }
 
+    if (!_captureAvailable) return;
+    String captured;
+    try {
+      captured = widget.liveCaptureProvider!.call().trim();
+    } catch (_) {
+      captured = '';
+    }
+    if (captured.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Live camera capture failed. Please try again.'),
+      ));
+      return;
+    }
     _timer?.cancel();
     final int elapsed = HobbiesMapContributionPolicy.maxCaptureWindowSeconds -
         _remainingSeconds;
-    final String captured =
-        widget.liveCaptureProvider?.call() ?? 'live_camera_capture_unavailable';
     widget.onPhotoCaptured?.call(
       capturedTokenOrPath: captured,
       elapsedSeconds: elapsed,
@@ -261,7 +276,9 @@ class _HobbiesMapCameraCaptureScreenState
                       border: Border.all(color: Colors.white24),
                     ),
                     child: Text(
-                      '${widget.attraction.name} • Live Camera Only (Gallery Disabled) • 120s Window',
+                      _captureAvailable
+                          ? '${widget.attraction.name} • Live Camera Only (Gallery Disabled) • 120s Window'
+                          : 'Live camera capture is currently unavailable.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
@@ -273,13 +290,15 @@ class _HobbiesMapCameraCaptureScreenState
                   const SizedBox(height: 18.0),
                   GestureDetector(
                     key: const Key('hobbies_map_camera_shutter_btn'),
-                    onTap: _isSessionExpired ? null : _handleShutterTap,
+                    onTap: !_captureAvailable || _isSessionExpired
+                        ? null
+                        : _handleShutterTap,
                     child: Container(
                       width: 72.0,
                       height: 72.0,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: _isSessionExpired
+                        color: !_captureAvailable || _isSessionExpired
                             ? Colors.grey.shade700
                             : HobbiesColors.primary,
                         border: Border.all(color: Colors.white, width: 4.0),

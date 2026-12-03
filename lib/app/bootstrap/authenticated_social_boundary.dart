@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_config.dart';
 import '../../core/security/session/session_controller.dart';
+import '../../core/widgets/feedback/andril_access_denied_view.dart';
 import '../../features/social/likes_matches/domain/authorization/social_access_boundary.dart';
 import '../../shared_core/account/account_handoff_controller.dart';
 import '../../shared_core/account/data/module_profile_binding.dart';
@@ -39,9 +40,12 @@ class AuthenticatedSocialBoundary extends StatelessWidget {
             return onboardingHome;
           }
           if (!handoff.socialAdultEligible || !handoff.socialOptedIn) {
-            return const SocialAccessDeniedScreen(
+            return SocialAccessDeniedScreen(
               message:
                   'Social requires confirmed 18+ eligibility and explicit opt-in.',
+              state: !handoff.socialAdultEligible
+                  ? AndrilAccessState.ageRestricted
+                  : AndrilAccessState.consentRequired,
             );
           }
           final binding = handoff.socialProfile;
@@ -53,6 +57,7 @@ class AuthenticatedSocialBoundary extends StatelessWidget {
               binding.module != 'social') {
             return const SocialAccessDeniedScreen(
               message: 'Social profile verification unavailable.',
+              state: AndrilAccessState.unavailable,
             );
           }
           return _SocialRouterHost(

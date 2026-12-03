@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../../shared_core/settings/navigation/settings_navigation.dart';
+import '../../core/widgets/feedback/andril_access_denied_view.dart';
+
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/api_client/andril_api_client.dart';
@@ -229,7 +233,7 @@ GoRouter createHobbiesRouter({
         path: HobbiesRoutes.accessDenied,
         name: 'hobbies-access-denied',
         builder: (BuildContext context, GoRouterState state) =>
-            const _HobbiesAccessDeniedScreen(),
+            _HobbiesAccessDeniedScreen(accessPolicy: accessPolicy),
       ),
       GoRoute(
         path: HobbiesRoutes.inactive,
@@ -244,6 +248,7 @@ GoRouter createHobbiesRouter({
         name: 'hobbies-home',
         builder: (BuildContext context, GoRouterState state) =>
             HobbiesHomeScreen(
+          onSettingsTap: () => SettingsNavigation.open(context),
           onNotificationTap:
               notificationRoutes != null || notificationsResolver != null
                   ? () => context.push(HobbiesRoutes.notifications)
@@ -1066,7 +1071,8 @@ Widget _guardedHobbiesRoute({
   return _ReactiveHobbiesRouteBoundary(
     refreshListenable: refreshListenable,
     accessPolicy: accessPolicy,
-    unauthenticatedFallback: (_) => const _HobbiesAccessDeniedScreen(),
+    unauthenticatedFallback: (_) =>
+        _HobbiesAccessDeniedScreen(accessPolicy: accessPolicy),
     builder: builder,
   );
 }
@@ -1319,43 +1325,24 @@ class _HobbiesWelcomeScreen extends StatelessWidget {
 
 /// Provisional route-integration UI: Access denied screen when Hobbies is not activated.
 class _HobbiesAccessDeniedScreen extends StatelessWidget {
-  const _HobbiesAccessDeniedScreen();
+  const _HobbiesAccessDeniedScreen({required this.accessPolicy});
+
+  final HobbiesAccessPolicy accessPolicy;
 
   @override
   Widget build(BuildContext context) {
-    return AndrilHobbiesScaffold(
-      title: 'Access Restricted',
-      showWave: true,
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Icon(
-                Icons.lock_outline_rounded,
-                size: 64.0,
-                color: HobbiesTheme.errorColor,
-              ),
-              const SizedBox(height: 16.0),
-              Text(
-                'Hobbies Profile Inactive',
-                textAlign: TextAlign.center,
-                style: HobbiesTypography.screenTitle.copyWith(
-                  color: HobbiesTheme.textDark,
-                ),
-              ),
-              const SizedBox(height: 8.0),
-              Text(
-                'Access to Hobbies features requires an active Hobbies profile and verified account.',
-                textAlign: TextAlign.center,
-                style: HobbiesTypography.secondaryText.copyWith(
-                  color: HobbiesTheme.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return Scaffold(
+      backgroundColor: HobbiesColors.background,
+      body: AndrilAccessDeniedView(
+        moduleName: 'Hobbies',
+        state: accessPolicy.isAuthenticated && !accessPolicy.isHobbiesActivated
+            ? AndrilAccessState.setupRequired
+            : AndrilAccessState.denied,
+        accentColor: HobbiesColors.primary,
+        onReturn: () => context.go(HobbiesRoutes.welcome),
+        onSwitchModule: accessPolicy.isAuthenticated
+            ? () => SettingsNavigation.open(context)
+            : null,
       ),
     );
   }

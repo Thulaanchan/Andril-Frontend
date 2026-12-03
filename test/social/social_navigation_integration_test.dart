@@ -12,11 +12,26 @@ import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/home/screens/social_shell_screen.dart';
 import 'package:andril_mobile/features/social/home/widgets/social_prototype_navigation.dart';
 import 'package:andril_mobile/features/social/home/widgets/social_shared_feature_entry.dart';
+import 'package:andril_mobile/features/social/discovery/domain/social_candidate.dart';
+import 'package:andril_mobile/features/social/discovery/presentation/social_member_profile_screen.dart';
+import 'package:andril_mobile/features/social/discovery/presentation/social_member_photo_gallery_screen.dart';
+import 'package:andril_mobile/features/social/discovery/presentation/social_photo_viewer_screen.dart';
 import 'package:andril_mobile/features/social/likes_matches/domain/authorization/social_access_boundary.dart';
 import 'package:andril_mobile/features/social/profile/viewmodels/social_profile_draft.dart';
 import 'package:andril_mobile/features/social/profile/viewmodels/social_profile_management_repository.dart';
 import 'package:andril_mobile/features/social/profile/viewmodels/social_profile_repository.dart';
 import 'package:andril_mobile/features/social/interests_preferences/presentation/social_preferences_screen.dart';
+import 'package:andril_mobile/features/social/personality/presentation/screens/personality_intro_screen.dart';
+import 'package:andril_mobile/features/social/personality/presentation/screens/personality_questionnaire_screen.dart';
+import 'package:andril_mobile/features/social/zones/presentation/social_create_zone_screen.dart';
+import 'package:andril_mobile/features/social/zones/presentation/social_my_zones_screen.dart';
+import 'package:andril_mobile/features/social/zones/group_contracts/social_zone.dart';
+import 'package:andril_mobile/features/social/zones/group_contracts/social_zone_management.dart';
+import 'package:andril_mobile/features/social/zones/presentation/social_zone_details_screen.dart';
+import 'package:andril_mobile/features/social/zones/presentation/social_zone_members_screen.dart';
+import 'package:andril_mobile/features/common/chat/presentation/screens/group_chat_screens.dart';
+import 'package:andril_mobile/features/common/live_streaming/presentation/live_streaming_screen.dart';
+import 'package:andril_mobile/features/common/safety_reporting/presentation/safety_report_screen.dart';
 import 'package:andril_mobile/shared_core/settings/screens/main_account_settings_screen.dart';
 import 'package:provider/provider.dart';
 
@@ -150,6 +165,9 @@ void main() {
         SocialRoutes.zoneModeration,
         SocialRoutes.createZone,
         SocialRoutes.myZones,
+        SocialRoutes.groupMessages,
+        SocialRoutes.liveViewer,
+        SocialRoutes.reportMember,
         SocialRoutes.personalityIntro,
         SocialRoutes.personalityQuestionnaire,
         SocialRoutes.personalityReview,
@@ -187,6 +205,186 @@ void main() {
   });
 
   group('SocialRouter Tests (Task 148)', () {
+    testWidgets('member report opens guarded form with unavailable submit',
+        (tester) async {
+      final candidate = SocialCandidate(
+        id: 'candidate-1',
+        displayName: 'Test Member',
+        age: 25,
+      );
+      await tester.pumpWidget(MaterialApp(
+        onGenerateRoute: SocialRouter(scope: scope).onGenerateRoute,
+        home: Builder(
+            builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context).pushNamed(
+                      SocialRoutes.memberProfile,
+                      arguments: candidate),
+                  child: const Text('Open member'),
+                )),
+      ));
+      await tester.tap(find.text('Open member'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Report Profile'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SafetyReportScreen), findsOneWidget);
+      expect(find.text('Report submission is currently unavailable.'),
+          findsOneWidget);
+    });
+
+    testWidgets('zone group and live routes use service authority',
+        (tester) async {
+      const zone = SocialZone(
+        id: 'zone-1',
+        name: 'Travel Friends',
+        description: 'Test',
+        membershipStatus: ZoneMembershipStatus.member,
+      );
+      await tester.pumpWidget(MaterialApp(
+        onGenerateRoute: SocialRouter(
+          scope: scope,
+          liveViewerAuthority: (id) => id == zone.id,
+        ).onGenerateRoute,
+        home: Builder(
+            builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context)
+                      .pushNamed(SocialRoutes.zoneDetails, arguments: zone),
+                  child: const Text('Open zone'),
+                )),
+      ));
+      await tester.tap(find.text('Open zone'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('zone_group_chat_tile')));
+      await tester.tap(find.byKey(const Key('zone_group_chat_tile')));
+      await tester.pumpAndSettle();
+      expect(find.byType(GroupConversationScreen), findsOneWidget);
+      expect(find.text('Group chat unavailable'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('zone_live_stage_tile')));
+      await tester.tap(find.byKey(const Key('zone_live_stage_tile')));
+      await tester.pumpAndSettle();
+      expect(find.byType(LiveStreamingScreen), findsOneWidget);
+      expect(find.text('Live streaming is currently unavailable.'),
+          findsOneWidget);
+    });
+    testWidgets('member profile opens gallery and photo viewer',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final candidate = SocialCandidate(
+        id: 'candidate-1',
+        displayName: 'Test Member',
+        age: 25,
+        photoUrls: const ['bad-photo-a', 'bad-photo-b'],
+      );
+      await tester.pumpWidget(MaterialApp(
+        onGenerateRoute: SocialRouter(scope: scope).onGenerateRoute,
+        home: Builder(
+            builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context).pushNamed(
+                      SocialRoutes.memberProfile,
+                      arguments: candidate),
+                  child: const Text('Open member'),
+                )),
+      ));
+      await tester.tap(find.text('Open member'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SocialMemberProfileScreen), findsOneWidget);
+      await tester.tap(find.text('2').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(SocialMemberPhotoGalleryScreen), findsOneWidget);
+      await tester.ensureVisible(find.text('View Photo'));
+      await tester.tap(find.text('View Photo'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SocialPhotoViewerScreen), findsOneWidget);
+    });
+
+    testWidgets('zone members route requires matching permission evidence',
+        (tester) async {
+      const zone =
+          SocialZone(id: 'zone-1', name: 'Test Zone', description: 'Test');
+      await tester.pumpWidget(MaterialApp(
+        onGenerateRoute: SocialRouter(scope: scope).onGenerateRoute,
+        home: Builder(
+            builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context)
+                      .pushNamed(SocialRoutes.zoneDetails, arguments: zone),
+                  child: const Text('Open zone'),
+                )),
+      ));
+      await tester.tap(find.text('Open zone'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SocialZoneDetailsScreen), findsOneWidget);
+      expect(find.byKey(const Key('zone_members_tile')), findsNothing);
+      scope.zoneManagementViewModel.setPermissionEvidence(
+        ZonePermissionEvidence.host(zoneId: zone.id, userId: session.subject!),
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open zone'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('zone_members_tile')));
+      await tester.tap(find.byKey(const Key('zone_members_tile')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SocialZoneMembersScreen), findsOneWidget);
+    });
+    testWidgets('personality start and skip use guarded named routes',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        onGenerateRoute: (settings) =>
+            SocialRouter(scope: scope).onGenerateRoute(settings),
+        home: Builder(
+            builder: (context) => ElevatedButton(
+                  onPressed: () => Navigator.of(context)
+                      .pushNamed(SocialRoutes.personalityIntro),
+                  child: const Text('Open personality'),
+                )),
+      ));
+      await tester.tap(find.text('Open personality'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonalityIntroScreen), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('start_quiz_button')));
+      await tester.tap(find.byKey(const Key('start_quiz_button')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonalityQuestionnaireScreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cancel_quiz_button')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonalityIntroScreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('skip_quiz_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Open personality'), findsOneWidget);
+    });
+
+    testWidgets('Zones create and my zones callbacks open approved routes',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        onGenerateRoute: (settings) =>
+            SocialRouter(scope: scope).onGenerateRoute(settings),
+        home: SocialShellScreen(scope: scope, initialIndex: 1),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('create_zone_fab')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SocialCreateZoneScreen), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('my_zones_button')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SocialMyZonesScreen), findsOneWidget);
+    });
+
     testWidgets(
         'unauthorized caller is strictly redirected to AccessDeniedScreen',
         (tester) async {
@@ -211,7 +409,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SocialAccessDeniedScreen), findsOneWidget);
-      expect(find.text('Access Restricted'), findsOneWidget);
+      expect(find.text('Social temporarily unavailable'), findsOneWidget);
 
       unauthScope.dispose();
     });
@@ -549,7 +747,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Access Restricted'), findsOneWidget);
+      expect(find.text('Social temporarily unavailable'), findsOneWidget);
       expect(find.byType(SocialPrototypeNavigation), findsNothing);
 
       unauthScope.dispose();

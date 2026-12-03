@@ -194,7 +194,7 @@ void main() {
 
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/access-denied');
-      expect(find.text('Access Restricted'), findsOneWidget);
+      expect(find.text('Learning setup required'), findsOneWidget);
       expect(find.byType(AndrilChatsListScreen), findsNothing);
     });
 
