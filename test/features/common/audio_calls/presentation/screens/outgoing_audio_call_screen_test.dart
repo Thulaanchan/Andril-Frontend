@@ -1,4 +1,5 @@
 import 'package:andril_mobile/features/common/audio_calls/presentation/screens/outgoing_audio_call_screen.dart';
+import 'package:andril_mobile/features/common/audio_calls/presentation/widgets/audio_call_shared_widgets.dart';
 import 'package:andril_mobile/features/common/chat/domain/module_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -166,4 +167,34 @@ void main() {
         .getSemanticsData();
     expect(data.label, contains('Preview only; no call is being placed.'));
   });
+
+  for (final module in AndrilModuleType.values) {
+    for (final width in [320.0, 390.0]) {
+      testWidgets('$module outgoing content is centered at $width',
+          (tester) async {
+        tester.view.physicalSize = Size(width, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        scope.value = fixture(module: module);
+        await mount(tester,
+            module: module, state: OutgoingAudioCallState.ringing);
+        for (final finder in [
+          find.byType(AudioCallVoicePill),
+          find.byType(AudioCallRecipientAvatar),
+          find.text('Maya'),
+          find.text('Calling…'),
+          find.text('Outgoing call · waiting for Maya'),
+        ]) {
+          expect(tester.getCenter(finder).dx, closeTo(width / 2, .5));
+        }
+        final left =
+            tester.getCenter(find.byKey(const Key('audio-call-return'))).dx;
+        final right =
+            tester.getCenter(find.byKey(const Key('audio-call-cancel'))).dx;
+        expect((left + right) / 2, closeTo(width / 2, .5));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }
