@@ -228,6 +228,33 @@ void main() {
       expect(find.text('--:--'), findsOneWidget);
     });
 
+    testWidgets('completed capture cannot be reused without a new session',
+        (tester) async {
+      var captures = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: HobbiesMapCameraCaptureScreen(
+          attraction: testPlace,
+          distanceMeters: 30,
+          gpsAccuracyMeters: 10,
+          isCameraPermissionGranted: true,
+          liveCaptureProvider: () => 'live_cam_ref_002',
+          onPhotoCaptured: (
+              {required capturedTokenOrPath, required elapsedSeconds}) {
+            captures++;
+          },
+        ),
+      ));
+      final shutter = find.byKey(const Key('hobbies_map_camera_shutter_btn'));
+      await tester.tap(shutter);
+      await tester.pump();
+      expect(captures, 1);
+      await tester.tap(shutter);
+      await tester.pump();
+      expect(captures, 1);
+      expect(find.text('Live camera capture is currently unavailable.'),
+          findsOneWidget);
+    });
+
     testWidgets('map submission needs server acceptance and allows retry',
         (tester) async {
       var attempts = 0;

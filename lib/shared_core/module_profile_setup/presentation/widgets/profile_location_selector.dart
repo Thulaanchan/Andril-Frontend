@@ -74,9 +74,16 @@ class ProfileLocationSelector extends StatelessWidget {
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        InkWell(
-                          onTap: onClear,
-                          child: const Icon(
+                        IconButton(
+                          tooltip: 'Clear location',
+                          onPressed:
+                              isLoading || isUnavailable ? null : onClear,
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(
                             Icons.close_rounded,
                             size: 18,
                             color: Color(0xFF64748B),

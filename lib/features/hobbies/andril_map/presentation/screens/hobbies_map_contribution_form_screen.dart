@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../../../../app/themes/hobbies/hobbies_colors.dart';
@@ -142,12 +144,25 @@ class _HobbiesMapContributionFormScreenState
               ),
               child: Stack(
                 children: <Widget>[
-                  const Center(
-                    child: Icon(
-                      Icons.photo_camera_rounded,
-                      size: 56.0,
-                      color: Colors.white54,
-                    ),
+                  Positioned.fill(
+                    child:
+                        widget.capturedPhotoRef.contains(Platform.pathSeparator)
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Image.file(
+                                  File(widget.capturedPhotoRef),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, error, stackTrace) =>
+                                      const Center(
+                                    child: Icon(Icons.broken_image_outlined,
+                                        size: 56, color: Colors.white54),
+                                  ),
+                                ),
+                              )
+                            : const Center(
+                                child: Icon(Icons.photo_camera_rounded,
+                                    size: 56, color: Colors.white54),
+                              ),
                   ),
                   if (widget.onRetake != null)
                     Positioned(

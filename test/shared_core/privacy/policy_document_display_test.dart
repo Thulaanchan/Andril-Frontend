@@ -51,7 +51,8 @@ void _tapRichTextSpan(WidgetTester tester, String targetText) {
     void searchSpan(InlineSpan span) {
       if (found) return;
       if (span is TextSpan) {
-        if (span.text == targetText && span.recognizer is TapGestureRecognizer) {
+        if (span.text == targetText &&
+            span.recognizer is TapGestureRecognizer) {
           (span.recognizer as TapGestureRecognizer).onTap?.call();
           found = true;
           return;
@@ -96,7 +97,9 @@ void main() {
       expect(emptyDoc.hasValidHttpsUrl, isFalse);
     });
 
-    test('SyntheticPolicyFixtures are strictly marked isSynthetic=true for test isolation', () {
+    test(
+        'SyntheticPolicyFixtures are strictly marked isSynthetic=true for test isolation',
+        () {
       final fixtures = SyntheticPolicyFixtures.defaultFixtures();
       expect(fixtures.length, equals(3));
       for (final doc in fixtures) {
@@ -106,7 +109,9 @@ void main() {
       }
     });
 
-    test('UnconfiguredEligibilityRepository returns empty documents and fails closed', () async {
+    test(
+        'UnconfiguredEligibilityRepository returns empty documents and fails closed',
+        () async {
       const unconfigured = UnconfiguredEligibilityRepository();
       final docs = await unconfigured.getPolicyDocuments();
       expect(docs, isEmpty);
@@ -114,7 +119,8 @@ void main() {
       expect(available, isFalse);
     });
 
-    testWidgets('Configured authoritative documents display verified metadata in modal sheet',
+    testWidgets(
+        'Configured authoritative documents display verified metadata in modal sheet',
         (tester) async {
       final repo = StubEligibilityRepository(
         policies: SyntheticPolicyFixtures.defaultFixtures(),
@@ -137,16 +143,27 @@ void main() {
       expect(find.text('Community Guidelines'), findsWidgets);
       expect(find.text('Version 1.0.0'), findsOneWidget);
       expect(find.text('TEST FIXTURE'), findsOneWidget);
-      expect(find.text('https://andril.app/policies/community-guidelines'), findsOneWidget);
+      expect(find.text('https://andril.app/policies/community-guidelines'),
+          findsOneWidget);
+      expect(
+        tester
+            .widget<InkWell>(
+              find.byKey(const Key('policy_document_open_url')),
+            )
+            .onTap,
+        isNotNull,
+      );
       expect(find.text('Close'), findsOneWidget);
 
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
 
-      expect(find.text('https://andril.app/policies/community-guidelines'), findsNothing);
+      expect(find.text('https://andril.app/policies/community-guidelines'),
+          findsNothing);
     });
 
-    testWidgets('Tapping policy document does NOT auto-check acceptance checkbox',
+    testWidgets(
+        'Tapping policy document does NOT auto-check acceptance checkbox',
         (tester) async {
       final repo = StubEligibilityRepository(
         policies: SyntheticPolicyFixtures.defaultFixtures(),
@@ -159,7 +176,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final initialCheckboxes = tester.widgetList<Checkbox>(find.byType(Checkbox)).toList();
+      final initialCheckboxes =
+          tester.widgetList<Checkbox>(find.byType(Checkbox)).toList();
       expect(initialCheckboxes[0].value, isFalse);
       expect(initialCheckboxes[1].value, isFalse);
 
@@ -168,19 +186,24 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('https://andril.app/policies/terms'), findsOneWidget);
-      expect(find.textContaining('Viewing this document does not constitute agreement'), findsOneWidget);
+      expect(
+          find.textContaining(
+              'Viewing this document does not constitute agreement'),
+          findsOneWidget);
 
       // Close modal
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
 
       // Checkboxes must still be unchecked
-      final afterCheckboxes = tester.widgetList<Checkbox>(find.byType(Checkbox)).toList();
+      final afterCheckboxes =
+          tester.widgetList<Checkbox>(find.byType(Checkbox)).toList();
       expect(afterCheckboxes[0].value, isFalse);
       expect(afterCheckboxes[1].value, isFalse);
     });
 
-    testWidgets('Unconfigured or missing policy documents trigger HTTP 503 fail-closed sheet with Retry',
+    testWidgets(
+        'Unconfigured or missing policy documents trigger HTTP 503 fail-closed sheet with Retry',
         (tester) async {
       // Unconfigured repository (empty documents)
       const repo = UnconfiguredEligibilityRepository();
@@ -208,7 +231,8 @@ void main() {
       expect(find.text('Policies Temporarily Unavailable'), findsNothing);
     });
 
-    testWidgets('Policy viewer presents English legal document with Tamil and Sinhala UI advisory',
+    testWidgets(
+        'Policy viewer presents English legal document with Tamil and Sinhala UI advisory',
         (tester) async {
       final repo = StubEligibilityRepository(
         policies: SyntheticPolicyFixtures.defaultFixtures(),
@@ -240,7 +264,8 @@ void main() {
 
       // Legal document metadata is shown, with Tamil advisory
       expect(find.text('Version 1.0.0'), findsOneWidget);
-      expect(find.textContaining('அதிகாரப்பூர்வ கொள்கை ஆவணங்கள்'), findsOneWidget);
+      expect(
+          find.textContaining('அதிகாரப்பூர்வ கொள்கை ஆவணங்கள்'), findsOneWidget);
       expect(find.text('மூடு'), findsOneWidget);
 
       await tester.tap(find.text('மூடு'));
