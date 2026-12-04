@@ -32,6 +32,47 @@ void main() {
     });
   }
 
+  testWidgets('A01 interests-only save allows an explicit clear without combined preferences',
+      (tester) async {
+    setViewport(tester);
+    Set<String>? saved;
+    await tester.pumpWidget(MaterialApp(
+      home: SocialPreferencesScreen(
+        interestsOnly: true,
+        interestCatalog: const [SocialInterestItem(id: 'music', label: 'Music')],
+        initialPreferences: SocialPreferencesModel(selectedInterests: ['music']),
+        onSave: (draft) async {
+          saved = draft.selectedInterests;
+          return true;
+        },
+      ),
+    ));
+    expect(find.text('Preferred Age Range'), findsNothing);
+    expect(find.text('Save & Continue'), findsNothing);
+    await tester.tap(find.byKey(const Key('interestChip_music')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('continueButton')));
+    await tester.pumpAndSettle();
+    expect(saved, isEmpty);
+  });
+
+  testWidgets('A01 without catalogue does not show default interests or enable saving',
+      (tester) async {
+    setViewport(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: SocialPreferencesScreen(
+        interestsOnly: true,
+        onSave: (_) async => true,
+      ),
+    ));
+    expect(find.text('Music & Concerts'), findsNothing);
+    expect(find.text('No interests available currently.'), findsOneWidget);
+    final button = tester.widget<ElevatedButton>(
+      find.byKey(const Key('continueButton')),
+    );
+    expect(button.onPressed, isNull);
+  });
+
   group('SocialPreferencesModel Unit & Immutability Tests (M5-FE-S03-SEC-03)',
       () {
     test('default preferences model enforces valid defaults', () {
