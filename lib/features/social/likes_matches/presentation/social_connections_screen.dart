@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../discovery/domain/social_candidate.dart';
 import '../domain/social_relationship.dart';
+import '../data/social_relationship_repository.dart';
 import 'social_relationship_viewmodel.dart';
 import '../../../../app/themes/social/social_prototype_theme.dart';
 import 'social_unmatch_confirmation.dart';
@@ -17,6 +18,7 @@ class SocialConnectionsScreen extends StatefulWidget {
   final SocialRelationshipViewModel viewModel;
   final ValueChanged<SocialCandidate>? onViewProfile;
   final ValueChanged<String>? onOpenChat;
+  final Future<void> Function(SocialRelationshipListEntry)? onPrepareConversation;
   final VoidCallback? onExplore;
   final VoidCallback? onOpenMatchHistory;
 
@@ -25,6 +27,7 @@ class SocialConnectionsScreen extends StatefulWidget {
     required this.viewModel,
     this.onViewProfile,
     this.onOpenChat,
+    this.onPrepareConversation,
     this.onExplore,
     this.onOpenMatchHistory,
   });
@@ -37,6 +40,7 @@ class SocialConnectionsScreen extends StatefulWidget {
 class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  bool _preparingConversation = false;
 
   @override
   void initState() {
@@ -121,6 +125,26 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
     );
   }
 
+  Future<void> _prepareConversation(SocialRelationshipListEntry entry) async {
+    final vm = widget.viewModel;
+    if (_preparingConversation || vm.isLoading || !vm.hasMinimalListAccess ||
+        vm.isOperationInProgress(entry.profileId) || entry.matchId == null ||
+        !vm.minimalEntries(mutual: true).contains(entry) ||
+        widget.onPrepareConversation == null) return;
+    setState(() => _preparingConversation = true);
+    try {
+      await widget.onPrepareConversation!(entry);
+    } catch (_) {
+      if (mounted && vm.hasMinimalListAccess) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Conversation access could not be verified.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _preparingConversation = false);
+    }
+  }
+
   Widget _buildMinimalBody(
     BuildContext context,
     SocialRelationshipViewModel vm,
@@ -155,9 +179,23 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.person_outline),
                   title: Text(entry.displayName),
-                  subtitle: const Text('Mutual match'),
+                  subtitle: widget.onPrepareConversation == null
+                      ? const Text('Mutual match • messaging unavailable')
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Mutual match'),
+                            TextButton(
+                              key: Key('prepare_match_' + entry.profileId),
+                              onPressed: _preparingConversation ||
+                                  vm.isOperationInProgress(entry.profileId)
+                                  ? null : () => _prepareConversation(entry),
+                              child: const Text('Open conversation'),
+                            ),
+                          ],
+                        ),
                   trailing: TextButton(
-                    onPressed: vm.isOperationInProgress(entry.profileId)
+                    onPressed: _preparingConversation || vm.isOperationInProgress(entry.profileId)
                         ? null
                         : () => SocialUnmatchConfirmationModal.show(
                               context,

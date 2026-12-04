@@ -240,6 +240,29 @@ class SocialDependenciesScope {
     );
   }
 
+  /// M4 handoff receives only a freshly confirmed conversation identifier.
+  Future<String> prepareMatchConversation(String peerProfileId, String matchId) async {
+    _checkDisposed();
+    final session = _sessionController;
+    final api = _apiClient;
+    final owner = session?.backendSession;
+    final evidence = _accessEvidence;
+    if (session == null || api == null || owner == null) {
+      throw const HandoffFailure(HandoffIssue.unavailable);
+    }
+    void authorize() {
+      if (_isDisposed || !isSocialAuthorized || _accessEvidence != evidence ||
+          session.backendSession != owner || session.activeModule != 'social' ||
+          !session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+    }
+    final id = await api.prepareSocialMatchConversation(owner,
+        matchId: matchId, peerProfileId: peerProfileId, authorizeAccess: authorize);
+    authorize();
+    return id;
+  }
+
   /// Creates a scoped [SocialRelationshipViewModel].
   SocialRelationshipViewModel createRelationshipViewModel({ISocialRelationshipRepository? repository}) {
     _checkDisposed();
