@@ -1,3 +1,5 @@
+import '../../../../core/network/api_client/andril_api_client.dart';
+import '../../../../core/security/session/session_controller.dart';
 import '../../discovery/data/social_discovery_repository.dart';
 import '../domain/social_relationship.dart';
 
@@ -50,9 +52,73 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
   /// Defaults to false (dormant-safe boundary).
   final bool isBackendActivated;
 
+  final AndrilApiClient? api;
+  final SessionController? sessionController;
+  final bool Function()? isAuthorized;
+
   const SocialRelationshipRepository({
     this.isBackendActivated = false,
+    this.api,
+    this.sessionController,
+    this.isAuthorized,
   });
+
+  static final _profileId = RegExp(
+    r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
+  );
+
+  static bool _validId(Object? value) =>
+      value is String &&
+      _profileId.hasMatch(value) &&
+      value != '00000000-0000-0000-0000-000000000000';
+
+  void _authorize(BackendSession owner) {
+    final session = sessionController;
+    if (session == null ||
+        session.backendSession != owner ||
+        session.activeModule != 'social' ||
+        !session.isModuleHomeAuthorized('social') ||
+        isAuthorized?.call() != true) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+  }
+
+  Future<DiscoveryResult<T>> _execute<T>(
+    Future<T> Function(AndrilApiClient client, BackendSession owner) action,
+  ) async {
+    if (!isBackendActivated || api == null || sessionController == null) {
+      return const DiscoveryResult.failure(
+        errorMessage: 'Dating relationship service is currently unavailable.',
+        failureType: DiscoveryFailureType.serviceUnavailable,
+      );
+    }
+    try {
+      final owner = sessionController!.backendSession;
+      if (owner == null) {
+        throw const HandoffFailure(HandoffIssue.reauthenticationRequired);
+      }
+      _authorize(owner);
+      final result = await action(api!, owner);
+      _authorize(owner);
+      return DiscoveryResult.success(result);
+    } on HandoffFailure catch (error) {
+      return DiscoveryResult.failure(
+        errorMessage: 'Dating relationship request could not be verified.',
+        failureType: switch (error.issue) {
+          HandoffIssue.reauthenticationRequired ||
+          HandoffIssue.verificationRequired ||
+          HandoffIssue.forbidden ||
+          HandoffIssue.sessionChanged => DiscoveryFailureType.unauthorized,
+          HandoffIssue.badRequest => DiscoveryFailureType.badRequest,
+          HandoffIssue.invalidResponse => DiscoveryFailureType.unknown,
+          _ => DiscoveryFailureType.serviceUnavailable,
+        },
+      );
+    }
+  }
+
+  static Never _invalid() =>
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
 
   @override
   Future<DiscoveryResult<List<SocialRelationship>>> getReceivedLikes({
@@ -141,17 +207,31 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
       );
     }
 
-    if (!isBackendActivated) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Relationship status service is currently preparing and unavailable.',
-        failureType: DiscoveryFailureType.serviceUnavailable,
+    return _execute((client, owner) async {
+      final json = await client.requestSocialRelationship(
+        owner,
+        targetProfileId: targetProfileId,
+        revoke: false,
+        authorizeAccess: () => _authorize(owner),
       );
-    }
-
-    return const DiscoveryResult.failure(
-      errorMessage: 'Relationship status service is currently unavailable.',
-      failureType: DiscoveryFailureType.serviceUnavailable,
-    );
+      final active = json['hasActiveMatch'];
+      final id = json['matchId'];
+      final rawDate = json['matchedAtUtc'];
+      final matchedAt = rawDate is String ? DateTime.tryParse(rawDate) : null;
+      if (active is! bool ||
+          !json.containsKey('matchId') ||
+          !json.containsKey('matchedAtUtc') ||
+          (active
+              ? !_validId(id) || matchedAt == null || !matchedAt.isUtc
+              : id != null || rawDate != null)) {
+        _invalid();
+      }
+      return SocialRelationshipStatusResult(
+        hasActiveMatch: active,
+        matchId: id as String?,
+        matchedAtUtc: matchedAt,
+      );
+    });
   }
 
   @override
@@ -190,16 +270,18 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
       );
     }
 
-    if (!isBackendActivated) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Relationship revocation service is currently preparing and unavailable.',
-        failureType: DiscoveryFailureType.serviceUnavailable,
+    return _execute((client, owner) async {
+      final json = await client.requestSocialRelationship(
+        owner,
+        targetProfileId: targetProfileId,
+        revoke: true,
+        authorizeAccess: () => _authorize(owner),
       );
-    }
-
-    return const DiscoveryResult.failure(
-      errorMessage: 'Relationship revocation service is currently unavailable.',
-      failureType: DiscoveryFailureType.serviceUnavailable,
-    );
+      final revoked = json['matchRevoked'];
+      if (json['success'] != true || revoked is! bool) {
+        _invalid();
+      }
+      return SocialRevocationResult(success: true, matchRevoked: revoked);
+    });
   }
 }
