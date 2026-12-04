@@ -14,16 +14,25 @@ class PersonalityReviewScreen extends StatelessWidget {
   final PersonalityQuestionnaireViewModel viewModel;
   final ValueChanged<int>? onEditQuestion;
   final VoidCallback? onDone;
+  final Future<bool> Function()? onPersist;
 
   const PersonalityReviewScreen({
     super.key,
     required this.viewModel,
     this.onEditQuestion,
     this.onDone,
+    this.onPersist,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => onPersist == null
+      ? _buildReview(context)
+      : AnimatedBuilder(
+          animation: viewModel,
+          builder: (context, _) => _buildReview(context),
+        );
+
+  Widget _buildReview(BuildContext context) {
     final theme = SocialProfilePresentation.theme;
     final questionnaire = viewModel.questionnaire;
     final draft = viewModel.answerDraft;
@@ -150,7 +159,7 @@ class PersonalityReviewScreen extends StatelessWidget {
                                           size: 20,
                                         ),
                                         tooltip: 'Edit Answer',
-                                        onPressed: () {
+                                        onPressed: viewModel.isSubmitting ? null : () {
                                           viewModel.goToQuestion(index);
                                           onEditQuestion?.call(index);
                                         },
@@ -205,15 +214,30 @@ class PersonalityReviewScreen extends StatelessWidget {
                         const Spacer(),
                         const SizedBox(height: 20),
                         // Dormant notice & confirmation
-                        _buildDormantSubmissionNotice(theme),
+                        if (onPersist == null)
+                          _buildDormantSubmissionNotice(theme)
+                        else ...[
+                          const Text('Save your private answers to the server. A current response cannot be replaced here.'),
+                          if (viewModel.errorMessage != null)
+                            Text(viewModel.errorMessage!),
+                        ],
                         const SizedBox(height: 16),
                         SizedBox(
                           width: double.infinity,
                           height: 50,
                           child: FilledButton(
                             key: const Key('save_review_button'),
-                            onPressed: isDraftComplete ? onDone : null,
-                            child: const Text('Return to Profile'),
+                            onPressed: !isDraftComplete || viewModel.isSubmitting
+                                ? null
+                                : onPersist == null
+                                    ? onDone
+                                    : () async {
+                                        final saved = await onPersist!();
+                                        if (context.mounted && saved) onDone?.call();
+                                      },
+                            child: Text(onPersist == null
+                                ? 'Return to Profile'
+                                : viewModel.isSubmitting ? 'Saving…' : 'Save Answers'),
                           ),
                         ),
                       ],

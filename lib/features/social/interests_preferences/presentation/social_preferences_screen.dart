@@ -24,6 +24,7 @@ class SocialPreferencesScreen extends StatefulWidget {
   final String? initialErrorMessage;
   final String? initialStatusMessage;
   final bool interestsOnly;
+  final VoidCallback? onOpenMatchingPreferences;
 
   const SocialPreferencesScreen({
     super.key,
@@ -35,6 +36,7 @@ class SocialPreferencesScreen extends StatefulWidget {
     this.initialErrorMessage,
     this.initialStatusMessage,
     this.interestsOnly = false,
+    this.onOpenMatchingPreferences,
   });
 
   /// Default approved Social interests catalog items.
@@ -187,11 +189,19 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
             if (_errorMessage != null) _buildErrorBanner(_errorMessage!),
             if (widget.initialStatusMessage != null)
               Text(widget.initialStatusMessage!),
-            if (widget.interestsOnly)
-              const Text(
-                'Save Social interests only. Other preferences are not yet available here.',
-              )
-            else ...[
+            if (widget.interestsOnly) ...[
+              Text(
+                widget.onOpenMatchingPreferences == null
+                    ? 'Save Social interests only. Other preferences are not yet available here.'
+                    : 'Save interests and matching preferences separately.',
+              ),
+              if (widget.onOpenMatchingPreferences != null)
+                OutlinedButton(
+                  key: const Key('openMatchingPreferences'),
+                  onPressed: _isLoading ? null : widget.onOpenMatchingPreferences,
+                  child: const Text('Edit Matching Preferences'),
+                ),
+            ] else ...[
               _buildAgeSection(),
               const SizedBox(height: 24.0),
               _buildDistanceSection(),
