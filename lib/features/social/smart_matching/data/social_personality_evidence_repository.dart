@@ -5,6 +5,7 @@ import 'package:andril_mobile/core/security/session/session_controller.dart';
 class SocialPersonalityEvidence {
   SocialPersonalityEvidence({
     required this.hasCompletedQuestionnaire,
+    required this.questionnaireResponseId,
     required this.hasConfirmation,
     required Iterable<String> unresolvedAxes,
     required Map<String, int?>? partnerPreferences,
@@ -14,6 +15,7 @@ class SocialPersonalityEvidence {
             : Map.unmodifiable(partnerPreferences);
 
   final bool hasCompletedQuestionnaire;
+  final String? questionnaireResponseId;
   final bool hasConfirmation;
   final List<String> unresolvedAxes;
   final Map<String, int?>? partnerPreferences;
@@ -47,6 +49,48 @@ class SocialPersonalityEvidenceRepository {
 
   static Never _invalid() =>
       throw const HandoffFailure(HandoffIssue.invalidResponse);
+
+  Future<void> savePreferences(Map<String, int?> values) async {
+    _authorize();
+    const keys = {'social', 'communication', 'planning'};
+    if (values.length != 3 || !values.keys.toSet().containsAll(keys) ||
+        (values.values.any((v) => v == null) &&
+            values.values.any((v) => v != null)) ||
+        values.values.any((v) => v != null && (v < 0 || v > 2))) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    await _api.writeOwnSocialPersonality(
+      _owner!, confirmation: false, body: Map<String, Object?>.of(values),
+      authorizeAccess: _authorize,
+    );
+  }
+
+  Future<void> confirm(
+    SocialPersonalityEvidence evidence,
+    Map<String, int> choices,
+  ) async {
+    _authorize();
+    const keys = {
+      'SocialEngagement': 'social',
+      'Communication': 'communication',
+      'Planning': 'planning',
+    };
+    final id = evidence.questionnaireResponseId;
+    if (id == null || choices.isEmpty ||
+        choices.entries.any((entry) =>
+            !evidence.unresolvedAxes.contains(entry.key) ||
+            !keys.containsKey(entry.key) || entry.value < 0 || entry.value > 1)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    await _api.writeOwnSocialPersonality(
+      _owner!, confirmation: true,
+      body: {
+        'questionnaireResponseId': id,
+        for (final entry in choices.entries) keys[entry.key]!: entry.value,
+      },
+      authorizeAccess: _authorize,
+    );
+  }
 
   Future<SocialPersonalityEvidence> read() async {
     _authorize();
@@ -96,6 +140,7 @@ class SocialPersonalityEvidenceRepository {
     }
     return SocialPersonalityEvidence(
       hasCompletedQuestionnaire: id != null,
+      questionnaireResponseId: id as String?,
       hasConfirmation: confirmed,
       unresolvedAxes: distinct,
       partnerPreferences: preferences,

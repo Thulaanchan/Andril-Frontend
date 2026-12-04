@@ -180,6 +180,28 @@ void main() {
     expect(result.hasCompletedQuestionnaire, isTrue);
     expect(result.unresolvedAxes, ['Planning']);
     expect(result.partnerPreferences?['planning'], 2);
+    f.transport.reply = (options) {
+      expect(options.method, 'PUT');
+      expect(options.uri.path, '/api/v1/social/matching/personality/preferences');
+      expect(jsonDecode(options.data as String), {
+        'social': null, 'communication': null, 'planning': null,
+      });
+      return _response(204, null);
+    };
+    await repo.savePreferences({'social': null, 'communication': null, 'planning': null});
+    await expectLater(repo.savePreferences({'social': 0, 'communication': null, 'planning': 1}),
+        throwsA(isA<HandoffFailure>()));
+    f.transport.reply = (options) {
+      expect(options.uri.path, '/api/v1/social/matching/personality/confirmation');
+      expect(jsonDecode(options.data as String), {
+        'questionnaireResponseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+        'planning': 1,
+      });
+      return _response(204, null);
+    };
+    await repo.confirm(result, {'Planning': 1});
+    await expectLater(repo.confirm(result, {'Communication': 0}),
+        throwsA(isA<HandoffFailure>()));
     f.transport.reply = (_) => _response(200, {
       'questionnaireResponseId': null,
       'questionnaireVersion': null,

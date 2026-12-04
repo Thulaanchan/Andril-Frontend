@@ -25,6 +25,8 @@ class _SocialPersonalityEvidenceScreenState
   bool _invalidated = false;
   String? _message;
   int _generation = 0;
+  final _preferences = <String, int>{};
+  final _confirmations = <String, int>{};
 
   @override
   void initState() {
@@ -39,6 +41,8 @@ class _SocialPersonalityEvidenceScreenState
       _invalidated = true;
       _generation++;
       _evidence = null;
+      _preferences.clear();
+      _confirmations.clear();
       _busy = false;
       _message = null;
     });
@@ -50,6 +54,8 @@ class _SocialPersonalityEvidenceScreenState
     setState(() {
       _busy = true;
       _evidence = null;
+      _preferences.clear();
+      _confirmations.clear();
       _message = null;
     });
     try {
@@ -62,6 +68,10 @@ class _SocialPersonalityEvidenceScreenState
       setState(() {
         _busy = false;
         _evidence = evidence;
+        for (final entry in evidence.partnerPreferences?.entries ?? const <MapEntry<String, int?>>[]) {
+          final value = entry.value;
+          if (value != null) _preferences[entry.key] = value;
+        }
       });
     } catch (_) {
       if (!mounted || generation != _generation) return;
@@ -72,6 +82,45 @@ class _SocialPersonalityEvidenceScreenState
       setState(() {
         _busy = false;
         _message = 'Personality matching settings could not be verified.';
+      });
+    }
+  }
+
+  Future<void> _write({bool clear = false, bool confirmation = false}) async {
+    final evidence = _evidence;
+    if (_busy || _invalidated || evidence == null || !widget.repository.isCurrent) return;
+    final generation = ++_generation;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      if (confirmation) {
+        await widget.repository.confirm(evidence, Map.of(_confirmations));
+      } else {
+        await widget.repository.savePreferences(clear
+            ? {'social': null, 'communication': null, 'planning': null}
+            : Map.of(_preferences));
+      }
+      if (!mounted || generation != _generation) return;
+      if (!widget.repository.isCurrent) {
+        _authorizationChanged();
+        return;
+      }
+      _busy = false;
+      await _read();
+    } catch (_) {
+      if (!mounted || generation != _generation) return;
+      if (!widget.repository.isCurrent) {
+        _authorizationChanged();
+        return;
+      }
+      setState(() {
+        _busy = false;
+        _evidence = null;
+        _preferences.clear();
+        _confirmations.clear();
+        _message = 'Save could not be confirmed. Refresh current settings before another write.';
       });
     }
   }
@@ -137,7 +186,61 @@ class _SocialPersonalityEvidenceScreenState
                               subtitle: Text(_label(axis, evidence.partnerPreferences![axis])),
                             ),
                       ],
-                      const Text('Editing and candidate-specific match explanations are not available here yet.'),
+                      if (evidence != null) ...[
+                        const Divider(),
+                        const Text('Optional partner preferences (ranking only)'),
+                        for (final axis in const ['social', 'communication', 'planning'])
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              Text(axis),
+                              for (var value = 0; value < 3; value++)
+                                ChoiceChip(
+                                  label: Text(_label(axis, value)),
+                                  selected: _preferences[axis] == value,
+                                  onSelected: (_) => setState(() => _preferences[axis] = value),
+                                ),
+                            ],
+                          ),
+                        FilledButton(
+                          onPressed: _preferences.length == 3 ? () => _write() : null,
+                          child: const Text('Save partner preferences'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () => _write(clear: true),
+                          child: const Text('Clear partner preferences'),
+                        ),
+                        if (evidence.unresolvedAxes.isNotEmpty) ...[
+                          const Divider(),
+                          const Text('Voluntarily confirm unresolved preferences. You may leave them unanswered.'),
+                          for (final axis in evidence.unresolvedAxes)
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                Text(axis),
+                                for (var value = 0; value < 2; value++)
+                                  ChoiceChip(
+                                    label: Text(_label(axis == 'SocialEngagement'
+                                        ? 'social' : axis.toLowerCase(), value + 1)),
+                                    selected: _confirmations[axis] == value,
+                                    onSelected: (selected) => setState(() {
+                                      if (selected) {
+                                        _confirmations[axis] = value;
+                                      } else {
+                                        _confirmations.remove(axis);
+                                      }
+                                    }),
+                                  ),
+                              ],
+                            ),
+                          FilledButton(
+                            onPressed: _confirmations.isEmpty
+                                ? null : () => _write(confirmation: true),
+                            child: const Text('Confirm selected preferences'),
+                          ),
+                        ],
+                      ],
+                      const Text('Candidate-specific match explanations are not available here yet.'),
                       OutlinedButton(onPressed: _read, child: const Text('Refresh')),
                     ],
                   ),
