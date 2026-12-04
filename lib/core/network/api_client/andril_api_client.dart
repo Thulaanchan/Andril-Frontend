@@ -366,6 +366,45 @@ class AndrilApiClient {
     throw const HandoffFailure(HandoffIssue.invalidResponse);
   }
 
+  /// Explicit owner-only Social location mutation; no automatic replay.
+  Future<void> writeSocialLocation(
+    BackendSession session, {
+    double? latitude,
+    double? longitude,
+    required bool withdraw,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    if (withdraw
+        ? latitude != null || longitude != null
+        : latitude == null || longitude == null ||
+            !latitude.isFinite || !longitude.isFinite ||
+            latitude < -90 || latitude > 90 ||
+            longitude < -180 || longitude > 180) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      withdraw ? 'DELETE' : 'PUT', '/api/v1/social/location', session,
+      body: withdraw ? null : {
+        'latitude': latitude, 'longitude': longitude, 'consent': true,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    if (sent.response.statusCode == 204 &&
+        (sent.response.data == null || sent.response.data!.isEmpty)) return;
+    _interpret('/api/v1/social/location', sent.response, isMeEndpoint: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
   /// Full replacement of caller-owned matching preferences; no GET contract.
   /// Never replay writes after authentication failure.
   Future<void> saveSocialMatchingPreferences(
