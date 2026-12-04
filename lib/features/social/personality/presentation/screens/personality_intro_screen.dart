@@ -9,11 +9,13 @@ import '../../../profile/screens/social_profile_prototype.dart';
 class PersonalityIntroScreen extends StatelessWidget {
   final VoidCallback onStart;
   final VoidCallback onSkip;
+  final VoidCallback? onRecordSkip;
 
   const PersonalityIntroScreen({
     super.key,
     required this.onStart,
     required this.onSkip,
+    this.onRecordSkip,
   });
 
   @override
@@ -67,6 +69,14 @@ class PersonalityIntroScreen extends StatelessWidget {
                           child: const Text('Skip for Now'),
                         ),
                       ),
+                      if (onRecordSkip != null)
+                        Center(
+                          child: TextButton(
+                            key: const Key('record_quiz_skip_button'),
+                            onPressed: onRecordSkip,
+                            child: const Text('Record a skipped response'),
+                          ),
+                        ),
                     ],
                   ),
                 ),

@@ -285,6 +285,7 @@ class AndrilApiClient {
     SocialEndpoint endpoint,
     BackendSession session, {
     Object? body,
+    VoidCallback? authorizeAccess,
   }) =>
       _sendAndInterpret(
         endpoint.method,
@@ -292,6 +293,8 @@ class AndrilApiClient {
         session,
         isMeEndpoint: false,
         body: body,
+        headers: const {'Cache-Control': 'no-store'},
+        authorize: authorizeAccess,
       );
 
   /// Caller-owned Social interest catalogue/selection operations.
@@ -362,6 +365,45 @@ class AndrilApiClient {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
     }
     _interpretNotificationJson(response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
+  /// Explicit owner-only Social location mutation; no automatic replay.
+  Future<void> writeSocialLocation(
+    BackendSession session, {
+    double? latitude,
+    double? longitude,
+    required bool withdraw,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    if (withdraw
+        ? latitude != null || longitude != null
+        : latitude == null || longitude == null ||
+            !latitude.isFinite || !longitude.isFinite ||
+            latitude < -90 || latitude > 90 ||
+            longitude < -180 || longitude > 180) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      withdraw ? 'DELETE' : 'PUT', '/api/v1/social/location', session,
+      body: withdraw ? null : {
+        'latitude': latitude, 'longitude': longitude, 'consent': true,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    if (sent.response.statusCode == 204 &&
+        (sent.response.data == null || sent.response.data!.isEmpty)) return;
+    _interpret('/api/v1/social/location', sent.response, isMeEndpoint: false);
     throw const HandoffFailure(HandoffIssue.invalidResponse);
   }
 
@@ -1234,6 +1276,7 @@ class AndrilApiClient {
     Object? body,
     Map<String, String>? headers,
     Map<String, String>? query,
+    VoidCallback? authorize,
   }) async {
     final initial = await _send(
       method,
@@ -1242,6 +1285,7 @@ class AndrilApiClient {
       body: body,
       headers: headers,
       query: query,
+      authorize: authorize,
     );
     final dispatched = initial.credential;
     var response = initial.response;
@@ -1261,10 +1305,12 @@ class AndrilApiClient {
           body: body,
           headers: headers,
           query: query,
+          authorize: authorize,
         ))
             .response;
       }
     }
+    authorize?.call();
     return _interpret(path, response, isMeEndpoint: isMeEndpoint);
   }
 
