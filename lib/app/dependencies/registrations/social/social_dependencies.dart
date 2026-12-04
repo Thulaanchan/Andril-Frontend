@@ -299,6 +299,22 @@ class SocialDependenciesScope {
     );
   }
 
+  PersonalityQuestionnaireRepository? createPrivateQuestionnaireRepository() {
+    _checkDisposed();
+    final session = _sessionController;
+    final api = _apiClient;
+    final evidence = _accessEvidence;
+    if (session == null || api == null) return null;
+    final owner = session.backendSession;
+    return PersonalityQuestionnaireRepository(
+      sessionController: session,
+      apiClient: api,
+      isAuthorized: () => !_isDisposed &&
+          owner != null && session.backendSession == owner &&
+          _accessEvidence == evidence && isSocialAuthorized,
+    );
+  }
+
   /// Creates a scoped [PersonalityQuestionnaireViewModel].
   PersonalityQuestionnaireViewModel createPersonalityQuestionnaireViewModel({
     IPersonalityQuestionnaireRepository? repository,
@@ -315,6 +331,7 @@ class SocialDependenciesScope {
             sessionController: session,
             apiClient: _apiClient,
             config: _appConfig,
+            isAuthorized: () => !_isDisposed && isSocialAuthorized,
           ),
       sessionController: session,
       accessBoundary: _accessBoundary,

@@ -283,6 +283,7 @@ class AndrilApiClient {
     SocialEndpoint endpoint,
     BackendSession session, {
     Object? body,
+    VoidCallback? authorizeAccess,
   }) =>
       _sendAndInterpret(
         endpoint.method,
@@ -290,6 +291,8 @@ class AndrilApiClient {
         session,
         isMeEndpoint: false,
         body: body,
+        headers: const {'Cache-Control': 'no-store'},
+        authorize: authorizeAccess,
       );
 
   /// Caller-owned Social interest catalogue/selection operations.
@@ -1092,6 +1095,7 @@ class AndrilApiClient {
     Object? body,
     Map<String, String>? headers,
     Map<String, String>? query,
+    VoidCallback? authorize,
   }) async {
     final initial = await _send(
       method,
@@ -1100,6 +1104,7 @@ class AndrilApiClient {
       body: body,
       headers: headers,
       query: query,
+      authorize: authorize,
     );
     final dispatched = initial.credential;
     var response = initial.response;
@@ -1119,10 +1124,12 @@ class AndrilApiClient {
           body: body,
           headers: headers,
           query: query,
+          authorize: authorize,
         ))
             .response;
       }
     }
+    authorize?.call();
     return _interpret(path, response, isMeEndpoint: isMeEndpoint);
   }
 
