@@ -7,6 +7,7 @@ import '../../../themes/social/social_theme.dart';
 import '../../../../features/social/discovery/domain/social_candidate.dart';
 import '../../../../features/social/likes_matches/domain/authorization/social_access_boundary.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_filters_screen.dart';
+import '../../../../features/social/discovery/presentation/social_location_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_viewmodel.dart';
 import '../../../../features/social/discovery/presentation/social_member_photo_gallery_screen.dart';
@@ -265,6 +266,20 @@ class SocialRouter {
             final vm = scope.createDiscoveryViewModel();
             final owner = vm.sessionController?.backendSession;
             return SocialDiscoveryFiltersScreen(
+              onOpenLocation: scope.notificationApiClient == null ? null : () {
+                if (scope.isDisposed || !scope.isSocialAuthorized) return;
+                final repository = scope.createSocialLocationRepository();
+                if (repository == null) return;
+                Navigator.of(context).push<void>(MaterialPageRoute(
+                  builder: (_) => SocialLocationScreen(
+                    repository: repository,
+                    authorizationChanges: Listenable.merge([
+                      scope.sessionController,
+                      scope.notificationAuthorizationChanges,
+                    ]),
+                  ),
+                ));
+              },
               initialFilters: vm.activeFilters,
               initialMinimumDistance: vm.committedMinimumDistance,
               initialDiscoverable: vm.committedDiscoverable,

@@ -5,6 +5,7 @@ import 'package:andril_mobile/core/security/session/session_controller.dart';
 import '../../../../features/social/discovery/data/social_discovery_repository.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_viewmodel.dart';
 import '../../../../features/social/discovery/presentation/social_search_viewmodel.dart';
+import '../../../../features/social/discovery/data/social_location_repository.dart';
 import '../../../../features/social/home/viewmodels/social_home_viewmodel.dart';
 import '../../../../features/social/home/viewmodels/social_navigation_coordinator.dart';
 import '../../../../features/social/interests_preferences/data/social_preferences_repository.dart';
@@ -220,6 +221,19 @@ class SocialDependenciesScope {
       accessEvidence: _accessEvidence,
       isSocialOptedIn: isSocialAuthorized,
       onChatHandoff: onChatHandoff,
+    );
+  }
+
+  SocialLocationRepository? createSocialLocationRepository() {
+    _checkDisposed();
+    final session = _sessionController;
+    final api = _apiClient;
+    final evidence = _accessEvidence;
+    if (session == null || api == null) return null;
+    return SocialLocationRepository(
+      api: api, session: session,
+      isAuthorized: () => !_isDisposed &&
+          _accessEvidence == evidence && isSocialAuthorized,
     );
   }
 
