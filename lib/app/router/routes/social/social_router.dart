@@ -7,6 +7,7 @@ import '../../../themes/social/social_theme.dart';
 import '../../../../features/social/discovery/domain/social_candidate.dart';
 import '../../../../features/social/likes_matches/domain/authorization/social_access_boundary.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_filters_screen.dart';
+import '../../../../features/social/discovery/presentation/social_location_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_viewmodel.dart';
 import '../../../../features/social/discovery/presentation/social_member_photo_gallery_screen.dart';
@@ -17,6 +18,7 @@ import '../../../../features/social/discovery/presentation/social_search_screen.
 import '../../../../features/social/discovery/presentation/social_search_viewmodel.dart';
 import '../../../../features/social/home/screens/social_shell_screen.dart';
 import '../../../../features/common/notifications/domain/notification_request_context.dart';
+import '../../../../features/common/notifications/data/repositories/notifications_http_repository.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
 import '../../../../features/common/chat/presentation/navigation/group_chat_route_factory.dart';
@@ -37,6 +39,7 @@ import '../../../../features/social/likes_matches/presentation/social_relationsh
 import '../../../../features/social/likes_matches/presentation/social_sent_likes_screen.dart';
 import '../../../../features/social/likes_matches/presentation/social_unmatched_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_answers_screen.dart';
+import '../../../../features/social/personality/presentation/screens/personality_recorded_answers_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_intro_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_questionnaire_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_review_screen.dart';
@@ -134,6 +137,10 @@ class SocialRouter {
     if (interests != null) {
       return SocialInterestSelectionsEditor(
         repository: interests,
+        onOpenMatchingPreferences: (context) {
+          if (!interests.isCurrent) return;
+          Navigator.of(context).pushNamed(SocialRoutes.discoveryFilters);
+        },
         authorizationChanges: Listenable.merge([
           scope.sessionController,
           scope.notificationAuthorizationChanges,
@@ -215,7 +222,8 @@ class SocialRouter {
           builder: (context) => SocialShellScreen(
             scope: scope,
             onChatHandoff: onChatHandoff,
-            onNotificationsTap: () => Navigator.of(context).push<void>(
+            loadUnreadIndicator: _readUnreadIndicator,
+            openNotificationInbox: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
                 builder: buildNotificationInbox,
               ),
@@ -313,12 +321,26 @@ class SocialRouter {
             final vm = scope.createDiscoveryViewModel();
             final owner = vm.sessionController?.backendSession;
             return SocialDiscoveryFiltersScreen(
+              onOpenLocation: scope.notificationApiClient == null ? null : () {
+                if (scope.isDisposed || !scope.isSocialAuthorized) return;
+                final repository = scope.createSocialLocationRepository();
+                if (repository == null) return;
+                Navigator.of(context).push<void>(MaterialPageRoute(
+                  builder: (_) => SocialLocationScreen(
+                    repository: repository,
+                    authorizationChanges: Listenable.merge([
+                      scope.sessionController,
+                      scope.notificationAuthorizationChanges,
+                    ]),
+                  ),
+                ));
+              },
               initialFilters: vm.activeFilters,
               initialMinimumDistance: vm.committedMinimumDistance,
               initialDiscoverable: vm.committedDiscoverable,
               onCancel: () => Navigator.of(context).maybePop(),
               onSave: (draft, minimum, visible) async {
-                if (!scope.isSocialAuthorized || owner == null ||
+                if (scope.isDisposed || !scope.isSocialAuthorized || owner == null ||
                     owner != vm.sessionController?.backendSession) return false;
                 return vm.saveMatchingFilters(draft, minimum, visible);
               },
@@ -527,6 +549,23 @@ class SocialRouter {
               arguments: scope.createPersonalityQuestionnaireViewModel(),
             ),
             onSkip: () => Navigator.of(context).maybePop(),
+            onRecordSkip: scope.notificationApiClient == null
+                ? null
+                : () {
+                    if (scope.isDisposed || !scope.isSocialAuthorized) return;
+                    final repo = scope.createPrivateQuestionnaireRepository();
+                    if (repo == null) return;
+                    Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => PersonalityRecordedAnswersScreen(
+                        repository: repo,
+                        authorizationChanges: Listenable.merge([
+                          scope.sessionController,
+                          scope.notificationAuthorizationChanges,
+                        ]),
+                        recordSkip: true,
+                      ),
+                    ));
+                  },
           ),
         ),
       SocialRoutes.personalityQuestionnaire => Builder(
@@ -551,6 +590,15 @@ class SocialRouter {
                   args.goToQuestion(index);
                   Navigator.of(context).maybePop();
                 },
+                onPersist: scope.notificationApiClient == null
+                    ? null
+                    : () async {
+                        if (scope.isDisposed || !scope.isSocialAuthorized ||
+                            !identical(args, scope.createPersonalityQuestionnaireViewModel())) {
+                          return false;
+                        }
+                        return args.submitAnswers();
+                      },
                 onDone: () => Navigator.of(context).popUntil(
                   (route) =>
                       route.settings.name == SocialRoutes.home || route.isFirst,
@@ -558,10 +606,23 @@ class SocialRouter {
               ),
             )
           : const SocialAccessDeniedScreen(),
-      SocialRoutes.personalityAnswers =>
-        args is PersonalityQuestionnaireViewModel
-            ? PersonalityAnswersScreen(viewModel: args)
-            : const SocialAccessDeniedScreen(),
+      SocialRoutes.personalityAnswers => Builder(
+          builder: (context) {
+            final repo = scope.createPrivateQuestionnaireRepository();
+            if (repo == null) {
+              return args is PersonalityQuestionnaireViewModel
+                  ? PersonalityAnswersScreen(viewModel: args)
+                  : const SocialAccessDeniedScreen();
+            }
+            return PersonalityRecordedAnswersScreen(
+              repository: repo,
+              authorizationChanges: Listenable.merge([
+                scope.sessionController,
+                scope.notificationAuthorizationChanges,
+              ]),
+            );
+          },
+        ),
       SocialRoutes.smartMatching => const SocialSmartMatchingScreen(),
       SocialRoutes.myProfile => args is SocialProfileManagementViewModel
           ? SocialMyProfileScreen(viewModel: args)
@@ -620,6 +681,37 @@ class SocialRouter {
             const NotificationsUnavailableScreen(
                 module: NotificationModule.social),
       );
+
+  Future<bool?> _readUnreadIndicator() async {
+    if (scope.isDisposed || !scope.isSocialAuthorized) return null;
+    final factory = notifications ?? _trustedNotifications();
+    if (factory == null) return null;
+    final session = factory.sessionController;
+    final owner = session.backendSession;
+    final profile = factory.moduleProfileId(NotificationModule.social)?.trim();
+    bool current() => !scope.isDisposed && scope.isSocialAuthorized &&
+        owner != null && session.backendSession == owner &&
+        session.activeModule == 'social' &&
+        session.isModuleHomeAuthorized('social') &&
+        profile != null && profile.isNotEmpty &&
+        factory.moduleProfileId(NotificationModule.social)?.trim() == profile;
+    if (!current() || owner == null || profile == null) return null;
+    try {
+      final items = await NotificationsHttpRepository(
+        sessionController: session, apiClient: factory.apiClient,
+      ).listNotifications(
+        context: NotificationRequestContext(
+          module: NotificationModule.social, moduleProfileId: profile, session: owner,
+        ),
+        maxItems: 100,
+      );
+      if (!current()) return null;
+      // A bounded list can prove an unread item exists, not a total unread count.
+      return items.any((item) => !item.isRead) ? true : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   NotificationsRouteFactory? _trustedNotifications() {
     if (!scope.isSocialAuthorized) return null;

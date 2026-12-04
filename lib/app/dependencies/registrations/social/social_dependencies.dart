@@ -5,6 +5,7 @@ import 'package:andril_mobile/core/security/session/session_controller.dart';
 import '../../../../features/social/discovery/data/social_discovery_repository.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_viewmodel.dart';
 import '../../../../features/social/discovery/presentation/social_search_viewmodel.dart';
+import '../../../../features/social/discovery/data/social_location_repository.dart';
 import '../../../../features/social/home/viewmodels/social_home_viewmodel.dart';
 import '../../../../features/social/home/viewmodels/social_navigation_coordinator.dart';
 import '../../../../features/social/interests_preferences/data/social_preferences_repository.dart';
@@ -17,6 +18,7 @@ import '../../../../features/social/likes_matches/presentation/social_relationsh
 import '../../../../features/social/personality/data/repositories/personality_questionnaire_repository.dart';
 import '../../../../features/social/personality/presentation/viewmodels/personality_questionnaire_viewmodel.dart';
 import '../../../../features/social/profile/viewmodels/social_profile_management_repository.dart';
+import '../../../../features/social/profile/viewmodels/social_profile_repository.dart';
 import '../../../../features/social/profile/viewmodels/social_profile_management_viewmodel.dart';
 import '../../../../features/social/zones/group_contracts/social_zone_repository.dart';
 import '../../../../features/social/zones/group_contracts/social_zone_read_repository.dart';
@@ -215,13 +217,40 @@ class SocialDependenciesScope {
   }
 
   /// Creates a scoped [SocialHomeViewModel] instance bound to current authorization.
-  SocialHomeViewModel createHomeViewModel() {
+  SocialHomeViewModel createHomeViewModel({Future<bool?> Function()? loadUnreadIndicator}) {
     _checkDisposed();
+    final session = _sessionController;
+    final api = _apiClient;
+    final evidence = _accessEvidence;
+    bool current() => !_isDisposed &&
+        _accessEvidence == evidence && isSocialAuthorized;
     return SocialHomeViewModel(
-      sessionController: _sessionController,
-      accessEvidence: _accessEvidence,
+      sessionController: session,
+      accessEvidence: evidence,
       accessBoundary: _accessBoundary,
       isSocialOptedIn: isSocialAuthorized,
+      isScopeAuthorized: current,
+      authorizationChanges: _notificationAuthorizationChanges,
+      loadUnreadIndicator: loadUnreadIndicator,
+      loadOwnDisplayName: api == null || session == null ? null : () async {
+        final owner = session.backendSession;
+        bool admitted() => current() && owner != null &&
+            session.backendSession == owner && session.activeModule == 'social' &&
+            session.isModuleHomeAuthorized('social');
+        if (!admitted()) return null;
+        final profile = await SocialProfileManagementRepository(
+          sessionController: session, apiClient: api,
+        ).getProfile();
+        if (!admitted() || profile is! SocialProfileSuccess) return null;
+        return profile.draft.displayName;
+      },
+      discoveryRepository: api == null || session == null ? null :
+          SocialDiscoveryRepository(
+            api: api,
+            sessionController: session,
+            isBackendActivated: true,
+            isAuthorized: current,
+          ),
     );
   }
 
@@ -235,6 +264,19 @@ class SocialDependenciesScope {
       accessEvidence: _accessEvidence,
       isSocialOptedIn: isSocialAuthorized,
       onChatHandoff: onChatHandoff,
+    );
+  }
+
+  SocialLocationRepository? createSocialLocationRepository() {
+    _checkDisposed();
+    final session = _sessionController;
+    final api = _apiClient;
+    final evidence = _accessEvidence;
+    if (session == null || api == null) return null;
+    return SocialLocationRepository(
+      api: api, session: session,
+      isAuthorized: () => !_isDisposed &&
+          _accessEvidence == evidence && isSocialAuthorized,
     );
   }
 
@@ -313,6 +355,22 @@ class SocialDependenciesScope {
     );
   }
 
+  PersonalityQuestionnaireRepository? createPrivateQuestionnaireRepository() {
+    _checkDisposed();
+    final session = _sessionController;
+    final api = _apiClient;
+    final evidence = _accessEvidence;
+    if (session == null || api == null) return null;
+    final owner = session.backendSession;
+    return PersonalityQuestionnaireRepository(
+      sessionController: session,
+      apiClient: api,
+      isAuthorized: () => !_isDisposed &&
+          owner != null && session.backendSession == owner &&
+          _accessEvidence == evidence && isSocialAuthorized,
+    );
+  }
+
   /// Creates a scoped [PersonalityQuestionnaireViewModel].
   PersonalityQuestionnaireViewModel createPersonalityQuestionnaireViewModel({
     IPersonalityQuestionnaireRepository? repository,
@@ -329,6 +387,7 @@ class SocialDependenciesScope {
             sessionController: session,
             apiClient: _apiClient,
             config: _appConfig,
+            isAuthorized: () => !_isDisposed && isSocialAuthorized,
           ),
       sessionController: session,
       accessBoundary: _accessBoundary,
