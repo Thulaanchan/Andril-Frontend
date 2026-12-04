@@ -26,6 +26,7 @@ import '../../../../features/common/chat/domain/module_config.dart';
 import '../../../themes/social/social_prototype_theme.dart';
 import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_screen.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_screen.dart';
+import '../../../../features/social/interests_preferences/presentation/social_interest_selections_editor.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_viewmodel.dart';
 import '../../../../features/social/likes_matches/domain/social_relationship.dart';
 import '../../../../features/social/likes_matches/presentation/social_connections_screen.dart';
@@ -128,6 +129,52 @@ class SocialRouter {
     this.liveViewerAuthority,
     this.onSubmitMemberReport,
   });
+
+  Widget _buildPreferencesScreen() {
+    final interests = scope.createInterestSelectionsRepository();
+    if (interests != null) {
+      return SocialInterestSelectionsEditor(
+        repository: interests,
+        authorizationChanges: Listenable.merge([
+          scope.sessionController,
+          scope.notificationAuthorizationChanges,
+        ]),
+      );
+    }
+    return Builder(
+      builder: (context) {
+      final vm = scope.preferencesViewModel;
+      return FutureBuilder<void>(
+        future: vm.loadPreferences(),
+        builder: (context, snapshot) {
+          if (!scope.isSocialAuthorized) {
+            return const SocialAccessDeniedScreen();
+          }
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              backgroundColor: AndrilSocialColors.cream,
+              body: SafeArea(
+                  child: Center(child: CircularProgressIndicator())),
+            );
+          }
+          final loaded = vm.status == SocialPreferencesStatus.ready ||
+              vm.status == SocialPreferencesStatus.success;
+          return SocialPreferencesScreen(
+            initialPreferences: loaded ? vm.preferences : null,
+            initialErrorMessage: loaded
+                ? 'Saving Social preferences is unavailable until the service is connected.'
+                : 'Preferences could not be loaded. Saving is unavailable right now.',
+            onBack: () => Navigator.of(context).maybePop(),
+            // The repository currently acknowledges only an in-memory cache
+            // update. Do not present that as a persisted account preference.
+            onSave: (_) async => false,
+            onContinue: (_) => Navigator.of(context).maybePop(),
+          );
+        },
+      );
+    },
+    );
+  }
 
   /// Generates a [Route] for the given [RouteSettings].
   Route<dynamic> onGenerateRoute(RouteSettings settings) {
@@ -324,39 +371,7 @@ class SocialRouter {
       SocialRoutes.unmatched => SocialUnmatchedScreen(
           targetName: args is String ? args : 'Member',
         ),
-      SocialRoutes.preferences => Builder(
-          builder: (context) {
-            final vm = scope.preferencesViewModel;
-            return FutureBuilder<void>(
-              future: vm.loadPreferences(),
-              builder: (context, snapshot) {
-                if (!scope.isSocialAuthorized) {
-                  return const SocialAccessDeniedScreen();
-                }
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Scaffold(
-                    backgroundColor: AndrilSocialColors.cream,
-                    body: SafeArea(
-                        child: Center(child: CircularProgressIndicator())),
-                  );
-                }
-                final loaded = vm.status == SocialPreferencesStatus.ready ||
-                    vm.status == SocialPreferencesStatus.success;
-                return SocialPreferencesScreen(
-                  initialPreferences: loaded ? vm.preferences : null,
-                  initialErrorMessage: loaded
-                      ? 'Saving Social preferences is unavailable until the service is connected.'
-                      : 'Preferences could not be loaded. Saving is unavailable right now.',
-                  onBack: () => Navigator.of(context).maybePop(),
-                  // The repository currently acknowledges only an in-memory cache
-                  // update. Do not present that as a persisted account preference.
-                  onSave: (_) async => false,
-                  onContinue: (_) => Navigator.of(context).maybePop(),
-                );
-              },
-            );
-          },
-        ),
+      SocialRoutes.preferences => _buildPreferencesScreen(),
       SocialRoutes.discoveryLanguages => const SocialDiscoveryLanguagesScreen(),
       SocialRoutes.zones => Builder(
           builder: (context) => SocialZonesScreen(
