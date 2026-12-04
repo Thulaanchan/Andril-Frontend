@@ -1,0 +1,187 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:andril_mobile/core/constants/app_config.dart';
+import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
+import 'package:andril_mobile/core/security/session/session_controller.dart';
+import 'package:andril_mobile/features/social/discovery/data/social_discovery_repository.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../shared_core/authentication/foundation_fakes.dart';
+
+const _peer = '01234567-89ab-cdef-0123-456789abcdef';
+const _match = '11234567-89ab-cdef-0123-456789abcdef';
+
+class _Source extends FakeSessionSource implements BackendSessionSource {
+  _Source()
+      : super(restored: const SessionEvent(SessionEventKind.initial,
+            subject: 'adult-test-subject'));
+
+  @override
+  BackendCredential? get backendCredential => BackendCredential(
+        'adult-test-subject', 'controlled.jwt.token', emailConfirmed: true,
+        expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
+      );
+
+  @override
+  Future<void> refreshBackendCredential(BackendCredential rejected) async {}
+}
+
+class _Adapter implements HttpClientAdapter {
+  _Adapter(this.reply);
+  final Future<ResponseBody> Function(RequestOptions) reply;
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options,
+          Stream<Uint8List>? requestStream, Future<void>? cancelFuture) =>
+      reply(options);
+}
+
+ResponseBody _json(int status, Object body) => ResponseBody.fromString(
+      jsonEncode(body), status,
+      headers: const {'content-type': ['application/json']},
+    );
+
+Map<String, Object?> _card({int age = 24}) => {
+      'candidateProfileId': _peer,
+      'displayName': 'Synthetic adult',
+      'age': age,
+      'approximateDistanceKm': null,
+      'sharedLanguages': ['Tamil'],
+      'sharedConnectionGoals': ['Friendship'],
+      'accountId': 'not-authorized-for-display',
+      'photoUrls': ['https://example.invalid/private'],
+    };
+
+void main() {
+  late SessionController session;
+  late AndrilApiClient api;
+  late SocialDiscoveryRepository repository;
+  late Future<ResponseBody> Function(RequestOptions) reply;
+  late bool allowed;
+  late int calls;
+
+  setUp(() async {
+    allowed = true;
+    calls = 0;
+    session = SessionController(_Source());
+    await session.start();
+    session.setModuleAdmission(
+      owner: session.backendSession!,
+      module: 'social',
+      authorized: true,
+      setActive: true,
+    );
+    api = AndrilApiClient(
+      AppConfig.fromValues(
+        environment: 'testing',
+        supabaseUrl: 'https://synthetic.supabase.co',
+        publicKey: 'sb_publishable_synthetic',
+        apiBaseUrl: 'https://api.example.invalid',
+      ),
+      session,
+      adapter: _Adapter((options) {
+        calls++;
+        return reply(options);
+      }),
+    );
+    repository = SocialDiscoveryRepository(
+      isBackendActivated: true,
+      api: api,
+      sessionController: session,
+      isAuthorized: () => allowed,
+    );
+  });
+
+  tearDown(() {
+    api.close();
+    session.dispose();
+  });
+
+  test('Explore sends only scoped query and maps approved fields', () async {
+    reply = (options) async {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/social/explore');
+      expect(options.uri.queryParameters,
+          {'rotationOffset': '2', 'limit': '10'});
+      expect(options.headers['Authorization'], 'Bearer controlled.jwt.token');
+      return _json(200, [_card()]);
+    };
+    final result = await repository.getExploreFeed(rotationOffset: 2, limit: 10);
+    expect(result.isSuccess, isTrue);
+    expect(result.data!.single.id, _peer);
+    expect(result.data!.single.age, 24);
+    expect(result.data!.single.photoUrls, isEmpty);
+    expect(result.data!.single.approximateDistanceKm, isNull);
+  });
+
+  test('adult evidence and active module are required before dispatch', () async {
+    allowed = false;
+    expect((await repository.getExploreFeed()).failureType,
+        DiscoveryFailureType.unauthorized);
+    allowed = true;
+    session.setActiveModule('learning');
+    expect((await repository.getExploreFeed()).failureType,
+        DiscoveryFailureType.unauthorized);
+    expect(calls, 0);
+  });
+
+  test('underage or duplicate cards never become candidates', () async {
+    reply = (_) async => _json(200, [_card(age: 17)]);
+    expect((await repository.getExploreFeed()).failureType,
+        DiscoveryFailureType.unknown);
+    reply = (_) async => _json(200, [_card(), _card()]);
+    expect((await repository.getExploreFeed()).failureType,
+        DiscoveryFailureType.unknown);
+  });
+
+  test('admission loss discards in-flight response', () async {
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, [_card()]);
+    };
+    expect((await repository.getExploreFeed()).failureType,
+        DiscoveryFailureType.unauthorized);
+  });
+
+  test('Like sends confidential interest without fabricated consent', () async {
+    reply = (options) async {
+      expect(options.method, 'POST');
+      expect(options.uri.path, '/api/v1/social/relationships/interest');
+      expect(jsonDecode(options.data as String),
+          {'targetProfileId': _peer, 'isPositive': true});
+      return _json(200, {
+        'success': true,
+        'matchCreated': true,
+        'matchId': _match,
+        'visibleState': 'Matched',
+      });
+    };
+    final result = await repository.recordInterest(
+        targetProfileId: _peer, isPositive: true);
+    expect(result.isSuccess, isTrue);
+    expect(result.data!.matchId, _match);
+  });
+
+  test('Pass cannot manufacture a match; denied mutations are not replayed',
+      () async {
+    reply = (_) async => _json(200, {
+          'success': true,
+          'matchCreated': true,
+          'matchId': _match,
+          'visibleState': 'Matched',
+        });
+    expect((await repository.recordInterest(
+            targetProfileId: _peer, isPositive: false)).failureType,
+        DiscoveryFailureType.unknown);
+    reply = (_) async => _json(401, {'status': 401});
+    expect((await repository.recordInterest(
+            targetProfileId: _peer, isPositive: true)).failureType,
+        DiscoveryFailureType.unauthorized);
+    expect(calls, 2);
+  });
+}

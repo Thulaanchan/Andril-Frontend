@@ -292,6 +292,70 @@ class AndrilApiClient {
         body: body,
       );
 
+  /// Ranked Dating discovery and confidential directional interest.
+  /// Never sends caller identity or infers disclosure acknowledgement.
+  Future<Object?> requestSocialDiscovery(
+    BackendSession session, {
+    String? targetProfileId,
+    bool? isPositive,
+    int rotationOffset = 0,
+    int limit = 20,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+
+    final isRead = targetProfileId == null && isPositive == null;
+    if (!isRead &&
+        (targetProfileId == null ||
+            isPositive == null ||
+            !_socialProfileId.hasMatch(targetProfileId))) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    if (rotationOffset < 0 ||
+        rotationOffset > 2147483647 ||
+        limit < 1 ||
+        limit > 100) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final method = isRead ? 'GET' : 'POST';
+    final path = isRead
+        ? '/api/v1/social/explore'
+        : '/api/v1/social/relationships/interest';
+    final query = isRead
+        ? {'rotationOffset': '$rotationOffset', 'limit': '$limit'}
+        : null;
+    const headers = {'Cache-Control': 'no-store'};
+    final sent = await _send(
+      method,
+      path,
+      session,
+      body: isRead
+          ? null
+          : {'targetProfileId': targetProfileId, 'isPositive': isPositive},
+      query: query,
+      headers: headers,
+      authorize: authorize,
+    );
+    final response = isRead
+        ? await _retryNotificationReadAfter401(
+            sent, method, path, session,
+            query: query, headers: headers, authorize: authorize)
+        : sent.response;
+    authorize();
+    return _interpretNotificationJson(response, expectList: isRead);
+  }
+
+  static final _socialProfileId = RegExp(
+    r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
+  );
+
   /// Closed Learning/Classroom operations from shared-groups v1.1.0.
   /// Actor identity is resolved by the backend, never supplied by the caller.
   Future<Object?> requestClassroom(
