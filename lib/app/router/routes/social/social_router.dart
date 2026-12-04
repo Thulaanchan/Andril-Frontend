@@ -18,6 +18,7 @@ import '../../../../features/social/discovery/presentation/social_search_screen.
 import '../../../../features/social/discovery/presentation/social_search_viewmodel.dart';
 import '../../../../features/social/home/screens/social_shell_screen.dart';
 import '../../../../features/common/notifications/domain/notification_request_context.dart';
+import '../../../../features/common/notifications/data/repositories/notifications_http_repository.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
 import '../../../../features/common/chat/presentation/navigation/group_chat_route_factory.dart';
@@ -220,7 +221,8 @@ class SocialRouter {
           builder: (context) => SocialShellScreen(
             scope: scope,
             onChatHandoff: onChatHandoff,
-            onNotificationsTap: () => Navigator.of(context).push<void>(
+            loadUnreadIndicator: _readUnreadIndicator,
+            openNotificationInbox: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
                 builder: buildNotificationInbox,
               ),
@@ -643,6 +645,37 @@ class SocialRouter {
             const NotificationsUnavailableScreen(
                 module: NotificationModule.social),
       );
+
+  Future<bool?> _readUnreadIndicator() async {
+    if (scope.isDisposed || !scope.isSocialAuthorized) return null;
+    final factory = notifications ?? _trustedNotifications();
+    if (factory == null) return null;
+    final session = factory.sessionController;
+    final owner = session.backendSession;
+    final profile = factory.moduleProfileId(NotificationModule.social)?.trim();
+    bool current() => !scope.isDisposed && scope.isSocialAuthorized &&
+        owner != null && session.backendSession == owner &&
+        session.activeModule == 'social' &&
+        session.isModuleHomeAuthorized('social') &&
+        profile != null && profile.isNotEmpty &&
+        factory.moduleProfileId(NotificationModule.social)?.trim() == profile;
+    if (!current() || owner == null || profile == null) return null;
+    try {
+      final items = await NotificationsHttpRepository(
+        sessionController: session, apiClient: factory.apiClient,
+      ).listNotifications(
+        context: NotificationRequestContext(
+          module: NotificationModule.social, moduleProfileId: profile, session: owner,
+        ),
+        maxItems: 100,
+      );
+      if (!current()) return null;
+      // A bounded list can prove an unread item exists, not a total unread count.
+      return items.any((item) => !item.isRead) ? true : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   NotificationsRouteFactory? _trustedNotifications() {
     if (!scope.isSocialAuthorized) return null;
