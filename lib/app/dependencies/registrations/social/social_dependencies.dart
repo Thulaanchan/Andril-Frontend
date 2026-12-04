@@ -8,6 +8,7 @@ import '../../../../features/social/discovery/presentation/social_search_viewmod
 import '../../../../features/social/home/viewmodels/social_home_viewmodel.dart';
 import '../../../../features/social/home/viewmodels/social_navigation_coordinator.dart';
 import '../../../../features/social/interests_preferences/data/social_preferences_repository.dart';
+import '../../../../features/social/interests_preferences/data/social_interest_selections_repository.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_viewmodel.dart';
 import '../../../../features/social/likes_matches/data/social_relationship_repository.dart';
 import '../../../../features/social/likes_matches/domain/authorization/social_access_boundary.dart';
@@ -342,6 +343,20 @@ class SocialDependenciesScope {
       accessBoundary: _accessBoundary,
       accessEvidence: _accessEvidence,
       isSocialOptedIn: isSocialAuthorized,
+    );
+  }
+
+  SocialInterestSelectionsRepository? createInterestSelectionsRepository() {
+    _checkDisposed();
+    final api = _apiClient;
+    final session = _sessionController;
+    final evidence = _accessEvidence;
+    if (api == null || session == null) return null;
+    return SocialInterestSelectionsRepository(
+      api: api,
+      session: session,
+      isAuthorized: () =>
+          !_isDisposed && _accessEvidence == evidence && isSocialAuthorized,
     );
   }
 
