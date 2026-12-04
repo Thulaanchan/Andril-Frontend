@@ -5,6 +5,7 @@ import 'package:andril_mobile/core/constants/app_config.dart';
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/discovery/data/social_discovery_repository.dart';
+import 'package:andril_mobile/features/social/interests_preferences/data/social_interest_selections_repository.dart';
 import 'package:andril_mobile/features/social/zones/group_contracts/social_zone_read_repository.dart';
 import 'package:andril_mobile/features/social/interests_preferences/domain/social_preferences_model.dart';
 import 'package:dio/dio.dart';
@@ -102,6 +103,73 @@ void main() {
   tearDown(() {
     api.close();
     session.dispose();
+  });
+
+  SocialInterestSelectionsRepository interests() =>
+      SocialInterestSelectionsRepository(
+        api: api, session: session, isAuthorized: () => allowed,
+      );
+
+  test('Interests loads catalogue and private selections; clear uses one PUT', () async {
+    final paths = <String>[];
+    reply = (options) async {
+      paths.add(options.uri.path);
+      expect(options.headers['Authorization'], 'Bearer controlled.jwt.token');
+      if (paths.length == 1) {
+        expect(options.method, 'GET');
+        return _json(200, [{'id': _peer, 'displayName': 'Music'}]);
+      }
+      if (paths.length == 2) {
+        expect(options.method, 'GET');
+        return _json(200, {'interestIds': [_peer], 'revision': 3});
+      }
+      expect(options.method, 'PUT');
+      expect(jsonDecode(options.data as String), {'interestIds': []});
+      return ResponseBody.fromString('', 204);
+    };
+    final repo = interests();
+    final snapshot = await repo.load();
+    expect(snapshot.catalogue.single.label, 'Music');
+    expect(snapshot.interestIds, {_peer});
+    expect(snapshot.revision, 3);
+    await repo.save(snapshot, const []);
+    expect(paths, [
+      '/api/v1/social/matching/interests/catalogue',
+      '/api/v1/social/matching/interests/me',
+      '/api/v1/social/matching/interests/me',
+    ]);
+  });
+
+  test('Interest load rejects duplicate IDs and stops before selection read', () async {
+    reply = (_) async => _json(200, [
+      {'id': _peer, 'displayName': 'Music'},
+      {'id': _peer, 'displayName': 'Music duplicate'},
+    ]);
+    await expectLater(interests().load(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 1);
+  });
+
+  test('Interest admission loss prevents subsequent private read', () async {
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, [{'id': _peer, 'displayName': 'Music'}]);
+    };
+    await expectLater(interests().load(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 1);
+  });
+
+  test('Never saved is distinct from cleared and invalid IDs never write', () async {
+    reply = (_) async => calls == 1
+        ? _json(200, [{'id': _peer, 'displayName': 'Music'}])
+        : _json(200, {'interestIds': null, 'revision': 0});
+    final repo = interests();
+    final snapshot = await repo.load();
+    expect(snapshot.interestIds, isNull);
+    await expectLater(repo.save(snapshot, [_match]), throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
+    reply = (_) async => _json(503, {'status': 503});
+    await expectLater(repo.save(snapshot, [_peer]), throwsA(isA<HandoffFailure>()));
+    expect(calls, 3);
   });
 
   test('B01 Zone discovery and detail use only Social kind 3 and validated projection', () async {
