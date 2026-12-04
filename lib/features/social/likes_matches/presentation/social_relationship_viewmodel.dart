@@ -55,6 +55,18 @@ class SocialRelationshipViewModel extends ChangeNotifier {
 
   SocialRelationshipListPage? _minimalPage;
   bool? _minimalMutual;
+  bool _minimalReceived = false;
+
+  List<SocialRelationshipListEntry> get receivedMinimalEntries =>
+      hasMinimalListAccess && _minimalReceived
+          ? _minimalPage?.items ?? const []
+          : const [];
+
+  bool get hasNextReceivedPage =>
+      hasMinimalListAccess && _minimalReceived && _minimalPage?.nextCursor != null;
+
+  bool get isReceivedDecisionInProgress =>
+      _minimalReceived && _activeOperations.isNotEmpty;
 
   bool get usesMinimalLists =>
       repository is SocialRelationshipRepository &&
@@ -66,38 +78,47 @@ class SocialRelationshipViewModel extends ChangeNotifier {
       (repository as SocialRelationshipRepository).hasCurrentListAccess;
 
   List<SocialRelationshipListEntry> minimalEntries({required bool mutual}) =>
-      hasMinimalListAccess && _minimalMutual == mutual
+      hasMinimalListAccess && !_minimalReceived && _minimalMutual == mutual
           ? _minimalPage?.items ?? const []
           : const [];
 
   bool hasNextMinimalPage({required bool mutual}) =>
       hasMinimalListAccess &&
+      !_minimalReceived &&
       _minimalMutual == mutual &&
       _minimalPage?.nextCursor != null;
 
   Future<void> loadMinimalList({
     required bool mutual,
+    bool received = false,
     bool next = false,
   }) async {
-    if (_disposed || !usesMinimalLists) return;
+    if (_disposed || !usesMinimalLists || (mutual && received)) return;
+    if (_activeOperations.isNotEmpty) return;
     if (!hasMinimalListAccess) {
       _onSessionCleared();
       _status = SocialRelationshipViewStatus.accessDenied;
       notifyListeners();
       return;
     }
-    if (next && (isLoading || !hasNextMinimalPage(mutual: mutual))) return;
+    if (next &&
+        (isLoading || !(received ? hasNextReceivedPage : hasNextMinimalPage(mutual: mutual)))) {
+      return;
+    }
     final cursor = next ? _minimalPage!.nextCursor : null;
     final currentSeq = ++_operationSeq;
-    _minimalMutual = mutual;
+    _minimalMutual = received ? null : mutual;
+    _minimalReceived = received;
     _minimalPage = null;
     _status = SocialRelationshipViewStatus.loading;
     _errorMessage = null;
     notifyListeners();
     final source = repository as SocialRelationshipRepository;
-    final result = mutual
-        ? await source.getMutualConnectionsPage(cursor: cursor)
-        : await source.getSentLikesPage(cursor: cursor);
+    final result = received
+        ? await source.getReceivedLikesPage(cursor: cursor)
+        : mutual
+            ? await source.getMutualConnectionsPage(cursor: cursor)
+            : await source.getSentLikesPage(cursor: cursor);
     if (_disposed || currentSeq != _operationSeq) return;
     if (!hasMinimalListAccess) {
       _onSessionCleared();
@@ -195,6 +216,9 @@ class SocialRelationshipViewModel extends ChangeNotifier {
   /// Loads received likes (S43) with authoritative session verification.
   Future<void> loadReceivedLikes({bool refresh = false}) async {
     if (_disposed) return;
+    if (usesMinimalLists) {
+      return loadMinimalList(mutual: false, received: true);
+    }
     if (!isAuthorized) {
       _status = SocialRelationshipViewStatus.accessDenied;
       _errorMessage = 'Social participation requires active opt-in and adult eligibility.';
@@ -294,6 +318,49 @@ class SocialRelationshipViewModel extends ChangeNotifier {
       _mapFailure(result.failureType, result.errorMessage);
     }
     notifyListeners();
+  }
+
+  /// A received minimal card conveys no full profile or chat permission.
+  /// Record the confidential decision once and reread the server list. Do
+  /// not create a synthetic candidate, match timestamp or disclosure grant.
+  Future<bool> respondToReceivedMinimal({
+    required String targetProfileId,
+    required bool isPositive,
+  }) async {
+    if (_disposed || !hasMinimalListAccess || !_minimalReceived ||
+        isLoading || _activeOperations.isNotEmpty ||
+        !receivedMinimalEntries.any((entry) => entry.profileId == targetProfileId)) {
+      return false;
+    }
+    final seq = ++_operationSeq;
+    _activeOperations.add(targetProfileId);
+    notifyListeners();
+    var committed = false;
+    try {
+      final result = await repository.recordInterest(
+        targetProfileId: targetProfileId,
+        isPositive: isPositive,
+      );
+      if (_disposed || seq != _operationSeq) return false;
+      if (!hasMinimalListAccess) {
+        _onSessionCleared();
+        _status = SocialRelationshipViewStatus.accessDenied;
+        return false;
+      }
+      committed = result.isSuccess && result.data?.success == true;
+      if (!committed) {
+        _minimalPage = null;
+        _mapFailure(result.failureType, result.errorMessage);
+      }
+    } finally {
+      _activeOperations.remove(targetProfileId);
+      if (!_disposed) notifyListeners();
+    }
+    if (committed && !_disposed && seq == _operationSeq && hasMinimalListAccess) {
+      await loadReceivedLikes(refresh: true);
+      return true;
+    }
+    return false;
   }
 
   /// Records directional response toward received like or candidate.
@@ -480,6 +547,7 @@ class SocialRelationshipViewModel extends ChangeNotifier {
   void _onSessionCleared() {
     _minimalPage = null;
     _minimalMutual = null;
+    _minimalReceived = false;
     _receivedLikes = const [];
     _sentLikes = const [];
     _connections = const [];
