@@ -40,6 +40,25 @@ class _SocialZoneReadScreenState extends State<SocialZoneReadScreen> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant SocialZoneReadScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.authorizationChanges != widget.authorizationChanges) {
+      oldWidget.authorizationChanges.removeListener(_authorizationChanged);
+      widget.authorizationChanges.addListener(_authorizationChanged);
+    }
+    if (oldWidget.repository != widget.repository ||
+        oldWidget.zoneId != widget.zoneId) {
+      _generation++;
+      _cards = null;
+      _details = null;
+      _error = null;
+      _loading = false;
+      _denied = !widget.repository.isCurrent;
+      if (!_denied) _load();
+    }
+  }
+
   void _authorizationChanged() {
     if (!mounted || _denied || widget.repository.isCurrent) return;
     setState(() {

@@ -358,15 +358,28 @@ class SocialRouter {
         ),
       SocialRoutes.discoveryLanguages => const SocialDiscoveryLanguagesScreen(),
       SocialRoutes.zones => Builder(
-          builder: (context) => SocialZonesScreen(
-            viewModel: scope.zonesViewModel,
-            onZoneSelected: (zone) => Navigator.of(context)
-                .pushNamed(SocialRoutes.zoneDetails, arguments: zone),
-            onCreateZone: () =>
-                Navigator.of(context).pushNamed(SocialRoutes.createZone),
-            onMyZones: () =>
-                Navigator.of(context).pushNamed(SocialRoutes.myZones),
-          ),
+          builder: (context) {
+            final repository = scope.createZoneReadRepository();
+            if (repository != null) {
+              return SocialZoneReadScreen(
+                repository: repository,
+                authorizationChanges: Listenable.merge([
+                  scope.sessionController, scope.notificationAuthorizationChanges,
+                ]),
+                onCreateZone: () => Navigator.of(context).pushNamed(SocialRoutes.createZone),
+                onMyZones: () => Navigator.of(context).pushNamed(SocialRoutes.myZones),
+              );
+            }
+            return SocialZonesScreen(
+              viewModel: scope.zonesViewModel,
+              onZoneSelected: (zone) => Navigator.of(context)
+                  .pushNamed(SocialRoutes.zoneDetails, arguments: zone),
+              onCreateZone: () =>
+                  Navigator.of(context).pushNamed(SocialRoutes.createZone),
+              onMyZones: () =>
+                  Navigator.of(context).pushNamed(SocialRoutes.myZones),
+            );
+          },
         ),
       SocialRoutes.zoneDiscovery => Builder(
           builder: (context) {

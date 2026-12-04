@@ -56,6 +56,7 @@ class SocialShellScreen extends StatefulWidget {
 class _SocialShellScreenState extends State<SocialShellScreen> {
   late final SocialNavigationCoordinator _coordinator;
   SocialZoneReadRepository? _zoneReads;
+  late final Listenable _zoneAuthorizationChanges;
   int _currentIndex = 0;
 
   @override
@@ -71,6 +72,9 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
         );
 
     _zoneReads = widget.scope.createZoneReadRepository();
+    _zoneAuthorizationChanges = Listenable.merge([
+      widget.scope.sessionController, widget.scope.notificationAuthorizationChanges,
+    ]);
     _coordinator.addListener(_onCoordinatorStateChanged);
   }
 
@@ -289,9 +293,7 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
           if (_zoneReads != null)
             SocialZoneReadScreen(
               repository: _zoneReads!,
-              authorizationChanges: Listenable.merge([
-                widget.scope.sessionController, widget.scope.notificationAuthorizationChanges,
-              ]),
+              authorizationChanges: _zoneAuthorizationChanges,
               onCreateZone: () => Navigator.of(context).pushNamed(SocialRoutes.createZone),
               onMyZones: () => Navigator.of(context).pushNamed(SocialRoutes.myZones),
             )
