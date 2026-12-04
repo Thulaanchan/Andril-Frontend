@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../constants/app_config.dart';
 import '../../security/session/session_controller.dart';
+import 'backend_tls_adapter_stub.dart'
+    if (dart.library.io) 'backend_tls_adapter_io.dart' as backend_tls;
 
 enum AccountEndpoint {
   me('GET', '/api/v1/account/me'),
@@ -112,7 +114,8 @@ class AndrilApiClient {
           ),
         ) {
     _dio.httpClientAdapter = _DispatchAdapter(
-      adapter ?? _dio.httpClientAdapter,
+      adapter ??
+          backend_tls.createBackendAdapter(config, _dio.httpClientAdapter),
       _credential,
     );
   }
@@ -543,6 +546,24 @@ class AndrilApiClient {
         body: body,
         headers: headers,
       );
+
+  /// Bounded ordinary Learning people search. Query data is URI encoded by Uri.
+  Future<Map<String, Object?>> requestLearningPeople(
+    String query,
+    int limit,
+    BackendSession session,
+  ) {
+    if (query.trim().isEmpty || query.length > 500 || limit < 1 || limit > 100) {
+      throw ArgumentError('Invalid Learning people search.');
+    }
+    return _sendAndInterpret(
+      'GET',
+      '/api/learning/people',
+      session,
+      isMeEndpoint: false,
+      query: {'query': query, 'limit': '$limit'},
+    );
+  }
 
   Future<Map<String, Object?>> requestLearningPath(
     String method,

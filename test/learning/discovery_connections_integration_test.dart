@@ -69,7 +69,7 @@ class _FakeDiscoveryRepo implements ILearningDiscoveryRepository {
     if (!isActivated) {
       return const LearningDiscoveryResult.failure(
         errorMessage:
-            'Remote discovery backend contract pending in OpenAPI v1.',
+            'Learning people discovery is currently unavailable.',
         failureType: LearningDiscoveryFailureType.serviceUnavailable,
       );
     }
@@ -605,7 +605,7 @@ void main() {
     });
 
     testWidgets(
-        '9. Dormant backend contract displays explicit notice banner in presentation mode',
+        '9. Disconnected discovery displays an explicit notice banner',
         (tester) async {
       final discoveryRepo = _FakeDiscoveryRepo(isActivated: false);
       final vm = LearningPartnerExplorerViewModel(
@@ -624,7 +624,7 @@ void main() {
       expect(vm.isServiceUnavailable, isTrue);
       expect(
         find.text(
-          'Remote discovery backend contract pending in OpenAPI v1. Operating in local presentation mode.',
+          'Learning people discovery needs a configured backend connection.',
         ),
         findsOneWidget,
       );

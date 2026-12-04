@@ -523,18 +523,24 @@ void main() {
           'CanonicalLogoutService revokes backend session, signs out provider, and clears admissions; offline failure still locks app',
           () async {
         var revokeCalls = 0;
+        var currentCalls = 0;
         var providerSignOutCalls = 0;
         final (source, session, api) = await _createEnv((options) async {
+          if (options.uri.path == '/api/v1/account/sessions/current') {
+            currentCalls++;
+            return _jsonResponse(200, {'valid': true, 'revision': 7});
+          }
           if (options.uri.path == '/api/v1/account/sessions/revoke') {
             revokeCalls++;
             expect(options.headers['Idempotency-Key'], isNotEmpty);
             final body =
                 jsonDecode(options.data as String) as Map<String, Object?>;
             expect(body['operation'], 'revoke');
+            expect(body['expectedRevision'], 7);
             return _jsonResponse(200, {
               'sessionId': '44444444-4444-4444-8444-444444444444',
               'operation': 'revoke',
-              'revision': 1,
+              'revision': 8,
             });
           }
           return _jsonResponse(404, {'title': 'Not Found'});
@@ -567,6 +573,7 @@ void main() {
         expect(res.remoteRevoked, isTrue);
         expect(res.providerSignedOut, isTrue);
         expect(revokeCalls, 1);
+        expect(currentCalls, 1);
         expect(providerSignOutCalls, 1);
         expect(session.phase, SessionPhase.signedOut);
         expect(session.isModuleHomeAuthorized('learning'), isFalse);
@@ -591,6 +598,34 @@ void main() {
       });
 
       test(
+        'logout fails closed when current session has no authority revision',
+        () async {
+          var revokeCalls = 0;
+          final (_, session, api) = await _createEnv((options) async {
+            if (options.uri.path == '/api/v1/account/sessions/current') {
+              return _jsonResponse(200, {'valid': true});
+            }
+            if (options.uri.path == '/api/v1/account/sessions/revoke') {
+              revokeCalls++;
+            }
+            return _jsonResponse(404, {'title': 'Not Found'});
+          });
+          addTearDown(() {
+            api.close();
+            session.dispose();
+          });
+
+          final result = await CanonicalLogoutService(
+            session: session,
+            api: api,
+          ).logout();
+          expect(result.localSignedOut, isTrue);
+          expect(result.remoteRevoked, isFalse);
+          expect(revokeCalls, 0);
+        },
+      );
+
+      test(
         'verifyCurrentSessionStanding terminates local session on 401/403',
         () async {
           final (_, session, api) = await _createEnv((options) async {
@@ -612,6 +647,50 @@ void main() {
           expect(session.phase, SessionPhase.signedOut);
         },
       );
+
+      test('unavailable or malformed standing never establishes authorization',
+          () async {
+        for (final response in <ResponseBody>[
+          _jsonResponse(503, {'title': 'Session authority unavailable.'}),
+          _jsonResponse(404, {'title': 'Not Found'}),
+          _jsonResponse(200, {'valid': true}),
+        ]) {
+          final (_, session, api) = await _createEnv((options) async {
+            if (options.uri.path == '/api/v1/account/sessions/current') {
+              return response;
+            }
+            return _jsonResponse(404, {'title': 'Not Found'});
+          });
+          final result = await CanonicalLogoutService(session: session, api: api)
+              .verifyCurrentSessionStanding();
+          expect(result, isFalse);
+          expect(session.phase, SessionPhase.signedIn);
+          expect(session.moduleHomeAuthorized, isFalse);
+          api.close();
+          session.dispose();
+        }
+      });
+
+      test('well-formed positive standing is verified without granting a module',
+          () async {
+        final (_, session, api) = await _createEnv((options) async {
+          if (options.uri.path == '/api/v1/account/sessions/current') {
+            return _jsonResponse(200, {
+              'sessionId': '44444444-4444-4444-8444-444444444444',
+              'valid': true,
+              'revision': 7,
+            });
+          }
+          return _jsonResponse(404, {'title': 'Not Found'});
+        });
+        addTearDown(() {
+          api.close();
+          session.dispose();
+        });
+        expect(await CanonicalLogoutService(session: session, api: api)
+            .verifyCurrentSessionStanding(), isTrue);
+        expect(session.moduleHomeAuthorized, isFalse);
+      });
 
       testWidgets(
         'MainAccountSettingsScreen logout confirmation invokes CanonicalLogoutService and locks session',

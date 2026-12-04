@@ -304,9 +304,14 @@ class LearningDependenciesScope {
       );
     }
     return _discoveryViewModel ??= LearningPartnerExplorerViewModel(
-      repository: const LearningDiscoveryRepository(),
+      repository: LearningDiscoveryRepository(
+        isBackendActivated: _apiClient != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+      ),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
+      remoteSearch: _apiClient != null,
     );
   }
 

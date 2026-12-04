@@ -8,12 +8,14 @@ AppConfig config({
   String url = 'https://synthetic.supabase.co',
   String key = 'sb_publishable_SYNTHETIC_ONLY',
   String backend = 'https://backend.invalid',
+  String? localBackendCaPemBase64,
 }) =>
     AppConfig.fromValues(
       environment: environment,
       supabaseUrl: url,
       publicKey: key,
       apiBaseUrl: backend,
+      localBackendCaPemBase64: localBackendCaPemBase64,
     );
 
 void main() {
@@ -22,6 +24,8 @@ void main() {
     expect(value.apiBaseUrl.scheme, 'https');
     expect(value.storageNamespace,
         isNot(config(environment: 'staging').storageNamespace));
+    expect(value.storageNamespace,
+        isNot(config(environment: 'testing').storageNamespace));
     expect(value.toString(), isNot(contains(value.publicKey)));
   });
 
@@ -68,5 +72,31 @@ void main() {
       expect(() => config(backend: backend),
           throwsA(isA<ConfigurationException>()));
     }
+  });
+
+  test('limits custom backend trust to debug development', () {
+    expect(
+      config(
+        backend: 'https://dev.example.test:8443',
+        localBackendCaPemBase64: 'public-ca-base64',
+      ).localBackendCaPemBase64,
+      'public-ca-base64',
+    );
+    expect(
+      () => config(
+        environment: 'production',
+        backend: 'https://dev.example.test:8443',
+        localBackendCaPemBase64: 'public-ca-base64',
+      ),
+      throwsA(isA<ConfigurationException>()),
+    );
+    expect(
+      () => config(
+        environment: 'staging',
+        backend: 'https://staging.example.test',
+        localBackendCaPemBase64: 'public-ca-base64',
+      ),
+      throwsA(isA<ConfigurationException>()),
+    );
   });
 }

@@ -45,8 +45,9 @@ class CanonicalLogoutService {
   bool get isBusy => _busy;
 
   /// Verifies current session standing via `GET /api/v1/account/sessions/current`.
-  /// Returns `false` and terminates local session if backend reports 401/403
-  /// revocation; returns `true` if standing is valid or endpoint is unavailable (404/503).
+  /// Only an explicit, well-formed positive response establishes standing.
+  /// 401/403 terminates local access; an unavailable response returns false
+  /// without turning a transient outage into a provider sign-out.
   Future<bool> verifyCurrentSessionStanding() async {
     final api = _api;
     final owner = _session.backendSession;
@@ -54,24 +55,27 @@ class CanonicalLogoutService {
     try {
       final json = await api.request(AccountEndpoint.sessionCurrentGet, owner);
       if (_session.backendSession != owner) return false;
-      final valid = json['valid'];
-      if (valid == false) {
+      if (json['valid'] == false) {
         _session.terminateLocalSession();
         return false;
       }
-      return true;
+      return json['valid'] == true &&
+          json['revision'] is int &&
+          (json['revision'] as int) > 0 &&
+          json['sessionId'] is String &&
+          (json['sessionId'] as String).isNotEmpty;
     } on HandoffFailure catch (error) {
       if (error.issue == HandoffIssue.reauthenticationRequired ||
           error.issue == HandoffIssue.forbidden) {
         _session.terminateLocalSession();
         return false;
       }
-      // Endpoint disabled (404) or transient 503 does not revoke a valid session.
-      return true;
+      // An unavailable authority cannot establish fresh authorization.
+      return false;
     }
   }
 
-  Future<LogoutResult> logout({int expectedRevision = 0}) async {
+  Future<LogoutResult> logout() async {
     if (_busy) {
       return const LogoutResult(
         localSignedOut: false,
@@ -88,18 +92,34 @@ class CanonicalLogoutService {
       final api = _api;
       if (owner != null && api != null) {
         try {
-          await api.request(
-            AccountEndpoint.sessionRevokePost,
-            owner,
-            body: <String, Object?>{
-              'expectedRevision': expectedRevision < 0 ? 0 : expectedRevision,
-              'operation': 'revoke',
-            },
-            headers: <String, String>{
-              'Idempotency-Key': ModuleLifecycleRepository.newIdempotencyKey(),
-            },
-          );
-          remoteRevoked = true;
+          for (var attempt = 0; attempt < 2; attempt++) {
+            final current =
+                await api.request(AccountEndpoint.sessionCurrentGet, owner);
+            final revision = current['revision'];
+            if (current['valid'] != true || revision is! int || revision <= 0) {
+              throw const HandoffFailure(HandoffIssue.invalidResponse);
+            }
+            try {
+              await api.request(
+                AccountEndpoint.sessionRevokePost,
+                owner,
+                body: <String, Object?>{
+                  'expectedRevision': revision,
+                  'operation': 'revoke',
+                },
+                headers: <String, String>{
+                  'Idempotency-Key':
+                      ModuleLifecycleRepository.newIdempotencyKey(),
+                },
+              );
+              remoteRevoked = true;
+              break;
+            } on HandoffFailure catch (error) {
+              if (error.issue != HandoffIssue.conflict || attempt == 1) {
+                rethrow;
+              }
+            }
+          }
         } catch (_) {
           // Remote revocation failure must never leave the local app unlocked.
           remoteRevoked = false;

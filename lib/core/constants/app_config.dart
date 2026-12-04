@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 /// Public build configuration only. Never include privileged provider keys.
 class AppConfig {
   AppConfig._(
@@ -9,6 +11,7 @@ class AppConfig {
     this.apiBaseUrl, {
     this.googleServerClientId,
     this.authRedirectUrl,
+    this.localBackendCaPemBase64,
   });
 
   final String environment;
@@ -17,6 +20,9 @@ class AppConfig {
   final Uri apiBaseUrl;
   final String? googleServerClientId;
   final Uri? authRedirectUrl;
+
+  /// Public CA for a configured development backend in debug builds only.
+  final String? localBackendCaPemBase64;
 
   String get storageNamespace =>
       'andril.auth.v1.$environment.${supabaseUrl.host}';
@@ -31,6 +37,8 @@ class AppConfig {
             const String.fromEnvironment('ANDRIL_GOOGLE_SERVER_CLIENT_ID'),
         authRedirectUrl:
             const String.fromEnvironment('ANDRIL_AUTH_REDIRECT_URL'),
+        localBackendCaPemBase64:
+            const String.fromEnvironment('ANDRIL_LOCAL_BACKEND_CA_PEM_B64'),
       );
 
   factory AppConfig.fromValues({
@@ -40,12 +48,19 @@ class AppConfig {
     required String apiBaseUrl,
     String? googleServerClientId,
     String? authRedirectUrl,
+    String? localBackendCaPemBase64,
   }) {
-    if (!const {'development', 'staging', 'production'}.contains(environment)) {
+    if (!const {'development', 'testing', 'staging', 'production'}
+        .contains(environment)) {
       throw const ConfigurationException();
     }
     final supabase = _httpsUrl(supabaseUrl);
     final backend = _httpsUrl(apiBaseUrl);
+    final localCa = localBackendCaPemBase64?.trim();
+    if (localCa != null && localCa.isNotEmpty &&
+        (!kDebugMode || environment != 'development')) {
+      throw const ConfigurationException();
+    }
     if (!supabase.host.endsWith('.supabase.co') ||
         supabase.host == '.supabase.co' ||
         (supabase.path.isNotEmpty && supabase.path != '/') ||
@@ -76,6 +91,9 @@ class AppConfig {
           ? null
           : trimmedGoogleId,
       authRedirectUrl: parsedRedirect,
+      localBackendCaPemBase64: localCa == null || localCa.isEmpty
+          ? null
+          : localCa,
     );
   }
 
