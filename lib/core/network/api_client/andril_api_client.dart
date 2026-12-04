@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../constants/app_config.dart';
 import '../../security/session/session_controller.dart';
+import 'backend_tls_adapter_stub.dart'
+    if (dart.library.io) 'backend_tls_adapter_io.dart' as backend_tls;
 
 enum AccountEndpoint {
   me('GET', '/api/v1/account/me'),
@@ -112,7 +114,8 @@ class AndrilApiClient {
           ),
         ) {
     _dio.httpClientAdapter = _DispatchAdapter(
-      adapter ?? _dio.httpClientAdapter,
+      adapter ??
+          backend_tls.createBackendAdapter(config, _dio.httpClientAdapter),
       _credential,
     );
   }

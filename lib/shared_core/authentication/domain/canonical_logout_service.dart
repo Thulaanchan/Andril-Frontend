@@ -71,7 +71,7 @@ class CanonicalLogoutService {
     }
   }
 
-  Future<LogoutResult> logout({int expectedRevision = 0}) async {
+  Future<LogoutResult> logout() async {
     if (_busy) {
       return const LogoutResult(
         localSignedOut: false,
@@ -88,18 +88,34 @@ class CanonicalLogoutService {
       final api = _api;
       if (owner != null && api != null) {
         try {
-          await api.request(
-            AccountEndpoint.sessionRevokePost,
-            owner,
-            body: <String, Object?>{
-              'expectedRevision': expectedRevision < 0 ? 0 : expectedRevision,
-              'operation': 'revoke',
-            },
-            headers: <String, String>{
-              'Idempotency-Key': ModuleLifecycleRepository.newIdempotencyKey(),
-            },
-          );
-          remoteRevoked = true;
+          for (var attempt = 0; attempt < 2; attempt++) {
+            final current =
+                await api.request(AccountEndpoint.sessionCurrentGet, owner);
+            final revision = current['revision'];
+            if (current['valid'] != true || revision is! int || revision <= 0) {
+              throw const HandoffFailure(HandoffIssue.invalidResponse);
+            }
+            try {
+              await api.request(
+                AccountEndpoint.sessionRevokePost,
+                owner,
+                body: <String, Object?>{
+                  'expectedRevision': revision,
+                  'operation': 'revoke',
+                },
+                headers: <String, String>{
+                  'Idempotency-Key':
+                      ModuleLifecycleRepository.newIdempotencyKey(),
+                },
+              );
+              remoteRevoked = true;
+              break;
+            } on HandoffFailure catch (error) {
+              if (error.issue != HandoffIssue.conflict || attempt == 1) {
+                rethrow;
+              }
+            }
+          }
         } catch (_) {
           // Remote revocation failure must never leave the local app unlocked.
           remoteRevoked = false;
