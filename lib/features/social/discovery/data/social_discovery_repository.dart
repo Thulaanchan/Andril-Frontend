@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/network/api_client/andril_api_client.dart';
 import '../../../../core/security/session/session_controller.dart';
 import '../domain/social_candidate.dart';
+import '../../interests_preferences/domain/social_preferences_model.dart';
 
 /// Sealed failure categorization for Social Discovery operations.
 enum DiscoveryFailureType {
@@ -185,6 +186,38 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
 
   static Never _invalid() =>
       throw const HandoffFailure(HandoffIssue.invalidResponse);
+
+  /// Returns the submitted draft only after the server commits HTTP 204.
+  /// This is not a readback of authoritative stored preferences.
+  Future<DiscoveryResult<SocialPreferencesModel>> saveMatchingPreferences(
+    SocialPreferencesModel draft, {
+    required int minDistanceKm,
+    required bool discoverable,
+    required VoidCallback authorizeSave,
+  }) => _execute((client, owner) async {
+    final showMe = switch (draft.showMe) {
+      'Everyone' => 'All',
+      'Men' => 'Men',
+      'Women' => 'Women',
+      _ => throw const HandoffFailure(HandoffIssue.badRequest),
+    };
+    await client.saveSocialMatchingPreferences(
+      owner,
+      discoverable: discoverable,
+      showMe: showMe,
+      minAge: draft.minAge,
+      maxAge: draft.maxAge,
+      minDistanceKm: minDistanceKm,
+      maxDistanceKm: draft.maxDistanceKm,
+      languages: draft.languages,
+      connectionGoals: draft.relationshipGoals,
+      authorizeAccess: () {
+        _authorize(owner);
+        authorizeSave();
+      },
+    );
+    return draft;
+  });
 
   @override
   Future<DiscoveryResult<List<SocialCandidate>>> getExploreFeed({

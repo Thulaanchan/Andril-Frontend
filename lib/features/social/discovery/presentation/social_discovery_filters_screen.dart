@@ -19,12 +19,18 @@ class SocialDiscoveryFiltersScreen extends StatefulWidget {
   final SocialPreferencesModel? initialFilters;
   final ValueChanged<SocialPreferencesModel>? onApply;
   final VoidCallback? onCancel;
+  final Future<bool> Function(SocialPreferencesModel, int, bool)? onSave;
+  final int? initialMinimumDistance;
+  final bool? initialDiscoverable;
 
   const SocialDiscoveryFiltersScreen({
     super.key,
     this.initialFilters,
     this.onApply,
     this.onCancel,
+    this.onSave,
+    this.initialMinimumDistance,
+    this.initialDiscoverable,
   });
 
   @override
@@ -39,21 +45,28 @@ class _SocialDiscoveryFiltersScreenState
   late double _distanceKm;
   late Set<String> _selectedGoals;
   late Set<String> _selectedLanguages;
+  int _minDistance = 0;
+  bool? _discoverable;
+  bool _saving = false;
+  String? _saveError;
+  bool get _live => widget.onSave != null;
 
   @override
   void initState() {
     super.initState();
     _initializeFromModel(
         widget.initialFilters ?? const SocialPreferencesModel.empty());
+    _minDistance = widget.initialMinimumDistance ?? 0;
+    _discoverable = widget.initialDiscoverable;
   }
 
   void _initializeFromModel(SocialPreferencesModel model) {
     _showMe = model.showMe;
     _ageRange = RangeValues(
-      model.minAge.toDouble().clamp(18.0, 80.0),
-      model.maxAge.toDouble().clamp(18.0, 80.0),
+      model.minAge.toDouble().clamp(18.0, _live ? 99.0 : 80.0),
+      model.maxAge.toDouble().clamp(18.0, _live ? 99.0 : 80.0),
     );
-    _distanceKm = model.maxDistanceKm.toDouble().clamp(5.0, 100.0);
+    _distanceKm = model.maxDistanceKm.toDouble().clamp(_live ? 0.0 : 5.0, _live ? 999.0 : 100.0);
     _selectedGoals = Set<String>.of(model.relationshipGoals);
     _selectedLanguages = Set<String>.of(model.languages);
   }
@@ -61,6 +74,9 @@ class _SocialDiscoveryFiltersScreenState
   void _resetToDefaults() {
     setState(() {
       _initializeFromModel(const SocialPreferencesModel.empty());
+      _minDistance = 0;
+      _discoverable = null;
+      _saveError = null;
     });
   }
 
@@ -69,11 +85,39 @@ class _SocialDiscoveryFiltersScreenState
       showMe: _showMe,
       minAge: _ageRange.start.round().clamp(18, 99),
       maxAge: _ageRange.end.round().clamp(18, 99),
-      maxDistanceKm: _distanceKm.round().clamp(5, 100),
+      maxDistanceKm: _distanceKm.round().clamp(_live ? 0 : 5, _live ? 999 : 100),
       relationshipGoals: _selectedGoals,
       languages: _selectedLanguages,
       selectedInterests: widget.initialFilters?.selectedInterests,
     );
+  }
+
+  Future<void> _apply() async {
+    if (_saving) return;
+    final draft = _buildCurrentDraft();
+    final save = widget.onSave;
+    if (save == null) {
+      widget.onApply?.call(draft);
+      return;
+    }
+    final visibility = _discoverable;
+    if (visibility == null) return;
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    var committed = false;
+    try {
+      committed = await save(draft, _minDistance, visibility);
+    } catch (_) {
+      committed = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (!committed) _saveError = 'Preferences could not be verified as saved. Review your choices and try again.';
+    });
+    if (committed) Navigator.of(context).maybePop();
   }
 
   @override
@@ -89,7 +133,7 @@ class _SocialDiscoveryFiltersScreenState
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),
           tooltip: 'Close',
-          onPressed: widget.onCancel ?? () => Navigator.of(context).maybePop(),
+          onPressed: _saving ? null : (widget.onCancel ?? () => Navigator.of(context).maybePop()),
         ),
         title: const Text(
           'Discovery Filters',
@@ -101,7 +145,7 @@ class _SocialDiscoveryFiltersScreenState
         ),
         actions: [
           TextButton(
-            onPressed: _resetToDefaults,
+            onPressed: _saving ? null : _resetToDefaults,
             style: TextButton.styleFrom(
               foregroundColor: AndrilSocialColors.royalPurple,
             ),
@@ -123,9 +167,26 @@ class _SocialDiscoveryFiltersScreenState
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
                     horizontal: 20.0, vertical: 12.0),
-                child: Column(
+                child: IgnorePointer(
+                  ignoring: _saving,
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_live) ...[
+                      const Text('Saving replaces your matching preferences. Current server settings cannot be loaded; review every field before applying.'),
+                      const SizedBox(height: 12),
+                      if (_saveError != null) Text(_saveError!, style: const TextStyle(color: Colors.red)),
+                      _prototypeFilterCard('Discoverability', _discoverable == null ? 'Choose' : _discoverable! ? 'Visible' : 'Hidden',
+                        Wrap(spacing: 8, children: [
+                          ChoiceChip(label: const Text('Visible'), selected: _discoverable == true, onSelected: (_) => setState(() => _discoverable = true)),
+                          ChoiceChip(label: const Text('Hidden'), selected: _discoverable == false, onSelected: (_) => setState(() => _discoverable = false)),
+                        ])),
+                      _prototypeFilterCard('Minimum Distance', '$_minDistance km',
+                        Slider(value: _minDistance.toDouble(), min: 0, max: 999, divisions: 999,
+                          onChanged: (value) => setState(() {
+                            _minDistance = value.round().clamp(0, _distanceKm.round());
+                          }))),
+                    ],
                     _prototypeFilterCard(
                         'Age Range',
                         '${_ageRange.start.round()} - ${_ageRange.end.round()}',
@@ -139,6 +200,7 @@ class _SocialDiscoveryFiltersScreenState
                     _prototypeFilterCard('Languages',
                         _selectedLanguages.join(', '), _buildLanguages()),
                   ],
+                ),
                 ),
               ),
             ),
@@ -159,10 +221,7 @@ class _SocialDiscoveryFiltersScreenState
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: () {
-                    final draft = _buildCurrentDraft();
-                    widget.onApply?.call(draft);
-                  },
+                  onPressed: _saving || (_live && _discoverable == null) ? null : _apply,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AndrilSocialColors.royalPurple,
                     foregroundColor: Colors.white,
@@ -171,9 +230,9 @@ class _SocialDiscoveryFiltersScreenState
                     ),
                     elevation: 0,
                   ),
-                  child: const Text(
-                    'Apply Filters',
-                    style: TextStyle(
+                  child: Text(
+                    _saving ? 'Saving…' : 'Apply Filters',
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
@@ -294,8 +353,8 @@ class _SocialDiscoveryFiltersScreenState
           child: RangeSlider(
             values: _ageRange,
             min: 18.0,
-            max: 80.0,
-            divisions: 62,
+            max: _live ? 99.0 : 80.0,
+            divisions: _live ? 81 : 62,
             labels: RangeLabels(
               '${_ageRange.start.round()}',
               '${_ageRange.end.round()}',
@@ -327,13 +386,14 @@ class _SocialDiscoveryFiltersScreenState
               activeTickMarkColor: Colors.transparent),
           child: Slider(
             value: _distanceKm,
-            min: 5.0,
-            max: 100.0,
-            divisions: 19,
+            min: _live ? 0.0 : 5.0,
+            max: _live ? 999.0 : 100.0,
+            divisions: _live ? 999 : 19,
             label: '${_distanceKm.round()} km',
             onChanged: (value) {
               setState(() {
                 _distanceKm = value;
+                if (_live && _minDistance > value.round()) _minDistance = value.round();
               });
             },
           )),
