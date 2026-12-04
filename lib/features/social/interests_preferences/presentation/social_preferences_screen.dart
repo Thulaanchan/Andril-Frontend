@@ -70,7 +70,10 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
   }
 
   List<SocialInterestItem> get _catalog =>
-      widget.interestCatalog ?? SocialPreferencesScreen.defaultSocialInterests;
+      widget.interestCatalog ??
+      (widget.interestsOnly
+          ? const <SocialInterestItem>[]
+          : SocialPreferencesScreen.defaultSocialInterests);
 
   void _toggleInterest(String id) {
     if (_isLoading) return;

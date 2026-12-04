@@ -96,6 +96,18 @@ class _SocialInterestSelectionsEditorState
           !widget.repository.isCurrent) return false;
       return true;
     } catch (_) {
+      if (mounted && generation == _generation) {
+        if (!widget.repository.isCurrent) {
+          _authorizationChanged();
+        } else {
+          // Commit standing is unknown. Read again before permitting a new write.
+          setState(() {
+            _generation++;
+            _snapshot = null;
+            _message = 'Save could not be confirmed. Reload saved interests before trying again.';
+          });
+        }
+      }
       return false;
     } finally {
       _saving = false;
