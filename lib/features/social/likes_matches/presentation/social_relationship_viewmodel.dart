@@ -247,30 +247,52 @@ class SocialRelationshipViewModel extends ChangeNotifier {
         isPositive: isPositive,
       );
 
-      if (_disposed || currentSeq != _operationSeq) return false;
+      if (_disposed || currentSeq != _operationSeq || !isAuthorized) return false;
 
-      if (result.isSuccess && result.data != null) {
+      if (result.isSuccess && result.data?.success == true) {
         final opData = result.data!;
+        // Retain only an already-authorized card, before removing the like.
+        final candidate = _findCandidate(targetProfileId);
         // Remove from received likes list upon decision
         _receivedLikes = List.unmodifiable(
           _receivedLikes.where((r) => r.targetProfileId != targetProfileId),
         );
 
-        if (opData.matchCreated && opData.matchId != null) {
-          // Authoritative server-confirmed match
-          final matchedItem = SocialRelationship(
-            id: opData.matchId!,
+        if (isPositive && opData.visibleState == 'Matched' &&
+            opData.matchId != null && opData.matchId!.isNotEmpty) {
+          // Interest is already committed. Never retry the write or invent a
+          // timestamp/profile if the separate authoritative status read fails.
+          final status = await repository.getRelationshipStatus(
             targetProfileId: targetProfileId,
-            candidate: _findCandidate(targetProfileId),
-            state: SocialRelationshipState.matched,
-            callerInterest: DirectionalInterest.positive,
-            matchEvidence: SocialMatchEvidence(
-              matchId: opData.matchId!,
-              matchedAtUtc: DateTime.now().toUtc(),
-            ),
           );
-          _connections = List.unmodifiable([matchedItem, ..._connections]);
-          onMatchConfirmed?.call(matchedItem);
+          if (_disposed || currentSeq != _operationSeq || !isAuthorized) {
+            return false;
+          }
+          final evidence = status.data;
+          _connections = List.unmodifiable(
+            _connections.where((r) => r.targetProfileId != targetProfileId),
+          );
+          if (status.isSuccess &&
+              evidence != null &&
+              evidence.hasActiveMatch &&
+              evidence.matchId == opData.matchId &&
+              evidence.matchedAtUtc != null &&
+              evidence.matchedAtUtc!.isUtc &&
+              candidate != null) {
+            final matchedItem = SocialRelationship(
+              id: evidence.matchId!,
+              targetProfileId: targetProfileId,
+              candidate: candidate,
+              state: SocialRelationshipState.matched,
+              callerInterest: DirectionalInterest.positive,
+              matchEvidence: SocialMatchEvidence(
+                matchId: evidence.matchId!,
+                matchedAtUtc: evidence.matchedAtUtc!,
+              ),
+            );
+            _connections = List.unmodifiable([matchedItem, ..._connections]);
+            onMatchConfirmed?.call(matchedItem);
+          }
         }
 
         if (_receivedLikes.isEmpty && _status == SocialRelationshipViewStatus.ready) {
@@ -340,18 +362,14 @@ class SocialRelationshipViewModel extends ChangeNotifier {
     }
   }
 
-  SocialCandidate _findCandidate(String targetProfileId) {
+  SocialCandidate? _findCandidate(String targetProfileId) {
     for (final rel in _receivedLikes) {
       if (rel.targetProfileId == targetProfileId) return rel.candidate;
     }
     for (final rel in _sentLikes) {
       if (rel.targetProfileId == targetProfileId) return rel.candidate;
     }
-    return SocialCandidate(
-      id: targetProfileId,
-      displayName: 'Match Member',
-      age: 18,
-    );
+    return null;
   }
 
   void _onSessionStateChanged() {

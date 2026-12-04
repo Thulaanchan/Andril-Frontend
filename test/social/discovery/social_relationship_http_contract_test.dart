@@ -178,6 +178,48 @@ void main() {
     expect(calls, 1);
   });
 
+  test('relationship response uses confidential authenticated interest', () async {
+    reply = (options) async {
+      expect(options.method, 'POST');
+      expect(options.uri.path, '/api/v1/social/relationships/interest');
+      expect(options.data, {
+        'targetProfileId': _peer,
+        'isPositive': true,
+      });
+      return _json(200, {
+        'success': true,
+        'matchCreated': false,
+        'matchId': null,
+        'visibleState': 'PendingUnilateral',
+      });
+    };
+    final result = await repository.recordInterest(
+      targetProfileId: _peer,
+      isPositive: true,
+    );
+    expect(result.isSuccess, isTrue);
+    expect(result.data!.matchCreated, isFalse);
+    expect(calls, 1);
+  });
+
+  test('relationship interest denies stale admission and never replays', () async {
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {
+        'success': true,
+        'matchCreated': false,
+        'matchId': null,
+        'visibleState': 'Passed',
+      });
+    };
+    final result = await repository.recordInterest(
+      targetProfileId: _peer,
+      isPositive: false,
+    );
+    expect(result.failureType, DiscoveryFailureType.unauthorized);
+    expect(calls, 1);
+  });
+
   test('failed or malformed unmatch is never treated as success or replayed',
       () async {
     reply = (_) async => _json(200, {'success': false, 'matchRevoked': false});

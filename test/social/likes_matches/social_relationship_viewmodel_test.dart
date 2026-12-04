@@ -28,6 +28,11 @@ class MockRelationshipRepository implements ISocialRelationshipRepository {
     matchRevoked: true,
   ));
 
+  DiscoveryResult<SocialRelationshipStatusResult> relationshipStatusResult =
+      const DiscoveryResult.success(SocialRelationshipStatusResult(
+    hasActiveMatch: false,
+  ));
+
   Completer<void>? delayCompleter;
   int recordInterestCallCount = 0;
 
@@ -63,9 +68,7 @@ class MockRelationshipRepository implements ISocialRelationshipRepository {
   Future<DiscoveryResult<SocialRelationshipStatusResult>> getRelationshipStatus({
     required String targetProfileId,
   }) async {
-    return const DiscoveryResult.success(SocialRelationshipStatusResult(
-      hasActiveMatch: false,
-    ));
+    return relationshipStatusResult;
   }
 
   @override
@@ -300,6 +303,14 @@ void main() {
         ),
       );
 
+      final serverTime = DateTime.utc(2026, 12, 1, 12);
+      mockRepo.relationshipStatusResult = DiscoveryResult.success(
+        SocialRelationshipStatusResult(
+          hasActiveMatch: true,
+          matchId: 'match-server-001',
+          matchedAtUtc: serverTime,
+        ),
+      );
       SocialRelationship? matchedCallbackItem;
       final vm = SocialRelationshipViewModel(
         repository: mockRepo,
@@ -316,10 +327,38 @@ void main() {
 
       expect(success, isTrue);
       expect(matchedCallbackItem, isNotNull);
+      expect(matchedCallbackItem!.candidate, sampleCandidate);
+      expect(matchedCallbackItem!.matchEvidence!.matchedAtUtc, serverTime);
       expect(matchedCallbackItem!.hasActiveMatch, isTrue);
       expect(matchedCallbackItem!.canCommunicate, isTrue);
       expect(vm.connections.length, 1);
       expect(vm.connections.first.hasActiveMatch, isTrue);
+    });
+
+    test('committed interest with missing match status never creates local evidence', () async {
+      mockRepo.recordInterestResult = const DiscoveryResult.success(
+        SocialRelationshipOperationResult(
+          success: true,
+          matchCreated: true,
+          matchId: 'match-server-001',
+          visibleState: 'Matched',
+        ),
+      );
+      final vm = SocialRelationshipViewModel(
+        repository: mockRepo,
+        sessionController: fakeSession,
+        isSocialOptedIn: true,
+        initialReceivedLikes: [sampleRelationship],
+      );
+      vm.onMatchConfirmed = (_) => fail('Unverified match published');
+
+      expect(await vm.respondToLike(
+        targetProfileId: 'candidate-01',
+        isPositive: true,
+      ), isTrue);
+      expect(vm.connections, isEmpty);
+      expect(vm.receivedLikes, isEmpty);
+      expect(mockRepo.recordInterestCallCount, 1);
     });
 
     test('one-sided interest does not grant communication access', () async {

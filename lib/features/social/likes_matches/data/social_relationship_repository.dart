@@ -246,17 +246,30 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
       );
     }
 
-    if (!isBackendActivated) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Relationship interest service is currently preparing and unavailable.',
-        failureType: DiscoveryFailureType.serviceUnavailable,
+    // Reuse the existing confidential interest contract. No disclosure fields
+    // are inferred from the presence of a received-like card.
+    final result = await SocialDiscoveryRepository(
+      isBackendActivated: isBackendActivated,
+      api: api,
+      sessionController: sessionController,
+      isAuthorized: isAuthorized,
+    ).recordInterest(
+      targetProfileId: targetProfileId,
+      isPositive: isPositive,
+    );
+    final data = result.data;
+    if (!result.isSuccess || data == null) {
+      return DiscoveryResult.failure(
+        errorMessage: result.errorMessage ?? 'Relationship interest unavailable.',
+        failureType: result.failureType ?? DiscoveryFailureType.unknown,
       );
     }
-
-    return const DiscoveryResult.failure(
-      errorMessage: 'Relationship interest service is currently unavailable.',
-      failureType: DiscoveryFailureType.serviceUnavailable,
-    );
+    return DiscoveryResult.success(SocialRelationshipOperationResult(
+      success: data.success,
+      matchCreated: data.matchCreated,
+      matchId: data.matchId,
+      visibleState: data.visibleState,
+    ));
   }
 
   @override
