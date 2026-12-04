@@ -57,6 +57,7 @@ import '../../../../features/social/zones/presentation/social_zone_members_scree
 import '../../../../features/social/zones/presentation/social_zone_moderation_screen.dart';
 import '../../../../features/social/zones/presentation/social_zones_screen.dart';
 import '../../../../features/social/zones/presentation/social_zone_read_screen.dart';
+import '../../../../features/social/zones/presentation/social_zone_configuration_screen.dart';
 import '../../../dependencies/registrations/social/social_dependencies.dart';
 import 'social_routes.dart';
 
@@ -405,6 +406,12 @@ class SocialRouter {
                       scope.sessionController, scope.notificationAuthorizationChanges,
                     ]),
                     zoneId: args.id,
+                    onConfigure: _canOpenZone(args, ZoneManagementPermission.editDetails)
+                        ? () async {
+                            await Navigator.of(context).pushNamed<void>(
+                                SocialRoutes.zoneManagement, arguments: args);
+                          }
+                        : null,
                   );
                 }
                 return SocialZoneDetailsScreen(
@@ -453,7 +460,20 @@ class SocialRouter {
       SocialRoutes.zoneManagement => args is SocialZone
           ? _canOpenZone(args, ZoneManagementPermission.editDetails)
               ? Builder(
-                  builder: (context) => SocialZoneManagementScreen(
+                  builder: (context) {
+                    final repository = scope.createZoneReadRepository();
+                    if (repository != null) {
+                      return SocialZoneConfigurationScreen(
+                        repository: repository,
+                        authorizationChanges: Listenable.merge([
+                          scope.sessionController, scope.notificationAuthorizationChanges,
+                        ]),
+                        zoneId: args.id,
+                        hasHostAuthority: () => !scope.isDisposed &&
+                            _canOpenZone(args, ZoneManagementPermission.editDetails),
+                      );
+                    }
+                    return SocialZoneManagementScreen(
                         zone: args,
                         viewModel: scope.zoneManagementViewModel,
                         onManageMembers: () => Navigator.of(context).pushNamed(
@@ -465,7 +485,8 @@ class SocialRouter {
                                 SocialRoutes.zoneModeration,
                                 arguments: args)
                             : null,
-                      ))
+                      );
+                  })
               : const SocialAccessDeniedScreen()
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
       SocialRoutes.zoneModeration => args is SocialZone
@@ -476,8 +497,18 @@ class SocialRouter {
                 )
               : const SocialAccessDeniedScreen()
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
-      SocialRoutes.createZone => SocialCreateZoneScreen(
-          viewModel: scope.zoneManagementViewModel,
+      SocialRoutes.createZone => Builder(
+          builder: (context) {
+            final repository = scope.createZoneReadRepository();
+            return repository == null
+                ? SocialCreateZoneScreen(viewModel: scope.zoneManagementViewModel)
+                : SocialZoneConfigurationScreen(
+                    repository: repository,
+                    authorizationChanges: Listenable.merge([
+                      scope.sessionController, scope.notificationAuthorizationChanges,
+                    ]),
+                  );
+          },
         ),
       SocialRoutes.myZones => SocialMyZonesScreen(
           viewModel: scope.zonesViewModel,

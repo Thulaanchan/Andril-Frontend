@@ -78,6 +78,46 @@ class SocialZoneReadRepository {
     return List.unmodifiable(cards);
   }
 
+  Future<SocialZoneDetails> create({
+    required String name,
+    required String? description,
+    required bool discoverable,
+    required String visibility,
+  }) async {
+    _authorize();
+    final raw = await _api.writeSocialZone(
+      _owner!, name: name, description: description,
+      discoverable: discoverable, visibility: visibility,
+      authorizeAccess: _authorize,
+    );
+    _authorize();
+    return _decodeDetails(raw);
+  }
+
+  Future<SocialZoneDetails> configure({
+    required SocialZoneDetails current,
+    required String name,
+    required String? description,
+    required bool discoverable,
+    required String visibility,
+    required bool Function() hasHostAuthority,
+  }) async {
+    void authorize() {
+      _authorize();
+      if (!hasHostAuthority()) throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+    authorize();
+    final raw = await _api.writeSocialZone(
+      _owner!, groupId: current.card.id, expectedRevision: current.revision,
+      name: name, description: description, discoverable: discoverable,
+      visibility: visibility, authorizeAccess: authorize,
+    );
+    authorize();
+    final result = _decodeDetails(raw, expectedId: current.card.id);
+    if (result.revision <= current.revision) _invalid();
+    return result;
+  }
+
   Future<SocialZoneDetails> details(String id) async {
     _authorize();
     if (!_validId(id)) throw const HandoffFailure(HandoffIssue.badRequest);
@@ -85,8 +125,12 @@ class SocialZoneReadRepository {
       _owner!, groupId: id, authorizeAccess: _authorize,
     );
     _authorize();
+    return _decodeDetails(raw, expectedId: id);
+  }
+
+  static SocialZoneDetails _decodeDetails(Object? raw, {String? expectedId}) {
     final card = _card(raw, details: true);
-    if (card.id.toLowerCase() != id.toLowerCase() ||
+    if ((expectedId != null && card.id.toLowerCase() != expectedId.toLowerCase()) ||
         raw is! Map<String, dynamic>) _invalid();
     final description = raw['description'];
     final visibility = raw['visibility'];

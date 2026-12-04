@@ -552,6 +552,62 @@ class AndrilApiClient {
     return result;
   }
 
+  /// Explicit Social/Zone creation or revision-bound configuration.
+  /// Never replay a mutation or accept a different module's authority.
+  Future<Object?> writeSocialZone(
+    BackendSession session, {
+    String? groupId,
+    int? expectedRevision,
+    required String name,
+    required String? description,
+    required bool discoverable,
+    required String visibility,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    if (name.trim().isEmpty || name.length > 160 ||
+        (description != null && description.length > 2000) ||
+        (visibility != 'private' && visibility != 'public') ||
+        (groupId == null ? expectedRevision != null :
+            expectedRevision == null || expectedRevision < 1)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    if (groupId != null) _validateNotificationId(groupId);
+    final path = groupId == null ? '/api/v1/groups' :
+        '/api/v1/groups/$groupId/configuration';
+    final sent = await _send(
+      groupId == null ? 'POST' : 'PUT', path, session,
+      body: {
+        'module': 'social', 'groupKind': 3, 'name': name,
+        'description': description, 'isDiscoverable': discoverable,
+        'visibility': visibility,
+        if (groupId != null) 'expectedRevision': expectedRevision,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode == 409) {
+      throw const HandoffFailure(HandoffIssue.conflict, statusCode: 409);
+    }
+    if (response.statusCode == 200 || response.statusCode == 201 ||
+        response.statusCode == 204) {
+      if (response.statusCode != (groupId == null ? 201 : 200)) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+    }
+    return _interpretNotificationJson(response, expectList: false,
+        expectedStatus: groupId == null ? 201 : 200);
+  }
+
   /// Read-only Social/Zone operations from shared-groups v1.1.0.
   Future<Object?> readSocialZones(
     BackendSession session, {
@@ -792,12 +848,13 @@ class AndrilApiClient {
   Object? _interpretNotificationJson(
     Response<String> response, {
     required bool expectList,
+    int expectedStatus = 200,
   }) {
     final status = response.statusCode;
     if (status == 204) {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
     }
-    if (status == 200) {
+    if (status == expectedStatus) {
       final contentTypes = response.headers['content-type'];
       final mediaType = contentTypes?.length == 1
           ? contentTypes!.single.split(';').first.trim().toLowerCase()
