@@ -6,6 +6,7 @@ import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/discovery/data/social_discovery_repository.dart';
 import 'package:andril_mobile/features/social/interests_preferences/data/social_interest_selections_repository.dart';
+import 'package:andril_mobile/features/social/discovery/data/social_location_repository.dart';
 import 'package:andril_mobile/features/social/interests_preferences/domain/social_preferences_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -169,6 +170,48 @@ void main() {
     reply = (_) async => _json(503, {'status': 503});
     await expectLater(repo.save(snapshot, [_peer]), throwsA(isA<HandoffFailure>()));
     expect(calls, 3);
+  });
+
+  test('Social location requires consent and sends only explicit scoped coordinates', () async {
+    final location = SocialLocationRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    var captures = 0;
+    Future<({double latitude, double longitude})> capture() async {
+      captures++;
+      return (latitude: 9.6, longitude: 80.0);
+    }
+    await expectLater(location.update(consent: false, capture: capture),
+        throwsA(isA<HandoffFailure>()));
+    expect(captures, 0);
+    expect(calls, 0);
+    reply = (options) async {
+      expect(options.method, 'PUT');
+      expect(options.uri.path, '/api/v1/social/location');
+      expect(jsonDecode(options.data as String),
+          {'latitude': 9.6, 'longitude': 80.0, 'consent': true});
+      return ResponseBody.fromString('', 204);
+    };
+    await location.update(consent: true, capture: capture);
+    expect(captures, 1);
+    reply = (options) async {
+      expect(options.method, 'DELETE');
+      expect(options.uri.path, '/api/v1/social/location');
+      expect(options.data, isNull);
+      return ResponseBody.fromString('', 204);
+    };
+    await location.withdraw();
+    expect(calls, 2);
+    expect(captures, 1);
+  });
+
+  test('Social location admission loss during capture prevents dispatch', () async {
+    final location = SocialLocationRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    await expectLater(location.update(consent: true, capture: () async {
+      session.clearModuleAdmission('social');
+      return (latitude: 9.6, longitude: 80.0);
+    }), throwsA(isA<HandoffFailure>()));
+    expect(calls, 0);
   });
 
   test('Explore sends only scoped query and maps approved fields', () async {
