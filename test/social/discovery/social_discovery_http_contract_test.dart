@@ -214,6 +214,60 @@ void main() {
     expect(calls, 0);
   });
 
+  test('C01 exact active match is rechecked before conversation creation', () async {
+    reply = (options) async {
+      if (options.method == 'GET') {
+        expect(options.uri.path, '/api/v1/social/relationships/$_peer/status');
+        return _json(200, {'hasActiveMatch': true, 'matchId': _match,
+          'matchedAtUtc': '2026-12-01T10:00:00Z'});
+      }
+      expect(options.method, 'POST');
+      expect(options.uri.path, '/api/v1/communication/chat/conversations');
+      expect(jsonDecode(options.data as String), {
+        'module': 'social', 'conversationId': _match, 'peerProfileId': _peer,
+      });
+      return _json(200, {'conversationId': _match, 'module': 'social'});
+    };
+    final id = await api.prepareSocialMatchConversation(session.backendSession!,
+        matchId: _match, peerProfileId: _peer, authorizeAccess: () {});
+    expect(id, _match);
+    expect(calls, 2);
+  });
+
+  test('C01 unmatched, mismatched and revoked scope cannot create chat', () async {
+    Future<String> prepare() => api.prepareSocialMatchConversation(session.backendSession!,
+        matchId: _match, peerProfileId: _peer, authorizeAccess: () {});
+    reply = (_) async => _json(200, {'hasActiveMatch': false,
+      'matchId': null, 'matchedAtUtc': null});
+    await expectLater(prepare(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async => _json(200, {'hasActiveMatch': true,
+      'matchId': _peer, 'matchedAtUtc': '2026-12-01T10:00:00Z'});
+    await expectLater(prepare(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {'hasActiveMatch': true, 'matchId': _match,
+        'matchedAtUtc': '2026-12-01T10:00:00Z'});
+    };
+    await expectLater(prepare(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 3);
+  });
+
+  test('C01 rejects denied or mismatched conversation result without replay', () async {
+    Future<String> prepare() => api.prepareSocialMatchConversation(session.backendSession!,
+        matchId: _match, peerProfileId: _peer, authorizeAccess: () {});
+    reply = (options) async => options.method == 'GET'
+        ? _json(200, {'hasActiveMatch': true, 'matchId': _match,
+          'matchedAtUtc': '2026-12-01T10:00:00Z'})
+        : _json(403, {'status': 403});
+    await expectLater(prepare(), throwsA(isA<HandoffFailure>()));
+    reply = (options) async => options.method == 'GET'
+        ? _json(200, {'hasActiveMatch': true, 'matchId': _match,
+          'matchedAtUtc': '2026-12-01T10:00:00Z'})
+        : _json(200, {'conversationId': _peer, 'module': 'social'});
+    await expectLater(prepare(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 4);
+  });
+
   test('Explore sends only scoped query and maps approved fields', () async {
     reply = (options) async {
       expect(options.method, 'GET');

@@ -105,6 +105,8 @@ class SocialAccessDeniedScreen extends StatelessWidget {
 class SocialRouter {
   final SocialDependenciesScope scope;
   final ValueChanged<String>? onChatHandoff;
+  /// M4-owned production route accepting an authorized conversation ID.
+  final ValueChanged<String>? onVerifiedConversation;
   final ValueChanged<SocialRelationship>? onMutualMatchSendMessage;
   final ValueChanged<int>? onChatDestinationSelected;
   final ValueChanged<int> Function(BuildContext)? chatDestinationHandlerBuilder;
@@ -120,6 +122,7 @@ class SocialRouter {
   const SocialRouter({
     required this.scope,
     this.onChatHandoff,
+    this.onVerifiedConversation,
     this.onMutualMatchSendMessage,
     this.onChatDestinationSelected,
     this.chatDestinationHandlerBuilder,
@@ -358,6 +361,16 @@ class SocialRouter {
                 : scope.createRelationshipViewModel(),
             onOpenChat:
                 connectionsChatHandlerBuilder?.call(context) ?? onChatHandoff,
+            onPrepareConversation: onVerifiedConversation == null ? null :
+                (entry) async {
+                  final matchId = entry.matchId;
+                  if (matchId == null || scope.isDisposed ||
+                      !scope.isSocialAuthorized) return;
+                  final id = await scope.prepareMatchConversation(entry.profileId, matchId);
+                  if (context.mounted && !scope.isDisposed && scope.isSocialAuthorized) {
+                    onVerifiedConversation!(id);
+                  }
+                },
           ),
         ),
       SocialRoutes.likes ||
