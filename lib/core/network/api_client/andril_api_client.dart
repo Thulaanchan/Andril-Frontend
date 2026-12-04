@@ -292,6 +292,61 @@ class AndrilApiClient {
         body: body,
       );
 
+  /// Full replacement of caller-owned matching preferences; no GET contract.
+  /// Never replay writes after authentication failure.
+  Future<void> saveSocialMatchingPreferences(
+    BackendSession session, {
+    required bool discoverable,
+    required String showMe,
+    required int minAge,
+    required int maxAge,
+    required int minDistanceKm,
+    required int maxDistanceKm,
+    required List<String> languages,
+    required List<String> connectionGoals,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    if (!const {'All', 'Men', 'Women'}.contains(showMe) ||
+        minAge < 18 || maxAge > 99 || maxAge < minAge ||
+        minDistanceKm < 0 || maxDistanceKm > 999 ||
+        maxDistanceKm < minDistanceKm ||
+        languages.any((value) => value.trim().isEmpty) ||
+        connectionGoals.any((value) => value.trim().isEmpty)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'PUT', '/api/v1/social/matching/preferences', session,
+      body: {
+        'discoverable': discoverable,
+        'showMe': showMe,
+        'minAge': minAge,
+        'maxAge': maxAge,
+        'minDistanceKm': minDistanceKm,
+        'maxDistanceKm': maxDistanceKm,
+        'languages': List<String>.of(languages),
+        'connectionGoals': List<String>.of(connectionGoals),
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode == 204) {
+      if (response.data == null || response.data!.isEmpty) return;
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    _interpretNotificationJson(response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
   static const socialDisclosurePolicy = 'AND-M5-LEAD-RECEIVED-LIKES-20261129-01';
   static const socialDisclosureNotice =
       'Your new positive likes can be visible to their recipients when you explicitly authorize disclosure.';

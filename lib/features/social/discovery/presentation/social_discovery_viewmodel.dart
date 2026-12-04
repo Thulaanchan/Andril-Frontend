@@ -57,6 +57,11 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
   String? _errorMessage;
   bool _isActionInProgress = false;
   SocialPreferencesModel? _activeFilters;
+  int? _committedMinimumDistance;
+  bool? _committedDiscoverable;
+  bool _savingFilters = false;
+  int? get committedMinimumDistance => _committedMinimumDistance;
+  bool? get committedDiscoverable => _committedDiscoverable;
   int _rotationOffset = 0;
   bool _disposed = false;
   int _activeLifecycleGeneration = 0;
@@ -97,7 +102,7 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
   int get currentIndex => _currentIndex;
   String? get errorMessage => _errorMessage;
   bool get isLoading => _status == SocialDiscoveryStatus.loading;
-  bool get isActionInProgress => _isActionInProgress;
+  bool get isActionInProgress => _isActionInProgress || _savingFilters;
   bool get supportsDisclosure =>
       repository is SocialDiscoveryRepository &&
       (repository as SocialDiscoveryRepository).isBackendActivated;
@@ -161,7 +166,7 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
 
   /// Initializes discovery feed with authoritative session verification.
   Future<void> initialize() async {
-    if (_disposed || _status == SocialDiscoveryStatus.loading) return;
+    if (_disposed || _savingFilters || _status == SocialDiscoveryStatus.loading) return;
 
     final requestGeneration = ++_activeLifecycleGeneration;
     final requestSubject = _resolveSubject(sessionController);
@@ -254,7 +259,7 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
     required bool isPositive,
     bool disclose = false,
   }) async {
-    if (_disposed || !isAuthorized || _isActionInProgress) return null;
+    if (_disposed || !isAuthorized || isActionInProgress) return null;
     final candidate = currentCandidate;
     if (candidate == null) return null;
 
@@ -330,9 +335,46 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
     }
   }
 
-  /// Applies user-configured discovery preferences and triggers feed refresh.
+  /// Save only the full, explicitly selected matching preferences. No
+  /// client-only success or cross-module language update.
+  Future<bool> saveMatchingFilters(
+    SocialPreferencesModel filters, int minimumDistance, bool discoverable,
+  ) async {
+    if (_disposed || !isAuthorized || !supportsDisclosure ||
+        isActionInProgress || isLoading) return false;
+    final generation = ++_activeLifecycleGeneration;
+    final owner = sessionController?.backendSession;
+    _savingFilters = true;
+    notifyListeners();
+    bool current() => !_disposed && isAuthorized &&
+        owner != null && owner == sessionController?.backendSession &&
+        generation == _activeLifecycleGeneration;
+    try {
+      final result = await (repository as SocialDiscoveryRepository).saveMatchingPreferences(
+        filters, minDistanceKm: minimumDistance, discoverable: discoverable,
+        authorizeSave: () {
+          if (!current()) throw const HandoffFailure(HandoffIssue.forbidden);
+        },
+      );
+      if (!current()) return false;
+      if (!result.isSuccess || result.data == null) return false;
+      _activeFilters = result.data;
+      _committedMinimumDistance = minimumDistance;
+      _committedDiscoverable = discoverable;
+      _savingFilters = false;
+      await refresh();
+      return !_disposed && isAuthorized && owner == sessionController?.backendSession;
+    } finally {
+      if (!_disposed && owner == sessionController?.backendSession) {
+        _savingFilters = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Prototype-only local filters. Production requires explicit server save.
   void applyFilters(SocialPreferencesModel filters) {
-    if (_disposed || !isAuthorized) return;
+    if (_disposed || !isAuthorized || supportsDisclosure) return;
     _activeFilters = filters;
     refresh();
   }
@@ -340,6 +382,10 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
   /// Clears active discovery filters and refreshes feed with baseline criteria.
   void clearFilters() {
     if (_disposed || !isAuthorized) return;
+    if (supportsDisclosure) {
+      triggerOpenFilters();
+      return;
+    }
     _activeFilters = null;
     refresh();
   }
@@ -361,6 +407,9 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
     _status = SocialDiscoveryStatus.accessDenied;
     _errorMessage = null;
     _activeFilters = null;
+    _committedMinimumDistance = null;
+    _committedDiscoverable = null;
+    _savingFilters = false;
     _isActionInProgress = false;
     if (!_disposed) {
       notifyListeners();

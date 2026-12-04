@@ -189,6 +189,7 @@ class SocialRouter {
                 : scope.createDiscoveryViewModel(),
             onViewProfileDetails: (candidate) => Navigator.of(context)
                 .pushNamed(SocialRoutes.memberProfile, arguments: candidate),
+            onOpenFilters: () => Navigator.of(context).pushNamed(SocialRoutes.discoveryFilters),
           ),
         ),
       SocialRoutes.memberProfile => args is SocialCandidate
@@ -260,8 +261,22 @@ class SocialRouter {
       SocialRoutes.savedProfiles => SocialSavedProfilesScreen(
           savedProfiles: args is List<SocialCandidate> ? args : const [],
         ),
-      SocialRoutes.discoveryFilters => SocialDiscoveryFiltersScreen(
-          initialFilters: args is SocialPreferencesModel ? args : null,
+      SocialRoutes.discoveryFilters => Builder(
+          builder: (context) {
+            final vm = scope.createDiscoveryViewModel();
+            final owner = vm.sessionController?.backendSession;
+            return SocialDiscoveryFiltersScreen(
+              initialFilters: vm.activeFilters,
+              initialMinimumDistance: vm.committedMinimumDistance,
+              initialDiscoverable: vm.committedDiscoverable,
+              onCancel: () => Navigator.of(context).maybePop(),
+              onSave: (draft, minimum, visible) async {
+                if (!scope.isSocialAuthorized || owner == null ||
+                    owner != vm.sessionController?.backendSession) return false;
+                return vm.saveMatchingFilters(draft, minimum, visible);
+              },
+            );
+          },
         ),
       SocialRoutes.search => SocialSearchScreen(
           viewModel: args is SocialSearchViewModel

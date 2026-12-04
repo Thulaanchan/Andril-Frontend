@@ -5,6 +5,7 @@ import 'package:andril_mobile/core/constants/app_config.dart';
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/discovery/data/social_discovery_repository.dart';
+import 'package:andril_mobile/features/social/interests_preferences/domain/social_preferences_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -227,6 +228,51 @@ void main() {
       targetProfileId: _peer, authorizeDecision: () {},
     )).failureType, DiscoveryFailureType.serviceUnavailable);
     expect(calls, 1);
+  });
+
+  test('matching preferences commit full scoped replacement without account language mutation', () async {
+    reply = (options) async {
+      expect(options.method, 'PUT');
+      expect(options.uri.path, '/api/v1/social/matching/preferences');
+      expect(options.headers['Authorization'], 'Bearer controlled.jwt.token');
+      expect(jsonDecode(options.data as String), {
+        'discoverable': false, 'showMe': 'All', 'minAge': 18, 'maxAge': 99,
+        'minDistanceKm': 5, 'maxDistanceKm': 150, 'languages': ['Tamil'],
+        'connectionGoals': ['Friendship'],
+      });
+      return ResponseBody.fromString('', 204);
+    };
+    final draft = SocialPreferencesModel(maxDistanceKm: 150,
+      languages: ['Tamil'], relationshipGoals: ['Friendship']);
+    final saved = await repository.saveMatchingPreferences(
+      draft, minDistanceKm: 5, discoverable: false, authorizeSave: () {},
+    );
+    expect(saved.isSuccess, isTrue);
+    expect(saved.data, draft);
+    expect(calls, 1);
+  });
+
+  test('invalid matching range does not dispatch; denied write is never replayed', () async {
+    final draft = SocialPreferencesModel(maxDistanceKm: 30);
+    expect((await repository.saveMatchingPreferences(
+      draft, minDistanceKm: 40, discoverable: false, authorizeSave: () {},
+    )).failureType, DiscoveryFailureType.badRequest);
+    expect(calls, 0);
+    reply = (_) async => _json(401, {'status': 401});
+    expect((await repository.saveMatchingPreferences(
+      draft, minDistanceKm: 0, discoverable: true, authorizeSave: () {},
+    )).failureType, DiscoveryFailureType.unauthorized);
+    expect(calls, 1);
+  });
+
+  test('matching save discards stale scope after commit acknowledgement', () async {
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return ResponseBody.fromString('', 204);
+    };
+    expect((await repository.saveMatchingPreferences(
+      SocialPreferencesModel(), minDistanceKm: 0, discoverable: false, authorizeSave: () {},
+    )).failureType, DiscoveryFailureType.unauthorized);
   });
 
   test('Pass cannot manufacture a match; denied mutations are not replayed',
