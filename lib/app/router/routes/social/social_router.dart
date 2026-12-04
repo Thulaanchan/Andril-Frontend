@@ -47,6 +47,7 @@ import '../../../../features/social/profile/screens/social_my_profile_screen.dar
 import '../../../../features/social/profile/viewmodels/social_profile_management_viewmodel.dart';
 import '../../../../features/social/profile/viewmodels/social_profile_viewmodel.dart';
 import '../../../../features/social/smart_matching/presentation/social_smart_matching_screen.dart';
+import '../../../../features/social/smart_matching/presentation/social_personality_evidence_screen.dart';
 import '../../../../features/social/zones/group_contracts/social_zone.dart';
 import '../../../../features/social/zones/group_contracts/social_zone_management.dart';
 import '../../../../features/social/zones/presentation/social_create_zone_screen.dart';
@@ -551,7 +552,26 @@ class SocialRouter {
             );
           },
         ),
-      SocialRoutes.smartMatching => const SocialSmartMatchingScreen(),
+      SocialRoutes.smartMatching => Builder(
+          builder: (context) => SocialSmartMatchingScreen(
+            onOpenOwnPersonality: scope.notificationApiClient == null
+                ? null
+                : () {
+                    if (scope.isDisposed || !scope.isSocialAuthorized) return;
+                    final repo = scope.createPersonalityEvidenceRepository();
+                    if (repo == null) return;
+                    Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => SocialPersonalityEvidenceScreen(
+                        repository: repo,
+                        authorizationChanges: Listenable.merge([
+                          scope.sessionController,
+                          scope.notificationAuthorizationChanges,
+                        ]),
+                      ),
+                    ));
+                  },
+          ),
+        ),
       SocialRoutes.myProfile => args is SocialProfileManagementViewModel
           ? SocialMyProfileScreen(viewModel: args)
           : SocialMyProfileScreen(

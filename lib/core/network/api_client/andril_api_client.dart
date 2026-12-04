@@ -295,6 +295,35 @@ class AndrilApiClient {
         authorize: authorizeAccess,
       );
 
+  /// Private, caller-only personality evidence. No candidate ID is accepted.
+  Future<Map<String, Object?>> readOwnSocialPersonality(
+    BackendSession session, {
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+
+    final sent = await _send(
+      'GET',
+      '/api/v1/social/matching/personality/me',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final result = _interpretNotificationJson(sent.response, expectList: false);
+    if (result is! Map<String, Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return result;
+  }
+
   /// Full replacement of caller-owned matching preferences; no GET contract.
   /// Never replay writes after authentication failure.
   Future<void> saveSocialMatchingPreferences(

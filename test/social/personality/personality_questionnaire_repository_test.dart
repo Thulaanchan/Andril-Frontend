@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:andril_mobile/core/constants/app_config.dart';
+import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
+import 'package:andril_mobile/features/social/smart_matching/data/social_personality_evidence_repository.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/personality/data/repositories/personality_questionnaire_repository.dart';
 import 'package:andril_mobile/features/social/personality/domain/entities/personality_questionnaire.dart';
@@ -150,6 +152,48 @@ Future<
 }
 
 void main() {
+  test('A04 private personality evidence rejects malformed results and module loss', () async {
+    final f = await _setup();
+    f.session.setModuleAdmission(
+      owner: f.session.backendSession!,
+      module: 'social',
+      authorized: true,
+      setActive: true,
+    );
+    final api = AndrilApiClient(_config(), f.session, adapter: f.transport);
+    addTearDown(api.close);
+    final repo = SocialPersonalityEvidenceRepository(
+      api: api, session: f.session, isAuthorized: () => true,
+    );
+    f.transport.reply = (options) {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/social/matching/personality/me');
+      return _response(200, {
+        'questionnaireResponseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+        'questionnaireVersion': 'v1',
+        'unresolvedAxes': ['Planning'],
+        'hasConfirmation': false,
+        'partnerPreferences': {'social': 0, 'communication': 1, 'planning': 2},
+      });
+    };
+    final result = await repo.read();
+    expect(result.hasCompletedQuestionnaire, isTrue);
+    expect(result.unresolvedAxes, ['Planning']);
+    expect(result.partnerPreferences?['planning'], 2);
+    f.transport.reply = (_) => _response(200, {
+      'questionnaireResponseId': null,
+      'questionnaireVersion': null,
+      'unresolvedAxes': ['Planning'],
+      'hasConfirmation': false,
+      'partnerPreferences': null,
+    });
+    await expectLater(repo.read(), throwsA(isA<HandoffFailure>()));
+    final calls = f.transport.calls.length;
+    f.session.setActiveModule('learning');
+    await expectLater(repo.read(), throwsA(isA<HandoffFailure>()));
+    expect(f.transport.calls.length, calls);
+  });
+
   group('PersonalityQuestionnaireRepository (Task 151)', () {
     test('valid session sends GET to configured origin with bearer token and decodes response', () async {
       final f = await _setup();
