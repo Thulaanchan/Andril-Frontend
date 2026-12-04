@@ -314,6 +314,7 @@ class SocialDependenciesScope {
             sessionController: session,
             apiClient: _apiClient,
             config: _appConfig,
+            isAuthorized: () => !_isDisposed && isSocialAuthorized,
           ),
       sessionController: session,
       accessBoundary: _accessBoundary,

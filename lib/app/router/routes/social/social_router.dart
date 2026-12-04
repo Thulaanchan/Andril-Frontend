@@ -500,6 +500,15 @@ class SocialRouter {
                   args.goToQuestion(index);
                   Navigator.of(context).maybePop();
                 },
+                onPersist: scope.notificationApiClient == null
+                    ? null
+                    : () async {
+                        if (scope.isDisposed || !scope.isSocialAuthorized ||
+                            !identical(args, scope.createPersonalityQuestionnaireViewModel())) {
+                          return false;
+                        }
+                        return args.submitAnswers();
+                      },
                 onDone: () => Navigator.of(context).popUntil(
                   (route) =>
                       route.settings.name == SocialRoutes.home || route.isFirst,
