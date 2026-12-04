@@ -182,7 +182,7 @@ void main() {
     reply = (options) async {
       expect(options.method, 'POST');
       expect(options.uri.path, '/api/v1/social/relationships/interest');
-      expect(options.data, {
+      expect(jsonDecode(options.data as String), {
         'targetProfileId': _peer,
         'isPositive': true,
       });
