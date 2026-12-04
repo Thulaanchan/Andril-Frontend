@@ -202,11 +202,25 @@ class SocialDependenciesScope {
   /// Creates a scoped [SocialHomeViewModel] instance bound to current authorization.
   SocialHomeViewModel createHomeViewModel() {
     _checkDisposed();
+    final session = _sessionController;
+    final api = _apiClient;
+    final evidence = _accessEvidence;
+    bool current() => !_isDisposed &&
+        _accessEvidence == evidence && isSocialAuthorized;
     return SocialHomeViewModel(
-      sessionController: _sessionController,
-      accessEvidence: _accessEvidence,
+      sessionController: session,
+      accessEvidence: evidence,
       accessBoundary: _accessBoundary,
       isSocialOptedIn: isSocialAuthorized,
+      isScopeAuthorized: current,
+      authorizationChanges: _notificationAuthorizationChanges,
+      discoveryRepository: api == null || session == null ? null :
+          SocialDiscoveryRepository(
+            api: api,
+            sessionController: session,
+            isBackendActivated: true,
+            isAuthorized: current,
+          ),
     );
   }
 

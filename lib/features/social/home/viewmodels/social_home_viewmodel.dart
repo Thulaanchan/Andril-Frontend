@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import '../../discovery/data/social_discovery_repository.dart';
+import '../../discovery/domain/social_candidate.dart';
 
 import '../../../../core/security/session/session_controller.dart';
 import '../../../../shared_core/account/account_handoff_controller.dart';
@@ -110,6 +112,10 @@ class SocialHomeViewModel extends ChangeNotifier {
   final bool isSocialOptedIn;
   final SocialAccessEvidence? accessEvidence;
   final ISocialAccessBoundary accessBoundary;
+  final ISocialDiscoveryRepository? discoveryRepository;
+  final bool Function()? isScopeAuthorized;
+  final Listenable? authorizationChanges;
+  List<SocialCandidate> _candidates = const [];
 
   VoidCallback? _unregisterSessionClearer;
 
@@ -160,6 +166,9 @@ class SocialHomeViewModel extends ChangeNotifier {
     this.handoffController,
     this.isSocialOptedIn = false,
     this.accessEvidence,
+    this.discoveryRepository,
+    this.isScopeAuthorized,
+    this.authorizationChanges,
     ISocialAccessBoundary? accessBoundary,
     String? initialDisplayName,
     String? initialAvatarUrl,
@@ -179,6 +188,7 @@ class SocialHomeViewModel extends ChangeNotifier {
           session.registerPrivateStateClearer(_onSessionCleared);
       session.addListener(_onSessionStateChanged);
     }
+    authorizationChanges?.addListener(_onSessionStateChanged);
     final handoff = handoffController;
     if (handoff != null) {
       handoff.addListener(_onHandoffStateChanged);
@@ -208,7 +218,7 @@ class SocialHomeViewModel extends ChangeNotifier {
 
   /// Whether user meets both session authentication and authoritative Social module authorization.
   bool get isAuthorized {
-    if (_disposed) return false;
+    if (_disposed || isScopeAuthorized?.call() == false) return false;
 
     // 1. Session check: Missing or non-signedIn session never authorizes Social Home
     final session = sessionController;
@@ -268,6 +278,8 @@ class SocialHomeViewModel extends ChangeNotifier {
   }
 
   void _clearPrivateState() {
+    _activeLifecycleGeneration++;
+    _candidates = const [];
     _displayName = '';
     _avatarUrl = null;
     _unreadNotificationsCount = 0;
@@ -287,15 +299,22 @@ class SocialHomeViewModel extends ChangeNotifier {
     final requestSubject = _resolveSubject(sessionController);
 
     if (!isAuthorized) {
-      _status = SocialHomeStatus.accessDenied;
-      notifyListeners();
+      _clearPrivateState();
       return;
     }
 
+    if (discoveryRepository != null) {
+      _recommendedPeople = const [];
+      _candidates = const [];
+    }
     _status = SocialHomeStatus.loading;
     notifyListeners();
 
     try {
+      final repository = discoveryRepository;
+      final result = repository == null
+          ? null
+          : await repository.getExploreFeed(limit: 6);
       // Guard against stale async responses or account switches during loading
       if (_disposed ||
           requestGeneration != _activeLifecycleGeneration ||
@@ -304,6 +323,28 @@ class SocialHomeViewModel extends ChangeNotifier {
         return;
       }
 
+      if (result != null) {
+        final candidates = result.data;
+        if (!result.isSuccess || candidates == null) {
+          if (result.failureType == DiscoveryFailureType.unauthorized) {
+            _clearPrivateState();
+            return;
+          }
+          _status = SocialHomeStatus.serviceUnavailable;
+          _errorMessage = 'Recommendations could not be loaded.';
+          notifyListeners();
+          return;
+        }
+        _candidates = List.unmodifiable(candidates);
+        _recommendedPeople = List.unmodifiable(candidates.map((candidate) =>
+            SocialRecommendedPerson(
+              id: candidate.id,
+              displayName: candidate.displayName,
+              location: candidate.approximateDistanceKm == null
+                  ? 'Distance unavailable'
+                  : 'Approx. ${candidate.approximateDistanceKm} km away',
+            )));
+      }
       _status = SocialHomeStatus.ready;
       _errorMessage = null;
     } catch (_) {
@@ -353,9 +394,18 @@ class SocialHomeViewModel extends ChangeNotifier {
     onSeeAllRecommendations?.call();
   }
 
+  SocialCandidate? recommendedCandidate(String id) {
+    if (!isAuthorized) return null;
+    for (final candidate in _candidates) {
+      if (candidate.id == id) return candidate;
+    }
+    return null;
+  }
+
   /// Dispatches view profile action for a specific user ID.
   void triggerViewProfile(String userId) {
     if (_disposed || !isAuthorized) return;
+    if (discoveryRepository != null && recommendedCandidate(userId) == null) return;
     onViewProfile?.call(userId);
   }
 
@@ -384,6 +434,7 @@ class SocialHomeViewModel extends ChangeNotifier {
     _unregisterSessionClearer?.call();
     _unregisterSessionClearer = null;
     sessionController?.removeListener(_onSessionStateChanged);
+    authorizationChanges?.removeListener(_onSessionStateChanged);
     handoffController?.removeListener(_onHandoffStateChanged);
     super.dispose();
   }

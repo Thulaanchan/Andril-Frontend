@@ -53,6 +53,7 @@ class SocialShellScreen extends StatefulWidget {
 
 class _SocialShellScreenState extends State<SocialShellScreen> {
   late final SocialNavigationCoordinator _coordinator;
+  late final SocialHomeViewModel _home;
   int _currentIndex = 0;
 
   @override
@@ -67,6 +68,7 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
           onChatHandoff: widget.onChatHandoff,
         );
 
+    _home = widget.scope.createHomeViewModel();
     _coordinator.addListener(_onCoordinatorStateChanged);
   }
 
@@ -78,6 +80,7 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
   @override
   void dispose() {
     _coordinator.removeListener(_onCoordinatorStateChanged);
+    _home.dispose();
     super.dispose();
   }
 
@@ -270,9 +273,16 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
         children: [
           // 0: Home (Dashboard)
           SocialHomeScreen(
-            viewModel: widget.scope.createHomeViewModel(),
+            viewModel: _home,
             onNotificationTap: widget.onNotificationsTap,
             onExplorePeople: () => _onDestinationSelected(2),
+            onSeeAllRecommendations: () => _onDestinationSelected(2),
+            onViewProfile: (id) {
+              if (!mounted || widget.scope.isDisposed || !widget.scope.isSocialAuthorized) return;
+              final candidate = _home.recommendedCandidate(id);
+              if (candidate == null) return;
+              Navigator.of(context).pushNamed(SocialRoutes.memberProfile, arguments: candidate);
+            },
             onSearchTap: () =>
                 Navigator.of(context).pushNamed(SocialRoutes.search),
             onQuickAction: _handleQuickAction,

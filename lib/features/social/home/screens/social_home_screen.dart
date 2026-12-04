@@ -22,6 +22,7 @@ import '../widgets/social_home_header.dart';
 class SocialHomeScreen extends StatefulWidget {
   final SocialHomeViewModel? viewModel;
   final VoidCallback? onExplorePeople;
+  final VoidCallback? onSeeAllRecommendations;
   final ValueChanged<String>? onViewProfile;
   final ValueChanged<SocialHomeActionId>? onQuickAction;
   final VoidCallback? onNotificationTap;
@@ -35,6 +36,7 @@ class SocialHomeScreen extends StatefulWidget {
     super.key,
     this.viewModel,
     this.onExplorePeople,
+    this.onSeeAllRecommendations,
     this.onViewProfile,
     this.onQuickAction,
     this.onNotificationTap,
@@ -73,6 +75,9 @@ class _SocialHomeScreenState extends State<SocialHomeScreen> {
   void _attachCallbacks() {
     if (widget.onExplorePeople != null) {
       _vm.onExplorePeople = widget.onExplorePeople;
+    }
+    if (widget.onSeeAllRecommendations != null) {
+      _vm.onSeeAllRecommendations = widget.onSeeAllRecommendations;
     }
     if (widget.onViewProfile != null) {
       _vm.onViewProfile = widget.onViewProfile;
@@ -169,11 +174,22 @@ class _SocialHomeScreenState extends State<SocialHomeScreen> {
                 onActionTap: _vm.triggerQuickAction,
               ),
               const SizedBox(height: 24),
-              SocialRecommendedPeopleSection(
-                people: _vm.recommendedPeople,
-                onViewProfile: _vm.triggerViewProfile,
-                onSeeAll: _vm.triggerSeeAllRecommendations,
-              ),
+              if (_vm.isServiceUnavailable)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    children: [
+                      const Text('Recommendations could not be loaded.'),
+                      TextButton(onPressed: _vm.refresh, child: const Text('Retry recommendations')),
+                    ],
+                  ),
+                )
+              else
+                SocialRecommendedPeopleSection(
+                  people: _vm.recommendedPeople,
+                  onViewProfile: _vm.triggerViewProfile,
+                  onSeeAll: _vm.triggerSeeAllRecommendations,
+                ),
               const SizedBox(height: 24),
             ],
           ),
