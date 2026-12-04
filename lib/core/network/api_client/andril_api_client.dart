@@ -547,6 +547,24 @@ class AndrilApiClient {
         headers: headers,
       );
 
+  /// Bounded ordinary Learning people search. Query data is URI encoded by Uri.
+  Future<Map<String, Object?>> requestLearningPeople(
+    String query,
+    int limit,
+    BackendSession session,
+  ) {
+    if (query.trim().isEmpty || query.length > 500 || limit < 1 || limit > 100) {
+      throw ArgumentError('Invalid Learning people search.');
+    }
+    return _sendAndInterpret(
+      'GET',
+      '/api/learning/people',
+      session,
+      isMeEndpoint: false,
+      query: {'query': query, 'limit': '$limit'},
+    );
+  }
+
   Future<Map<String, Object?>> requestLearningPath(
     String method,
     String path,
