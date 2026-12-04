@@ -115,6 +115,9 @@ class SocialHomeViewModel extends ChangeNotifier {
   final ISocialDiscoveryRepository? discoveryRepository;
   final bool Function()? isScopeAuthorized;
   final Listenable? authorizationChanges;
+  final Future<String?> Function()? loadOwnDisplayName;
+  final Future<bool?> Function()? loadUnreadIndicator;
+  bool? _verifiedUnread;
   List<SocialCandidate> _candidates = const [];
 
   VoidCallback? _unregisterSessionClearer;
@@ -169,6 +172,8 @@ class SocialHomeViewModel extends ChangeNotifier {
     this.discoveryRepository,
     this.isScopeAuthorized,
     this.authorizationChanges,
+    this.loadOwnDisplayName,
+    this.loadUnreadIndicator,
     ISocialAccessBoundary? accessBoundary,
     String? initialDisplayName,
     String? initialAvatarUrl,
@@ -199,6 +204,8 @@ class SocialHomeViewModel extends ChangeNotifier {
   String get displayName => _displayName;
   String? get avatarUrl => _avatarUrl;
   int get unreadNotificationsCount => _unreadNotificationsCount;
+  bool get hasUnreadIndicator => loadUnreadIndicator == null
+      ? _unreadNotificationsCount > 0 : _verifiedUnread == true;
   List<SocialRecommendedPerson> get recommendedPeople => _recommendedPeople;
   List<SocialHomeQuickAction> get quickActions => defaultQuickActions;
   String? get errorMessage => _errorMessage;
@@ -283,6 +290,7 @@ class SocialHomeViewModel extends ChangeNotifier {
     _displayName = '';
     _avatarUrl = null;
     _unreadNotificationsCount = 0;
+    _verifiedUnread = null;
     _recommendedPeople = const [];
     _status = SocialHomeStatus.accessDenied;
     _errorMessage = null;
@@ -307,10 +315,23 @@ class SocialHomeViewModel extends ChangeNotifier {
       _recommendedPeople = const [];
       _candidates = const [];
     }
+    if (loadOwnDisplayName != null) {
+      _displayName = '';
+      _avatarUrl = null;
+    }
+    if (loadUnreadIndicator != null) _verifiedUnread = null;
     _status = SocialHomeStatus.loading;
     notifyListeners();
 
     try {
+      final name = await _optionalRead(loadOwnDisplayName);
+      if (_disposed || requestGeneration != _activeLifecycleGeneration ||
+          !isAuthorized) return;
+      final unread = await _optionalRead(loadUnreadIndicator);
+      if (_disposed || requestGeneration != _activeLifecycleGeneration ||
+          !isAuthorized) return;
+      if (loadOwnDisplayName != null) _displayName = name ?? '';
+      if (loadUnreadIndicator != null) _verifiedUnread = unread;
       final repository = discoveryRepository;
       final result = repository == null
           ? null
@@ -362,7 +383,16 @@ class SocialHomeViewModel extends ChangeNotifier {
     }
   }
 
-  /// Refreshes feed and notification counters.
+  static Future<T?> _optionalRead<T>(Future<T?> Function()? load) async {
+    if (load == null) return null;
+    try {
+      return await load();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Refreshes feed and notification indicator.
   Future<void> refresh() async {
     await initialize();
   }

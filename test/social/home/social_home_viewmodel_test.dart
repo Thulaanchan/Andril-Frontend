@@ -266,6 +266,37 @@ void main() {
       expect(vm.recommendedPeople, isEmpty);
     });
 
+    test('A06 header reads private name and positive unread indicator independently', () async {
+      final vm = SocialHomeViewModel(
+        sessionController: fakeSession,
+        accessEvidence: SocialAccessEvidence.authorized(userId: 'user-test-123'),
+        loadOwnDisplayName: () async => 'Private Social Name',
+        loadUnreadIndicator: () async => true,
+      );
+      addTearDown(vm.dispose);
+      await vm.initialize();
+      expect(vm.displayName, 'Private Social Name');
+      expect(vm.hasUnreadIndicator, isTrue);
+      expect(vm.unreadNotificationsCount, 0);
+      fakeSession.setPhase(SessionPhase.signedOut);
+      expect(vm.displayName, isEmpty);
+      expect(vm.hasUnreadIndicator, isFalse);
+    });
+
+    test('A06 unknown notification standing is not a total unread count', () async {
+      final vm = SocialHomeViewModel(
+        sessionController: fakeSession,
+        accessEvidence: SocialAccessEvidence.authorized(userId: 'user-test-123'),
+        loadOwnDisplayName: () async => throw StateError('Unavailable'),
+        loadUnreadIndicator: () async => null,
+      );
+      addTearDown(vm.dispose);
+      await vm.initialize();
+      expect(vm.isReady, isTrue);
+      expect(vm.displayName, isEmpty);
+      expect(vm.hasUnreadIndicator, isFalse);
+    });
+
     test('injected custom recommendations are preserved upon initialization', () async {
       final evidence = SocialAccessEvidence.authorized(
         userId: 'user-test-123',

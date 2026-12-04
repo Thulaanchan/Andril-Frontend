@@ -33,6 +33,8 @@ class SocialShellScreen extends StatefulWidget {
   final ValueChanged<String>? onChatHandoff;
   final VoidCallback? onDiaryHandoff;
   final VoidCallback? onNotificationsTap;
+  final Future<bool?> Function()? loadUnreadIndicator;
+  final Future<void> Function()? openNotificationInbox;
   final int initialIndex;
   final ValueChanged<int>? onChatDestinationSelected;
 
@@ -43,6 +45,8 @@ class SocialShellScreen extends StatefulWidget {
     this.onChatHandoff,
     this.onDiaryHandoff,
     this.onNotificationsTap,
+    this.loadUnreadIndicator,
+    this.openNotificationInbox,
     this.initialIndex = 0,
     this.onChatDestinationSelected,
   });
@@ -68,7 +72,7 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
           onChatHandoff: widget.onChatHandoff,
         );
 
-    _home = widget.scope.createHomeViewModel();
+    _home = widget.scope.createHomeViewModel(loadUnreadIndicator: widget.loadUnreadIndicator);
     _coordinator.addListener(_onCoordinatorStateChanged);
   }
 
@@ -274,7 +278,13 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
           // 0: Home (Dashboard)
           SocialHomeScreen(
             viewModel: _home,
-            onNotificationTap: widget.onNotificationsTap,
+            onNotificationTap: widget.openNotificationInbox == null
+                ? widget.onNotificationsTap
+                : () async {
+                    await widget.openNotificationInbox!();
+                    if (mounted && !widget.scope.isDisposed &&
+                        widget.scope.isSocialAuthorized) await _home.refresh();
+                  },
             onExplorePeople: () => _onDestinationSelected(2),
             onSeeAllRecommendations: () => _onDestinationSelected(2),
             onViewProfile: (id) {

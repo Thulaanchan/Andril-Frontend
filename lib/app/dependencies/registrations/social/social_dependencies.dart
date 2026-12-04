@@ -16,6 +16,7 @@ import '../../../../features/social/likes_matches/presentation/social_relationsh
 import '../../../../features/social/personality/data/repositories/personality_questionnaire_repository.dart';
 import '../../../../features/social/personality/presentation/viewmodels/personality_questionnaire_viewmodel.dart';
 import '../../../../features/social/profile/viewmodels/social_profile_management_repository.dart';
+import '../../../../features/social/profile/viewmodels/social_profile_repository.dart';
 import '../../../../features/social/profile/viewmodels/social_profile_management_viewmodel.dart';
 import '../../../../features/social/zones/group_contracts/social_zone_repository.dart';
 import '../../../../features/social/zones/presentation/social_zone_management_viewmodel.dart';
@@ -200,7 +201,7 @@ class SocialDependenciesScope {
   }
 
   /// Creates a scoped [SocialHomeViewModel] instance bound to current authorization.
-  SocialHomeViewModel createHomeViewModel() {
+  SocialHomeViewModel createHomeViewModel({Future<bool?> Function()? loadUnreadIndicator}) {
     _checkDisposed();
     final session = _sessionController;
     final api = _apiClient;
@@ -214,6 +215,19 @@ class SocialDependenciesScope {
       isSocialOptedIn: isSocialAuthorized,
       isScopeAuthorized: current,
       authorizationChanges: _notificationAuthorizationChanges,
+      loadUnreadIndicator: loadUnreadIndicator,
+      loadOwnDisplayName: api == null || session == null ? null : () async {
+        final owner = session.backendSession;
+        bool admitted() => current() && owner != null &&
+            session.backendSession == owner && session.activeModule == 'social' &&
+            session.isModuleHomeAuthorized('social');
+        if (!admitted()) return null;
+        final profile = await SocialProfileManagementRepository(
+          sessionController: session, apiClient: api,
+        ).getProfile();
+        if (!admitted() || profile is! SocialProfileSuccess) return null;
+        return profile.draft.displayName;
+      },
       discoveryRepository: api == null || session == null ? null :
           SocialDiscoveryRepository(
             api: api,

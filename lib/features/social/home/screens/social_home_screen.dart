@@ -142,7 +142,7 @@ class _SocialHomeScreenState extends State<SocialHomeScreen> {
 
     return Column(children: [
       SocialHomeBrandBar(
-          unreadNotificationsCount: _vm.unreadNotificationsCount,
+          unreadNotificationsCount: _vm.hasUnreadIndicator ? 1 : 0,
           onNotificationTap: _vm.triggerNotificationTap,
           onSearchTap: _vm.onSearchTap == null ? null : _vm.triggerSearchTap,
           onProfileTap: widget.onProfileTap),
@@ -160,7 +160,7 @@ class _SocialHomeScreenState extends State<SocialHomeScreen> {
                 showBrandBar: false,
                 displayName: _vm.displayName,
                 avatarUrl: _vm.avatarUrl,
-                unreadNotificationsCount: _vm.unreadNotificationsCount,
+                unreadNotificationsCount: _vm.hasUnreadIndicator ? 1 : 0,
                 onNotificationTap: _vm.triggerNotificationTap,
                 onSearchTap:
                     _vm.onSearchTap == null ? null : _vm.triggerSearchTap,
