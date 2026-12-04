@@ -36,6 +36,7 @@ import '../../../../features/social/likes_matches/presentation/social_relationsh
 import '../../../../features/social/likes_matches/presentation/social_sent_likes_screen.dart';
 import '../../../../features/social/likes_matches/presentation/social_unmatched_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_answers_screen.dart';
+import '../../../../features/social/personality/presentation/screens/personality_recorded_answers_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_intro_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_questionnaire_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_review_screen.dart';
@@ -476,6 +477,23 @@ class SocialRouter {
               arguments: scope.createPersonalityQuestionnaireViewModel(),
             ),
             onSkip: () => Navigator.of(context).maybePop(),
+            onRecordSkip: scope.notificationApiClient == null
+                ? null
+                : () {
+                    if (scope.isDisposed || !scope.isSocialAuthorized) return;
+                    final repo = scope.createPrivateQuestionnaireRepository();
+                    if (repo == null) return;
+                    Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => PersonalityRecordedAnswersScreen(
+                        repository: repo,
+                        authorizationChanges: Listenable.merge([
+                          scope.sessionController,
+                          scope.notificationAuthorizationChanges,
+                        ]),
+                        recordSkip: true,
+                      ),
+                    ));
+                  },
           ),
         ),
       SocialRoutes.personalityQuestionnaire => Builder(
@@ -516,10 +534,23 @@ class SocialRouter {
               ),
             )
           : const SocialAccessDeniedScreen(),
-      SocialRoutes.personalityAnswers =>
-        args is PersonalityQuestionnaireViewModel
-            ? PersonalityAnswersScreen(viewModel: args)
-            : const SocialAccessDeniedScreen(),
+      SocialRoutes.personalityAnswers => Builder(
+          builder: (context) {
+            final repo = scope.createPrivateQuestionnaireRepository();
+            if (repo == null) {
+              return args is PersonalityQuestionnaireViewModel
+                  ? PersonalityAnswersScreen(viewModel: args)
+                  : const SocialAccessDeniedScreen();
+            }
+            return PersonalityRecordedAnswersScreen(
+              repository: repo,
+              authorizationChanges: Listenable.merge([
+                scope.sessionController,
+                scope.notificationAuthorizationChanges,
+              ]),
+            );
+          },
+        ),
       SocialRoutes.smartMatching => const SocialSmartMatchingScreen(),
       SocialRoutes.myProfile => args is SocialProfileManagementViewModel
           ? SocialMyProfileScreen(viewModel: args)

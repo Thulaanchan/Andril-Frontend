@@ -115,6 +115,11 @@ class PersonalityQuestionnaireRepository
     }
   }
 
+  bool get isCurrent {
+    final session = _sessionController.backendSession;
+    return session != null && _current(session);
+  }
+
   static bool _validResponseId(Object? value) =>
       value is String &&
       RegExp(r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')
@@ -348,6 +353,7 @@ class PersonalityQuestionnaireRepository
         return QuestionnaireResult.success(PersonalityAnswerDraft(
           questionnaireVersion: version,
           answers: answers,
+          recordedStatus: status as String,
         ));
       } catch (_) {
         return const QuestionnaireResult.failure(

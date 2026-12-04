@@ -441,6 +441,28 @@ void main() {
     });
 
     group('getSavedAnswers (Task 154)', () {
+      test('recorded skip is distinct from an invalid or missing response', () async {
+        final f = await _setup();
+        f.transport.reply = (_) => _response(200, {
+          'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+          'version': 'v1',
+          'status': 'Skipped',
+          'createdAtUtc': '2026-11-27T12:00:00Z',
+          'answers': [],
+        });
+        final result = await f.repo.getSavedAnswers();
+        expect(result.isSuccess, isTrue);
+        expect(result.data?.recordedStatus, 'Skipped');
+        expect(result.data?.answers, isEmpty);
+        f.transport.reply = (_) => _response(200, {
+          'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+          'version': 'v1',
+          'status': 'Skipped',
+          'createdAtUtc': '2026-11-27T12:00:00Z',
+          'answers': [{'questionId': 'q01', 'optionId': 'opt1'}],
+        });
+        expect((await f.repo.getSavedAnswers()).isSuccess, isFalse);
+      });
       test('valid session retrieves saved questionnaire answers', () async {
         final f = await _setup();
         f.transport.reply = (options) {
@@ -464,6 +486,7 @@ void main() {
         expect(result.data?.questionnaireVersion, 'v1.0');
         expect(result.data?.answers['q01'], 'opt1');
         expect(result.data?.answers['q02'], 'opt2');
+        expect(result.data?.recordedStatus, 'Completed');
       });
 
       test('dormant backend endpoint (404/503) maps to serviceUnavailable', () async {
