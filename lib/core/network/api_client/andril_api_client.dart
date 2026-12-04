@@ -71,6 +71,12 @@ enum NotificationModuleWireValue {
 
 enum SocialZoneParticipationOperation { read, requestJoin, cancelJoin, leave }
 
+/// Closed CF-07 operations. No arbitrary path or module string is accepted.
+enum SharedGroupOperation {
+  discover, details, participation, requestJoin, cancelJoin,
+  admissions, decideAdmission, create, configure, leave,
+}
+
 enum ClassroomOperation {
   discover,
   details,
@@ -597,6 +603,135 @@ class AndrilApiClient {
       throw const HandoffFailure(HandoffIssue.conflict, statusCode: 409);
     }
     return _interpretNotificationJson(response, expectList: read);
+  }
+
+  /// Shared Groups Hobbies adapter for M3 integration. No UI activation.
+  Future<Object?> requestHobbiesClub(
+    SharedGroupOperation operation,
+    BackendSession session, {
+    String? groupId,
+    String search = '',
+    String? requestId,
+    bool? approve,
+    String? name,
+    String? description,
+    bool? discoverable,
+    String? visibility,
+    int? expectedRevision,
+    required VoidCallback authorizeAccess,
+  }) async {
+    const scope = <String, Object>{'module': 'hobbies', 'groupKind': 2};
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'hobbies' ||
+          !_session.isModuleHomeAuthorized('hobbies')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    authorize();
+    final create = operation == SharedGroupOperation.create;
+    final discover = operation == SharedGroupOperation.discover;
+    final configure = operation == SharedGroupOperation.configure;
+    final decide = operation == SharedGroupOperation.decideAdmission;
+    if (create || discover) {
+      if (groupId != null) throw const HandoffFailure(HandoffIssue.badRequest);
+    } else {
+      _validateNotificationId(groupId ?? '');
+    }
+    if (decide) {
+      _validateNotificationId(requestId ?? '');
+      if (approve == null) throw const HandoffFailure(HandoffIssue.badRequest);
+    } else if (requestId != null || approve != null) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    if (create || configure) {
+      if (name == null || name.trim().isEmpty || name.length > 160 ||
+          (description != null && description.length > 2000) ||
+          discoverable == null ||
+          (visibility != 'private' && visibility != 'public') ||
+          (configure ? expectedRevision == null || expectedRevision < 1
+              : expectedRevision != null)) {
+        throw const HandoffFailure(HandoffIssue.badRequest);
+      }
+    } else if (name != null || description != null || discoverable != null ||
+        visibility != null || expectedRevision != null) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    if (discover) {
+      if (search.length > 200 ||
+          RegExp(r'[\x00-\x1f\x7f]').hasMatch(search)) {
+        throw const HandoffFailure(HandoffIssue.badRequest);
+      }
+    } else if (search.isNotEmpty) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final query = <String, String>{'module': 'hobbies', 'groupKind': '2'};
+    var path = '/api/v1/groups/${groupId ?? ''}';
+    var method = 'GET';
+    Object? body;
+    var list = false;
+    switch (operation) {
+      case SharedGroupOperation.discover:
+        path = '/api/v1/groups/discover';
+        query.addAll({'search': search, 'maximum': '25'});
+        list = true;
+      case SharedGroupOperation.details:
+        break;
+      case SharedGroupOperation.participation:
+        path += '/participation/me';
+      case SharedGroupOperation.requestJoin:
+        path += '/join-requests';
+        method = 'POST';
+        body = scope;
+      case SharedGroupOperation.cancelJoin:
+        path += '/join-requests/cancel';
+        method = 'POST';
+        body = scope;
+      case SharedGroupOperation.admissions:
+        path += '/admissions';
+        query['maximum'] = '25';
+        list = true;
+      case SharedGroupOperation.decideAdmission:
+        path += '/admissions';
+        method = 'POST';
+        body = {...scope, 'requestId': requestId, 'approve': approve};
+      case SharedGroupOperation.create:
+        path = '/api/v1/groups';
+        method = 'POST';
+        body = {...scope, 'name': name, 'description': description,
+          'isDiscoverable': discoverable, 'visibility': visibility};
+      case SharedGroupOperation.configure:
+        path += '/configuration';
+        method = 'PUT';
+        body = {...scope, 'name': name, 'description': description,
+          'isDiscoverable': discoverable, 'visibility': visibility,
+          'expectedRevision': expectedRevision};
+      case SharedGroupOperation.leave:
+        path += '/leave';
+        method = 'POST';
+        body = scope;
+    }
+    const headers = {'Cache-Control': 'no-store'};
+    final sent = await _send(method, path, session,
+        body: body, query: method == 'GET' ? query : null,
+        authorize: authorize, headers: headers);
+    final response = method == 'GET'
+        ? await _retryNotificationReadAfter401(sent, method, path, session,
+            query: query, authorize: authorize, headers: headers)
+        : sent.response;
+    authorize();
+    if (response.statusCode == 409) {
+      throw const HandoffFailure(HandoffIssue.conflict, statusCode: 409);
+    }
+    final expected = create ? 201 : 200;
+    if ((response.statusCode ?? 0) >= 200 &&
+        (response.statusCode ?? 0) < 300 &&
+        response.statusCode != expected) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return _interpretNotificationJson(response, expectList: list,
+        expectedStatus: expected);
   }
 
   /// Caller-only participation operations for Social Zone (kind 3).
