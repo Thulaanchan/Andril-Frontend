@@ -26,6 +26,7 @@ import '../../../../features/common/chat/domain/module_config.dart';
 import '../../../themes/social/social_prototype_theme.dart';
 import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_screen.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_screen.dart';
+import '../../../../features/social/interests_preferences/presentation/social_interest_selections_editor.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_viewmodel.dart';
 import '../../../../features/social/likes_matches/domain/social_relationship.dart';
 import '../../../../features/social/likes_matches/presentation/social_connections_screen.dart';
@@ -324,6 +325,16 @@ class SocialRouter {
         ),
       SocialRoutes.preferences => Builder(
           builder: (context) {
+            final interests = scope.createInterestSelectionsRepository();
+            if (interests != null) {
+              return SocialInterestSelectionsEditor(
+                repository: interests,
+                authorizationChanges: Listenable.merge([
+                  scope.sessionController,
+                  scope.notificationAuthorizationChanges,
+                ]),
+              );
+            }
             final vm = scope.preferencesViewModel;
             return FutureBuilder<void>(
               future: vm.loadPreferences(),
