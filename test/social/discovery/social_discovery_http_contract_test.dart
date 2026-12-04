@@ -225,6 +225,42 @@ void main() {
     expect(calls, 4);
   });
 
+  test('C01 HTTP history is bounded and scoped; send requires exact canonical creation', () async {
+    final owner = session.backendSession!;
+    reply = (options) async {
+      expect(options.uri.path, '/api/v1/communication/chat/conversations/$_match/messages');
+      if (options.method == 'GET') {
+        expect(options.uri.queryParameters, {'module': 'social', 'limit': '50'});
+        return _json(200, []);
+      }
+      expect(jsonDecode(options.data as String), {
+        'module': 'social', 'messageId': _peer, 'text': 'hello',
+      });
+      return _json(201, {'module': 'social', 'conversationId': _match,
+        'messageId': _peer, 'text': 'hello', 'createdAtUtc': '2026-12-01T10:00:00Z'});
+    };
+    expect(await api.readSocialMatchMessages(owner,
+        conversationId: _match, authorizeAccess: () {}), isEmpty);
+    expect((await api.sendSocialMatchMessage(owner, conversationId: _match,
+        messageId: _peer, text: 'hello', authorizeAccess: () {}))['messageId'], _peer);
+    expect(calls, 2);
+  });
+
+  test('C01 HTTP send does not replay after denial or accept a foreign conversation', () async {
+    final owner = session.backendSession!;
+    Future<Map<String,Object?>> send() => api.sendSocialMatchMessage(owner,
+        conversationId: _match, messageId: _peer, text: 'hello', authorizeAccess: () {});
+    reply = (_) async => _json(401, {'status': 401});
+    await expectLater(send(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async => _json(201, {'module': 'social', 'conversationId': _peer,
+        'messageId': _peer, 'text': 'hello', 'createdAtUtc': '2026-12-01T10:00:00Z'});
+    await expectLater(send(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
+    session.clearModuleAdmission('social');
+    await expectLater(send(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
+  });
+
   test('Explore sends only scoped query and maps approved fields', () async {
     reply = (options) async {
       expect(options.method, 'GET');
