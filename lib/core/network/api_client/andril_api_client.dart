@@ -401,11 +401,12 @@ class AndrilApiClient {
     return result;
   }
 
-  /// Reads one of the two approved caller-owned relationship lists.
+  /// Reads one of the three approved caller-owned relationship lists.
   /// Cursors are opaque and must be reused only with the same operation.
   Future<Map<String, Object?>> requestSocialRelationshipList(
     BackendSession session, {
     required bool mutualConnections,
+    bool receivedLikes = false,
     required int limit,
     String? cursor,
     required VoidCallback authorizeAccess,
@@ -419,13 +420,16 @@ class AndrilApiClient {
       authorizeAccess();
     }
 
-    if (limit < 1 ||
+    if ((mutualConnections && receivedLikes) ||
+        limit < 1 ||
         limit > 50 ||
         (cursor != null &&
             !RegExp(r'^[A-Za-z0-9_-]{34}$').hasMatch(cursor))) {
       throw const HandoffFailure(HandoffIssue.badRequest);
     }
-    final operation = mutualConnections ? 'mutual-connections' : 'sent-likes';
+    final operation = receivedLikes
+        ? 'received-likes'
+        : mutualConnections ? 'mutual-connections' : 'sent-likes';
     final path = '/api/v1/social/relationships/$operation';
     final query = {
       'limit': '$limit',

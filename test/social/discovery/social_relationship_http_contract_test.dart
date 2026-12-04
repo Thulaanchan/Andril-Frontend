@@ -279,6 +279,86 @@ void main() {
         DiscoveryFailureType.unknown);
   });
 
+  test('received likes use their own minimal authorized projection and cursor', () async {
+    final cursor = List.filled(34, 'r').join();
+    reply = (options) async {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/social/relationships/received-likes');
+      expect(options.uri.queryParameters, {'limit': '1', 'cursor': cursor});
+      expect(options.headers['Authorization'], 'Bearer controlled.jwt.token');
+      return _json(200, {
+        'items': [
+          {'profileId': _peer, 'displayName': 'Disclosed peer',
+            'likedAtUtc': '2026-12-01T12:00:00Z'},
+        ],
+        'nextCursor': null,
+      });
+    };
+    final page = await repository.getReceivedLikesPage(limit: 1, cursor: cursor);
+    expect(page.isSuccess, isTrue);
+    expect(page.data!.items.single.displayName, 'Disclosed peer');
+    expect(page.data!.items.single.matchId, isNull);
+    reply = (_) async => _json(200, {
+      'items': [
+        {'profileId': _peer, 'displayName': 'Unexpected',
+          'likedAtUtc': '2026-12-01T12:00:00Z', 'age': 25},
+      ],
+      'nextCursor': null,
+    });
+    expect((await repository.getReceivedLikesPage()).failureType,
+        DiscoveryFailureType.unknown);
+  });
+
+  test('received minimal decision is confidential, single-write and server refreshed', () async {
+    final vm = SocialRelationshipViewModel(
+      repository: repository, sessionController: session, isSocialOptedIn: true,
+    );
+    addTearDown(vm.dispose);
+    var writes = 0;
+    reply = (options) async {
+      if (options.method == 'POST') {
+        writes++;
+        expect(options.uri.path, '/api/v1/social/relationships/interest');
+        expect(jsonDecode(options.data as String), {
+          'targetProfileId': _peer, 'isPositive': true,
+        });
+        return _json(200, {'success': true, 'matchCreated': true,
+          'matchId': _match, 'visibleState': 'Matched'});
+      }
+      expect(options.uri.path, '/api/v1/social/relationships/received-likes');
+      return _json(200, {
+        'items': writes == 0 ? [
+          {'profileId': _peer, 'displayName': 'Disclosed peer',
+            'likedAtUtc': '2026-12-01T12:00:00Z'},
+        ] : [],
+        'nextCursor': null,
+      });
+    };
+    await vm.loadReceivedLikes();
+    expect(vm.receivedMinimalEntries.single.profileId, _peer);
+    expect(vm.minimalEntries(mutual: false), isEmpty);
+    expect(vm.receivedLikes, isEmpty);
+    expect(await vm.respondToReceivedMinimal(
+      targetProfileId: _peer, isPositive: true,
+    ), isTrue);
+    expect(writes, 1);
+    expect(vm.receivedMinimalEntries, isEmpty);
+    expect(vm.connections, isEmpty);
+    expect(await vm.respondToReceivedMinimal(
+      targetProfileId: _peer, isPositive: true,
+    ), isFalse);
+    expect(writes, 1);
+  });
+
+  test('received likes discard response after Social scope loss', () async {
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {'items': [], 'nextCursor': null});
+    };
+    expect((await repository.getReceivedLikesPage()).failureType,
+        DiscoveryFailureType.unauthorized);
+  });
+
   test('relationship pages reject malformed pagination without dispatch', () async {
     expect((await repository.getSentLikesPage(limit: 51)).failureType,
         DiscoveryFailureType.badRequest);

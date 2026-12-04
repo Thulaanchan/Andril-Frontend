@@ -174,8 +174,18 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
   }) =>
       _getListPage(mutualConnections: true, limit: limit, cursor: cursor);
 
+  /// Only explicitly disclosed new positive likes are returned by the server.
+  Future<DiscoveryResult<SocialRelationshipListPage>> getReceivedLikesPage({
+    int limit = 20,
+    String? cursor,
+  }) =>
+      _getListPage(
+        mutualConnections: false, receivedLikes: true, limit: limit, cursor: cursor,
+      );
+
   Future<DiscoveryResult<SocialRelationshipListPage>> _getListPage({
     required bool mutualConnections,
+    bool receivedLikes = false,
     required int limit,
     required String? cursor,
   }) {
@@ -183,6 +193,7 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
       final json = await client.requestSocialRelationshipList(
         owner,
         mutualConnections: mutualConnections,
+        receivedLikes: receivedLikes,
         limit: limit,
         cursor: cursor,
         authorizeAccess: () => _authorize(owner),
@@ -204,6 +215,13 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
       final projected = <SocialRelationshipListEntry>[];
       for (final item in items) {
         if (item is! Map<String, dynamic>) _invalid();
+        if (receivedLikes &&
+            (item.length != 3 ||
+                !item.containsKey('profileId') ||
+                !item.containsKey('displayName') ||
+                !item.containsKey('likedAtUtc'))) {
+          _invalid();
+        }
         final id = item['profileId'];
         final name = item['displayName'];
         final match = item['matchId'];
