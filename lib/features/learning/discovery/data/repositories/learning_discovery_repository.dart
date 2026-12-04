@@ -19,7 +19,7 @@ class LearningDiscoveryRepository implements ILearningDiscoveryRepository {
   final SessionController? sessionController;
 
   static const String disconnectedNotice =
-      'Remote discovery backend contract pending in OpenAPI v1. Operating in local presentation mode.';
+      'Learning people discovery is currently unavailable.';
 
   static final RegExp _uuid = RegExp(
       r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$');

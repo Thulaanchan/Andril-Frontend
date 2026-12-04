@@ -62,9 +62,9 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   Timer? _searchDebounce;
   bool _disposed = false;
 
-  /// Notice displayed when running under disconnected / pending backend contract.
+  /// Notice displayed when discovery is unavailable.
   static const String disconnectedNotice =
-      'Remote discovery backend contract pending in OpenAPI v1. Operating in local presentation mode.';
+      'Learning people discovery is currently unavailable.';
 
   LearningPartnerExplorerViewModel({
     required this.repository,
@@ -111,7 +111,9 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
     final session = sessionController;
     if (session == null) return false;
     if (session.phase != SessionPhase.signedIn) return false;
-    return isLearningActivated;
+    return remoteSearch
+        ? session.isModuleHomeAuthorized('learning')
+        : isLearningActivated;
   }
 
   /// Initializes discovery with authoritative security and session verification.
@@ -182,18 +184,8 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
     if (_disposed) return;
     _filters = _filters.copyWith(searchQuery: query);
     if (remoteSearch) {
-      _searchDebounce?.cancel();
-      ++_requestEpoch;
-      _allCandidates = const [];
-      _filteredCandidates = const [];
-      if (query.trim().isEmpty) {
-        _status = LearningPartnerExplorerStatus.unavailableService;
-        _errorMessage = 'Enter a search term to use Learning people discovery.';
-        notifyListeners();
-        return;
-      }
-      _searchDebounce = Timer(const Duration(milliseconds: 350),
-          () => initialize(force: true));
+      _refreshRemoteSearch();
+      return;
     }
     _applyFiltersAndNotify();
   }
@@ -202,6 +194,10 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   void applyFilters(LearningPartnerFilters newFilters) {
     if (_disposed) return;
     _filters = newFilters;
+    if (remoteSearch) {
+      _refreshRemoteSearch();
+      return;
+    }
     _applyFiltersAndNotify();
   }
 
@@ -209,6 +205,10 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   void removeFilter({required String category, required String value}) {
     if (_disposed) return;
     _filters = _filters.removeFilter(category: category, value: value);
+    if (remoteSearch) {
+      _refreshRemoteSearch();
+      return;
+    }
     _applyFiltersAndNotify();
   }
 
@@ -216,7 +216,28 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   void resetFilters() {
     if (_disposed) return;
     _filters = _filters.clear();
+    if (remoteSearch) {
+      _refreshRemoteSearch();
+      return;
+    }
     _applyFiltersAndNotify();
+  }
+
+  void _refreshRemoteSearch() {
+    _searchDebounce?.cancel();
+    ++_requestEpoch;
+    _allCandidates = const [];
+    _filteredCandidates = const [];
+    if (_filters.searchQuery.trim().isEmpty) {
+      _status = LearningPartnerExplorerStatus.unavailableService;
+      _errorMessage = 'Enter a search term to use Learning people discovery.';
+      notifyListeners();
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 350),
+        () => initialize(force: true));
+    _status = LearningPartnerExplorerStatus.loading;
+    notifyListeners();
   }
 
   /// Changes the sorting option.

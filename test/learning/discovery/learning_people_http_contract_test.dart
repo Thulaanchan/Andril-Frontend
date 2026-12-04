@@ -7,6 +7,7 @@ import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/learning/discovery/data/repositories/learning_discovery_repository.dart';
 import 'package:andril_mobile/features/learning/discovery/domain/entities/learning_partner_filters.dart';
 import 'package:andril_mobile/features/learning/discovery/domain/repositories/i_learning_discovery_repository.dart';
+import 'package:andril_mobile/features/learning/discovery/presentation/viewmodels/learning_partner_explorer_viewmodel.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -44,6 +45,30 @@ ResponseBody _json(int status, Object body) => ResponseBody.fromString(
     );
 
 void main() {
+  test('remote discovery follows current server module admission', () async {
+    final session = SessionController(_Source());
+    await session.start();
+    final viewModel = LearningPartnerExplorerViewModel(
+      repository: const LearningDiscoveryRepository(),
+      sessionController: session,
+      isLearningActivated: false,
+      remoteSearch: true,
+    );
+    addTearDown(() {
+      viewModel.dispose();
+      session.dispose();
+    });
+    expect(viewModel.isAuthorized, isFalse);
+    session.setModuleAdmission(
+      owner: session.backendSession!, module: 'learning', authorized: true,
+    );
+    expect(viewModel.isAuthorized, isTrue);
+    session.setModuleAdmission(
+      owner: session.backendSession!, module: 'learning', authorized: false,
+    );
+    expect(viewModel.isAuthorized, isFalse);
+  });
+
   test('Learning people HTTP maps only disclosed fields and preserves scope', () async {
     var calls = 0;
     final session = SessionController(_Source());
