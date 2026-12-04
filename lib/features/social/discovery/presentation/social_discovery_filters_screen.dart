@@ -232,7 +232,7 @@ class _SocialDiscoveryFiltersScreenState
                   ),
                   child: Text(
                     _saving ? 'Saving…' : 'Apply Filters',
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),

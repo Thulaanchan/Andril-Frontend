@@ -24,7 +24,6 @@ import '../../../../features/common/live_streaming/presentation/live_streaming_s
 import '../../../../features/common/safety_reporting/presentation/safety_report_screen.dart';
 import '../../../../features/common/chat/domain/module_config.dart';
 import '../../../themes/social/social_prototype_theme.dart';
-import '../../../../features/social/interests_preferences/domain/social_preferences_model.dart';
 import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_screen.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_screen.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_viewmodel.dart';
