@@ -167,6 +167,68 @@ void main() {
     expect(result.data!.matchId, _match);
   });
 
+  test('explicit disclosure obtains validated evidence before a single positive write', () async {
+    final paths = <String>[];
+    reply = (options) async {
+      paths.add(options.uri.path);
+      expect(options.method, 'POST');
+      final body = jsonDecode(options.data as String);
+      if (paths.length == 1) {
+        expect(body, {'policyVersion': AndrilApiClient.socialDisclosurePolicy,
+          'acknowledged': true});
+        return _json(200, {'acknowledgementId': _match,
+          'policyVersion': AndrilApiClient.socialDisclosurePolicy,
+          'acknowledgedAtUtc': '2026-12-01T12:00:00Z',
+          'notice': AndrilApiClient.socialDisclosureNotice});
+      }
+      expect(body, {'targetProfileId': _peer, 'isPositive': true,
+        'disclosureAcknowledgementId': _match,
+        'disclosurePolicyVersion': AndrilApiClient.socialDisclosurePolicy});
+      return _json(200, {'success': true, 'matchCreated': false,
+        'matchId': null, 'visibleState': 'PendingUnilateral'});
+    };
+    final result = await repository.recordDisclosedInterest(
+      targetProfileId: _peer, authorizeDecision: () {},
+    );
+    expect(result.isSuccess, isTrue);
+    expect(paths, [
+      '/api/v1/social/relationships/disclosure-acknowledgements',
+      '/api/v1/social/relationships/interest',
+    ]);
+  });
+
+  test('invalid acknowledgement never sends a like', () async {
+    reply = (_) async => _json(200, {'acknowledgementId': _match,
+      'policyVersion': 'stale-policy', 'acknowledgedAtUtc': '2026-12-01T12:00:00Z',
+      'notice': AndrilApiClient.socialDisclosureNotice});
+    expect((await repository.recordDisclosedInterest(
+      targetProfileId: _peer, authorizeDecision: () {},
+    )).failureType, DiscoveryFailureType.unknown);
+    expect(calls, 1);
+  });
+
+  test('admission loss between acknowledgement and like prevents disclosure', () async {
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {'acknowledgementId': _match,
+        'policyVersion': AndrilApiClient.socialDisclosurePolicy,
+        'acknowledgedAtUtc': '2026-12-01T12:00:00Z',
+        'notice': AndrilApiClient.socialDisclosureNotice});
+    };
+    expect((await repository.recordDisclosedInterest(
+      targetProfileId: _peer, authorizeDecision: () {},
+    )).failureType, DiscoveryFailureType.unauthorized);
+    expect(calls, 1);
+  });
+
+  test('failed acknowledgement is not retried or converted into confidential like', () async {
+    reply = (_) async => _json(503, {'status': 503});
+    expect((await repository.recordDisclosedInterest(
+      targetProfileId: _peer, authorizeDecision: () {},
+    )).failureType, DiscoveryFailureType.serviceUnavailable);
+    expect(calls, 1);
+  });
+
   test('Pass cannot manufacture a match; denied mutations are not replayed',
       () async {
     reply = (_) async => _json(200, {

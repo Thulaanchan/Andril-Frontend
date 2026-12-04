@@ -251,6 +251,22 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
   Future<DiscoveryResult<SocialInterestResult>> recordInterest({
     required String targetProfileId,
     required bool isPositive,
+  }) => _recordInterest(targetProfileId: targetProfileId, isPositive: isPositive);
+
+  /// Called only after the user selects disclosure for this specific Like.
+  /// Acknowledgement evidence stays in this operation, never in local storage.
+  Future<DiscoveryResult<SocialInterestResult>> recordDisclosedInterest({
+    required String targetProfileId,
+    required VoidCallback authorizeDecision,
+  }) => _recordInterest(
+    targetProfileId: targetProfileId, isPositive: true,
+    authorizeDisclosure: authorizeDecision,
+  );
+
+  Future<DiscoveryResult<SocialInterestResult>> _recordInterest({
+    required String targetProfileId,
+    required bool isPositive,
+    VoidCallback? authorizeDisclosure,
   }) async {
     if (!_isId(targetProfileId)) {
       return const DiscoveryResult.failure(
@@ -259,11 +275,35 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
       );
     }
     return _execute((client, owner) async {
+      void authorize() {
+        _authorize(owner);
+        authorizeDisclosure?.call();
+      }
+      String? acknowledgementId;
+      if (authorizeDisclosure != null) {
+        authorize();
+        final acknowledgement = await client.acknowledgeSocialDisclosure(
+          owner, authorizeAccess: authorize,
+        );
+        authorize();
+        final id = acknowledgement['acknowledgementId'];
+        final rawDate = acknowledgement['acknowledgedAtUtc'];
+        final date = rawDate is String ? DateTime.tryParse(rawDate) : null;
+        if (acknowledgement.length != 4 ||
+            !_isId(id) ||
+            acknowledgement['policyVersion'] != AndrilApiClient.socialDisclosurePolicy ||
+            acknowledgement['notice'] != AndrilApiClient.socialDisclosureNotice ||
+            date == null || !date.isUtc) {
+          _invalid();
+        }
+        acknowledgementId = id as String;
+      }
       final response = await client.requestSocialDiscovery(
         owner,
         targetProfileId: targetProfileId,
         isPositive: isPositive,
-        authorizeAccess: () => _authorize(owner),
+        disclosureAcknowledgementId: acknowledgementId,
+        authorizeAccess: authorize,
       );
       if (response is! Map<String, dynamic>) _invalid();
       final success = response['success'];

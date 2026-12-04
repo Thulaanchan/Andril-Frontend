@@ -292,12 +292,44 @@ class AndrilApiClient {
         body: body,
       );
 
-  /// Ranked Dating discovery and confidential directional interest.
-  /// Never sends caller identity or infers disclosure acknowledgement.
+  static const socialDisclosurePolicy = 'AND-M5-LEAD-RECEIVED-LIKES-20261129-01';
+  static const socialDisclosureNotice =
+      'Your new positive likes can be visible to their recipients when you explicitly authorize disclosure.';
+
+  /// Explicit per-decision acknowledgement. Never automatically replay a write.
+  Future<Map<String, Object?>> acknowledgeSocialDisclosure(
+    BackendSession session, {
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    final sent = await _send(
+      'POST', '/api/v1/social/relationships/disclosure-acknowledgements', session,
+      body: {'policyVersion': socialDisclosurePolicy, 'acknowledged': true},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final result = _interpretNotificationJson(sent.response, expectList: false);
+    if (result is! Map<String, Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return result;
+  }
+
+  /// Ranked Dating discovery and directional interest.
+  /// Disclosure is included only with explicit, current acknowledgement evidence.
   Future<Object?> requestSocialDiscovery(
     BackendSession session, {
     String? targetProfileId,
     bool? isPositive,
+    String? disclosureAcknowledgementId,
     int rotationOffset = 0,
     int limit = 20,
     required VoidCallback authorizeAccess,
@@ -312,6 +344,12 @@ class AndrilApiClient {
     }
 
     final isRead = targetProfileId == null && isPositive == null;
+    if (disclosureAcknowledgementId != null &&
+        (isRead || isPositive != true ||
+            !_socialProfileId.hasMatch(disclosureAcknowledgementId) ||
+            disclosureAcknowledgementId == '00000000-0000-0000-0000-000000000000')) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
     if (!isRead &&
         (targetProfileId == null ||
             isPositive == null ||
@@ -338,7 +376,14 @@ class AndrilApiClient {
       session,
       body: isRead
           ? null
-          : {'targetProfileId': targetProfileId, 'isPositive': isPositive},
+          : {
+              'targetProfileId': targetProfileId,
+              'isPositive': isPositive,
+              if (disclosureAcknowledgementId != null) ...{
+                'disclosureAcknowledgementId': disclosureAcknowledgementId,
+                'disclosurePolicyVersion': socialDisclosurePolicy,
+              },
+            },
       query: query,
       headers: headers,
       authorize: authorize,

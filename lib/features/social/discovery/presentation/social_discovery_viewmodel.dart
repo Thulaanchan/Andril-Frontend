@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/security/session/session_controller.dart';
+import '../../../../core/network/api_client/andril_api_client.dart';
 import '../../../../shared_core/account/account_handoff_controller.dart';
 import '../../../../shared_core/onboarding/domain/onboarding_status_repository.dart';
 import '../../../../features/social/likes_matches/domain/authorization/social_access_boundary.dart';
@@ -97,6 +98,10 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get isLoading => _status == SocialDiscoveryStatus.loading;
   bool get isActionInProgress => _isActionInProgress;
+  bool get supportsDisclosure =>
+      repository is SocialDiscoveryRepository &&
+      (repository as SocialDiscoveryRepository).isBackendActivated;
+  int get decisionGeneration => _activeLifecycleGeneration;
   bool get isAccessDenied => _status == SocialDiscoveryStatus.accessDenied;
   bool get isServiceUnavailable =>
       _status == SocialDiscoveryStatus.unavailableService;
@@ -232,11 +237,23 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
   }
 
   /// Records a directional LIKE (positive interest) on the current candidate card.
-  Future<SocialInterestResult?> like() async {
-    return _recordDecision(isPositive: true);
+  Future<SocialInterestResult?> like({
+    bool disclose = false,
+    String? expectedCandidate,
+    int? expectedGeneration,
+  }) async {
+    if ((expectedCandidate != null && currentCandidate?.id != expectedCandidate) ||
+        (expectedGeneration != null && expectedGeneration != _activeLifecycleGeneration) ||
+        (disclose && (!supportsDisclosure || expectedCandidate == null || expectedGeneration == null))) {
+      return null;
+    }
+    return _recordDecision(isPositive: true, disclose: disclose);
   }
 
-  Future<SocialInterestResult?> _recordDecision({required bool isPositive}) async {
+  Future<SocialInterestResult?> _recordDecision({
+    required bool isPositive,
+    bool disclose = false,
+  }) async {
     if (_disposed || !isAuthorized || _isActionInProgress) return null;
     final candidate = currentCandidate;
     if (candidate == null) return null;
@@ -255,11 +272,26 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
 
     DiscoveryResult<SocialInterestResult> result;
     try {
-      result = await repository.recordInterest(
-        targetProfileId: candidate.id,
-        isPositive: isPositive,
-      );
+      if (disclose) {
+        result = await (repository as SocialDiscoveryRepository).recordDisclosedInterest(
+          targetProfileId: candidate.id,
+          authorizeDecision: () {
+            if (_disposed || !isAuthorized ||
+                requestGeneration != _activeLifecycleGeneration ||
+                _resolveSubject(sessionController) != requestSubject ||
+                !_isActionInProgress) {
+              throw const HandoffFailure(HandoffIssue.forbidden);
+            }
+          },
+        );
+      } else {
+        result = await repository.recordInterest(
+          targetProfileId: candidate.id,
+          isPositive: isPositive,
+        );
+      }
     } catch (_) {
+      if (_disposed || requestGeneration != _activeLifecycleGeneration) return null;
       _isActionInProgress = false;
       _status = SocialDiscoveryStatus.error;
       _errorMessage = 'An error occurred while recording decision.';
@@ -289,6 +321,8 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
         _status = SocialDiscoveryStatus.unavailableService;
       } else if (result.failureType == DiscoveryFailureType.unauthorized) {
         _status = SocialDiscoveryStatus.accessDenied;
+      } else if (disclose) {
+        _status = SocialDiscoveryStatus.error;
       }
       _errorMessage = result.errorMessage;
       notifyListeners();
@@ -321,6 +355,7 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
   }
 
   void _onSessionCleared() {
+    _activeLifecycleGeneration++;
     _candidates = const [];
     _currentIndex = 0;
     _status = SocialDiscoveryStatus.accessDenied;
