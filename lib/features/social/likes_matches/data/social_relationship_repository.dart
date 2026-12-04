@@ -109,6 +109,19 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
     }
   }
 
+  /// Current local admission is only a precondition; the server still
+  /// authorizes each request. Used to hide cached list data immediately.
+  bool get hasCurrentListAccess {
+    final owner = sessionController?.backendSession;
+    if (!isBackendActivated || api == null || owner == null) return false;
+    try {
+      _authorize(owner);
+      return true;
+    } on HandoffFailure {
+      return false;
+    }
+  }
+
   Future<DiscoveryResult<T>> _execute<T>(
     Future<T> Function(AndrilApiClient client, BackendSession owner) action,
   ) async {
@@ -181,184 +194,7 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
           !json.containsKey('nextCursor') ||
           (next != null &&
               (next is! String ||
-                  !RegExp(r'^[A-Za-z0-9_-]{34}
-    int page = 0,
-    int pageSize = 20,
-  }) async {
-    if (page < 0 || pageSize <= 0) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Invalid pagination arguments.',
-        failureType: DiscoveryFailureType.badRequest,
-      );
-    }
-
-    if (!isBackendActivated) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Received likes service is currently preparing and unavailable.',
-        failureType: DiscoveryFailureType.serviceUnavailable,
-      );
-    }
-
-    return const DiscoveryResult.failure(
-      errorMessage: 'Received likes service is currently unavailable.',
-      failureType: DiscoveryFailureType.serviceUnavailable,
-    );
-  }
-
-  @override
-  Future<DiscoveryResult<List<SocialRelationship>>> getSentLikes({
-    int page = 0,
-    int pageSize = 20,
-  }) async {
-    if (page < 0 || pageSize <= 0) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Invalid pagination arguments.',
-        failureType: DiscoveryFailureType.badRequest,
-      );
-    }
-
-    if (!isBackendActivated) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Sent likes service is currently preparing and unavailable.',
-        failureType: DiscoveryFailureType.serviceUnavailable,
-      );
-    }
-
-    return const DiscoveryResult.failure(
-      errorMessage: 'Sent likes service is currently unavailable.',
-      failureType: DiscoveryFailureType.serviceUnavailable,
-    );
-  }
-
-  @override
-  Future<DiscoveryResult<List<SocialRelationship>>> getConnections({
-    SocialConnectionCategory category = SocialConnectionCategory.all,
-    int page = 0,
-    int pageSize = 20,
-  }) async {
-    if (page < 0 || pageSize <= 0) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Invalid pagination arguments.',
-        failureType: DiscoveryFailureType.badRequest,
-      );
-    }
-
-    if (!isBackendActivated) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Connections service is currently preparing and unavailable.',
-        failureType: DiscoveryFailureType.serviceUnavailable,
-      );
-    }
-
-    return const DiscoveryResult.failure(
-      errorMessage: 'Connections service is currently unavailable.',
-      failureType: DiscoveryFailureType.serviceUnavailable,
-    );
-  }
-
-  @override
-  Future<DiscoveryResult<SocialRelationshipStatusResult>> getRelationshipStatus({
-    required String targetProfileId,
-  }) async {
-    if (targetProfileId.trim().isEmpty) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Target profile ID must not be empty.',
-        failureType: DiscoveryFailureType.badRequest,
-      );
-    }
-
-    return _execute((client, owner) async {
-      final json = await client.requestSocialRelationship(
-        owner,
-        targetProfileId: targetProfileId,
-        revoke: false,
-        authorizeAccess: () => _authorize(owner),
-      );
-      final active = json['hasActiveMatch'];
-      final id = json['matchId'];
-      final rawDate = json['matchedAtUtc'];
-      final matchedAt = rawDate is String ? DateTime.tryParse(rawDate) : null;
-      if (active is! bool ||
-          !json.containsKey('matchId') ||
-          !json.containsKey('matchedAtUtc') ||
-          (active
-              ? !_validId(id) || matchedAt == null || !matchedAt.isUtc
-              : id != null || rawDate != null)) {
-        _invalid();
-      }
-      return SocialRelationshipStatusResult(
-        hasActiveMatch: active,
-        matchId: id as String?,
-        matchedAtUtc: matchedAt,
-      );
-    });
-  }
-
-  @override
-  Future<DiscoveryResult<SocialRelationshipOperationResult>> recordInterest({
-    required String targetProfileId,
-    required bool isPositive,
-  }) async {
-    if (targetProfileId.trim().isEmpty) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Target profile ID must not be empty.',
-        failureType: DiscoveryFailureType.badRequest,
-      );
-    }
-
-    // Reuse the existing confidential interest contract. No disclosure fields
-    // are inferred from the presence of a received-like card.
-    final result = await SocialDiscoveryRepository(
-      isBackendActivated: isBackendActivated,
-      api: api,
-      sessionController: sessionController,
-      isAuthorized: isAuthorized,
-    ).recordInterest(
-      targetProfileId: targetProfileId,
-      isPositive: isPositive,
-    );
-    final data = result.data;
-    if (!result.isSuccess || data == null) {
-      return DiscoveryResult.failure(
-        errorMessage: result.errorMessage ?? 'Relationship interest unavailable.',
-        failureType: result.failureType ?? DiscoveryFailureType.unknown,
-      );
-    }
-    return DiscoveryResult.success(SocialRelationshipOperationResult(
-      success: data.success,
-      matchCreated: data.matchCreated,
-      matchId: data.matchId,
-      visibleState: data.visibleState,
-    ));
-  }
-
-  @override
-  Future<DiscoveryResult<SocialRevocationResult>> revokeMatch({
-    required String targetProfileId,
-  }) async {
-    if (targetProfileId.trim().isEmpty) {
-      return const DiscoveryResult.failure(
-        errorMessage: 'Target profile ID must not be empty.',
-        failureType: DiscoveryFailureType.badRequest,
-      );
-    }
-
-    return _execute((client, owner) async {
-      final json = await client.requestSocialRelationship(
-        owner,
-        targetProfileId: targetProfileId,
-        revoke: true,
-        authorizeAccess: () => _authorize(owner),
-      );
-      final revoked = json['matchRevoked'];
-      if (json['success'] != true || revoked is! bool) {
-        _invalid();
-      }
-      return SocialRevocationResult(success: true, matchRevoked: revoked);
-    });
-  }
-}
-).hasMatch(next) ||
+                  !RegExp(r'^[A-Za-z0-9_-]{34}$').hasMatch(next) ||
                   next == cursor ||
                   items.isEmpty))) {
         _invalid();

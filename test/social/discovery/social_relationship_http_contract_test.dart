@@ -6,6 +6,7 @@ import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/discovery/data/social_discovery_repository.dart';
 import 'package:andril_mobile/features/social/likes_matches/data/social_relationship_repository.dart';
+import 'package:andril_mobile/features/social/likes_matches/presentation/social_relationship_viewmodel.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -293,6 +294,67 @@ void main() {
     };
     expect((await repository.getMutualConnectionsPage()).failureType,
         DiscoveryFailureType.unauthorized);
+  });
+
+  test('viewmodel loads minimal sent cards and advances the opaque cursor',
+      () async {
+    final cursor = List.filled(34, 'b').join();
+    final vm = SocialRelationshipViewModel(
+      repository: repository,
+      sessionController: session,
+      isSocialOptedIn: true,
+    );
+    addTearDown(vm.dispose);
+    reply = (options) async {
+      final next = options.uri.queryParameters['cursor'];
+      if (next != null) expect(next, cursor);
+      return _json(200, {
+        'items': [
+          {
+            'profileId': _peer,
+            'displayName': next == null ? 'First page' : 'Next page',
+            'likedAtUtc': '2026-12-01T12:00:00Z',
+          },
+        ],
+        'nextCursor': next == null ? cursor : null,
+      });
+    };
+    await vm.loadSentLikes();
+    expect(vm.minimalEntries(mutual: false).single.displayName, 'First page');
+    expect(vm.sentLikes, isEmpty);
+    expect(vm.hasNextMinimalPage(mutual: false), isTrue);
+    await vm.loadMinimalList(mutual: false, next: true);
+    expect(vm.minimalEntries(mutual: false).single.displayName, 'Next page');
+    expect(vm.hasNextMinimalPage(mutual: false), isFalse);
+    session.clearModuleAdmission('social');
+    expect(vm.minimalEntries(mutual: false), isEmpty);
+  });
+
+  test('viewmodel removes only committed unmatch from minimal connections',
+      () async {
+    final vm = SocialRelationshipViewModel(
+      repository: repository,
+      sessionController: session,
+      isSocialOptedIn: true,
+    );
+    addTearDown(vm.dispose);
+    reply = (_) async => _json(200, {
+      'items': [
+        {
+          'profileId': _peer,
+          'displayName': 'Peer',
+          'matchId': _match,
+          'matchedAtUtc': '2026-12-01T12:00:00Z',
+        },
+      ],
+      'nextCursor': null,
+    });
+    await vm.loadConnections();
+    expect(vm.minimalEntries(mutual: true).single.matchId, _match);
+    expect(vm.connections, isEmpty);
+    reply = (_) async => _json(200, {'success': true, 'matchRevoked': true});
+    expect(await vm.revokeConnection(targetProfileId: _peer), isTrue);
+    expect(vm.minimalEntries(mutual: true), isEmpty);
   });
 
   test('failed or malformed unmatch is never treated as success or replayed',

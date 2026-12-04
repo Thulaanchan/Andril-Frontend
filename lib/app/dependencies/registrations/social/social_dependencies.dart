@@ -118,7 +118,9 @@ class SocialDependenciesScope {
 
   void updateAccessEvidence(SocialAccessEvidence? evidence) {
     _checkDisposed();
+    final changed = _accessEvidence != evidence;
     _accessEvidence = evidence;
+    if (changed) _relationshipViewModel?.clearPrivateState();
     _navigationCoordinator?.updateAccessEvidence(evidence);
     _notificationAuthorizationChanges.invalidate();
   }
