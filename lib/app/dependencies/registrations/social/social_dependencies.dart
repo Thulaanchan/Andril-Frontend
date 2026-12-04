@@ -242,7 +242,12 @@ class SocialDependenciesScope {
   SocialRelationshipViewModel createRelationshipViewModel({ISocialRelationshipRepository? repository}) {
     _checkDisposed();
     return _relationshipViewModel ??= SocialRelationshipViewModel(
-      repository: repository ?? const SocialRelationshipRepository(isBackendActivated: false),
+      repository: repository ?? SocialRelationshipRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        isAuthorized: () => !_isDisposed && isSocialAuthorized,
+      ),
       sessionController: _sessionController,
       accessEvidence: _accessEvidence,
       accessBoundary: _accessBoundary,
