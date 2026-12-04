@@ -278,6 +278,69 @@ void main() {
     expect(calls, 4);
   });
 
+  test('B04 uses opaque host requests and independently refreshes before decision', () async {
+    final zones = SocialZoneReadRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    reply = (options) async {
+      if (options.method == 'GET') {
+        expect(options.uri.path, '/api/v1/groups/$_peer/admissions');
+        expect(options.uri.queryParameters,
+            {'module': 'social', 'groupKind': '3', 'maximum': '25'});
+        return _json(200, [
+          {'requestId': _match, 'requestedAtUtc': '2026-12-01T10:00:00Z'},
+        ]);
+      }
+      expect(options.method, 'POST');
+      expect(options.uri.path, '/api/v1/groups/$_peer/admissions');
+      expect(jsonDecode(options.data as String), {
+        'module': 'social', 'groupKind': 3, 'requestId': _match, 'approve': true,
+      });
+      return _json(200, {'success': true, 'membershipCreated': true, 'entityRemoved': false});
+    };
+    final requests = await zones.pendingAdmissions(_peer);
+    expect(requests.single.requestId, _match);
+    await zones.decideAdmission(_peer, _match, approve: true);
+    expect(calls, 3);
+  });
+
+  test('B04 denied host read and stale handle prevent decision dispatch', () async {
+    final zones = SocialZoneReadRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    reply = (_) async => _json(403, {'status': 403});
+    await expectLater(zones.decideAdmission(_peer, _match, approve: false),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 1);
+    reply = (_) async => _json(200, []);
+    await expectLater(zones.decideAdmission(_peer, _match, approve: false),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, [
+        {'requestId': _match, 'requestedAtUtc': '2026-12-01T10:00:00Z'},
+      ]);
+    };
+    await expectLater(zones.decideAdmission(_peer, _match, approve: false),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 3);
+  });
+
+  test('B04 rejects unexpected identity fields and false decision success', () async {
+    final zones = SocialZoneReadRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    reply = (_) async => _json(200, [
+      {'requestId': _match, 'requestedAtUtc': '2026-12-01T10:00:00Z',
+       'applicantProfileId': _peer},
+    ]);
+    await expectLater(zones.pendingAdmissions(_peer), throwsA(isA<HandoffFailure>()));
+    reply = (options) async => options.method == 'GET'
+        ? _json(200, [{'requestId': _match, 'requestedAtUtc': '2026-12-01T10:00:00Z'}])
+        : _json(200, {'success': false, 'membershipCreated': false, 'entityRemoved': false});
+    await expectLater(zones.decideAdmission(_peer, _match, approve: false),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 3);
+  });
+
   test('Explore sends only scoped query and maps approved fields', () async {
     reply = (options) async {
       expect(options.method, 'GET');

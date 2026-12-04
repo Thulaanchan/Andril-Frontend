@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/themes/social/social_prototype_theme.dart';
 import '../group_contracts/social_zone_read_repository.dart';
 import 'social_zone_participation_panel.dart';
+import 'social_zone_admissions_screen.dart';
 
 /// Live read-only Zone surface; management and participation stay separate.
 class SocialZoneReadScreen extends StatefulWidget {
@@ -199,6 +200,22 @@ class _SocialZoneReadScreenState extends State<SocialZoneReadScreen> {
                                           zoneId: details.card.id,
                                         ),
                                         const Text('Member roles and counts are not available in this view.'),
+                                        OutlinedButton(
+                                          key: const Key('open_zone_admissions'),
+                                          onPressed: () async {
+                                            if (!widget.repository.isCurrent) return;
+                                            await Navigator.of(context).push<void>(
+                                              MaterialPageRoute(builder: (_) =>
+                                                SocialZoneAdmissionsScreen(
+                                                  repository: widget.repository,
+                                                  authorizationChanges: widget.authorizationChanges,
+                                                  zoneId: details.card.id,
+                                                )),
+                                            );
+                                            if (mounted && widget.repository.isCurrent) await _load();
+                                          },
+                                          child: const Text('Host admission requests'),
+                                        ),
                                         if (widget.onConfigure != null)
                                           OutlinedButton(
                                             onPressed: () async {
