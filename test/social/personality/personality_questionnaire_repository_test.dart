@@ -373,7 +373,7 @@ void main() {
           expect(decoded['version'], 'v1.0');
           expect(decoded['skip'], false);
           expect(decoded['answers'], hasLength(2));
-          return _response(200, {'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b', 'status': 'Active'});
+          return _response(200, {'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b', 'status': 'Completed'});
         };
 
         final draft = PersonalityAnswerDraft(
@@ -384,6 +384,26 @@ void main() {
         final result = await f.repo.submitAnswers(draft);
         expect(result.isSuccess, isTrue);
         expect(result.data, isTrue);
+      });
+
+      test('submission rejects false success and strips answers when explicitly skipped', () async {
+        final f = await _setup();
+        final draft = PersonalityAnswerDraft(
+          questionnaireVersion: 'v1',
+          answers: {'q01': 'opt1'},
+        );
+        f.transport.reply = (_) => _response(200, {'status': 'Completed'});
+        expect((await f.repo.submitAnswers(draft)).isSuccess, isFalse);
+        f.transport.reply = (options) {
+          expect(jsonDecode(options.data as String), {
+            'version': 'v1', 'skip': true, 'answers': [],
+          });
+          return _response(200, {
+            'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+            'status': 'Skipped',
+          });
+        };
+        expect((await f.repo.submitAnswers(draft, skip: true)).isSuccess, isTrue);
       });
 
       test('dormant backend endpoint (404/503) maps to serviceUnavailable', () async {
@@ -412,7 +432,7 @@ void main() {
 
         final futureResult = f.repo.submitAnswers(draft);
         f.source.switchUser('user-b', 'fake.b.token');
-        completer.complete(_response(200, {'responseId': 'test-id', 'status': 'Active'}));
+        completer.complete(_response(200, {'responseId': 'test-id', 'status': 'Completed'}));
 
         final result = await futureResult;
         expect(result.isSuccess, isFalse);
@@ -421,6 +441,28 @@ void main() {
     });
 
     group('getSavedAnswers (Task 154)', () {
+      test('recorded skip is distinct from an invalid or missing response', () async {
+        final f = await _setup();
+        f.transport.reply = (_) => _response(200, {
+          'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+          'version': 'v1',
+          'status': 'Skipped',
+          'createdAtUtc': '2026-11-27T12:00:00Z',
+          'answers': [],
+        });
+        final result = await f.repo.getSavedAnswers();
+        expect(result.isSuccess, isTrue);
+        expect(result.data?.recordedStatus, 'Skipped');
+        expect(result.data?.answers, isEmpty);
+        f.transport.reply = (_) => _response(200, {
+          'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+          'version': 'v1',
+          'status': 'Skipped',
+          'createdAtUtc': '2026-11-27T12:00:00Z',
+          'answers': [{'questionId': 'q01', 'optionId': 'opt1'}],
+        });
+        expect((await f.repo.getSavedAnswers()).isSuccess, isFalse);
+      });
       test('valid session retrieves saved questionnaire answers', () async {
         final f = await _setup();
         f.transport.reply = (options) {
@@ -430,7 +472,7 @@ void main() {
           return _response(200, {
             'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
             'version': 'v1.0',
-            'status': 'Active',
+            'status': 'Completed',
             'createdAtUtc': '2026-11-27T12:00:00Z',
             'answers': [
               {'questionId': 'q01', 'optionId': 'opt1'},
@@ -444,6 +486,7 @@ void main() {
         expect(result.data?.questionnaireVersion, 'v1.0');
         expect(result.data?.answers['q01'], 'opt1');
         expect(result.data?.answers['q02'], 'opt2');
+        expect(result.data?.recordedStatus, 'Completed');
       });
 
       test('dormant backend endpoint (404/503) maps to serviceUnavailable', () async {

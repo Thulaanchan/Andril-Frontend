@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:andril_mobile/features/social/discovery/data/social_discovery_repository.dart';
+import 'package:andril_mobile/features/social/discovery/domain/social_candidate.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/home/viewmodels/social_home_viewmodel.dart';
@@ -48,6 +51,25 @@ class FakeSessionController extends ChangeNotifier implements SessionController 
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _HomeFeed implements ISocialDiscoveryRepository {
+  final pending = Completer<DiscoveryResult<List<SocialCandidate>>>();
+  int calls = 0;
+
+  @override
+  Future<DiscoveryResult<List<SocialCandidate>>> getExploreFeed({
+    int rotationOffset = 0, int limit = 20,
+  }) {
+    calls++;
+    expect(limit, 6);
+    return pending.future;
+  }
+
+  @override
+  Future<DiscoveryResult<SocialInterestResult>> recordInterest({
+    required String targetProfileId, required bool isPositive,
+  }) => throw StateError('Home feed must not mutate discovery.');
 }
 
 void main() {
@@ -177,6 +199,102 @@ void main() {
       expect(vm.isAuthorized, isFalse);
       await vm.initialize();
       expect(vm.status, SocialHomeStatus.accessDenied);
+    });
+
+    test('A06 maps only approved server card fields and rejects unknown navigation IDs', () async {
+      final feed = _HomeFeed();
+      final vm = SocialHomeViewModel(
+        sessionController: fakeSession,
+        accessEvidence: SocialAccessEvidence.authorized(userId: 'user-test-123'),
+        discoveryRepository: feed,
+      );
+      addTearDown(vm.dispose);
+      final load = vm.initialize();
+      feed.pending.complete(DiscoveryResult.success([
+        SocialCandidate(id: 'candidate-1', displayName: 'Demo', age: 24,
+            approximateDistanceKm: 8, photoUrls: ['https://synthetic.invalid/photo']),
+      ]));
+      await load;
+      expect(vm.recommendedPeople.single.displayName, 'Demo');
+      expect(vm.recommendedPeople.single.location, 'Approx. 8 km away');
+      expect(vm.recommendedPeople.single.photoUrl, isNull);
+      String? selected;
+      vm.onViewProfile = (id) => selected = id;
+      vm.triggerViewProfile('unverified');
+      expect(selected, isNull);
+      vm.triggerViewProfile('candidate-1');
+      expect(selected, 'candidate-1');
+      expect(feed.calls, 1);
+    });
+
+    test('A06 discards delayed recommendations after authorization loss', () async {
+      final feed = _HomeFeed();
+      final signal = ValueNotifier<bool>(true);
+      final vm = SocialHomeViewModel(
+        sessionController: fakeSession,
+        accessEvidence: SocialAccessEvidence.authorized(userId: 'user-test-123'),
+        discoveryRepository: feed,
+        isScopeAuthorized: () => signal.value,
+        authorizationChanges: signal,
+      );
+      addTearDown(() { vm.dispose(); signal.dispose(); });
+      final load = vm.initialize();
+      signal.value = false;
+      feed.pending.complete(DiscoveryResult.success([
+        SocialCandidate(id: 'candidate-1', displayName: 'Demo', age: 24),
+      ]));
+      await load;
+      expect(vm.recommendedPeople, isEmpty);
+      expect(vm.recommendedCandidate('candidate-1'), isNull);
+      expect(vm.isAccessDenied, isTrue);
+    });
+
+    test('A06 unavailable feed does not fabricate an empty successful result', () async {
+      final feed = _HomeFeed();
+      final vm = SocialHomeViewModel(
+        sessionController: fakeSession,
+        accessEvidence: SocialAccessEvidence.authorized(userId: 'user-test-123'),
+        discoveryRepository: feed,
+      );
+      addTearDown(vm.dispose);
+      final load = vm.initialize();
+      feed.pending.complete(const DiscoveryResult.failure(
+        errorMessage: 'Unavailable', failureType: DiscoveryFailureType.serviceUnavailable,
+      ));
+      await load;
+      expect(vm.isServiceUnavailable, isTrue);
+      expect(vm.recommendedPeople, isEmpty);
+    });
+
+    test('A06 header reads private name and positive unread indicator independently', () async {
+      final vm = SocialHomeViewModel(
+        sessionController: fakeSession,
+        accessEvidence: SocialAccessEvidence.authorized(userId: 'user-test-123'),
+        loadOwnDisplayName: () async => 'Private Social Name',
+        loadUnreadIndicator: () async => true,
+      );
+      addTearDown(vm.dispose);
+      await vm.initialize();
+      expect(vm.displayName, 'Private Social Name');
+      expect(vm.hasUnreadIndicator, isTrue);
+      expect(vm.unreadNotificationsCount, 0);
+      fakeSession.setPhase(SessionPhase.signedOut);
+      expect(vm.displayName, isEmpty);
+      expect(vm.hasUnreadIndicator, isFalse);
+    });
+
+    test('A06 unknown notification standing is not a total unread count', () async {
+      final vm = SocialHomeViewModel(
+        sessionController: fakeSession,
+        accessEvidence: SocialAccessEvidence.authorized(userId: 'user-test-123'),
+        loadOwnDisplayName: () async => throw StateError('Unavailable'),
+        loadUnreadIndicator: () async => null,
+      );
+      addTearDown(vm.dispose);
+      await vm.initialize();
+      expect(vm.isReady, isTrue);
+      expect(vm.displayName, isEmpty);
+      expect(vm.hasUnreadIndicator, isFalse);
     });
 
     test('injected custom recommendations are preserved upon initialization', () async {

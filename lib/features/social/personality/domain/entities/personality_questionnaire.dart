@@ -223,10 +223,12 @@ class PersonalityQuestionnaire {
 class PersonalityAnswerDraft {
   final String questionnaireVersion;
   final Map<String, String> answers; // questionId -> optionId
+  final String? recordedStatus;
 
   PersonalityAnswerDraft({
     required this.questionnaireVersion,
     Map<String, String> answers = const {},
+    this.recordedStatus,
   }) : answers = Map.unmodifiable(answers);
 
   /// Returns a new draft with the answer for [questionId] updated to [optionId].
