@@ -648,6 +648,50 @@ void main() {
         },
       );
 
+      test('unavailable or malformed standing never establishes authorization',
+          () async {
+        for (final response in <ResponseBody>[
+          _jsonResponse(503, {'title': 'Session authority unavailable.'}),
+          _jsonResponse(404, {'title': 'Not Found'}),
+          _jsonResponse(200, {'valid': true}),
+        ]) {
+          final (_, session, api) = await _createEnv((options) async {
+            if (options.uri.path == '/api/v1/account/sessions/current') {
+              return response;
+            }
+            return _jsonResponse(404, {'title': 'Not Found'});
+          });
+          final result = await CanonicalLogoutService(session: session, api: api)
+              .verifyCurrentSessionStanding();
+          expect(result, isFalse);
+          expect(session.phase, SessionPhase.signedIn);
+          expect(session.moduleHomeAuthorized, isFalse);
+          api.close();
+          session.dispose();
+        }
+      });
+
+      test('well-formed positive standing is verified without granting a module',
+          () async {
+        final (_, session, api) = await _createEnv((options) async {
+          if (options.uri.path == '/api/v1/account/sessions/current') {
+            return _jsonResponse(200, {
+              'sessionId': '44444444-4444-4444-8444-444444444444',
+              'valid': true,
+              'revision': 7,
+            });
+          }
+          return _jsonResponse(404, {'title': 'Not Found'});
+        });
+        addTearDown(() {
+          api.close();
+          session.dispose();
+        });
+        expect(await CanonicalLogoutService(session: session, api: api)
+            .verifyCurrentSessionStanding(), isTrue);
+        expect(session.moduleHomeAuthorized, isFalse);
+      });
+
       testWidgets(
         'MainAccountSettingsScreen logout confirmation invokes CanonicalLogoutService and locks session',
         (tester) async {
