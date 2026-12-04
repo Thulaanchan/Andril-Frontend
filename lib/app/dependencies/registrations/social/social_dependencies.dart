@@ -225,7 +225,12 @@ class SocialDependenciesScope {
   SocialDiscoveryViewModel createDiscoveryViewModel({ISocialDiscoveryRepository? repository}) {
     _checkDisposed();
     return _discoveryViewModel ??= SocialDiscoveryViewModel(
-      repository: repository ?? const SocialDiscoveryRepository(isBackendActivated: false),
+      repository: repository ?? SocialDiscoveryRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        isAuthorized: () => !_isDisposed && isSocialAuthorized,
+      ),
       sessionController: _sessionController,
       accessEvidence: _accessEvidence,
       accessBoundary: _accessBoundary,
