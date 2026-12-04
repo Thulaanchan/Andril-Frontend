@@ -47,7 +47,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
         _searchQuery = _searchController.text.trim().toLowerCase();
       });
     });
-    if (widget.viewModel.status == SocialRelationshipViewStatus.initial) {
+    if (widget.viewModel.usesMinimalLists ||
+        widget.viewModel.status == SocialRelationshipViewStatus.initial) {
       widget.viewModel.loadConnections();
     }
   }
@@ -100,9 +101,83 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
       ],
       body: Column(
         children: [
-          _buildCategoryFilterBar(theme, vm),
-          if (vm.connections.isNotEmpty) _buildSearchBar(theme),
-          Expanded(child: _buildBody(context, vm, filtered, theme)),
+          if (!vm.usesMinimalLists) _buildCategoryFilterBar(theme, vm),
+          if (vm.usesMinimalLists)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('All connections • newest matches first'),
+            ),
+          if (vm.usesMinimalLists
+              ? vm.minimalEntries(mutual: true).isNotEmpty
+              : vm.connections.isNotEmpty)
+            _buildSearchBar(theme),
+          Expanded(
+            child: vm.usesMinimalLists
+                ? _buildMinimalBody(context, vm, theme)
+                : _buildBody(context, vm, filtered, theme),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMinimalBody(
+    BuildContext context,
+    SocialRelationshipViewModel vm,
+    ThemeData theme,
+  ) {
+    if (!vm.hasMinimalListAccess || vm.isAccessDenied) {
+      return _buildAccessDeniedState(theme, vm);
+    }
+    if (vm.isServiceUnavailable) return _buildServiceUnavailableState(theme, vm);
+    if (vm.status == SocialRelationshipViewStatus.error) {
+      return _buildErrorState(theme, vm);
+    }
+    if (vm.isLoading) return const Center(child: CircularProgressIndicator());
+    final entries = vm.minimalEntries(mutual: true);
+    final hasNext = vm.hasNextMinimalPage(mutual: true);
+    if (entries.isEmpty && !hasNext) return _buildEmptyState(theme);
+    final filtered = entries.where((entry) =>
+        entry.displayName.toLowerCase().contains(_searchQuery));
+    return RefreshIndicator(
+      onRefresh: () => vm.loadConnections(refresh: true),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text('Mutual matches',
+              style: SocialPrototypeTypography.sectionTitle),
+          const SizedBox(height: 8),
+          for (final entry in filtered)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SocialRelationshipPrototypeCard(
+                child: ListTile(
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(entry.displayName),
+                  subtitle: const Text('Mutual match'),
+                  trailing: TextButton(
+                    onPressed: vm.isOperationInProgress(entry.profileId)
+                        ? null
+                        : () => SocialUnmatchConfirmationModal.show(
+                              context,
+                              targetName: entry.displayName,
+                              onConfirmUnmatch: () => vm.revokeConnection(
+                                targetProfileId: entry.profileId,
+                              ),
+                            ),
+                    child: const Text('Unmatch'),
+                  ),
+                ),
+              ),
+            ),
+          if (filtered.isEmpty && entries.isNotEmpty)
+            const Text('No connections match your search on this page.'),
+          if (hasNext)
+            OutlinedButton(
+              onPressed: () => vm.loadMinimalList(mutual: true, next: true),
+              child: const Text('Next page'),
+            ),
         ],
       ),
     );

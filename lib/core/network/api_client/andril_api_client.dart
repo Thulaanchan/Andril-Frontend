@@ -356,6 +356,98 @@ class AndrilApiClient {
     r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
   );
 
+  /// Current Dating relationship evidence or explicit match revocation.
+  /// Only the read is eligible for automatic credential-refresh replay.
+  Future<Map<String, Object?>> requestSocialRelationship(
+    BackendSession session, {
+    required String targetProfileId,
+    required bool revoke,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+
+    if (!_socialProfileId.hasMatch(targetProfileId) ||
+        targetProfileId == '00000000-0000-0000-0000-000000000000') {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final method = revoke ? 'POST' : 'GET';
+    final operation = revoke ? 'revoke' : 'status';
+    final path = '/api/v1/social/relationships/$targetProfileId/$operation';
+    const headers = {'Cache-Control': 'no-store'};
+    final sent = await _send(
+      method,
+      path,
+      session,
+      headers: headers,
+      authorize: authorize,
+    );
+    final response = revoke
+        ? sent.response
+        : await _retryNotificationReadAfter401(
+            sent, method, path, session,
+            headers: headers, authorize: authorize);
+    authorize();
+    final result = _interpretNotificationJson(response, expectList: false);
+    if (result is! Map<String, Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return result;
+  }
+
+  /// Reads one of the two approved caller-owned relationship lists.
+  /// Cursors are opaque and must be reused only with the same operation.
+  Future<Map<String, Object?>> requestSocialRelationshipList(
+    BackendSession session, {
+    required bool mutualConnections,
+    required int limit,
+    String? cursor,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+
+    if (limit < 1 ||
+        limit > 50 ||
+        (cursor != null &&
+            !RegExp(r'^[A-Za-z0-9_-]{34}$').hasMatch(cursor))) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final operation = mutualConnections ? 'mutual-connections' : 'sent-likes';
+    final path = '/api/v1/social/relationships/$operation';
+    final query = {
+      'limit': '$limit',
+      if (cursor != null) 'cursor': cursor,
+    };
+    const headers = {'Cache-Control': 'no-store'};
+    final sent = await _send(
+      'GET', path, session,
+      query: query, headers: headers, authorize: authorize,
+    );
+    final response = await _retryNotificationReadAfter401(
+      sent, 'GET', path, session,
+      query: query, headers: headers, authorize: authorize,
+    );
+    authorize();
+    final result = _interpretNotificationJson(response, expectList: false);
+    if (result is! Map<String, Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return result;
+  }
+
   /// Closed Learning/Classroom operations from shared-groups v1.1.0.
   /// Actor identity is resolved by the backend, never supplied by the caller.
   Future<Object?> requestClassroom(
