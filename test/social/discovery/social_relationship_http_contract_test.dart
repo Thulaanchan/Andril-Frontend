@@ -1,0 +1,191 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:andril_mobile/core/constants/app_config.dart';
+import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
+import 'package:andril_mobile/core/security/session/session_controller.dart';
+import 'package:andril_mobile/features/social/discovery/data/social_discovery_repository.dart';
+import 'package:andril_mobile/features/social/likes_matches/data/social_relationship_repository.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../shared_core/authentication/foundation_fakes.dart';
+
+const _peer = '01234567-89ab-cdef-0123-456789abcdef';
+const _match = '11234567-89ab-cdef-0123-456789abcdef';
+
+class _Source extends FakeSessionSource implements BackendSessionSource {
+  _Source()
+      : super(restored: const SessionEvent(SessionEventKind.initial,
+            subject: 'adult-test-subject'));
+
+  @override
+  BackendCredential? get backendCredential => BackendCredential(
+        'adult-test-subject', 'controlled.jwt.token', emailConfirmed: true,
+        expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
+      );
+
+  @override
+  Future<void> refreshBackendCredential(BackendCredential rejected) async {}
+}
+
+class _Adapter implements HttpClientAdapter {
+  _Adapter(this.reply);
+  final Future<ResponseBody> Function(RequestOptions) reply;
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options,
+          Stream<Uint8List>? requestStream, Future<void>? cancelFuture) =>
+      reply(options);
+}
+
+ResponseBody _json(int status, Object body) => ResponseBody.fromString(
+      jsonEncode(body), status,
+      headers: const {'content-type': ['application/json']},
+    );
+
+void main() {
+  late SessionController session;
+  late AndrilApiClient api;
+  late SocialRelationshipRepository repository;
+  late Future<ResponseBody> Function(RequestOptions) reply;
+  late bool allowed;
+  late int calls;
+
+  setUp(() async {
+    allowed = true;
+    calls = 0;
+    session = SessionController(_Source());
+    await session.start();
+    session.setModuleAdmission(
+      owner: session.backendSession!,
+      module: 'social',
+      authorized: true,
+      setActive: true,
+    );
+    api = AndrilApiClient(
+      AppConfig.fromValues(
+        environment: 'testing',
+        supabaseUrl: 'https://synthetic.supabase.co',
+        publicKey: 'sb_publishable_synthetic',
+        apiBaseUrl: 'https://api.example.invalid',
+      ),
+      session,
+      adapter: _Adapter((options) {
+        calls++;
+        return reply(options);
+      }),
+    );
+    repository = SocialRelationshipRepository(
+      isBackendActivated: true,
+      api: api,
+      sessionController: session,
+      isAuthorized: () => allowed,
+    );
+  });
+
+  tearDown(() {
+    api.close();
+    session.dispose();
+  });
+
+  test('status reads authoritative match evidence without a local timestamp',
+      () async {
+    reply = (options) async {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/social/relationships/$_peer/status');
+      expect(options.uri.queryParameters, isEmpty);
+      expect(options.headers['Authorization'], 'Bearer controlled.jwt.token');
+      return _json(200, {
+        'hasActiveMatch': true,
+        'matchId': _match,
+        'matchedAtUtc': '2026-12-01T12:00:00Z',
+      });
+    };
+    final result = await repository.getRelationshipStatus(targetProfileId: _peer);
+    expect(result.isSuccess, isTrue);
+    expect(result.data!.hasActiveMatch, isTrue);
+    expect(result.data!.matchId, _match);
+    expect(result.data!.matchedAtUtc, DateTime.utc(2026, 12, 1, 12));
+  });
+
+  test('inactive status cannot reveal a match id or timestamp', () async {
+    reply = (_) async => _json(200, {
+          'hasActiveMatch': false,
+          'matchId': null,
+          'matchedAtUtc': null,
+        });
+    final result = await repository.getRelationshipStatus(targetProfileId: _peer);
+    expect(result.isSuccess, isTrue);
+    expect(result.data!.hasActiveMatch, isFalse);
+    expect(result.data!.matchId, isNull);
+    reply = (_) async => _json(200, {
+          'hasActiveMatch': false,
+          'matchId': _match,
+          'matchedAtUtc': null,
+        });
+    expect((await repository.getRelationshipStatus(targetProfileId: _peer))
+        .failureType, DiscoveryFailureType.unknown);
+    reply = (_) async => _json(200, {
+          'hasActiveMatch': true,
+          'matchId': _match,
+          'matchedAtUtc': null,
+        });
+    expect((await repository.getRelationshipStatus(targetProfileId: _peer))
+        .failureType, DiscoveryFailureType.unknown);
+  });
+
+  test('access denial and invalid route IDs never dispatch', () async {
+    allowed = false;
+    expect((await repository.getRelationshipStatus(targetProfileId: _peer))
+        .failureType, DiscoveryFailureType.unauthorized);
+    allowed = true;
+    expect((await repository.revokeMatch(targetProfileId: '../invalid'))
+        .failureType, DiscoveryFailureType.badRequest);
+    session.setActiveModule('learning');
+    expect((await repository.revokeMatch(targetProfileId: _peer))
+        .failureType, DiscoveryFailureType.unauthorized);
+    expect(calls, 0);
+  });
+
+  test('admission loss rejects in-flight relationship evidence', () async {
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {
+        'hasActiveMatch': true,
+        'matchId': _match,
+        'matchedAtUtc': '2026-12-01T12:00:00Z',
+      });
+    };
+    expect((await repository.getRelationshipStatus(targetProfileId: _peer))
+        .failureType, DiscoveryFailureType.unauthorized);
+  });
+
+  test('unmatch uses the explicit POST and accepts committed no-op', () async {
+    reply = (options) async {
+      expect(options.method, 'POST');
+      expect(options.uri.path, '/api/v1/social/relationships/$_peer/revoke');
+      expect(options.data, isNull);
+      return _json(200, {'success': true, 'matchRevoked': false});
+    };
+    final result = await repository.revokeMatch(targetProfileId: _peer);
+    expect(result.isSuccess, isTrue);
+    expect(result.data!.success, isTrue);
+    expect(result.data!.matchRevoked, isFalse);
+    expect(calls, 1);
+  });
+
+  test('failed or malformed unmatch is never treated as success or replayed',
+      () async {
+    reply = (_) async => _json(200, {'success': false, 'matchRevoked': false});
+    expect((await repository.revokeMatch(targetProfileId: _peer)).isFailure,
+        isTrue);
+    reply = (_) async => _json(401, {'status': 401});
+    expect((await repository.revokeMatch(targetProfileId: _peer)).failureType,
+        DiscoveryFailureType.unauthorized);
+    expect(calls, 2);
+  });
+}
