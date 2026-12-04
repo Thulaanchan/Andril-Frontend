@@ -220,6 +220,81 @@ void main() {
     expect(calls, 1);
   });
 
+  test('sent likes reads only minimal authorized fields and opaque cursor',
+      () async {
+    final cursor = List.filled(34, 'a').join();
+    reply = (options) async {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/social/relationships/sent-likes');
+      expect(options.uri.queryParameters, {'limit': '1', 'cursor': cursor});
+      expect(options.headers['Authorization'], 'Bearer controlled.jwt.token');
+      return _json(200, {
+        'items': [
+          {
+            'profileId': _peer,
+            'displayName': 'Peer',
+            'likedAtUtc': '2026-12-01T12:00:00Z',
+            'accountId': 'not-for-client',
+          },
+        ],
+        'nextCursor': null,
+      });
+    };
+    final result = await repository.getSentLikesPage(limit: 1, cursor: cursor);
+    expect(result.isSuccess, isTrue);
+    expect(result.data!.items.single.profileId, _peer);
+    expect(result.data!.items.single.displayName, 'Peer');
+    expect(result.data!.items.single.matchId, isNull);
+    expect(result.data!.nextCursor, isNull);
+  });
+
+  test('mutual connection requires authoritative match and UTC timestamp',
+      () async {
+    reply = (options) async {
+      expect(options.uri.path, '/api/v1/social/relationships/mutual-connections');
+      return _json(200, {
+        'items': [
+          {
+            'profileId': _peer,
+            'displayName': 'Peer',
+            'matchId': _match,
+            'matchedAtUtc': '2026-12-01T12:00:00Z',
+          },
+        ],
+        'nextCursor': null,
+      });
+    };
+    final result = await repository.getMutualConnectionsPage();
+    expect(result.isSuccess, isTrue);
+    expect(result.data!.items.single.matchId, _match);
+    expect(result.data!.items.single.recordedAtUtc, DateTime.utc(2026, 12, 1, 12));
+    reply = (_) async => _json(200, {
+      'items': [
+        {'profileId': _peer, 'displayName': 'Peer', 'matchId': _match},
+      ],
+      'nextCursor': null,
+    });
+    expect((await repository.getMutualConnectionsPage()).failureType,
+        DiscoveryFailureType.unknown);
+  });
+
+  test('relationship pages reject malformed pagination without dispatch', () async {
+    expect((await repository.getSentLikesPage(limit: 51)).failureType,
+        DiscoveryFailureType.badRequest);
+    expect((await repository.getSentLikesPage(cursor: 'bad')).failureType,
+        DiscoveryFailureType.badRequest);
+    expect(calls, 0);
+  });
+
+  test('relationship pages discard data after Social admission loss', () async {
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {'items': [], 'nextCursor': null});
+    };
+    expect((await repository.getMutualConnectionsPage()).failureType,
+        DiscoveryFailureType.unauthorized);
+  });
+
   test('failed or malformed unmatch is never treated as success or replayed',
       () async {
     reply = (_) async => _json(200, {'success': false, 'matchRevoked': false});
