@@ -64,7 +64,7 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
 
   /// Notice displayed when discovery is unavailable.
   static const String disconnectedNotice =
-      'Learning people discovery is currently unavailable.';
+      'Learning people discovery needs a configured backend connection.';
 
   LearningPartnerExplorerViewModel({
     required this.repository,

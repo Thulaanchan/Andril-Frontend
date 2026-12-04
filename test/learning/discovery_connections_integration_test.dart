@@ -605,7 +605,7 @@ void main() {
     });
 
     testWidgets(
-        '9. Dormant backend contract displays explicit notice banner in presentation mode',
+        '9. Disconnected discovery displays an explicit notice banner',
         (tester) async {
       final discoveryRepo = _FakeDiscoveryRepo(isActivated: false);
       final vm = LearningPartnerExplorerViewModel(
@@ -624,7 +624,7 @@ void main() {
       expect(vm.isServiceUnavailable, isTrue);
       expect(
         find.text(
-          'Learning people discovery is currently unavailable.',
+          'Learning people discovery needs a configured backend connection.',
         ),
         findsOneWidget,
       );
