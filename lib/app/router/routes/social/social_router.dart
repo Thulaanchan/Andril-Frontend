@@ -56,6 +56,7 @@ import '../../../../features/social/zones/presentation/social_zone_management_sc
 import '../../../../features/social/zones/presentation/social_zone_members_screen.dart';
 import '../../../../features/social/zones/presentation/social_zone_moderation_screen.dart';
 import '../../../../features/social/zones/presentation/social_zones_screen.dart';
+import '../../../../features/social/zones/presentation/social_zone_read_screen.dart';
 import '../../../dependencies/registrations/social/social_dependencies.dart';
 import 'social_routes.dart';
 
@@ -367,12 +368,33 @@ class SocialRouter {
                 Navigator.of(context).pushNamed(SocialRoutes.myZones),
           ),
         ),
-      SocialRoutes.zoneDiscovery => SocialZoneDiscoveryScreen(
-          viewModel: scope.zonesViewModel,
+      SocialRoutes.zoneDiscovery => Builder(
+          builder: (context) {
+            final repository = scope.createZoneReadRepository();
+            return repository == null
+                ? SocialZoneDiscoveryScreen(viewModel: scope.zonesViewModel)
+                : SocialZoneReadScreen(
+                    repository: repository,
+                    authorizationChanges: Listenable.merge([
+                      scope.sessionController, scope.notificationAuthorizationChanges,
+                    ]),
+                  );
+          },
         ),
       SocialRoutes.zoneDetails => args is SocialZone
           ? Builder(
-              builder: (context) => SocialZoneDetailsScreen(
+              builder: (context) {
+                final repository = scope.createZoneReadRepository();
+                if (repository != null) {
+                  return SocialZoneReadScreen(
+                    repository: repository,
+                    authorizationChanges: Listenable.merge([
+                      scope.sessionController, scope.notificationAuthorizationChanges,
+                    ]),
+                    zoneId: args.id,
+                  );
+                }
+                return SocialZoneDetailsScreen(
                 zone: args,
                 viewModel: scope.zonesViewModel,
                 onMembersPressed: _canOpenZone(
@@ -403,7 +425,8 @@ class SocialRouter {
                           arguments: args,
                         )
                     : null,
-              ),
+              );
+              },
             )
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
       SocialRoutes.zoneMembers => args is SocialZone

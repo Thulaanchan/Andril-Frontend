@@ -552,6 +552,46 @@ class AndrilApiClient {
     return result;
   }
 
+  /// Read-only Social/Zone operations from shared-groups v1.1.0.
+  Future<Object?> readSocialZones(
+    BackendSession session, {
+    String? groupId,
+    String search = '',
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    if (search.length > 200 ||
+        RegExp(r'[\x00-\x1f\x7f]').hasMatch(search)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    if (groupId != null) {
+      _validateNotificationId(groupId);
+    }
+    final path = groupId == null
+        ? '/api/v1/groups/discover'
+        : '/api/v1/groups/$groupId';
+    final query = {
+      'module': 'social', 'groupKind': '3',
+      if (groupId == null) ...{'search': search, 'maximum': '25'},
+    };
+    const headers = {'Cache-Control': 'no-store'};
+    final sent = await _send('GET', path, session,
+        query: query, headers: headers, authorize: authorize);
+    final response = await _retryNotificationReadAfter401(
+      sent, 'GET', path, session, query: query,
+      headers: headers, authorize: authorize,
+    );
+    authorize();
+    return _interpretNotificationJson(response, expectList: groupId == null);
+  }
+
   /// Closed Learning/Classroom operations from shared-groups v1.1.0.
   /// Actor identity is resolved by the backend, never supplied by the caller.
   Future<Object?> requestClassroom(

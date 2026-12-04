@@ -18,6 +18,7 @@ import '../../../../features/social/personality/presentation/viewmodels/personal
 import '../../../../features/social/profile/viewmodels/social_profile_management_repository.dart';
 import '../../../../features/social/profile/viewmodels/social_profile_management_viewmodel.dart';
 import '../../../../features/social/zones/group_contracts/social_zone_repository.dart';
+import '../../../../features/social/zones/group_contracts/social_zone_read_repository.dart';
 import '../../../../features/social/zones/presentation/social_zone_management_viewmodel.dart';
 import '../../../../features/social/zones/presentation/social_zones_viewmodel.dart';
 
@@ -161,6 +162,19 @@ class SocialDependenciesScope {
   ISocialMatchCommunicationBoundary get communicationBoundary {
     _checkDisposed();
     return _communicationBoundary;
+  }
+
+  SocialZoneReadRepository? createZoneReadRepository() {
+    _checkDisposed();
+    final session = _sessionController;
+    final api = _apiClient;
+    final evidence = _accessEvidence;
+    if (session == null || api == null) return null;
+    return SocialZoneReadRepository(
+      api: api, session: session,
+      isAuthorized: () => !_isDisposed &&
+          _accessEvidence == evidence && isSocialAuthorized,
+    );
   }
 
   /// Dormant-safe Social Zone Repository.
