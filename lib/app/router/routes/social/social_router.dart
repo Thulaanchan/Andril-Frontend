@@ -133,6 +133,10 @@ class SocialRouter {
     if (interests != null) {
       return SocialInterestSelectionsEditor(
         repository: interests,
+        onOpenMatchingPreferences: (context) {
+          if (!interests.isCurrent) return;
+          Navigator.of(context).pushNamed(SocialRoutes.discoveryFilters);
+        },
         authorizationChanges: Listenable.merge([
           scope.sessionController,
           scope.notificationAuthorizationChanges,
@@ -317,7 +321,7 @@ class SocialRouter {
               initialDiscoverable: vm.committedDiscoverable,
               onCancel: () => Navigator.of(context).maybePop(),
               onSave: (draft, minimum, visible) async {
-                if (!scope.isSocialAuthorized || owner == null ||
+                if (scope.isDisposed || !scope.isSocialAuthorized || owner == null ||
                     owner != vm.sessionController?.backendSession) return false;
                 return vm.saveMatchingFilters(draft, minimum, visible);
               },
