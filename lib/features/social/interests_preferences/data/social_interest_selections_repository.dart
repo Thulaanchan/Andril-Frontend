@@ -86,7 +86,7 @@ class SocialInterestSelectionsRepository {
 
     _authorize();
     final result = await _api.requestSocialInterestSelections(
-      _owner!,
+      _owner,
       authorizeAccess: _authorize,
     );
     _authorize();
