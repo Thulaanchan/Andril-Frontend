@@ -295,6 +295,77 @@ class AndrilApiClient {
         authorize: authorizeAccess,
       );
 
+  /// Caller-owned Social interest catalogue/selection operations.
+  Future<Object?> requestSocialInterestSelections(
+    BackendSession session, {
+    bool catalogue = false,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+
+    final sent = await _send(
+      'GET',
+      catalogue
+          ? '/api/v1/social/matching/interests/catalogue'
+          : '/api/v1/social/matching/interests/me',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    return _interpretNotificationJson(sent.response, expectList: catalogue);
+  }
+
+  /// Replace only interests; no account language or discovery preference writes.
+  Future<void> replaceSocialInterestSelections(
+    BackendSession session, {
+    required List<String> interestIds,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+
+    final ids = List<String>.of(interestIds);
+    final uuid = RegExp(
+      r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
+    );
+    if (ids.any((id) =>
+            !uuid.hasMatch(id) ||
+            id == '00000000-0000-0000-0000-000000000000') ||
+        ids.map((id) => id.toLowerCase()).toSet().length != ids.length) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'PUT',
+      '/api/v1/social/matching/interests/me',
+      session,
+      body: {'interestIds': ids},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode == 204) {
+      if (response.data == null || response.data!.isEmpty) return;
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    _interpretNotificationJson(response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
   /// Full replacement of caller-owned matching preferences; no GET contract.
   /// Never replay writes after authentication failure.
   Future<void> saveSocialMatchingPreferences(
