@@ -69,6 +69,8 @@ enum NotificationModuleWireValue {
   final String value;
 }
 
+enum SocialZoneParticipationOperation { read, requestJoin, cancelJoin, leave }
+
 enum ClassroomOperation {
   discover,
   details,
@@ -550,6 +552,49 @@ class AndrilApiClient {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
     }
     return result;
+  }
+
+  /// Caller-only participation operations for Social Zone (kind 3).
+  Future<Object?> requestSocialZoneParticipation(
+    BackendSession session, {
+    required String groupId,
+    required SocialZoneParticipationOperation operation,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    _validateNotificationId(groupId);
+    final read = operation == SocialZoneParticipationOperation.read;
+    final suffix = switch (operation) {
+      SocialZoneParticipationOperation.read => 'participation/me',
+      SocialZoneParticipationOperation.requestJoin => 'join-requests',
+      SocialZoneParticipationOperation.cancelJoin => 'join-requests/cancel',
+      SocialZoneParticipationOperation.leave => 'leave',
+    };
+    final path = '/api/v1/groups/$groupId/$suffix';
+    const query = {'module': 'social', 'groupKind': '3'};
+    const headers = {'Cache-Control': 'no-store'};
+    final sent = await _send(
+      read ? 'GET' : 'POST', path, session,
+      query: read ? query : null,
+      body: read ? null : const {'module': 'social', 'groupKind': 3},
+      headers: headers, authorize: authorize,
+    );
+    final response = read
+        ? await _retryNotificationReadAfter401(sent, 'GET', path, session,
+            query: query, headers: headers, authorize: authorize)
+        : sent.response;
+    authorize();
+    if (response.statusCode == 409) {
+      throw const HandoffFailure(HandoffIssue.conflict, statusCode: 409);
+    }
+    return _interpretNotificationJson(response, expectList: false);
   }
 
   /// Explicit Social/Zone creation or revision-bound configuration.

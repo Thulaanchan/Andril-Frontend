@@ -212,6 +212,72 @@ void main() {
     expect(calls, 2);
   });
 
+  test('B03 join request checks current state and submits only Social scope', () async {
+    final zones = SocialZoneReadRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    reply = (options) async {
+      if (options.method == 'GET') {
+        expect(options.uri.path, '/api/v1/groups/$_peer/participation/me');
+        expect(options.uri.queryParameters, {'module': 'social', 'groupKind': '3'});
+        return _json(200, {'groupId': _peer, 'module': 'social', 'groupKind': 3, 'state': 0});
+      }
+      expect(options.method, 'POST');
+      expect(options.uri.path, '/api/v1/groups/$_peer/join-requests');
+      expect(jsonDecode(options.data as String), {'module': 'social', 'groupKind': 3});
+      return _json(200, {'success': true, 'membershipCreated': false, 'entityRemoved': false});
+    };
+    await zones.changeParticipation(_peer, SocialZoneParticipationOperation.requestJoin);
+    expect(calls, 2);
+    reply = (_) async => _json(200, {
+      'groupId': _peer, 'module': 'social', 'groupKind': 3, 'state': 2,
+    });
+    expect(await zones.participation(_peer), SocialZoneParticipation.pending);
+    await expectLater(zones.changeParticipation(_peer, SocialZoneParticipationOperation.requestJoin),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 4);
+  });
+
+  test('B03 rejects wrong group and prevents mutation following module loss', () async {
+    final zones = SocialZoneReadRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    reply = (_) async => _json(200, {
+      'groupId': _match, 'module': 'social', 'groupKind': 3, 'state': 1,
+    });
+    await expectLater(zones.participation(_peer), throwsA(isA<HandoffFailure>()));
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {'groupId': _peer, 'module': 'social', 'groupKind': 3, 'state': 1});
+    };
+    await expectLater(zones.changeParticipation(_peer, SocialZoneParticipationOperation.leave),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
+  });
+
+  test('B03 cancel and leave use canonical endpoints; false success is rejected', () async {
+    final zones = SocialZoneReadRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    reply = (options) async {
+      if (options.method == 'GET') return _json(200, {
+        'groupId': _peer, 'module': 'social', 'groupKind': 3, 'state': 2,
+      });
+      expect(options.uri.path, '/api/v1/groups/$_peer/join-requests/cancel');
+      expect(jsonDecode(options.data as String), {'module': 'social', 'groupKind': 3});
+      return _json(200, {'success': false, 'membershipCreated': false, 'entityRemoved': false});
+    };
+    await expectLater(zones.changeParticipation(_peer, SocialZoneParticipationOperation.cancelJoin),
+        throwsA(isA<HandoffFailure>()));
+    reply = (options) async {
+      if (options.method == 'GET') return _json(200, {
+        'groupId': _peer, 'module': 'social', 'groupKind': 3, 'state': 1,
+      });
+      expect(options.uri.path, '/api/v1/groups/$_peer/leave');
+      return _json(200, {'success': true, 'membershipCreated': false, 'entityRemoved': true});
+    };
+    final left = await zones.changeParticipation(_peer, SocialZoneParticipationOperation.leave);
+    expect(left.entityRemoved, isTrue);
+    expect(calls, 4);
+  });
+
   test('Explore sends only scoped query and maps approved fields', () async {
     reply = (options) async {
       expect(options.method, 'GET');
