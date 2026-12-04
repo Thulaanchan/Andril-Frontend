@@ -11,10 +11,12 @@ class SocialInterestSelectionsEditor extends StatefulWidget {
     super.key,
     required this.repository,
     required this.authorizationChanges,
+    this.onOpenMatchingPreferences,
   });
 
   final SocialInterestSelectionsRepository repository;
   final Listenable authorizationChanges;
+  final void Function(BuildContext)? onOpenMatchingPreferences;
 
   @override
   State<SocialInterestSelectionsEditor> createState() =>
@@ -114,6 +116,11 @@ class _SocialInterestSelectionsEditorState
     }
   }
 
+  void _openMatchingPreferences() {
+    if (_saving || _invalidated || !widget.repository.isCurrent) return;
+    widget.onOpenMatchingPreferences?.call(context);
+  }
+
   @override
   void dispose() {
     _generation++;
@@ -141,6 +148,11 @@ class _SocialInterestSelectionsEditorState
                     children: [
                       Text(_message ?? 'Social interests unavailable.'),
                       TextButton(onPressed: () => _load(), child: const Text('Retry')),
+                      if (widget.onOpenMatchingPreferences != null)
+                        OutlinedButton(
+                          onPressed: _openMatchingPreferences,
+                          child: const Text('Edit Matching Preferences'),
+                        ),
                     ],
                   ),
           ),
@@ -155,6 +167,9 @@ class _SocialInterestSelectionsEditorState
       ),
       interestCatalog: snapshot.catalogue,
       initialStatusMessage: _message,
+      onOpenMatchingPreferences: widget.onOpenMatchingPreferences == null
+          ? null
+          : _openMatchingPreferences,
       onBack: () => Navigator.of(context).maybePop(),
       onSave: _save,
       onContinue: (_) => _load(afterSave: true),

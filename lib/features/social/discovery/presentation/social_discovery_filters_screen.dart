@@ -22,6 +22,7 @@ class SocialDiscoveryFiltersScreen extends StatefulWidget {
   final Future<bool> Function(SocialPreferencesModel, int, bool)? onSave;
   final int? initialMinimumDistance;
   final bool? initialDiscoverable;
+  final VoidCallback? onOpenLocation;
 
   const SocialDiscoveryFiltersScreen({
     super.key,
@@ -31,6 +32,7 @@ class SocialDiscoveryFiltersScreen extends StatefulWidget {
     this.onSave,
     this.initialMinimumDistance,
     this.initialDiscoverable,
+    this.onOpenLocation,
   });
 
   @override
@@ -172,6 +174,12 @@ class _SocialDiscoveryFiltersScreenState
                   child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (widget.onOpenLocation != null)
+                      OutlinedButton(
+                        key: const Key('open_social_location'),
+                        onPressed: _saving ? null : widget.onOpenLocation,
+                        child: const Text('Manage Social location'),
+                      ),
                     if (_live) ...[
                       const Text('Saving replaces your matching preferences. Current server settings cannot be loaded; review every field before applying.'),
                       const SizedBox(height: 12),

@@ -75,13 +75,16 @@ class PersonalityQuestionnaireRepository
   final SessionController _sessionController;
   final AndrilApiClient? _apiClient;
   final bool _ownsApiClient;
+  final bool Function()? _isAuthorized;
 
   PersonalityQuestionnaireRepository({
     required SessionController sessionController,
     AndrilApiClient? apiClient,
     AppConfig? config,
     HttpClientAdapter? adapter,
-  })  : _sessionController = sessionController,
+    bool Function()? isAuthorized,
+  })  : _isAuthorized = isAuthorized,
+        _sessionController = sessionController,
         _apiClient =
             apiClient ?? _createApiClient(config, sessionController, adapter),
         _ownsApiClient = apiClient == null;
@@ -98,6 +101,30 @@ class PersonalityQuestionnaireRepository
       return null;
     }
   }
+
+  bool _current(BackendSession session) =>
+      _sessionController.backendSession == session &&
+      (_isAuthorized == null ||
+          (_sessionController.activeModule == 'social' &&
+              _sessionController.isModuleHomeAuthorized('social') &&
+              _isAuthorized()));
+
+  void _authorize(BackendSession session) {
+    if (!_current(session)) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+  }
+
+  bool get isCurrent {
+    final session = _sessionController.backendSession;
+    return session != null && _current(session);
+  }
+
+  static bool _validResponseId(Object? value) =>
+      value is String &&
+      RegExp(r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')
+          .hasMatch(value) &&
+      value != '00000000-0000-0000-0000-000000000000';
 
   @override
   Future<QuestionnaireResult<PersonalityQuestionnaire>>
@@ -132,10 +159,11 @@ class PersonalityQuestionnaireRepository
       final json = await client.requestSocial(
         SocialEndpoint.activeQuestionnaire,
         session,
+        authorizeAccess: () => _authorize(session),
       );
 
       // 3. Verify session did not change or invalidate during the request
-      if (_sessionController.backendSession != session) {
+      if (!_current(session)) {
         return const QuestionnaireResult.failure(
           errorMessage: 'Session changed during questionnaire request.',
           failureType: QuestionnaireFailureType.unauthorized,
@@ -154,7 +182,7 @@ class PersonalityQuestionnaireRepository
       }
     } on HandoffFailure catch (failure) {
       // Session change during dispatch
-      if (_sessionController.backendSession != session) {
+      if (!_current(session)) {
         return const QuestionnaireResult.failure(
           errorMessage: 'Session changed during questionnaire request.',
           failureType: QuestionnaireFailureType.unauthorized,
@@ -204,7 +232,7 @@ class PersonalityQuestionnaireRepository
     final payload = <String, Object?>{
       'version': draft.questionnaireVersion,
       'skip': skip,
-      'answers': draft.answers.entries
+      'answers': (skip ? const <String, String>{} : draft.answers).entries
           .map((e) => <String, String>{
                 'questionId': e.key,
                 'optionId': e.value,
@@ -213,23 +241,28 @@ class PersonalityQuestionnaireRepository
     };
 
     try {
-      await client.requestSocial(
+      final result = await client.requestSocial(
         SocialEndpoint.submitQuestionnaireResponse,
         session,
         body: payload,
+        authorizeAccess: () => _authorize(session),
       );
 
       // 3. Verify session continuity
-      if (_sessionController.backendSession != session) {
+      if (!_current(session)) {
         return const QuestionnaireResult.failure(
           errorMessage: 'Session changed during questionnaire submission.',
           failureType: QuestionnaireFailureType.unauthorized,
         );
       }
 
+      if (!_validResponseId(result['responseId']) ||
+          result['status'] != (skip ? 'Skipped' : 'Completed')) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
       return const QuestionnaireResult.success(true);
     } on HandoffFailure catch (failure) {
-      if (_sessionController.backendSession != session) {
+      if (!_current(session)) {
         return const QuestionnaireResult.failure(
           errorMessage: 'Session changed during questionnaire submission.',
           failureType: QuestionnaireFailureType.unauthorized,
@@ -277,10 +310,11 @@ class PersonalityQuestionnaireRepository
       final json = await client.requestSocial(
         SocialEndpoint.myQuestionnaireResponse,
         session,
+        authorizeAccess: () => _authorize(session),
       );
 
       // 3. Verify session continuity
-      if (_sessionController.backendSession != session) {
+      if (!_current(session)) {
         return const QuestionnaireResult.failure(
           errorMessage: 'Session changed during saved answers retrieval.',
           failureType: QuestionnaireFailureType.unauthorized,
@@ -289,21 +323,37 @@ class PersonalityQuestionnaireRepository
 
       // 4. Decode payload
       try {
-        final version = json['version'] as String? ?? '';
-        final rawAnswers = json['answers'] as List<dynamic>? ?? const [];
+        final version = json['version'];
+        final rawAnswers = json['answers'];
+        final status = json['status'];
+        final created = json['createdAtUtc'];
+        if (!_validResponseId(json['responseId']) ||
+            version is! String || version.trim().isEmpty ||
+            rawAnswers is! List ||
+            (status != 'Completed' && status != 'Skipped') ||
+            created is! String ||
+            DateTime.tryParse(created)?.isUtc != true ||
+            (status == 'Skipped' && rawAnswers.isNotEmpty)) {
+          throw const FormatException('Invalid current response.');
+        }
         final answers = <String, String>{};
         for (final item in rawAnswers) {
-          if (item is Map<String, dynamic>) {
-            final qId = item['questionId'] as String?;
-            final optId = item['optionId'] as String?;
-            if (qId != null && optId != null && qId.isNotEmpty && optId.isNotEmpty) {
-              answers[qId] = optId;
-            }
+          if (item is! Map<String, dynamic>) {
+            throw const FormatException('Invalid answer.');
           }
+          final qId = item['questionId'];
+          final optId = item['optionId'];
+          if (qId is! String || qId.trim().isEmpty ||
+              optId is! String || optId.trim().isEmpty ||
+              answers.containsKey(qId)) {
+            throw const FormatException('Invalid answer.');
+          }
+          answers[qId] = optId;
         }
         return QuestionnaireResult.success(PersonalityAnswerDraft(
           questionnaireVersion: version,
           answers: answers,
+          recordedStatus: status as String,
         ));
       } catch (_) {
         return const QuestionnaireResult.failure(
@@ -312,7 +362,7 @@ class PersonalityQuestionnaireRepository
         );
       }
     } on HandoffFailure catch (failure) {
-      if (_sessionController.backendSession != session) {
+      if (!_current(session)) {
         return const QuestionnaireResult.failure(
           errorMessage: 'Session changed during saved answers retrieval.',
           failureType: QuestionnaireFailureType.unauthorized,
