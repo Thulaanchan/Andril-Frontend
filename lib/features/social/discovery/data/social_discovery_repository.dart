@@ -235,7 +235,7 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
         // Explicit projection: no account ID, photo, precise GPS, raw answers
         // or other fields outside the approved ExploreCard contract.
         cards.add(SocialCandidate(
-          id: id as String,
+          id: id,
           displayName: name,
           age: age,
           approximateDistanceKm: distance as int?,
