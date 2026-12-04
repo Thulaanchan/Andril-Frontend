@@ -69,7 +69,9 @@ class _RecordingAdapter implements HttpClientAdapter {
               'isRead': false,
             }
           ])
-        : '{}';
+        : options.uri.path == '/api/v1/social/explore'
+            ? '[]'
+            : '{}';
     return ResponseBody.fromString(body, 200, headers: {
       'content-type': ['application/json'],
     });
@@ -137,6 +139,12 @@ void main() {
     final source = _SessionSource(subject: 'account-subject');
     final session = SessionController(source);
     await session.start();
+    session.setModuleAdmission(
+      owner: session.backendSession!,
+      module: 'social',
+      authorized: true,
+      setActive: true,
+    );
     final adapter = _RecordingAdapter();
     final api = AndrilApiClient(
       AppConfig.fromValues(
@@ -193,11 +201,12 @@ void main() {
     final notificationCalls = adapter.calls
         .where((call) => call.uri.path == '/api/v1/notifications/social')
         .toList();
-    expect(notificationCalls, hasLength(1));
-    expect(Uri.parse(notificationCalls.single.path).queryParameters['maxItems'],
-        '20');
-    expect(notificationCalls.single.headers['Authorization'],
-        startsWith('Bearer '));
+    expect(notificationCalls, hasLength(2));
+    expect(notificationCalls.map((call) => call.uri.queryParameters['maxItems']),
+        ['100', '20']);
+    for (final call in notificationCalls) {
+      expect(call.headers['Authorization'], startsWith('Bearer '));
+    }
     expect(find.text('account-subject'), findsNothing);
     expect(find.text('Dating profile test notification'), findsOneWidget);
   });
