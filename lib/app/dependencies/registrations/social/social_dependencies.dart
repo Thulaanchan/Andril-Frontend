@@ -16,6 +16,7 @@ import '../../../../features/social/likes_matches/domain/authorization/social_ac
 import '../../../../features/social/likes_matches/domain/authorization/social_match_communication_boundary.dart';
 import '../../../../features/social/likes_matches/presentation/social_relationship_viewmodel.dart';
 import '../../../../features/social/personality/data/repositories/personality_questionnaire_repository.dart';
+import '../../../../features/social/smart_matching/data/social_personality_evidence_repository.dart';
 import '../../../../features/social/personality/presentation/viewmodels/personality_questionnaire_viewmodel.dart';
 import '../../../../features/social/profile/viewmodels/social_profile_management_repository.dart';
 import '../../../../features/social/profile/viewmodels/social_profile_repository.dart';
@@ -361,6 +362,20 @@ class SocialDependenciesScope {
       accessEvidence: _accessEvidence,
       isSocialOptedIn: isSocialAuthorized,
       isOnboarding: isOnboarding,
+    );
+  }
+
+  SocialPersonalityEvidenceRepository? createPersonalityEvidenceRepository() {
+    _checkDisposed();
+    final session = _sessionController;
+    final api = _apiClient;
+    final evidence = _accessEvidence;
+    if (session == null || api == null) return null;
+    return SocialPersonalityEvidenceRepository(
+      api: api,
+      session: session,
+      isAuthorized: () => !_isDisposed &&
+          _accessEvidence == evidence && isSocialAuthorized,
     );
   }
 
