@@ -767,6 +767,51 @@ class AndrilApiClient {
     return result;
   }
 
+  /// Server-authorized host admissions; use opaque request handles only.
+  Future<Object?> requestSocialZoneAdmissions(
+    BackendSession session, {
+    required String groupId,
+    String? requestId,
+    bool? approve,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    _validateNotificationId(groupId);
+    if ((requestId == null) != (approve == null)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    if (requestId != null) _validateNotificationId(requestId);
+    final read = requestId == null;
+    final path = '/api/v1/groups/$groupId/admissions';
+    const query = {'module': 'social', 'groupKind': '3', 'maximum': '25'};
+    const headers = {'Cache-Control': 'no-store'};
+    final sent = await _send(
+      read ? 'GET' : 'POST', path, session,
+      query: read ? query : null,
+      body: read ? null : {
+        'module': 'social', 'groupKind': 3,
+        'requestId': requestId, 'approve': approve,
+      },
+      headers: headers, authorize: authorize,
+    );
+    final response = read
+        ? await _retryNotificationReadAfter401(sent, 'GET', path, session,
+            query: query, headers: headers, authorize: authorize)
+        : sent.response;
+    authorize();
+    if (response.statusCode == 409) {
+      throw const HandoffFailure(HandoffIssue.conflict, statusCode: 409);
+    }
+    return _interpretNotificationJson(response, expectList: read);
+  }
+
   /// Caller-only participation operations for Social Zone (kind 3).
   Future<Object?> requestSocialZoneParticipation(
     BackendSession session, {

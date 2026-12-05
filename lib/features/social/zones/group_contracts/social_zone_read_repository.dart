@@ -27,6 +27,14 @@ class SocialZoneParticipationResult {
   final bool entityRemoved;
 }
 
+class SocialZonePendingAdmission {
+  const SocialZonePendingAdmission({
+    required this.requestId, required this.requestedAtUtc,
+  });
+  final String requestId;
+  final DateTime requestedAtUtc;
+}
+
 class SocialZoneReadRepository {
   SocialZoneReadRepository({
     required AndrilApiClient api,
@@ -134,6 +142,57 @@ class SocialZoneReadRepository {
         (operation != SocialZoneParticipationOperation.leave &&
             raw['entityRemoved'] == true)) _invalid();
     return SocialZoneParticipationResult(entityRemoved: raw['entityRemoved'] as bool);
+  }
+
+  /// The backend independently checks the host admission capability.
+  /// This result is not proof of a general host role or other permissions.
+  Future<List<SocialZonePendingAdmission>> pendingAdmissions(String groupId) async {
+    _authorize();
+    if (!_validId(groupId)) throw const HandoffFailure(HandoffIssue.badRequest);
+    final raw = await _api.requestSocialZoneAdmissions(
+      _owner!, groupId: groupId, authorizeAccess: _authorize,
+    );
+    _authorize();
+    if (raw is! List || raw.length > 25) _invalid();
+    final result = <SocialZonePendingAdmission>[];
+    final seen = <String>{};
+    for (final item in raw) {
+      if (item is! Map<String, dynamic> || item.length != 2 ||
+          !_validId(item['requestId']) || item['requestedAtUtc'] is! String) {
+        _invalid();
+      }
+      final id = item['requestId'] as String;
+      final timestamp = DateTime.tryParse(item['requestedAtUtc'] as String);
+      if (timestamp == null || !timestamp.isUtc || !seen.add(id.toLowerCase())) {
+        _invalid();
+      }
+      result.add(SocialZonePendingAdmission(requestId: id, requestedAtUtc: timestamp));
+    }
+    return List.unmodifiable(result);
+  }
+
+  Future<void> decideAdmission(String groupId, String requestId, {
+    required bool approve,
+  }) async {
+    _authorize();
+    if (!_validId(groupId) || !_validId(requestId)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    // Fresh server capability and pending-handle check; the POST performs its
+    // own independent authorization and revision-aware transaction.
+    final pending = await pendingAdmissions(groupId);
+    if (!pending.any((item) => item.requestId.toLowerCase() == requestId.toLowerCase())) {
+      throw const HandoffFailure(HandoffIssue.conflict);
+    }
+    _authorize();
+    final raw = await _api.requestSocialZoneAdmissions(
+      _owner!, groupId: groupId, requestId: requestId, approve: approve,
+      authorizeAccess: _authorize,
+    );
+    _authorize();
+    if (raw is! Map<String, dynamic> || raw.length != 3 ||
+        raw['success'] != true || raw['membershipCreated'] != approve ||
+        raw['entityRemoved'] != false) _invalid();
   }
 
   Future<SocialZoneDetails> create({
