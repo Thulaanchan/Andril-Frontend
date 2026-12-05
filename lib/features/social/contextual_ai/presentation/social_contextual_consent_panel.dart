@@ -163,11 +163,12 @@ class _SocialContextualConsentPanelState
     );
   }
 
-  Future<void> _recover() async {
+  Future<void> _recover({bool reconcileInterrupted = false}) async {
     if (!_admitted || _busy || _reference != null || _acquireKey != null) return;
     await _run<SocialContextualConsentRecovery?>(
       (authorize) => widget.api.recoverSocialContextualConsent(
         _owner!, authorizeAccess: authorize,
+        reconcileInterrupted: reconcileInterrupted,
       ),
       (recovery) {
         _reference = recovery?.reference;
@@ -282,8 +283,14 @@ class _SocialContextualConsentPanelState
               if (_reference == null && _acquireKey == null)
                 TextButton(
                   key: const Key('c02-recover'),
-                  onPressed: _busy ? null : _recover,
+                  onPressed: _busy ? null : () => _recover(),
                   child: const Text('Recover existing permission'),
+                ),
+              if (_reference == null && _acquireKey == null)
+                TextButton(
+                  key: const Key('c02-resume-interrupted'),
+                  onPressed: _busy ? null : () => _recover(reconcileInterrupted: true),
+                  child: const Text('Resume interrupted request'),
                 ),
               if (_reference == null || _terminal)
                 OutlinedButton(
