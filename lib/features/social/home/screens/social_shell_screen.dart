@@ -14,6 +14,7 @@ import '../../zones/group_contracts/social_zone_read_repository.dart';
 import '../viewmodels/social_home_viewmodel.dart';
 import '../viewmodels/social_navigation_coordinator.dart';
 import 'social_home_screen.dart';
+import '../../contextual_ai/presentation/social_contextual_consent_panel.dart';
 import '../widgets/social_prototype_navigation.dart';
 
 /// Top-level shell screen housing the 5 approved Social destinations (S21).
@@ -243,6 +244,23 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
     );
   }
 
+  Widget? _contextualConsentPanel() {
+    final scope = widget.scope;
+    if (!scope.contextualConsentPreviewEnabled) return null;
+    final api = scope.notificationApiClient;
+    final session = scope.sessionController;
+    final evidence = scope.accessEvidence;
+    if (api == null || session == null || evidence == null) return null;
+    return SocialContextualConsentPanel(
+      key: ValueKey(evidence),
+      api: api,
+      session: session,
+      authorizationChanges: _zoneAuthorizationChanges,
+      isAuthorized: () => !scope.isDisposed &&
+          scope.accessEvidence == evidence && scope.isSocialAuthorized,
+    );
+  }
+
   int get _stackIndex => switch (_currentIndex) {
         0 => 0,
         1 => 1,
@@ -286,6 +304,7 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
           // 0: Home (Dashboard)
           SocialHomeScreen(
             viewModel: _home,
+            contextualConsentPanel: _contextualConsentPanel(),
             onNotificationTap: widget.openNotificationInbox == null
                 ? widget.onNotificationsTap
                 : () async {

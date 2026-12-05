@@ -111,6 +111,26 @@ class SocialContextualConsentResult {
   final String? revision;
 }
 
+/// Server-issued awaiting-consent offer. It is not permission to generate.
+/// Keep it in memory for the current authenticated Social session only.
+class SocialContextualConsentOffer {
+  const SocialContextualConsentOffer._({
+    required BackendSession session,
+    required this.reference,
+    required this.revision,
+    required this.noticeRevision,
+    required this.recommendationDescription,
+    required this.currentConversationUseDescription,
+  }) : _session = session;
+
+  final BackendSession _session;
+  final SocialContextualConsentReference reference;
+  final String revision;
+  final String noticeRevision;
+  final String recommendationDescription;
+  final String currentConversationUseDescription;
+}
+
 enum SocialZoneParticipationOperation { read, requestJoin, cancelJoin, leave }
 
 /// Closed CF-07 operations. No arbitrary path or module string is accepted.
@@ -905,6 +925,158 @@ class AndrilApiClient {
     }
     return SocialContextualConsentResult(
       outcome: outcome, state: state, revision: revision as String,
+    );
+  }
+
+  static bool _validContextualId(Object? value) =>
+      value is String &&
+      _socialProfileId.hasMatch(value) &&
+      value != '00000000-0000-0000-0000-000000000000';
+
+  void _authorizeContextualAcquisition(
+    BackendSession session,
+    VoidCallback authorizeAccess,
+  ) {
+    if (_session.backendSession != session ||
+        _session.activeModule != 'social' ||
+        !_session.isModuleHomeAuthorized('social')) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+    authorizeAccess();
+  }
+
+  /// Invoke only after an explicit request for a private self-context offer.
+  /// The backend supplies all reference and notice fields. No peer context,
+  /// local UUID creation for authority, consent or generation is performed.
+  Future<SocialContextualConsentOffer> acquireSocialContextualConsent(
+    BackendSession session, {
+    required String requestId,
+    SocialContextualConsentReference? previous,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeContextualAcquisition(session, authorizeAccess);
+    authorize();
+    if (!_validContextualId(requestId) ||
+        (previous != null &&
+            (!_validContextualId(previous.conversationId) ||
+                !_validContextualId(previous.operationId)))) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'POST',
+      '/api/v1/social/ai/contextual/context/acquire',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      body: {
+        'requestId': requestId,
+        if (previous != null) 'previousConversationId': previous.conversationId,
+        if (previous != null) 'previousOperationId': previous.operationId,
+      },
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw.length != 10 ||
+        (raw['outcome'] != 'Offered' && raw['outcome'] != 'AlreadyRecorded') ||
+        raw['state'] != 'AwaitingConsent' ||
+        !_validContextualId(raw['revision']) ||
+        !_validContextualId(raw['conversationId']) ||
+        !_validContextualId(raw['operationId']) ||
+        !_validContextualId(raw['sessionEpoch']) ||
+        !_validContextualId(raw['moduleEpoch']) ||
+        raw['noticeRevision'] != 'social-contextual-ai-notice-v1' ||
+        raw['recommendationDescription'] is! String ||
+        (raw['recommendationDescription'] as String).trim().isEmpty ||
+        raw['currentConversationUseDescription'] is! String ||
+        (raw['currentConversationUseDescription'] as String).trim().isEmpty ||
+        (previous != null &&
+            (raw['conversationId'] != previous.conversationId ||
+                raw['operationId'] == previous.operationId ||
+                raw['sessionEpoch'] != previous.sessionEpoch ||
+                raw['moduleEpoch'] != previous.moduleEpoch))) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return SocialContextualConsentOffer._(
+      session: session,
+      reference: SocialContextualConsentReference(
+        conversationId: raw['conversationId'] as String,
+        operationId: raw['operationId'] as String,
+        sessionEpoch: raw['sessionEpoch'] as String,
+        moduleEpoch: raw['moduleEpoch'] as String,
+      ),
+      revision: raw['revision'] as String,
+      noticeRevision: raw['noticeRevision'] as String,
+      recommendationDescription: raw['recommendationDescription'] as String,
+      currentConversationUseDescription:
+          raw['currentConversationUseDescription'] as String,
+    );
+  }
+
+  /// Only call after the exact returned notice was presented and the user
+  /// explicitly chose Allow or Not now. Evidence is minted by the server.
+  Future<SocialContextualConsentResult> decideSocialContextualConsent(
+    BackendSession session, {
+    required SocialContextualConsentOffer offer,
+    required SocialContextualConsentAction action,
+    required String requestId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeContextualAcquisition(session, authorizeAccess);
+    authorize();
+    if (offer._session != session ||
+        !_validContextualId(requestId) ||
+        (action != SocialContextualConsentAction.allow &&
+            action != SocialContextualConsentAction.notNow)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'POST',
+      '/api/v1/social/ai/contextual/consent/decision',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      body: {
+        'requestId': requestId,
+        'conversationId': offer.reference.conversationId,
+        'operationId': offer.reference.operationId,
+        'offerRevision': offer.revision,
+        'noticeRevision': offer.noticeRevision,
+        'action': action.wireValue,
+      },
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw.length != 3 ||
+        !raw.containsKey('state') ||
+        !raw.containsKey('revision') ||
+        raw['outcome'] is! String) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final outcome = raw['outcome'] as String;
+    final state = raw['state'];
+    final revision = raw['revision'];
+    if (const {
+      'Denied', 'Suppressed', 'Expired', 'Revoked', 'Conflict',
+      'ReconciliationRequired', 'CompletedWithdrawalPolicyPending',
+    }.contains(outcome)) {
+      if (state != null || revision != null) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+      return SocialContextualConsentResult(
+        outcome: outcome, state: null, revision: null,
+      );
+    }
+    final expected = action == SocialContextualConsentAction.allow
+        ? 'GrantedUnused' : 'Declined';
+    if ((outcome != 'DecisionRecorded' && outcome != 'AlreadyRecorded') ||
+        state != expected ||
+        !_validContextualId(revision)) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return SocialContextualConsentResult(
+      outcome: outcome, state: expected, revision: revision as String,
     );
   }
 

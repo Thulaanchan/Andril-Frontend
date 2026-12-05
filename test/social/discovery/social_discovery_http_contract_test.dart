@@ -12,6 +12,8 @@ import 'package:andril_mobile/features/social/zones/group_contracts/social_zone_
 import 'package:andril_mobile/features/social/interests_preferences/domain/social_preferences_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
+import 'package:andril_mobile/features/social/contextual_ai/presentation/social_contextual_consent_panel.dart';
 
 import '../../shared_core/authentication/foundation_fakes.dart';
 
@@ -118,6 +120,156 @@ void main() {
     sessionEpoch: '21234567-89ab-cdef-0123-456789abcdef',
     moduleEpoch: '31234567-89ab-cdef-0123-456789abcdef',
   );
+
+  Map<String, Object?> acquiredOffer({
+    String conversationId = _peer,
+    String operationId = _match,
+  }) => {
+    'outcome': 'Offered', 'state': 'AwaitingConsent', 'revision': _peer,
+    'conversationId': conversationId, 'operationId': operationId,
+    'sessionEpoch': contextualReference.sessionEpoch,
+    'moduleEpoch': contextualReference.moduleEpoch,
+    'noticeRevision': 'social-contextual-ai-notice-v1',
+    'recommendationDescription': 'Private optional suggestions.',
+    'currentConversationUseDescription': 'Only the active self-scoped context.',
+  };
+
+  testWidgets('C02 consent panel requires explicit action and clears on admission loss',
+      (tester) async {
+    reply = (options) async {
+      if (options.uri.path.endsWith('/context/acquire')) {
+        return _json(200, acquiredOffer());
+      }
+      expect(options.uri.path, endsWith('/consent/decision'));
+      expect(jsonDecode(options.data as String)['action'], 'not_now');
+      return _json(200, {
+        'outcome': 'DecisionRecorded', 'state': 'Declined', 'revision': _match,
+      });
+    };
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: SocialContextualConsentPanel(
+        api: api, session: session, authorizationChanges: session,
+        isAuthorized: () => allowed,
+      )),
+    )));
+    expect(calls, 0);
+    expect(find.byKey(const Key('c02-allow')), findsNothing);
+    await tester.tap(find.byKey(const Key('c02-acquire')));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.text('Private optional suggestions.'), findsOneWidget);
+    expect(find.text('Only the active self-scoped context.'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('c02-not-now')));
+    await tester.tap(find.byKey(const Key('c02-not-now')));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.text('Not now recorded. No new offer unless you request one.'),
+        findsOneWidget);
+    expect(find.text('Request again'), findsOneWidget);
+    session.clearModuleAdmission('social');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-acquire')), findsNothing);
+    expect(find.byKey(const Key('c02-consent-status')), findsNothing);
+    expect(calls, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('C02 acquisition and decision use server notice and no client evidence', () async {
+    final owner = session.backendSession!;
+    reply = (options) async {
+      expect(options.method, 'POST');
+      expect(options.headers['Authorization'], 'Bearer controlled.jwt.token');
+      expect(options.headers['Cache-Control'], 'no-store');
+      final body = jsonDecode(options.data as String);
+      if (calls == 1) {
+        expect(options.uri.path, '/api/v1/social/ai/contextual/context/acquire');
+        expect(body, {'requestId': _match});
+        return _json(200, acquiredOffer());
+      }
+      expect(options.uri.path, '/api/v1/social/ai/contextual/consent/decision');
+      expect(body, {
+        'requestId': _peer, 'conversationId': _peer, 'operationId': _match,
+        'offerRevision': _peer, 'noticeRevision': 'social-contextual-ai-notice-v1',
+        'action': 'not_now',
+      });
+      return _json(200, {
+        'outcome': 'DecisionRecorded', 'state': 'Declined', 'revision': _match,
+      });
+    };
+    final offer = await api.acquireSocialContextualConsent(owner,
+        requestId: _match, authorizeAccess: () {});
+    expect(offer.reference.conversationId, _peer);
+    expect(offer.reference.sessionEpoch, contextualReference.sessionEpoch);
+    expect(offer.recommendationDescription, 'Private optional suggestions.');
+    final decision = await api.decideSocialContextualConsent(owner, offer: offer,
+        action: SocialContextualConsentAction.notNow, requestId: _peer,
+        authorizeAccess: () {});
+    expect(decision.state, 'Declined');
+    expect(calls, 2);
+  });
+
+  test('C02 continuation rejects changed conversation, unchanged operation or epochs', () async {
+    final owner = session.backendSession!;
+    Future<SocialContextualConsentOffer> continueContext() =>
+        api.acquireSocialContextualConsent(owner, requestId: _peer,
+            previous: contextualReference, authorizeAccess: () {});
+    reply = (options) async {
+      expect(jsonDecode(options.data as String), {
+        'requestId': _peer, 'previousConversationId': _peer,
+        'previousOperationId': _match,
+      });
+      return _json(200, acquiredOffer(conversationId: _match, operationId: _peer));
+    };
+    await expectLater(continueContext(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async => _json(200, acquiredOffer());
+    await expectLater(continueContext(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async => _json(200, acquiredOffer(operationId: _peer)
+        ..['moduleEpoch'] = _match);
+    await expectLater(continueContext(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async => _json(200, acquiredOffer(operationId: _peer));
+    final offer = await continueContext();
+    expect(offer.reference.conversationId, _peer);
+    expect(offer.reference.operationId, _peer);
+    expect(calls, 4);
+  });
+
+  test('C02 acquisition rejects recommendation content and stale notice; never replays POST', () async {
+    final owner = session.backendSession!;
+    Future<SocialContextualConsentOffer> acquire() =>
+        api.acquireSocialContextualConsent(owner, requestId: _match,
+            authorizeAccess: () {});
+    reply = (_) async => _json(200, acquiredOffer()..['recommendation'] = 'forbidden');
+    await expectLater(acquire(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async => _json(200, acquiredOffer()..['noticeRevision'] = 'unknown');
+    await expectLater(acquire(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async => _json(401, {});
+    await expectLater(acquire(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 3);
+  });
+
+  test('C02 explicit decision rejects contradictory state and lost admission', () async {
+    final owner = session.backendSession!;
+    reply = (_) async => _json(200, acquiredOffer());
+    final offer = await api.acquireSocialContextualConsent(owner,
+        requestId: _match, authorizeAccess: () {});
+    Future<SocialContextualConsentResult> decline() =>
+        api.decideSocialContextualConsent(owner, offer: offer,
+            action: SocialContextualConsentAction.notNow,
+            requestId: _peer, authorizeAccess: () {});
+    reply = (_) async => _json(200, {
+      'outcome': 'AlreadyRecorded', 'state': 'GrantedUnused', 'revision': _peer,
+    });
+    await expectLater(decline(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {
+        'outcome': 'DecisionRecorded', 'state': 'Declined', 'revision': _peer,
+      });
+    };
+    await expectLater(decline(), throwsA(isA<HandoffFailure>()));
+    await expectLater(decline(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 3);
+  });
 
   test('C02 consent uses exact existing apply and status contracts', () async {
     final owner = session.backendSession!;

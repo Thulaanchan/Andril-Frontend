@@ -31,6 +31,7 @@ class SocialHomeScreen extends StatefulWidget {
   final int currentNavigationIndex;
   final ValueChanged<int>? onDestinationSelected;
   final bool showBottomNav;
+  final Widget? contextualConsentPanel;
 
   const SocialHomeScreen({
     super.key,
@@ -45,6 +46,7 @@ class SocialHomeScreen extends StatefulWidget {
     this.currentNavigationIndex = 0,
     this.onDestinationSelected,
     this.showBottomNav = true,
+    this.contextualConsentPanel,
   });
 
   @override
@@ -173,6 +175,8 @@ class _SocialHomeScreenState extends State<SocialHomeScreen> {
                 actions: _vm.quickActions,
                 onActionTap: _vm.triggerQuickAction,
               ),
+              if (widget.contextualConsentPanel != null)
+                widget.contextualConsentPanel!,
               const SizedBox(height: 24),
               if (_vm.isServiceUnavailable)
                 Padding(

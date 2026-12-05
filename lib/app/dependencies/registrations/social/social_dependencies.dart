@@ -112,6 +112,11 @@ class SocialDependenciesScope {
     return _apiClient;
   }
 
+  /// Explicit non-production consent-only preview. Does not enable dispatch.
+  bool get contextualConsentPreviewEnabled => !_isDisposed &&
+      const bool.fromEnvironment('ANDRIL_SOCIAL_CONTEXTUAL_CONSENT_PREVIEW') &&
+      const {'development', 'testing', 'staging'}.contains(_appConfig?.environment);
+
   /// Authoritative Social access evidence.
   SocialAccessEvidence? get accessEvidence {
     _checkDisposed();
