@@ -345,7 +345,7 @@ void main() {
   test('B02 configuration requires host evidence and uses exact revision', () async {
     final zones = SocialZoneReadRepository(api: api, session: session,
         isAuthorized: () => allowed);
-    final current = SocialZoneDetails(
+    final current = const SocialZoneDetails(
       card: SocialZoneCard(id: _peer, name: 'Music Zone'),
       description: null, discoverable: false, visibility: 'private', revision: 3,
     );
