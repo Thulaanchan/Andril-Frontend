@@ -679,6 +679,78 @@ class AndrilApiClient {
     return matchId;
   }
 
+  /// Persistent direct-chat HTTP transport, fixed to the Social module.
+  /// History returns the latest bounded snapshot, not an invented cursor.
+  Future<List<Object?>> readSocialMatchMessages(
+    BackendSession session, {
+    required String conversationId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    _validateNotificationId(conversationId);
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    const headers = {'Cache-Control': 'no-store'};
+    const query = {'module': 'social', 'limit': '50'};
+    final path = '/api/v1/communication/chat/conversations/$conversationId/messages';
+    final sent = await _send('GET', path, session,
+        query: query, headers: headers, authorize: authorize);
+    final response = await _retryNotificationReadAfter401(
+        sent, 'GET', path, session, query: query, headers: headers,
+        authorize: authorize);
+    authorize();
+    final result = _interpretNotificationJson(response, expectList: true);
+    if (result is! List || result.length > 50) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return List<Object?>.unmodifiable(result);
+  }
+
+  /// Only text; no fabricated delivery receipts, sender or MoodTone authority.
+  /// Never replay a write automatically.
+  Future<Map<String, Object?>> sendSocialMatchMessage(
+    BackendSession session, {
+    required String conversationId,
+    required String messageId,
+    required String text,
+    required VoidCallback authorizeAccess,
+  }) async {
+    _validateNotificationId(conversationId);
+    _validateNotificationId(messageId);
+    if (text.trim().isEmpty) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    final sent = await _send('POST',
+        '/api/v1/communication/chat/conversations/$conversationId/messages',
+        session, body: {'module': 'social', 'messageId': messageId, 'text': text},
+        headers: const {'Cache-Control': 'no-store'}, authorize: authorize);
+    authorize();
+    final raw = _interpretNotificationJson(sent.response,
+        expectList: false, expectedStatus: 201);
+    if (raw is! Map<String, Object?> ||
+        raw.length != 5 || raw['module'] != 'social' ||
+        raw['conversationId'] != conversationId ||
+        raw['messageId'] != messageId || raw['text'] != text ||
+        raw['createdAtUtc'] is! String ||
+        DateTime.tryParse(raw['createdAtUtc'] as String)?.isUtc != true) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return raw;
+  }
+
   Future<Map<String, Object?>> requestSocialRelationship(
     BackendSession session, {
     required String targetProfileId,
