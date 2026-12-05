@@ -12,6 +12,8 @@ import 'package:andril_mobile/features/social/zones/group_contracts/social_zone_
 import 'package:andril_mobile/features/social/interests_preferences/domain/social_preferences_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
+import 'package:andril_mobile/features/social/contextual_ai/presentation/social_contextual_consent_panel.dart';
 
 import '../../shared_core/authentication/foundation_fakes.dart';
 
@@ -131,6 +133,46 @@ void main() {
     'recommendationDescription': 'Private optional suggestions.',
     'currentConversationUseDescription': 'Only the active self-scoped context.',
   };
+
+  testWidgets('C02 consent panel requires explicit action and clears on admission loss',
+      (tester) async {
+    reply = (options) async {
+      if (options.uri.path.endsWith('/context/acquire')) {
+        return _json(200, acquiredOffer());
+      }
+      expect(options.uri.path, endsWith('/consent/decision'));
+      expect(jsonDecode(options.data as String)['action'], 'not_now');
+      return _json(200, {
+        'outcome': 'DecisionRecorded', 'state': 'Declined', 'revision': _match,
+      });
+    };
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: SocialContextualConsentPanel(
+        api: api, session: session, authorizationChanges: session,
+        isAuthorized: () => allowed,
+      )),
+    )));
+    expect(calls, 0);
+    expect(find.byKey(const Key('c02-allow')), findsNothing);
+    await tester.tap(find.byKey(const Key('c02-acquire')));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.text('Private optional suggestions.'), findsOneWidget);
+    expect(find.text('Only the active self-scoped context.'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('c02-not-now')));
+    await tester.tap(find.byKey(const Key('c02-not-now')));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.text('Not now recorded. No new offer unless you request one.'),
+        findsOneWidget);
+    expect(find.text('Request again'), findsOneWidget);
+    session.clearModuleAdmission('social');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-acquire')), findsNothing);
+    expect(find.byKey(const Key('c02-consent-status')), findsNothing);
+    expect(calls, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   test('C02 acquisition and decision use server notice and no client evidence', () async {
     final owner = session.backendSession!;

@@ -1,0 +1,290 @@
+import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
+import 'package:andril_mobile/core/security/session/session_controller.dart';
+import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+
+/// Consent-only, caller-owned Social preview. No messages, prompt, generation,
+/// provider calls, local durable IDs or participant data. The host controls entry.
+class SocialContextualConsentPanel extends StatefulWidget {
+  const SocialContextualConsentPanel({
+    super.key,
+    required this.api,
+    required this.session,
+    required this.authorizationChanges,
+    required this.isAuthorized,
+  });
+
+  final AndrilApiClient api;
+  final SessionController session;
+  final Listenable authorizationChanges;
+  final bool Function() isAuthorized;
+
+  @override
+  State<SocialContextualConsentPanel> createState() =>
+      _SocialContextualConsentPanelState();
+}
+
+class _SocialContextualConsentPanelState
+    extends State<SocialContextualConsentPanel> {
+  late final BackendSession? _owner;
+  SocialContextualConsentOffer? _offer;
+  String? _status;
+  String? _acquireKey;
+  String? _decisionKey;
+  String? _withdrawKey;
+  SocialContextualConsentAction? _pendingDecision;
+  bool _busy = false;
+  bool _error = false;
+  int _generation = 0;
+
+  bool get _admitted => mounted &&
+      _owner != null &&
+      widget.session.backendSession == _owner &&
+      widget.session.activeModule == 'social' &&
+      widget.session.isModuleHomeAuthorized('social') &&
+      widget.isAuthorized();
+
+  @override
+  void initState() {
+    super.initState();
+    _owner = widget.session.backendSession;
+    widget.authorizationChanges.addListener(_authorizationChanged);
+  }
+
+  @override
+  void didUpdateWidget(SocialContextualConsentPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.authorizationChanges != widget.authorizationChanges) {
+      oldWidget.authorizationChanges.removeListener(_authorizationChanged);
+      widget.authorizationChanges.addListener(_authorizationChanged);
+    }
+    if (!_admitted) _clear();
+  }
+
+  void _clear() {
+    _generation++;
+    _offer = null;
+    _status = null;
+    _acquireKey = null;
+    _decisionKey = null;
+    _withdrawKey = null;
+    _pendingDecision = null;
+    _busy = false;
+    _error = false;
+  }
+
+  void _authorizationChanged() {
+    if (!mounted) return;
+    if (!_admitted) setState(_clear);
+  }
+
+  @override
+  void dispose() {
+    widget.authorizationChanges.removeListener(_authorizationChanged);
+    _clear();
+    super.dispose();
+  }
+
+  Future<void> _run<T>(
+    Future<T> Function(VoidCallback authorize) send,
+    void Function(T) apply,
+  ) async {
+    if (_busy || !_admitted) return;
+    final generation = _generation;
+    void authorize() {
+      if (!_admitted || generation != _generation) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+    }
+    setState(() {
+      _busy = true;
+      _error = false;
+    });
+    try {
+      final result = await send(authorize);
+      authorize();
+      setState(() => apply(result));
+    } catch (_) {
+      if (_admitted && generation == _generation) {
+        // A failed response can be a committed server action. Do not create a
+        // different request or infer consent. Explicit retry reuses the key.
+        setState(() => _error = true);
+      }
+    } finally {
+      if (mounted && generation == _generation) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  bool get _terminal =>
+      const {'Declined', 'Revoked', 'Expired', 'Completed', 'Failed'}
+          .contains(_status);
+
+  Future<void> _acquire() async {
+    if (!_admitted || _busy || (_offer != null && !_terminal)) return;
+    final request = _acquireKey ??= const Uuid().v4();
+    await _run<SocialContextualConsentOffer>(
+      (authorize) => widget.api.acquireSocialContextualConsent(
+        _owner!,
+        requestId: request,
+        previous: _offer?.reference,
+        authorizeAccess: authorize,
+      ),
+      (offer) {
+        _offer = offer;
+        _status = 'AwaitingConsent';
+        _acquireKey = null;
+        _decisionKey = null;
+        _pendingDecision = null;
+        _withdrawKey = null;
+      },
+    );
+  }
+
+  Future<void> _decide(SocialContextualConsentAction action) async {
+    final offer = _offer;
+    if (!_admitted || _busy || offer == null || _status != 'AwaitingConsent' ||
+        (_pendingDecision != null && _pendingDecision != action)) return;
+    _pendingDecision = action;
+    final request = _decisionKey ??= const Uuid().v4();
+    await _run<SocialContextualConsentResult>(
+      (authorize) => widget.api.decideSocialContextualConsent(
+        _owner!,
+        offer: offer,
+        action: action,
+        requestId: request,
+        authorizeAccess: authorize,
+      ),
+      _applyResult,
+    );
+  }
+
+  Future<void> _readStatus() async {
+    final offer = _offer;
+    if (!_admitted || _busy || offer == null || _acquireKey != null) return;
+    await _run<SocialContextualConsentResult>(
+      (authorize) => widget.api.requestSocialContextualConsent(
+        _owner!,
+        reference: offer.reference,
+        action: SocialContextualConsentAction.status,
+        authorizeAccess: authorize,
+      ),
+      _applyResult,
+    );
+  }
+
+  Future<void> _withdraw() async {
+    final offer = _offer;
+    if (!_admitted || _busy || offer == null || _pendingDecision != null ||
+        _status != 'GrantedUnused') return;
+    final request = _withdrawKey ??= const Uuid().v4();
+    await _run<SocialContextualConsentResult>(
+      (authorize) => widget.api.requestSocialContextualConsent(
+        _owner!,
+        reference: offer.reference,
+        action: SocialContextualConsentAction.withdraw,
+        requestId: request,
+        authorizeAccess: authorize,
+      ),
+      _applyResult,
+    );
+  }
+
+  void _applyResult(SocialContextualConsentResult result) {
+    final state = result.state ?? result.outcome;
+    if (const {'AwaitingConsent', 'GrantedUnused', 'Declined', 'Expired', 'Revoked'}
+        .contains(state)) {
+      _status = state;
+      if (state != 'AwaitingConsent') {
+        _pendingDecision = null;
+        _decisionKey = null;
+      }
+      if (state != 'GrantedUnused') _withdrawKey = null;
+    } else {
+      // No permission can be inferred from a denial or unexpected result.
+      _error = true;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_admitted) return const SizedBox.shrink();
+    final offer = _offer;
+    final awaiting = _status == 'AwaitingConsent';
+    final granted = _status == 'GrantedUnused';
+    final label = switch (_status) {
+      'AwaitingConsent' => 'Your choice is required.',
+      'GrantedUnused' => 'Permission recorded. It expires if unused after five minutes.',
+      'Declined' => 'Not now recorded. No new offer unless you request one.',
+      'Expired' => 'Unused permission expired.',
+      'Revoked' => 'Permission withdrawn.',
+      _ => 'No private recommendation permission is active.',
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Private AI suggestions', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              const Text('Consent preview only. Recommendation generation is unavailable.'),
+              const SizedBox(height: 8),
+              Text(label, key: const Key('c02-consent-status')),
+              if (_busy) const LinearProgressIndicator(),
+              if (_error) const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('Unable to verify the result. Check status or retry the same action.'),
+              ),
+              if (offer != null && awaiting) ...[
+                const SizedBox(height: 12),
+                Text(offer.recommendationDescription),
+                const SizedBox(height: 6),
+                Text(offer.currentConversationUseDescription),
+                const SizedBox(height: 8),
+                FilledButton(
+                  key: const Key('c02-allow'),
+                  onPressed: _busy || (_pendingDecision != null &&
+                          _pendingDecision != SocialContextualConsentAction.allow)
+                      ? null : () => _decide(SocialContextualConsentAction.allow),
+                  child: Text(_pendingDecision == SocialContextualConsentAction.allow
+                      ? 'Retry Allow' : 'Allow'),
+                ),
+                OutlinedButton(
+                  key: const Key('c02-not-now'),
+                  onPressed: _busy || (_pendingDecision != null &&
+                          _pendingDecision != SocialContextualConsentAction.notNow)
+                      ? null : () => _decide(SocialContextualConsentAction.notNow),
+                  child: Text(_pendingDecision == SocialContextualConsentAction.notNow
+                      ? 'Retry Not now' : 'Not now'),
+                ),
+              ],
+              if (offer == null || _terminal)
+                OutlinedButton(
+                  key: const Key('c02-acquire'),
+                  onPressed: _busy ? null : _acquire,
+                  child: Text(_acquireKey != null ? 'Retry request'
+                      : offer == null ? 'Request consent' : 'Request again'),
+                ),
+              if (granted)
+                OutlinedButton(
+                  key: const Key('c02-withdraw'),
+                  onPressed: _busy ? null : _withdraw,
+                  child: Text(_withdrawKey != null ? 'Retry withdrawal' : 'Withdraw permission'),
+                ),
+              if (offer != null && _acquireKey == null)
+                TextButton(
+                  key: const Key('c02-status'),
+                  onPressed: _busy ? null : _readStatus,
+                  child: const Text('Check status'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
