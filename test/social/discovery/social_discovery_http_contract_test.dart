@@ -168,6 +168,36 @@ void main() {
         authorizeAccess: () {}), throwsA(isA<HandoffFailure>()));
   });
 
+  test('C02 recovery preserves terminal decisions and rejects late responses', () async {
+    final owner = session.backendSession!;
+    Future<SocialContextualConsentRecovery?> recover() =>
+        api.recoverSocialContextualConsent(owner, authorizeAccess: () {});
+    for (final state in ['Declined', 'Expired', 'Revoked']) {
+      reply = (_) async => _json(200, acquiredOffer()
+        ..['outcome'] = state == 'Declined' ? 'Status' : state
+        ..['state'] = state
+        ..['revision'] = state == 'Declined' ? _peer : null
+        ..['noticeRevision'] = null
+        ..['recommendationDescription'] = null
+        ..['currentConversationUseDescription'] = null);
+      final result = await recover();
+      expect(result?.state, state);
+      expect(result?.offer, isNull);
+      expect(result?.reference.operationId, _match);
+    }
+    reply = (_) async => _json(200, acquiredOffer()
+      ..['outcome'] = 'Status'
+      ..['state'] = 'GrantedUnused');
+    await expectLater(recover(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, acquiredOffer()..['outcome'] = 'Status');
+    };
+    await expectLater(recover(), throwsA(isA<HandoffFailure>()));
+    await expectLater(recover(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 5);
+  });
+
   testWidgets('C02 restored grant can be withdrawn without a replacement offer',
       (tester) async {
     reply = (options) async {
