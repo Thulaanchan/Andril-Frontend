@@ -1,0 +1,105 @@
+import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
+import 'package:andril_mobile/core/security/session/session_controller.dart';
+
+/// Exact discovery/details projection; no member count, roles, or categories.
+class SocialZoneCard {
+  const SocialZoneCard({required this.id, required this.name});
+  final String id;
+  final String name;
+}
+
+class SocialZoneDetails {
+  const SocialZoneDetails({
+    required this.card, required this.description,
+    required this.discoverable, required this.visibility, required this.revision,
+  });
+  final SocialZoneCard card;
+  final String? description;
+  final bool discoverable;
+  final String visibility;
+  final int revision;
+}
+
+class SocialZoneReadRepository {
+  SocialZoneReadRepository({
+    required AndrilApiClient api,
+    required SessionController session,
+    required bool Function() isAuthorized,
+  }) : _api = api, _session = session, _owner = session.backendSession,
+       _isAuthorized = isAuthorized;
+
+  final AndrilApiClient _api;
+  final SessionController _session;
+  final BackendSession? _owner;
+  final bool Function() _isAuthorized;
+
+  static final _uuid = RegExp(
+    r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
+  );
+  static bool _validId(Object? id) => id is String && _uuid.hasMatch(id) &&
+      id != '00000000-0000-0000-0000-000000000000';
+
+  bool get isCurrent => _owner != null &&
+      _session.backendSession == _owner &&
+      _session.activeModule == 'social' &&
+      _session.isModuleHomeAuthorized('social') && _isAuthorized();
+
+  void _authorize() {
+    if (!isCurrent) throw const HandoffFailure(HandoffIssue.forbidden);
+  }
+
+  static Never _invalid() =>
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+
+  static SocialZoneCard _card(Object? raw, {required bool details}) {
+    if (raw is! Map<String, dynamic> ||
+        raw.length != (details ? 8 : 4) ||
+        raw['module'] != 'social' || raw['groupKind'] != 3 ||
+        !_validId(raw['id'])) _invalid();
+    final name = raw['name'];
+    if (name is! String || name.trim().isEmpty || name.length > 160) _invalid();
+    return SocialZoneCard(id: raw['id'] as String, name: name);
+  }
+
+  Future<List<SocialZoneCard>> discover({String search = ''}) async {
+    _authorize();
+    final raw = await _api.readSocialZones(
+      _owner!, search: search, authorizeAccess: _authorize,
+    );
+    _authorize();
+    if (raw is! List || raw.length > 25) _invalid();
+    final cards = <SocialZoneCard>[];
+    final seen = <String>{};
+    for (final value in raw) {
+      final card = _card(value, details: false);
+      if (!seen.add(card.id.toLowerCase())) _invalid();
+      cards.add(card);
+    }
+    return List.unmodifiable(cards);
+  }
+
+  Future<SocialZoneDetails> details(String id) async {
+    _authorize();
+    if (!_validId(id)) throw const HandoffFailure(HandoffIssue.badRequest);
+    final raw = await _api.readSocialZones(
+      _owner!, groupId: id, authorizeAccess: _authorize,
+    );
+    _authorize();
+    final card = _card(raw, details: true);
+    if (card.id.toLowerCase() != id.toLowerCase() ||
+        raw is! Map<String, dynamic>) _invalid();
+    final description = raw['description'];
+    final visibility = raw['visibility'];
+    final revision = raw['revision'];
+    final discoverable = raw['isDiscoverable'];
+    if (!raw.containsKey('description') ||
+        (description != null && (description is! String || description.length > 2000)) ||
+        (visibility != 'private' && visibility != 'public') ||
+        revision is! int || revision < 1 || discoverable is! bool) _invalid();
+    return SocialZoneDetails(
+      card: card, description: description as String?,
+      discoverable: discoverable, visibility: visibility as String,
+      revision: revision,
+    );
+  }
+}

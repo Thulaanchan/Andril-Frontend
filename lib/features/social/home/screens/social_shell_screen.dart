@@ -9,6 +9,8 @@ import '../../discovery/presentation/social_discovery_screen.dart';
 import '../../likes_matches/domain/authorization/social_access_boundary.dart';
 import '../../profile/screens/social_my_profile_screen.dart';
 import '../../zones/presentation/social_zones_screen.dart';
+import '../../zones/presentation/social_zone_read_screen.dart';
+import '../../zones/group_contracts/social_zone_read_repository.dart';
 import '../viewmodels/social_home_viewmodel.dart';
 import '../viewmodels/social_navigation_coordinator.dart';
 import 'social_home_screen.dart';
@@ -58,6 +60,8 @@ class SocialShellScreen extends StatefulWidget {
 class _SocialShellScreenState extends State<SocialShellScreen> {
   late final SocialNavigationCoordinator _coordinator;
   late final SocialHomeViewModel _home;
+  SocialZoneReadRepository? _zoneReads;
+  late final Listenable _zoneAuthorizationChanges;
   int _currentIndex = 0;
 
   @override
@@ -73,6 +77,10 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
         );
 
     _home = widget.scope.createHomeViewModel(loadUnreadIndicator: widget.loadUnreadIndicator);
+    _zoneReads = widget.scope.createZoneReadRepository();
+    _zoneAuthorizationChanges = Listenable.merge([
+      widget.scope.sessionController, widget.scope.notificationAuthorizationChanges,
+    ]);
     _coordinator.addListener(_onCoordinatorStateChanged);
   }
 
@@ -302,6 +310,14 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
           ),
 
           // 1: Zones (Communities)
+          if (_zoneReads != null)
+            SocialZoneReadScreen(
+              repository: _zoneReads!,
+              authorizationChanges: _zoneAuthorizationChanges,
+              onCreateZone: () => Navigator.of(context).pushNamed(SocialRoutes.createZone),
+              onMyZones: () => Navigator.of(context).pushNamed(SocialRoutes.myZones),
+            )
+          else
           SocialZonesScreen(
             viewModel: widget.scope.zonesViewModel,
             onZoneSelected: (zone) => Navigator.of(context)

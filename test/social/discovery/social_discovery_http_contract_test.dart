@@ -7,6 +7,7 @@ import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/discovery/data/social_discovery_repository.dart';
 import 'package:andril_mobile/features/social/interests_preferences/data/social_interest_selections_repository.dart';
 import 'package:andril_mobile/features/social/discovery/data/social_location_repository.dart';
+import 'package:andril_mobile/features/social/zones/group_contracts/social_zone_read_repository.dart';
 import 'package:andril_mobile/features/social/interests_preferences/domain/social_preferences_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -266,6 +267,52 @@ void main() {
         : _json(200, {'conversationId': _peer, 'module': 'social'});
     await expectLater(prepare(), throwsA(isA<HandoffFailure>()));
     expect(calls, 4);
+  });
+
+  test('B01 Zone discovery and detail use only Social kind 3 and validated projection', () async {
+    final zones = SocialZoneReadRepository(
+      api: api, session: session, isAuthorized: () => allowed,
+    );
+    reply = (options) async {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/groups/discover');
+      expect(options.uri.queryParameters, {
+        'module': 'social', 'groupKind': '3', 'search': 'Music', 'maximum': '25',
+      });
+      return _json(200, [
+        {'id': _peer, 'module': 'social', 'groupKind': 3, 'name': 'Music Zone'},
+      ]);
+    };
+    final cards = await zones.discover(search: 'Music');
+    expect(cards.single.name, 'Music Zone');
+    reply = (options) async {
+      expect(options.uri.path, '/api/v1/groups/$_peer');
+      expect(options.uri.queryParameters, {'module': 'social', 'groupKind': '3'});
+      return _json(200, {
+        'id': _peer, 'module': 'social', 'groupKind': 3, 'name': 'Music Zone',
+        'description': null, 'isDiscoverable': true, 'visibility': 'private',
+        'revision': 2,
+      });
+    };
+    final details = await zones.details(cards.single.id);
+    expect(details.description, isNull);
+    expect(details.revision, 2);
+  });
+
+  test('B01 rejects cross-module cards and invalidates read after admission loss', () async {
+    final zones = SocialZoneReadRepository(
+      api: api, session: session, isAuthorized: () => allowed,
+    );
+    reply = (_) async => _json(200, [
+      {'id': _peer, 'module': 'learning', 'groupKind': 1, 'name': 'Classroom'},
+    ]);
+    await expectLater(zones.discover(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, []);
+    };
+    await expectLater(zones.discover(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
   });
 
   test('Explore sends only scoped query and maps approved fields', () async {
