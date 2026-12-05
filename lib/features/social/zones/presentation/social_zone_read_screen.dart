@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/themes/social/social_prototype_theme.dart';
 import '../group_contracts/social_zone_read_repository.dart';
+import 'social_zone_participation_panel.dart';
 
 /// Live read-only Zone surface; management and participation stay separate.
 class SocialZoneReadScreen extends StatefulWidget {
@@ -191,7 +192,13 @@ class _SocialZoneReadScreenState extends State<SocialZoneReadScreen> {
                                         Text(details.description ?? 'No description provided.'),
                                         Text('Visibility: ${details.visibility}'),
                                         Text(details.discoverable ? 'Discoverable' : 'Not discoverable'),
-                                        const Text('Membership, roles and member counts are not available in this view.'),
+                                        SocialZoneParticipationPanel(
+                                          key: ValueKey(details.card.id),
+                                          repository: widget.repository,
+                                          authorizationChanges: widget.authorizationChanges,
+                                          zoneId: details.card.id,
+                                        ),
+                                        const Text('Member roles and counts are not available in this view.'),
                                         if (widget.onConfigure != null)
                                           OutlinedButton(
                                             onPressed: () async {

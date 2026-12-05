@@ -20,6 +20,13 @@ class SocialZoneDetails {
   final int revision;
 }
 
+enum SocialZoneParticipation { none, member, pending }
+
+class SocialZoneParticipationResult {
+  const SocialZoneParticipationResult({required this.entityRemoved});
+  final bool entityRemoved;
+}
+
 class SocialZoneReadRepository {
   SocialZoneReadRepository({
     required AndrilApiClient api,
@@ -76,6 +83,57 @@ class SocialZoneReadRepository {
       cards.add(card);
     }
     return List.unmodifiable(cards);
+  }
+
+  Future<SocialZoneParticipation> participation(String id) async {
+    _authorize();
+    if (!_validId(id)) throw const HandoffFailure(HandoffIssue.badRequest);
+    final raw = await _api.requestSocialZoneParticipation(
+      _owner!, groupId: id, operation: SocialZoneParticipationOperation.read,
+      authorizeAccess: _authorize,
+    );
+    _authorize();
+    if (raw is! Map<String, dynamic> || raw.length != 4 ||
+        raw['groupId'] is! String ||
+        (raw['groupId'] as String).toLowerCase() != id.toLowerCase() ||
+        raw['module'] != 'social' || raw['groupKind'] != 3 ||
+        raw['state'] is! int) _invalid();
+    return switch (raw['state']) {
+      0 => SocialZoneParticipation.none,
+      1 => SocialZoneParticipation.member,
+      2 => SocialZoneParticipation.pending,
+      _ => _invalid(),
+    };
+  }
+
+  Future<SocialZoneParticipationResult> changeParticipation(
+    String id, SocialZoneParticipationOperation operation,
+  ) async {
+    _authorize();
+    if (!_validId(id) || operation == SocialZoneParticipationOperation.read) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final requiredState = switch (operation) {
+      SocialZoneParticipationOperation.requestJoin => SocialZoneParticipation.none,
+      SocialZoneParticipationOperation.cancelJoin => SocialZoneParticipation.pending,
+      SocialZoneParticipationOperation.leave => SocialZoneParticipation.member,
+      SocialZoneParticipationOperation.read => throw const HandoffFailure(HandoffIssue.badRequest),
+    };
+    if (await participation(id) != requiredState) {
+      throw const HandoffFailure(HandoffIssue.conflict);
+    }
+    _authorize();
+    final raw = await _api.requestSocialZoneParticipation(
+      _owner!, groupId: id, operation: operation, authorizeAccess: _authorize,
+    );
+    _authorize();
+    if (raw is! Map<String, dynamic> || raw.length != 3 ||
+        raw['success'] != true ||
+        raw['membershipCreated'] is! bool || raw['entityRemoved'] is! bool ||
+        raw['membershipCreated'] == true ||
+        (operation != SocialZoneParticipationOperation.leave &&
+            raw['entityRemoved'] == true)) _invalid();
+    return SocialZoneParticipationResult(entityRemoved: raw['entityRemoved'] as bool);
   }
 
   Future<SocialZoneDetails> create({
