@@ -144,6 +144,12 @@ class SocialContextualConsentRecovery {
   final SocialContextualConsentOffer? offer;
 }
 
+/// An isolated synthetic result authorized by the backend for this session.
+class SocialContextualMockResult {
+  const SocialContextualMockResult(this.content);
+  final String content;
+}
+
 enum SocialZoneParticipationOperation { read, requestJoin, cancelJoin, leave }
 
 /// Closed CF-07 operations. No arbitrary path or module string is accepted.
@@ -1176,6 +1182,41 @@ class AndrilApiClient {
     return SocialContextualConsentResult(
       outcome: outcome, state: expected, revision: revision as String,
     );
+  }
+
+  /// Consumes the server-issued attempt once. An uncertain response is never
+  /// retried with a client-supplied attempt or cached result.
+  Future<SocialContextualMockResult> evaluateSocialContextualMock(
+    BackendSession session, {
+    required SocialContextualConsentReference reference,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeContextualAcquisition(session, authorizeAccess);
+    authorize();
+    if (!_validContextualId(reference.conversationId) ||
+        !_validContextualId(reference.operationId)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'POST',
+      '/api/v1/social/ai/contextual/mock/evaluate',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      body: {
+        'conversationId': reference.conversationId,
+        'operationId': reference.operationId,
+      },
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> || raw.length != 2 ||
+        raw['kind'] != 'mock' || raw['content'] is! String ||
+        !(raw['content'] as String).startsWith('[MOCK] Social AI test response.') ||
+        (raw['content'] as String).length > 256) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return SocialContextualMockResult(raw['content'] as String);
   }
 
   Future<Map<String, Object?>> requestSocialRelationship(

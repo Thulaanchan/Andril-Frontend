@@ -30,6 +30,7 @@ class _SocialContextualConsentPanelState
   SocialContextualConsentOffer? _offer;
   SocialContextualConsentReference? _reference;
   String? _status;
+  String? _mockContent;
   String? _acquireKey;
   String? _decisionKey;
   String? _withdrawKey;
@@ -67,6 +68,7 @@ class _SocialContextualConsentPanelState
     _offer = null;
     _reference = null;
     _status = null;
+    _mockContent = null;
     _acquireKey = null;
     _decisionKey = null;
     _withdrawKey = null;
@@ -120,8 +122,31 @@ class _SocialContextualConsentPanelState
   }
 
   bool get _terminal =>
-      const {'Declined', 'Revoked', 'Expired', 'Completed', 'Failed'}
+      const {'Declined', 'Revoked', 'Expired', 'Completed', 'Failed', 'Unavailable'}
           .contains(_status);
+
+  Future<void> _evaluateMock() async {
+    final reference = _reference;
+    if (!_admitted || _busy || reference == null || _status != 'GrantedUnused') return;
+    setState(() {
+      _status = 'Attempting';
+      _mockContent = null;
+    });
+    await _run<SocialContextualMockResult>(
+      (authorize) => widget.api.evaluateSocialContextualMock(
+        _owner!, reference: reference, authorizeAccess: authorize,
+      ),
+      (result) {
+        _status = 'Completed';
+        _mockContent = result.content;
+      },
+    );
+    if (mounted && _admitted && _status == 'Attempting') {
+      // The attempt may have committed. Only a fresh explicit request can
+      // acquire another offer; never resend this evaluation.
+      setState(() => _status = 'Unavailable');
+    }
+  }
 
   Future<void> _acquire() async {
     if (!_admitted || _busy || (_reference != null && !_terminal)) return;
@@ -137,6 +162,7 @@ class _SocialContextualConsentPanelState
         _offer = offer;
         _reference = offer.reference;
         _status = 'AwaitingConsent';
+        _mockContent = null;
         _acquireKey = null;
         _decisionKey = null;
         _pendingDecision = null;
@@ -237,6 +263,8 @@ class _SocialContextualConsentPanelState
       'Declined' => 'Not now recorded. No new offer unless you request one.',
       'Expired' => 'Unused permission expired.',
       'Revoked' => 'Permission withdrawn.',
+      'Completed' => 'Synthetic suggestion delivered.',
+      'Unavailable' => 'The mock result could not be verified. Request again if you want a new offer.',
       _ => 'No private recommendation permission is active.',
     };
     return Padding(
@@ -249,9 +277,11 @@ class _SocialContextualConsentPanelState
             children: [
               Text('Private AI suggestions', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
-              const Text('Consent preview only. Recommendation generation is unavailable.'),
+              const Text('Isolated mock suggestion. No live model or private messages are used.'),
               const SizedBox(height: 8),
               Text(label, key: const Key('c02-consent-status')),
+              if (_mockContent != null)
+                Text(_mockContent!, key: const Key('c02-mock-result')),
               if (_busy) const LinearProgressIndicator(),
               if (_error) const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
@@ -298,6 +328,12 @@ class _SocialContextualConsentPanelState
                   onPressed: _busy ? null : _acquire,
                   child: Text(_acquireKey != null ? 'Retry request'
                       : _reference == null ? 'Request consent' : 'Request again'),
+                ),
+              if (granted)
+                FilledButton(
+                  key: const Key('c02-evaluate-mock'),
+                  onPressed: _busy ? null : _evaluateMock,
+                  child: const Text('Show mock suggestion'),
                 ),
               if (granted)
                 OutlinedButton(
