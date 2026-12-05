@@ -5,6 +5,7 @@ import 'package:andril_mobile/core/constants/app_config.dart';
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/discovery/data/social_discovery_repository.dart';
+import 'package:andril_mobile/features/common/groups/data/repositories/hobbies_shared_groups_repository.dart';
 import 'package:andril_mobile/features/social/interests_preferences/data/social_interest_selections_repository.dart';
 import 'package:andril_mobile/features/social/discovery/data/social_location_repository.dart';
 import 'package:andril_mobile/features/social/zones/group_contracts/social_zone_read_repository.dart';
@@ -504,6 +505,93 @@ void main() {
     await expectLater(zones.decideAdmission(_peer, _match, approve: false),
         throwsA(isA<HandoffFailure>()));
     expect(calls, 3);
+  });
+
+  test('B05 Hobbies adapter is inaccessible from Social and rejects cross-module projections', () async {
+    final denied = HobbiesSharedGroupsRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    await expectLater(denied.execute(SharedGroupOperation.discover),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 0);
+    session.setModuleAdmission(owner: session.backendSession!, module: 'hobbies',
+        authorized: true, setActive: true);
+    final clubs = HobbiesSharedGroupsRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    reply = (options) async {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/groups/discover');
+      expect(options.uri.queryParameters, {
+        'module': 'hobbies', 'groupKind': '2', 'search': '', 'maximum': '25',
+      });
+      return _json(200, [
+        {'id': _peer, 'module': 'hobbies', 'groupKind': 2, 'name': 'Music Club'},
+      ]);
+    };
+    final rows = await clubs.execute(SharedGroupOperation.discover) as List;
+    expect(rows.single['name'], 'Music Club');
+    reply = (_) async => _json(200, [
+      {'id': _peer, 'module': 'social', 'groupKind': 3, 'name': 'Wrong scope'},
+    ]);
+    await expectLater(clubs.execute(SharedGroupOperation.discover),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
+    session.setActiveModule('social');
+    await expectLater(clubs.execute(SharedGroupOperation.discover),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
+  });
+
+  test('B05 creation uses fixed Club kind and server-confirmed status', () async {
+    session.setModuleAdmission(owner: session.backendSession!, module: 'hobbies',
+        authorized: true, setActive: true);
+    final clubs = HobbiesSharedGroupsRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    final dto = {
+      'id': _peer, 'module': 'hobbies', 'groupKind': 2, 'name': 'Music Club',
+      'description': null, 'isDiscoverable': false, 'visibility': 'private',
+      'revision': 1,
+    };
+    Future<Object> create() => clubs.execute(SharedGroupOperation.create,
+        name: 'Music Club', discoverable: false, visibility: 'private');
+    reply = (options) async {
+      expect(options.method, 'POST');
+      expect(options.uri.path, '/api/v1/groups');
+      expect(jsonDecode(options.data as String), {
+        'module': 'hobbies', 'groupKind': 2, 'name': 'Music Club',
+        'description': null, 'isDiscoverable': false, 'visibility': 'private',
+      });
+      return _json(201, dto);
+    };
+    expect((await create() as Map)['id'], _peer);
+    reply = (_) async => _json(200, dto);
+    await expectLater(create(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
+  });
+
+  test('B05 no mutation replay after conflict or revoked Hobbies scope', () async {
+    session.setModuleAdmission(owner: session.backendSession!, module: 'hobbies',
+        authorized: true, setActive: true);
+    final clubs = HobbiesSharedGroupsRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    reply = (options) async {
+      expect(options.method, 'POST');
+      expect(options.uri.path, '/api/v1/groups/$_peer/admissions');
+      expect(jsonDecode(options.data as String), {
+        'module': 'hobbies', 'groupKind': 2, 'requestId': _match, 'approve': true,
+      });
+      return _json(409, {'status': 409, 'code': 'group_capacity'});
+    };
+    await expectLater(clubs.execute(SharedGroupOperation.decideAdmission,
+        groupId: _peer, requestId: _match, approve: true),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 1);
+    reply = (_) async {
+      session.clearModuleAdmission('hobbies');
+      return _json(200, []);
+    };
+    await expectLater(clubs.execute(SharedGroupOperation.admissions, groupId: _peer),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
   });
 
   test('Explore sends only scoped query and maps approved fields', () async {
