@@ -12,6 +12,7 @@ class SocialZoneReadScreen extends StatefulWidget {
     this.zoneId,
     this.onCreateZone,
     this.onMyZones,
+    this.onConfigure,
   });
 
   final SocialZoneReadRepository repository;
@@ -19,6 +20,7 @@ class SocialZoneReadScreen extends StatefulWidget {
   final String? zoneId;
   final VoidCallback? onCreateZone;
   final VoidCallback? onMyZones;
+  final Future<void> Function()? onConfigure;
 
   @override
   State<SocialZoneReadScreen> createState() => _SocialZoneReadScreenState();
@@ -190,6 +192,15 @@ class _SocialZoneReadScreenState extends State<SocialZoneReadScreen> {
                                         Text('Visibility: ${details.visibility}'),
                                         Text(details.discoverable ? 'Discoverable' : 'Not discoverable'),
                                         const Text('Membership, roles and member counts are not available in this view.'),
+                                        if (widget.onConfigure != null)
+                                          OutlinedButton(
+                                            onPressed: () async {
+                                              if (!widget.repository.isCurrent) return;
+                                              await widget.onConfigure!();
+                                              if (mounted) await _load();
+                                            },
+                                            child: const Text('Edit Zone configuration'),
+                                          ),
                                       ],
                                     )
                                   : cards == null || cards.isEmpty

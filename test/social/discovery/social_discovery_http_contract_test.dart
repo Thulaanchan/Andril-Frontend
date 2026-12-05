@@ -315,6 +315,68 @@ void main() {
     expect(calls, 2);
   });
 
+  test('B02 creates only the Social group contract and requires 201', () async {
+    final zones = SocialZoneReadRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    final dto = {
+      'id': _peer, 'module': 'social', 'groupKind': 3, 'name': 'Music Zone',
+      'description': null, 'isDiscoverable': false, 'visibility': 'private',
+      'revision': 1,
+    };
+    reply = (options) async {
+      expect(options.method, 'POST');
+      expect(options.uri.path, '/api/v1/groups');
+      expect(jsonDecode(options.data as String), {
+        'module': 'social', 'groupKind': 3, 'name': 'Music Zone',
+        'description': null, 'isDiscoverable': false, 'visibility': 'private',
+      });
+      return _json(201, dto);
+    };
+    final created = await zones.create(name: 'Music Zone', description: null,
+        discoverable: false, visibility: 'private');
+    expect(created.card.id, _peer);
+    reply = (_) async => _json(200, dto);
+    await expectLater(zones.create(name: 'Music Zone', description: null,
+        discoverable: false, visibility: 'private'), throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
+  });
+
+  test('B02 configuration requires host evidence and uses exact revision', () async {
+    final zones = SocialZoneReadRepository(api: api, session: session,
+        isAuthorized: () => allowed);
+    final current = const SocialZoneDetails(
+      card: SocialZoneCard(id: _peer, name: 'Music Zone'),
+      description: null, discoverable: false, visibility: 'private', revision: 3,
+    );
+    var host = false;
+    Future<SocialZoneDetails> save() => zones.configure(
+      current: current, name: 'Updated Zone', description: null,
+      discoverable: true, visibility: 'private', hasHostAuthority: () => host,
+    );
+    await expectLater(save(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 0);
+    host = true;
+    reply = (options) async {
+      expect(options.method, 'PUT');
+      expect(options.uri.path, '/api/v1/groups/$_peer/configuration');
+      expect(jsonDecode(options.data as String), {
+        'module': 'social', 'groupKind': 3, 'name': 'Updated Zone',
+        'description': null, 'isDiscoverable': true, 'visibility': 'private',
+        'expectedRevision': 3,
+      });
+      return _json(409, {'status': 409, 'code': 'revision_conflict'});
+    };
+    await expectLater(save(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 1);
+    reply = (_) async => _json(200, {
+      'id': _peer, 'module': 'social', 'groupKind': 3, 'name': 'Updated Zone',
+      'description': null, 'isDiscoverable': true, 'visibility': 'private',
+      'revision': 4,
+    });
+    expect((await save()).revision, 4);
+    expect(calls, 2);
+  });
+
   test('Explore sends only scoped query and maps approved fields', () async {
     reply = (options) async {
       expect(options.method, 'GET');
