@@ -22,6 +22,7 @@ import '../../../../features/common/notifications/data/repositories/notification
 import '../../../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
 import '../../../../features/common/chat/presentation/navigation/group_chat_route_factory.dart';
+import '../../../../features/common/chat/presentation/screens/verified_social_text_chat_screen.dart';
 import '../../../../features/common/live_streaming/presentation/live_streaming_screen.dart';
 import '../../../../features/common/safety_reporting/presentation/safety_report_screen.dart';
 import '../../../../features/common/chat/domain/module_config.dart';
@@ -364,15 +365,41 @@ class SocialRouter {
                 : scope.createRelationshipViewModel(),
             onOpenChat:
                 connectionsChatHandlerBuilder?.call(context) ?? onChatHandoff,
-            onPrepareConversation: onVerifiedConversation == null ? null :
-                (entry) async {
+            onPrepareConversation: onVerifiedConversation == null &&
+                (scope.notificationApiClient == null || datingProfileId == null)
+                ? null : (entry) async {
                   final matchId = entry.matchId;
                   if (matchId == null || scope.isDisposed ||
                       !scope.isSocialAuthorized) return;
+                  final session = scope.sessionController;
+                  final owner = session?.backendSession;
+                  final evidence = scope.accessEvidence;
+                  final profile = datingProfileId?.call();
+                  final api = scope.notificationApiClient;
+                  bool current() => !scope.isDisposed &&
+                      scope.isSocialAuthorized && scope.accessEvidence == evidence &&
+                      owner != null && session?.backendSession == owner &&
+                      session?.activeModule == 'social' &&
+                      session?.isModuleHomeAuthorized('social') == true &&
+                      datingProfileId?.call() == profile;
+                  if (!current()) return;
                   final id = await scope.prepareMatchConversation(entry.profileId, matchId);
-                  if (context.mounted && !scope.isDisposed && scope.isSocialAuthorized) {
+                  if (!context.mounted || !current()) return;
+                  if (onVerifiedConversation != null) {
                     onVerifiedConversation!(id);
+                    return;
                   }
+                  if (session == null || owner == null || api == null ||
+                      profile == null || profile == entry.profileId) return;
+                  await Navigator.of(context).push<void>(MaterialPageRoute(
+                    builder: (_) => VerifiedSocialTextChatScreen(
+                      api: api, owner: owner, ownProfileId: profile,
+                      peerProfileId: entry.profileId, conversationId: id,
+                      authorizationChanges: Listenable.merge([
+                        session, scope.notificationAuthorizationChanges,
+                      ]), isAuthorized: current,
+                    ),
+                  ));
                 },
           ),
         ),
