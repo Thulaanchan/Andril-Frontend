@@ -255,6 +255,7 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
       key: ValueKey(evidence),
       api: api,
       session: session,
+      mockEnabled: scope.contextualMockPreviewEnabled,
       authorizationChanges: _zoneAuthorizationChanges,
       isAuthorized: () => !scope.isDisposed &&
           scope.accessEvidence == evidence && scope.isSocialAuthorized,

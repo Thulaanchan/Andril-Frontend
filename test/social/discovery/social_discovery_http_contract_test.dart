@@ -371,6 +371,86 @@ void main() {
     expect(calls, 2);
   });
 
+  test('C02 mock evaluation sends only owned selectors and rejects unmarked output', () async {
+    final owner = session.backendSession!;
+    reply = (options) async {
+      expect(options.method, 'POST');
+      expect(options.uri.path, '/api/v1/social/ai/contextual/mock/evaluate');
+      expect(options.headers['Authorization'], 'Bearer controlled.jwt.token');
+      expect(options.headers['Cache-Control'], 'no-store');
+      expect(jsonDecode(options.data as String), {
+        'conversationId': _peer, 'operationId': _match,
+      });
+      return _json(200, {
+        'kind': 'mock',
+        'content': '[MOCK] Social AI test response. No live model or Social matching data were used.',
+      });
+    };
+    final result = await api.evaluateSocialContextualMock(owner,
+        reference: contextualReference, authorizeAccess: () {});
+    expect(result.content, startsWith('[MOCK] Social AI test response.'));
+    expect(calls, 1);
+    reply = (_) async => _json(200, {'kind': 'mock', 'content': 'private text'});
+    await expectLater(api.evaluateSocialContextualMock(owner,
+        reference: contextualReference, authorizeAccess: () {}),
+        throwsA(isA<HandoffFailure>()));
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {
+        'kind': 'mock', 'content': '[MOCK] Social AI test response.',
+      });
+    };
+    await expectLater(api.evaluateSocialContextualMock(owner,
+        reference: contextualReference, authorizeAccess: () {}),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 3);
+  });
+
+  testWidgets('C02 mock result is shown only after Allow and cleared on admission loss',
+      (tester) async {
+    reply = (options) async {
+      if (options.uri.path.endsWith('/context/acquire')) {
+        return _json(200, acquiredOffer());
+      }
+      if (options.uri.path.endsWith('/consent/decision')) {
+        return _json(200, {
+          'outcome': 'DecisionRecorded', 'state': 'GrantedUnused',
+          'revision': _match,
+        });
+      }
+      expect(options.uri.path, endsWith('/mock/evaluate'));
+      return _json(200, {
+        'kind': 'mock',
+        'content': '[MOCK] Social AI test response. No live model or Social matching data were used.',
+      });
+    };
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: SocialContextualConsentPanel(
+        api: api, session: session, mockEnabled: true,
+        authorizationChanges: session,
+        isAuthorized: () => allowed,
+      )),
+    )));
+    expect(find.byKey(const Key('c02-evaluate-mock')), findsNothing);
+    await tester.tap(find.byKey(const Key('c02-acquire')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-evaluate-mock')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('c02-allow')));
+    await tester.tap(find.byKey(const Key('c02-allow')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-evaluate-mock')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('c02-evaluate-mock')));
+    await tester.tap(find.byKey(const Key('c02-evaluate-mock')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsOneWidget);
+    expect(find.byKey(const Key('c02-evaluate-mock')), findsNothing);
+    expect(calls, 3);
+    session.clearModuleAdmission('social');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test('C02 continuation rejects changed conversation, unchanged operation or epochs', () async {
     final owner = session.backendSession!;
     Future<SocialContextualConsentOffer> continueContext() =>

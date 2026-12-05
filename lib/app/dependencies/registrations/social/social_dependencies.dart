@@ -117,6 +117,9 @@ class SocialDependenciesScope {
       const bool.fromEnvironment('ANDRIL_SOCIAL_CONTEXTUAL_CONSENT_PREVIEW') &&
       const {'development', 'testing', 'staging'}.contains(_appConfig?.environment);
 
+  bool get contextualMockPreviewEnabled => contextualConsentPreviewEnabled &&
+      const bool.fromEnvironment('ANDRIL_SOCIAL_CONTEXTUAL_MOCK_PREVIEW');
+
   /// Authoritative Social access evidence.
   SocialAccessEvidence? get accessEvidence {
     _checkDisposed();
