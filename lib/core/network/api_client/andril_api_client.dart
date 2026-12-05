@@ -579,6 +579,47 @@ class AndrilApiClient {
 
   /// Current Dating relationship evidence or explicit match revocation.
   /// Only the read is eligible for automatic credential-refresh replay.
+  /// C01: server-authorized direct conversation creation, no implicit replay.
+  Future<String> prepareSocialMatchConversation(
+    BackendSession session, {
+    required String matchId,
+    required String peerProfileId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    _validateNotificationId(matchId);
+    _validateNotificationId(peerProfileId);
+    authorize();
+    final status = await requestSocialRelationship(session,
+        targetProfileId: peerProfileId, revoke: false, authorizeAccess: authorize);
+    final time = status['matchedAtUtc'];
+    if (status['hasActiveMatch'] != true ||
+        status['matchId'] != matchId ||
+        time is! String || DateTime.tryParse(time)?.isUtc != true) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+    authorize();
+    final sent = await _send('POST', '/api/v1/communication/chat/conversations',
+        session, body: {
+          'module': 'social', 'conversationId': matchId,
+          'peerProfileId': peerProfileId,
+        }, headers: const {'Cache-Control': 'no-store'}, authorize: authorize);
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, dynamic> || raw.length != 2 ||
+        raw['module'] != 'social' || raw['conversationId'] != matchId) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return matchId;
+  }
+
   Future<Map<String, Object?>> requestSocialRelationship(
     BackendSession session, {
     required String targetProfileId,
