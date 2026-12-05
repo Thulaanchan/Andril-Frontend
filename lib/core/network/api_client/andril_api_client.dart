@@ -405,6 +405,65 @@ class AndrilApiClient {
     throw const HandoffFailure(HandoffIssue.invalidResponse);
   }
 
+  /// Private, caller-only personality evidence. No candidate ID is accepted.
+  Future<Map<String, Object?>> readOwnSocialPersonality(
+    BackendSession session, {
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+
+    final sent = await _send(
+      'GET',
+      '/api/v1/social/matching/personality/me',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final result = _interpretNotificationJson(sent.response, expectList: false);
+    if (result is! Map<String, Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return result;
+  }
+
+  /// Explicit owner-only personality mutation; never automatically replay.
+  Future<void> writeOwnSocialPersonality(
+    BackendSession session, {
+    required bool confirmation,
+    required Map<String, Object?> body,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'social' ||
+          !_session.isModuleHomeAuthorized('social')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+      authorizeAccess();
+    }
+    final path = confirmation ? 'confirmation' : 'preferences';
+    final sent = await _send(
+      'PUT', '/api/v1/social/matching/personality/$path', session,
+      body: body,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    if (sent.response.statusCode == 204 &&
+        (sent.response.data == null || sent.response.data!.isEmpty)) return;
+    _interpret('/api/v1/social/matching/personality/$path', sent.response,
+        isMeEndpoint: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
   /// Full replacement of caller-owned matching preferences; no GET contract.
   /// Never replay writes after authentication failure.
   Future<void> saveSocialMatchingPreferences(
