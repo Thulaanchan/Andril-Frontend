@@ -10,12 +10,14 @@ class SocialContextualConsentPanel extends StatefulWidget {
     super.key,
     required this.api,
     required this.session,
+    this.mockEnabled = false,
     required this.authorizationChanges,
     required this.isAuthorized,
   });
 
   final AndrilApiClient api;
   final SessionController session;
+  final bool mockEnabled;
   final Listenable authorizationChanges;
   final bool Function() isAuthorized;
 
@@ -127,7 +129,8 @@ class _SocialContextualConsentPanelState
 
   Future<void> _evaluateMock() async {
     final reference = _reference;
-    if (!_admitted || _busy || reference == null || _status != 'GrantedUnused') return;
+    if (!widget.mockEnabled || !_admitted || _busy || reference == null ||
+        _status != 'GrantedUnused') return;
     setState(() {
       _status = 'Attempting';
       _mockContent = null;
@@ -277,7 +280,9 @@ class _SocialContextualConsentPanelState
             children: [
               Text('Private AI suggestions', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
-              const Text('Isolated mock suggestion. No live model or private messages are used.'),
+              Text(widget.mockEnabled
+                  ? 'Isolated mock suggestion. No live model or private messages are used.'
+                  : 'Consent preview only. Recommendation generation is unavailable.'),
               const SizedBox(height: 8),
               Text(label, key: const Key('c02-consent-status')),
               if (_mockContent != null)
@@ -329,7 +334,7 @@ class _SocialContextualConsentPanelState
                   child: Text(_acquireKey != null ? 'Retry request'
                       : _reference == null ? 'Request consent' : 'Request again'),
                 ),
-              if (granted)
+              if (granted && widget.mockEnabled)
                 FilledButton(
                   key: const Key('c02-evaluate-mock'),
                   onPressed: _busy ? null : _evaluateMock,

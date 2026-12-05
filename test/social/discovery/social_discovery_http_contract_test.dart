@@ -426,7 +426,8 @@ void main() {
     };
     await tester.pumpWidget(MaterialApp(home: Scaffold(
       body: SingleChildScrollView(child: SocialContextualConsentPanel(
-        api: api, session: session, authorizationChanges: session,
+        api: api, session: session, mockEnabled: true,
+        authorizationChanges: session,
         isAuthorized: () => allowed,
       )),
     )));
