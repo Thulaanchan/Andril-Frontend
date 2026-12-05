@@ -198,6 +198,66 @@ void main() {
     expect(calls, 5);
   });
 
+  test('C02 explicit interrupted recovery sends no client scope or evidence', () async {
+    final owner = session.backendSession!;
+    reply = (options) async {
+      expect(options.method, 'POST');
+      expect(options.uri.path, '/api/v1/social/ai/contextual/context/recover');
+      expect(options.headers['Cache-Control'], 'no-store');
+      expect(options.data, isNull);
+      return _json(200, acquiredOffer()..['outcome'] = 'Status');
+    };
+    final restored = await api.recoverSocialContextualConsent(owner,
+        authorizeAccess: () {}, reconcileInterrupted: true);
+    expect(restored?.state, 'AwaitingConsent');
+    expect(restored?.offer?.revision, _peer);
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, acquiredOffer()..['outcome'] = 'Status');
+    };
+    await expectLater(api.recoverSocialContextualConsent(owner,
+        authorizeAccess: () {}, reconcileInterrupted: true),
+        throwsA(isA<HandoffFailure>()));
+    await expectLater(api.recoverSocialContextualConsent(owner,
+        authorizeAccess: () {}, reconcileInterrupted: true),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 2);
+  });
+
+  testWidgets('C02 interrupted request resumes only after explicit user action',
+      (tester) async {
+    reply = (options) async {
+      expect(options.uri.path, endsWith('/context/recover'));
+      if (options.method == 'GET') {
+        return _json(409, {'error': 'context_not_available'});
+      }
+      expect(options.method, 'POST');
+      expect(options.data, isNull);
+      return _json(200, acquiredOffer()..['outcome'] = 'Status');
+    };
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: SocialContextualConsentPanel(
+        api: api, session: session, authorizationChanges: session,
+        isAuthorized: () => allowed,
+      )),
+    )));
+    expect(calls, 0);
+    await tester.tap(find.byKey(const Key('c02-recover')));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.byKey(const Key('c02-allow')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('c02-resume-interrupted')));
+    await tester.tap(find.byKey(const Key('c02-resume-interrupted')));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.text('Your choice is required.'), findsOneWidget);
+    expect(find.text('Private optional suggestions.'), findsOneWidget);
+    expect(find.byKey(const Key('c02-allow')), findsOneWidget);
+    expect(find.byKey(const Key('c02-not-now')), findsOneWidget);
+    expect(find.byKey(const Key('c02-resume-interrupted')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('C02 restored grant can be withdrawn without a replacement offer',
       (tester) async {
     reply = (options) async {
