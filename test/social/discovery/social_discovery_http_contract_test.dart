@@ -112,6 +112,107 @@ void main() {
         api: api, session: session, isAuthorized: () => allowed,
       );
 
+  const contextualReference = SocialContextualConsentReference(
+    conversationId: _peer,
+    operationId: _match,
+    sessionEpoch: '21234567-89ab-cdef-0123-456789abcdef',
+    moduleEpoch: '31234567-89ab-cdef-0123-456789abcdef',
+  );
+
+  test('C02 consent uses exact existing apply and status contracts', () async {
+    final owner = session.backendSession!;
+    reply = (options) async {
+      expect(options.method, 'POST');
+      expect(options.headers['Authorization'], 'Bearer controlled.jwt.token');
+      expect(options.headers['Cache-Control'], 'no-store');
+      final body = jsonDecode(options.data as String);
+      if (calls == 1) {
+        expect(options.uri.path, '/api/v1/social/ai/contextual/consent/apply');
+        expect(body, {
+          'conversationId': _peer, 'operationId': _match,
+          'sessionEpoch': contextualReference.sessionEpoch,
+          'moduleEpoch': contextualReference.moduleEpoch,
+          'action': 'allow', 'requestId': _match,
+          'offerRevision': _peer, 'evidenceId': _match,
+        });
+        return _json(200, {
+          'outcome': 'DecisionRecorded', 'state': 'GrantedUnused',
+          'revision': _peer,
+        });
+      }
+      expect(options.uri.path, '/api/v1/social/ai/contextual/consent/status');
+      expect(body, {
+        'conversationId': _peer, 'operationId': _match,
+        'sessionEpoch': contextualReference.sessionEpoch,
+        'moduleEpoch': contextualReference.moduleEpoch,
+      });
+      return _json(200, {
+        'outcome': 'Expired', 'state': null, 'revision': null,
+      });
+    };
+    final decision = await api.requestSocialContextualConsent(owner,
+        reference: contextualReference, action: SocialContextualConsentAction.allow,
+        requestId: _match, offerRevision: _peer, evidenceId: _match,
+        authorizeAccess: () {});
+    expect(decision.outcome, 'DecisionRecorded');
+    expect(decision.state, 'GrantedUnused');
+    final status = await api.requestSocialContextualConsent(owner,
+        reference: contextualReference, action: SocialContextualConsentAction.status,
+        authorizeAccess: () {});
+    expect(status.outcome, 'Expired');
+    expect(status.revision, isNull);
+    expect(calls, 2);
+  });
+
+  test('C02 malformed evidence and cross-module admission stop dispatch', () async {
+    final owner = session.backendSession!;
+    await expectLater(api.requestSocialContextualConsent(owner,
+        reference: contextualReference, action: SocialContextualConsentAction.allow,
+        requestId: _match, offerRevision: _peer, authorizeAccess: () {}),
+        throwsA(isA<HandoffFailure>()));
+    expect(calls, 0);
+    session.clearModuleAdmission('social');
+    await expectLater(api.requestSocialContextualConsent(owner,
+        reference: contextualReference, action: SocialContextualConsentAction.status,
+        authorizeAccess: () {}), throwsA(isA<HandoffFailure>()));
+    expect(calls, 0);
+  });
+
+  test('C02 rejects content and wrong action snapshots; never replays POST', () async {
+    final owner = session.backendSession!;
+    Future<SocialContextualConsentResult> apply() =>
+        api.requestSocialContextualConsent(owner,
+            reference: contextualReference,
+            action: SocialContextualConsentAction.notNow, requestId: _match,
+            offerRevision: _peer, evidenceId: _match, authorizeAccess: () {});
+    reply = (_) async => _json(200, {
+      'outcome': 'DecisionRecorded', 'state': 'GrantedUnused', 'revision': _peer,
+    });
+    await expectLater(apply(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async => _json(200, {
+      'outcome': 'DecisionRecorded', 'state': 'Declined', 'revision': _peer,
+      'recommendation': 'not an authorized response field',
+    });
+    await expectLater(apply(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async => _json(401, {});
+    await expectLater(apply(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 3);
+  });
+
+  test('C02 drops consent responses after Social admission is lost', () async {
+    final owner = session.backendSession!;
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {
+        'outcome': 'Status', 'state': 'GrantedUnused', 'revision': _peer,
+      });
+    };
+    await expectLater(api.requestSocialContextualConsent(owner,
+        reference: contextualReference, action: SocialContextualConsentAction.status,
+        authorizeAccess: () {}), throwsA(isA<HandoffFailure>()));
+    expect(calls, 1);
+  });
+
   test('Interests loads catalogue and private selections; clear uses one PUT', () async {
     final paths = <String>[];
     reply = (options) async {
