@@ -1026,16 +1026,19 @@ class AndrilApiClient {
     );
   }
 
-  /// Reads the current server-selected self context. Only an exact structured
-  /// empty response is accepted as absence; a missing route is unavailable.
+  /// Reads the current server-selected self context. Explicit reconciliation
+  /// may finish the original committed request, never grant consent. Call it
+  /// only after a user action. No client evidence or scope IDs are sent.
+  /// Only an exact structured empty response is accepted as absence.
   Future<SocialContextualConsentRecovery?> recoverSocialContextualConsent(
     BackendSession session, {
     required VoidCallback authorizeAccess,
+    bool reconcileInterrupted = false,
   }) async {
     void authorize() => _authorizeContextualAcquisition(session, authorizeAccess);
     authorize();
     final sent = await _send(
-      'GET',
+      reconcileInterrupted ? 'POST' : 'GET',
       '/api/v1/social/ai/contextual/context/recover',
       session,
       headers: const {'Cache-Control': 'no-store'},
