@@ -129,7 +129,8 @@ class _SocialContextualConsentPanelState
 
   Future<void> _evaluateMock() async {
     final reference = _reference;
-    if (!widget.mockEnabled || !_admitted || _busy || reference == null ||
+    if (!widget.mockEnabled || !_admitted || _busy || _withdrawKey != null ||
+        reference == null ||
         _status != 'GrantedUnused') return;
     setState(() {
       _status = 'Attempting';
@@ -337,7 +338,7 @@ class _SocialContextualConsentPanelState
               if (granted && widget.mockEnabled)
                 FilledButton(
                   key: const Key('c02-evaluate-mock'),
-                  onPressed: _busy ? null : _evaluateMock,
+                  onPressed: _busy || _withdrawKey != null ? null : _evaluateMock,
                   child: const Text('Show mock suggestion'),
                 ),
               if (granted)

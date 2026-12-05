@@ -451,6 +451,54 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('C02 uncertain withdrawal blocks mock until withdrawal resolves',
+      (tester) async {
+    var withdrawals = 0;
+    String? withdrawalRequest;
+    reply = (options) async {
+      if (options.uri.path.endsWith('/context/acquire')) {
+        return _json(200, acquiredOffer());
+      }
+      if (options.uri.path.endsWith('/consent/decision')) {
+        return _json(200, {
+          'outcome': 'DecisionRecorded', 'state': 'GrantedUnused', 'revision': _match,
+        });
+      }
+      if (options.uri.path.endsWith('/consent/apply')) {
+        withdrawals++;
+        final request = (jsonDecode(options.data as String) as Map<String, dynamic>)['requestId'] as String;
+        withdrawalRequest ??= request;
+        expect(request, withdrawalRequest);
+        if (withdrawals == 1) return _json(503, {'error': 'unavailable'});
+        return _json(200, {'outcome': 'Withdrawn', 'state': 'Revoked', 'revision': _match});
+      }
+      fail('Unexpected request: ${options.uri.path}');
+    };
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: SocialContextualConsentPanel(
+        api: api, session: session, mockEnabled: true,
+        authorizationChanges: session, isAuthorized: () => allowed,
+      )),
+    )));
+    await tester.tap(find.byKey(const Key('c02-acquire')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-allow')));
+    await tester.tap(find.byKey(const Key('c02-allow')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-withdraw')));
+    await tester.tap(find.byKey(const Key('c02-withdraw')));
+    await tester.pumpAndSettle();
+    final mock = tester.widget<FilledButton>(find.byKey(const Key('c02-evaluate-mock')));
+    expect(mock.onPressed, isNull);
+    expect(find.text('Retry withdrawal'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('c02-withdraw')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-evaluate-mock')), findsNothing);
+    expect(withdrawals, 2);
+    expect(calls, 4);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test('C02 continuation rejects changed conversation, unchanged operation or epochs', () async {
     final owner = session.backendSession!;
     Future<SocialContextualConsentOffer> continueContext() =>
