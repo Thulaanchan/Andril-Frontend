@@ -134,6 +134,109 @@ void main() {
     'currentConversationUseDescription': 'Only the active self-scoped context.',
   };
 
+  test('C02 recovery verifies current server scope without creating a new offer', () async {
+    final owner = session.backendSession!;
+    reply = (options) async {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/social/ai/contextual/context/recover');
+      expect(options.headers['Cache-Control'], 'no-store');
+      return _json(200, acquiredOffer()..['outcome'] = 'Status');
+    };
+    final recovered = await api.recoverSocialContextualConsent(owner,
+        authorizeAccess: () {});
+    expect(recovered?.state, 'AwaitingConsent');
+    expect(recovered?.offer?.revision, _peer);
+    reply = (_) async => _json(200, acquiredOffer()
+      ..['outcome'] = 'Status'
+      ..['state'] = 'GrantedUnused'
+      ..['noticeRevision'] = null
+      ..['recommendationDescription'] = null
+      ..['currentConversationUseDescription'] = null);
+    final granted = await api.recoverSocialContextualConsent(owner,
+        authorizeAccess: () {});
+    expect(granted?.state, 'GrantedUnused');
+    expect(granted?.offer, isNull);
+    expect(granted?.reference.operationId, _match);
+    reply = (_) async => _json(404, {'error': 'no_selected_context'});
+    expect(await api.recoverSocialContextualConsent(owner,
+        authorizeAccess: () {}), isNull);
+    reply = (_) async => _json(404, {});
+    await expectLater(api.recoverSocialContextualConsent(owner,
+        authorizeAccess: () {}), throwsA(isA<HandoffFailure>()));
+    reply = (_) async => _json(200, acquiredOffer()..['outcome'] = 'Offered');
+    await expectLater(api.recoverSocialContextualConsent(owner,
+        authorizeAccess: () {}), throwsA(isA<HandoffFailure>()));
+  });
+
+  test('C02 recovery preserves terminal decisions and rejects late responses', () async {
+    final owner = session.backendSession!;
+    Future<SocialContextualConsentRecovery?> recover() =>
+        api.recoverSocialContextualConsent(owner, authorizeAccess: () {});
+    for (final state in ['Declined', 'Expired', 'Revoked']) {
+      reply = (_) async => _json(200, acquiredOffer()
+        ..['outcome'] = state == 'Declined' ? 'Status' : state
+        ..['state'] = state
+        ..['revision'] = state == 'Declined' ? _peer : null
+        ..['noticeRevision'] = null
+        ..['recommendationDescription'] = null
+        ..['currentConversationUseDescription'] = null);
+      final result = await recover();
+      expect(result?.state, state);
+      expect(result?.offer, isNull);
+      expect(result?.reference.operationId, _match);
+    }
+    reply = (_) async => _json(200, acquiredOffer()
+      ..['outcome'] = 'Status'
+      ..['state'] = 'GrantedUnused');
+    await expectLater(recover(), throwsA(isA<HandoffFailure>()));
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, acquiredOffer()..['outcome'] = 'Status');
+    };
+    await expectLater(recover(), throwsA(isA<HandoffFailure>()));
+    await expectLater(recover(), throwsA(isA<HandoffFailure>()));
+    expect(calls, 5);
+  });
+
+  testWidgets('C02 restored grant can be withdrawn without a replacement offer',
+      (tester) async {
+    reply = (options) async {
+      if (options.uri.path.endsWith('/context/recover')) {
+        return _json(200, acquiredOffer()
+          ..['outcome'] = 'Status'
+          ..['state'] = 'GrantedUnused'
+          ..['noticeRevision'] = null
+          ..['recommendationDescription'] = null
+          ..['currentConversationUseDescription'] = null);
+      }
+      expect(options.uri.path, endsWith('/consent/apply'));
+      final body = jsonDecode(options.data as String);
+      expect(body['action'], 'withdraw');
+      expect(body['operationId'], _match);
+      return _json(200, {
+        'outcome': 'Withdrawn', 'state': 'Revoked', 'revision': _peer,
+      });
+    };
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: SocialContextualConsentPanel(
+        api: api, session: session, authorizationChanges: session,
+        isAuthorized: () => allowed,
+      )),
+    )));
+    expect(calls, 0);
+    await tester.tap(find.byKey(const Key('c02-recover')));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.byKey(const Key('c02-allow')), findsNothing);
+    expect(find.byKey(const Key('c02-acquire')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('c02-withdraw')));
+    await tester.tap(find.byKey(const Key('c02-withdraw')));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.text('Permission withdrawn.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('C02 consent panel requires explicit action and clears on admission loss',
       (tester) async {
     reply = (options) async {

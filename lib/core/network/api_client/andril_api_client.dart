@@ -131,6 +131,19 @@ class SocialContextualConsentOffer {
   final String currentConversationUseDescription;
 }
 
+/// Existing server-selected consent status, not a new offer or generation grant.
+class SocialContextualConsentRecovery {
+  const SocialContextualConsentRecovery._({
+    required this.reference,
+    required this.state,
+    this.offer,
+  });
+
+  final SocialContextualConsentReference reference;
+  final String state;
+  final SocialContextualConsentOffer? offer;
+}
+
 enum SocialZoneParticipationOperation { read, requestJoin, cancelJoin, leave }
 
 /// Closed CF-07 operations. No arbitrary path or module string is accepted.
@@ -1010,6 +1023,88 @@ class AndrilApiClient {
       recommendationDescription: raw['recommendationDescription'] as String,
       currentConversationUseDescription:
           raw['currentConversationUseDescription'] as String,
+    );
+  }
+
+  /// Reads the current server-selected self context. Only an exact structured
+  /// empty response is accepted as absence; a missing route is unavailable.
+  Future<SocialContextualConsentRecovery?> recoverSocialContextualConsent(
+    BackendSession session, {
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeContextualAcquisition(session, authorizeAccess);
+    authorize();
+    final sent = await _send(
+      'GET',
+      '/api/v1/social/ai/contextual/context/recover',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode == 404) {
+      final empty = _interpretNotificationJson(
+        response, expectList: false, expectedStatus: 404,
+      );
+      if (empty is Map<String, Object?> &&
+          empty.length == 1 && empty['error'] == 'no_selected_context') {
+        return null;
+      }
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final raw = _interpretNotificationJson(response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw.length != 10 ||
+        !_validContextualId(raw['conversationId']) ||
+        !_validContextualId(raw['operationId']) ||
+        !_validContextualId(raw['sessionEpoch']) ||
+        !_validContextualId(raw['moduleEpoch']) ||
+        !raw.containsKey('revision') ||
+        !raw.containsKey('noticeRevision') ||
+        !raw.containsKey('recommendationDescription') ||
+        !raw.containsKey('currentConversationUseDescription')) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final state = raw['state'];
+    final outcome = raw['outcome'];
+    final current = const {'AwaitingConsent', 'GrantedUnused', 'Declined'}
+        .contains(state);
+    if (state is! String ||
+        !(current && outcome == 'Status' && _validContextualId(raw['revision']) ||
+          const {'Expired', 'Revoked'}.contains(state) &&
+              outcome == state && raw['revision'] == null)) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final reference = SocialContextualConsentReference(
+      conversationId: raw['conversationId'] as String,
+      operationId: raw['operationId'] as String,
+      sessionEpoch: raw['sessionEpoch'] as String,
+      moduleEpoch: raw['moduleEpoch'] as String,
+    );
+    SocialContextualConsentOffer? offer;
+    if (state == 'AwaitingConsent') {
+      final description = raw['recommendationDescription'];
+      final use = raw['currentConversationUseDescription'];
+      if (raw['noticeRevision'] != 'social-contextual-ai-notice-v1' ||
+          description is! String || description.trim().isEmpty ||
+          use is! String || use.trim().isEmpty) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+      offer = SocialContextualConsentOffer._(
+        session: session, reference: reference,
+        revision: raw['revision'] as String,
+        noticeRevision: raw['noticeRevision'] as String,
+        recommendationDescription: description,
+        currentConversationUseDescription: use,
+      );
+    } else if (raw['noticeRevision'] != null ||
+        raw['recommendationDescription'] != null ||
+        raw['currentConversationUseDescription'] != null) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return SocialContextualConsentRecovery._(
+      reference: reference, state: state, offer: offer,
     );
   }
 

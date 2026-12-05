@@ -28,6 +28,7 @@ class _SocialContextualConsentPanelState
     extends State<SocialContextualConsentPanel> {
   late final BackendSession? _owner;
   SocialContextualConsentOffer? _offer;
+  SocialContextualConsentReference? _reference;
   String? _status;
   String? _acquireKey;
   String? _decisionKey;
@@ -64,6 +65,7 @@ class _SocialContextualConsentPanelState
   void _clear() {
     _generation++;
     _offer = null;
+    _reference = null;
     _status = null;
     _acquireKey = null;
     _decisionKey = null;
@@ -122,17 +124,18 @@ class _SocialContextualConsentPanelState
           .contains(_status);
 
   Future<void> _acquire() async {
-    if (!_admitted || _busy || (_offer != null && !_terminal)) return;
+    if (!_admitted || _busy || (_reference != null && !_terminal)) return;
     final request = _acquireKey ??= const Uuid().v4();
     await _run<SocialContextualConsentOffer>(
       (authorize) => widget.api.acquireSocialContextualConsent(
         _owner!,
         requestId: request,
-        previous: _offer?.reference,
+        previous: _reference,
         authorizeAccess: authorize,
       ),
       (offer) {
         _offer = offer;
+        _reference = offer.reference;
         _status = 'AwaitingConsent';
         _acquireKey = null;
         _decisionKey = null;
@@ -160,13 +163,27 @@ class _SocialContextualConsentPanelState
     );
   }
 
+  Future<void> _recover() async {
+    if (!_admitted || _busy || _reference != null || _acquireKey != null) return;
+    await _run<SocialContextualConsentRecovery?>(
+      (authorize) => widget.api.recoverSocialContextualConsent(
+        _owner!, authorizeAccess: authorize,
+      ),
+      (recovery) {
+        _reference = recovery?.reference;
+        _offer = recovery?.offer;
+        _status = recovery?.state;
+      },
+    );
+  }
+
   Future<void> _readStatus() async {
-    final offer = _offer;
-    if (!_admitted || _busy || offer == null || _acquireKey != null) return;
+    final reference = _reference;
+    if (!_admitted || _busy || reference == null || _acquireKey != null) return;
     await _run<SocialContextualConsentResult>(
       (authorize) => widget.api.requestSocialContextualConsent(
         _owner!,
-        reference: offer.reference,
+        reference: reference,
         action: SocialContextualConsentAction.status,
         authorizeAccess: authorize,
       ),
@@ -175,14 +192,14 @@ class _SocialContextualConsentPanelState
   }
 
   Future<void> _withdraw() async {
-    final offer = _offer;
-    if (!_admitted || _busy || offer == null || _pendingDecision != null ||
+    final reference = _reference;
+    if (!_admitted || _busy || reference == null || _pendingDecision != null ||
         _status != 'GrantedUnused') return;
     final request = _withdrawKey ??= const Uuid().v4();
     await _run<SocialContextualConsentResult>(
       (authorize) => widget.api.requestSocialContextualConsent(
         _owner!,
-        reference: offer.reference,
+        reference: reference,
         action: SocialContextualConsentAction.withdraw,
         requestId: request,
         authorizeAccess: authorize,
@@ -262,12 +279,18 @@ class _SocialContextualConsentPanelState
                       ? 'Retry Not now' : 'Not now'),
                 ),
               ],
-              if (offer == null || _terminal)
+              if (_reference == null && _acquireKey == null)
+                TextButton(
+                  key: const Key('c02-recover'),
+                  onPressed: _busy ? null : _recover,
+                  child: const Text('Recover existing permission'),
+                ),
+              if (_reference == null || _terminal)
                 OutlinedButton(
                   key: const Key('c02-acquire'),
                   onPressed: _busy ? null : _acquire,
                   child: Text(_acquireKey != null ? 'Retry request'
-                      : offer == null ? 'Request consent' : 'Request again'),
+                      : _reference == null ? 'Request consent' : 'Request again'),
                 ),
               if (granted)
                 OutlinedButton(
@@ -275,7 +298,7 @@ class _SocialContextualConsentPanelState
                   onPressed: _busy ? null : _withdraw,
                   child: Text(_withdrawKey != null ? 'Retry withdrawal' : 'Withdraw permission'),
                 ),
-              if (offer != null && _acquireKey == null)
+              if (_reference != null && _acquireKey == null)
                 TextButton(
                   key: const Key('c02-status'),
                   onPressed: _busy ? null : _readStatus,
