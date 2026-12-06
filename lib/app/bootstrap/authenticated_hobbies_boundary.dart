@@ -100,6 +100,7 @@ class _HobbiesRouterHostState extends State<_HobbiesRouterHost> {
       ),
       hobbiesProfileResolver: () => _dependencies.hobbiesProfile,
       galleryViewModelBuilder: _dependencies.createGalleryViewModel,
+      communityRepositoryBuilder: _dependencies.createCommunityRepository,
       currentHobbiesUserIdResolver: () => widget.binding.profileId,
       refreshListenable: profileChanges,
       notificationSessionController: widget.session,

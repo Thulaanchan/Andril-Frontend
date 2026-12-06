@@ -46,7 +46,8 @@ import '../../features/hobbies/flight_points/presentation/screens/hobbies_flight
 import '../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
 import '../../features/hobbies/home/screens/hobbies_home_screen.dart';
-import '../../features/hobbies/interests_goals/presentation/screens/hobbies_preferences_screen.dart';
+import '../../features/hobbies/connections/data/repositories/http_hobbies_community_repository.dart';
+import '../../features/hobbies/interests_goals/presentation/widgets/hobbies_preferences_route_entry.dart';
 import '../../features/hobbies/notifications/domain/entities/hobbies_notification.dart';
 import '../../features/hobbies/notifications/presentation/screens/hobbies_notifications_screen.dart';
 import '../../features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
@@ -163,6 +164,7 @@ abstract final class HobbiesRoutes {
 GoRouter createHobbiesRouter({
   HobbiesAccessPolicy accessPolicy = const ProductionHobbiesAccessPolicy(),
   HobbiesGalleryViewModel Function()? galleryViewModelBuilder,
+  HttpHobbiesCommunityRepository Function()? communityRepositoryBuilder,
   HobbiesClub? Function(String clubId)? clubDetailsResolver,
   HobbiesClubDetailsState Function(String clubId)? clubDetailsStateResolver,
   HobbiesClubCreationQuota? Function()? clubCreationQuotaResolver,
@@ -1100,7 +1102,8 @@ GoRouter createHobbiesRouter({
             _guardedHobbiesRoute(
           refreshListenable: effectiveRefresh,
           accessPolicy: accessPolicy,
-          builder: (BuildContext ctx) => HobbiesPreferencesScreen(
+          builder: (BuildContext ctx) => HobbiesPreferencesRouteEntry(
+            repositoryBuilder: communityRepositoryBuilder,
             onBack: () =>
                 ctx.canPop() ? ctx.pop() : ctx.go(HobbiesRoutes.profile),
           ),
