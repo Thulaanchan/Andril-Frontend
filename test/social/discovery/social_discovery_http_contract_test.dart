@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -448,6 +449,148 @@ void main() {
     session.clearModuleAdmission('social');
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('c02-mock-result')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('C02 closing mock gate suppresses an in-flight synthetic response',
+      (tester) async {
+    final pending = Completer<ResponseBody>();
+    final started = Completer<void>();
+    reply = (options) async {
+      if (options.uri.path.endsWith('/context/acquire')) {
+        return _json(200, acquiredOffer());
+      }
+      if (options.uri.path.endsWith('/consent/decision')) {
+        return _json(200, {
+          'outcome': 'DecisionRecorded', 'state': 'GrantedUnused',
+          'revision': _match,
+        });
+      }
+      expect(options.uri.path, endsWith('/mock/evaluate'));
+      if (!started.isCompleted) started.complete();
+      return pending.future;
+    };
+    Widget host(bool enabled) => MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: SocialContextualConsentPanel(
+        api: api, session: session, mockEnabled: enabled,
+        authorizationChanges: session, isAuthorized: () => allowed,
+      )),
+    ));
+    await tester.pumpWidget(host(true));
+    await tester.tap(find.byKey(const Key('c02-acquire')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-allow')));
+    await tester.tap(find.byKey(const Key('c02-allow')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-evaluate-mock')));
+    await tester.tap(find.byKey(const Key('c02-evaluate-mock')));
+    for (var i = 0; i < 10 && !started.isCompleted; i++) {
+      await tester.pump(Duration.zero);
+    }
+    expect(started.isCompleted, isTrue);
+    expect(calls, 3);
+    await tester.pumpWidget(host(false));
+    pending.complete(_json(200, {
+      'kind': 'mock', 'content': '[MOCK] Social AI test response.',
+    }));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsNothing);
+    await tester.pumpWidget(host(true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsNothing);
+    expect(find.byKey(const Key('c02-evaluate-mock')), findsNothing);
+    expect(calls, 3);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('C02 closing mock gate removes delivered synthetic content',
+      (tester) async {
+    reply = (options) async {
+      if (options.uri.path.endsWith('/context/acquire')) {
+        return _json(200, acquiredOffer());
+      }
+      if (options.uri.path.endsWith('/consent/decision')) {
+        return _json(200, {
+          'outcome': 'DecisionRecorded', 'state': 'GrantedUnused',
+          'revision': _match,
+        });
+      }
+      expect(options.uri.path, endsWith('/mock/evaluate'));
+      return _json(200, {
+        'kind': 'mock', 'content': '[MOCK] Social AI test response.',
+      });
+    };
+    Widget host(bool enabled) => MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: SocialContextualConsentPanel(
+        api: api, session: session, mockEnabled: enabled,
+        authorizationChanges: session, isAuthorized: () => allowed,
+      )),
+    ));
+    await tester.pumpWidget(host(true));
+    await tester.tap(find.byKey(const Key('c02-acquire')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-allow')));
+    await tester.tap(find.byKey(const Key('c02-allow')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-evaluate-mock')));
+    await tester.tap(find.byKey(const Key('c02-evaluate-mock')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsOneWidget);
+    await tester.pumpWidget(host(false));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsNothing);
+    await tester.pumpWidget(host(true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsNothing);
+    expect(calls, 3);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('C02 uncertain withdrawal blocks mock until withdrawal resolves',
+      (tester) async {
+    var withdrawals = 0;
+    String? withdrawalRequest;
+    reply = (options) async {
+      if (options.uri.path.endsWith('/context/acquire')) {
+        return _json(200, acquiredOffer());
+      }
+      if (options.uri.path.endsWith('/consent/decision')) {
+        return _json(200, {
+          'outcome': 'DecisionRecorded', 'state': 'GrantedUnused', 'revision': _match,
+        });
+      }
+      if (options.uri.path.endsWith('/consent/apply')) {
+        withdrawals++;
+        final request = (jsonDecode(options.data as String) as Map<String, dynamic>)['requestId'] as String;
+        withdrawalRequest ??= request;
+        expect(request, withdrawalRequest);
+        if (withdrawals == 1) return _json(503, {'error': 'unavailable'});
+        return _json(200, {'outcome': 'Withdrawn', 'state': 'Revoked', 'revision': _match});
+      }
+      fail('Unexpected request: ${options.uri.path}');
+    };
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: SocialContextualConsentPanel(
+        api: api, session: session, mockEnabled: true,
+        authorizationChanges: session, isAuthorized: () => allowed,
+      )),
+    )));
+    await tester.tap(find.byKey(const Key('c02-acquire')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-allow')));
+    await tester.tap(find.byKey(const Key('c02-allow')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-withdraw')));
+    await tester.tap(find.byKey(const Key('c02-withdraw')));
+    await tester.pumpAndSettle();
+    final mock = tester.widget<FilledButton>(find.byKey(const Key('c02-evaluate-mock')));
+    expect(mock.onPressed, isNull);
+    expect(find.text('Retry withdrawal'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('c02-withdraw')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-evaluate-mock')), findsNothing);
+    expect(withdrawals, 2);
+    expect(calls, 4);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

@@ -62,7 +62,17 @@ class _SocialContextualConsentPanelState
       oldWidget.authorizationChanges.removeListener(_authorizationChanged);
       widget.authorizationChanges.addListener(_authorizationChanged);
     }
-    if (!_admitted) _clear();
+    if (!_admitted) {
+      _clear();
+    } else if (oldWidget.mockEnabled && !widget.mockEnabled) {
+      // Invalidate an in-flight synthetic result when the host closes the gate.
+      _mockContent = null;
+      if (_status == 'Attempting') {
+        _generation++;
+        _status = 'Unavailable';
+        _busy = false;
+      }
+    }
   }
 
   void _clear() {
@@ -129,7 +139,8 @@ class _SocialContextualConsentPanelState
 
   Future<void> _evaluateMock() async {
     final reference = _reference;
-    if (!widget.mockEnabled || !_admitted || _busy || reference == null ||
+    if (!widget.mockEnabled || !_admitted || _busy || _withdrawKey != null ||
+        reference == null ||
         _status != 'GrantedUnused') return;
     setState(() {
       _status = 'Attempting';
@@ -285,7 +296,7 @@ class _SocialContextualConsentPanelState
                   : 'Consent preview only. Recommendation generation is unavailable.'),
               const SizedBox(height: 8),
               Text(label, key: const Key('c02-consent-status')),
-              if (_mockContent != null)
+              if (widget.mockEnabled && _mockContent != null)
                 Text(_mockContent!, key: const Key('c02-mock-result')),
               if (_busy) const LinearProgressIndicator(),
               if (_error) const Padding(
@@ -337,7 +348,7 @@ class _SocialContextualConsentPanelState
               if (granted && widget.mockEnabled)
                 FilledButton(
                   key: const Key('c02-evaluate-mock'),
-                  onPressed: _busy ? null : _evaluateMock,
+                  onPressed: _busy || _withdrawKey != null ? null : _evaluateMock,
                   child: const Text('Show mock suggestion'),
                 ),
               if (granted)
