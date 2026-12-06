@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../app/themes/shared_core/colors/m2_colors.dart';
 import '../../../app/themes/shared_core/spacing/m2_spacing.dart';
 import '../../../app/themes/shared_core/typography/m2_typography.dart';
+import '../../../core/constants/app_config.dart';
+import '../../../core/network/api_client/andril_api_client.dart';
 import '../../../core/security/session/session_controller.dart';
+import '../../account/data/account_repository.dart';
 import '../../language_selection/domain/models/app_language.dart';
 import '../localization/settings_localizations.dart';
 import '../viewmodels/settings_access_controller.dart';
@@ -20,10 +23,12 @@ class PrivacySettingsScreen extends StatefulWidget {
     super.key,
     required this.session,
     this.language,
+    this.accountRepository,
   });
 
   final SessionController? session;
   final AppLanguage? language;
+  final AccountRepository? accountRepository;
 
   @override
   State<PrivacySettingsScreen> createState() => _PrivacySettingsScreenState();
@@ -31,6 +36,11 @@ class PrivacySettingsScreen extends StatefulWidget {
 
 class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
   SettingsAccessController? _access;
+  AccountRepository? _repository;
+  AccountPrivacySettings? _privacySettings;
+  bool _isLoadingPrivacy = false;
+  bool _isSavingPrivacy = false;
+  String? _privacyError;
 
   @override
   void initState() {
@@ -38,6 +48,70 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     final session = widget.session;
     if (session != null) {
       _access = SettingsAccessController(session)..addListener(_changed);
+      if (widget.accountRepository != null) {
+        _repository = widget.accountRepository;
+      } else if (session.supportsBackend) {
+        try {
+          _repository = AccountRepository(
+            AndrilApiClient(AppConfig.fromEnvironment(), session),
+          );
+        } catch (_) {
+          _repository = null;
+        }
+      }
+      if (_repository != null && session.backendSession != null) {
+        _loadPrivacySettings();
+      }
+    }
+  }
+
+  Future<void> _loadPrivacySettings() async {
+    final repo = _repository;
+    final backendSession = widget.session?.backendSession;
+    if (repo == null || backendSession == null) return;
+    setState(() {
+      _isLoadingPrivacy = true;
+      _privacyError = null;
+    });
+    try {
+      final loaded = await repo.getPrivacySettings(backendSession);
+      if (!mounted) return;
+      setState(() {
+        _privacySettings = loaded;
+        _isLoadingPrivacy = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingPrivacy = false;
+        _privacyError = 'Unable to load account privacy settings.';
+      });
+    }
+  }
+
+  Future<void> _updatePrivacySettings(AccountPrivacySettings next) async {
+    final repo = _repository;
+    final backendSession = widget.session?.backendSession;
+    if (repo == null || backendSession == null || _isSavingPrivacy) return;
+    final previous = _privacySettings;
+    setState(() {
+      _privacySettings = next;
+      _isSavingPrivacy = true;
+    });
+    try {
+      final saved = await repo.updatePrivacySettings(backendSession, next);
+      if (!mounted) return;
+      setState(() {
+        _privacySettings = saved;
+        _isSavingPrivacy = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _privacySettings = previous;
+        _isSavingPrivacy = false;
+      });
+      _showAdvisory('Unable to update account privacy settings.');
     }
   }
 
@@ -118,6 +192,18 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                           onTap: () =>
                               _showAdvisory(strings.accountPrivacyDesc),
                         ),
+                        if (_repository != null &&
+                            widget.session?.backendSession != null) ...[
+                          const SizedBox(height: M2Spacing.sm),
+                          _AccountPrivacyControlsCard(
+                            settings: _privacySettings,
+                            isLoading: _isLoadingPrivacy,
+                            isSaving: _isSavingPrivacy,
+                            error: _privacyError,
+                            onRetry: _loadPrivacySettings,
+                            onChanged: _updatePrivacySettings,
+                          ),
+                        ],
                         const SizedBox(height: M2Spacing.lg),
 
                         // Private Module Settings Section
@@ -393,6 +479,148 @@ class _PrivacyTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AccountPrivacyControlsCard extends StatelessWidget {
+  const _AccountPrivacyControlsCard({
+    required this.settings,
+    required this.isLoading,
+    required this.isSaving,
+    required this.error,
+    required this.onRetry,
+    required this.onChanged,
+  });
+
+  final AccountPrivacySettings? settings;
+  final bool isLoading;
+  final bool isSaving;
+  final String? error;
+  final VoidCallback onRetry;
+  final ValueChanged<AccountPrivacySettings> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      key: const ValueKey('account-privacy-controls-card'),
+      color: SettingsStyle.surface(context),
+      borderRadius: SettingsStyle.radius,
+      clipBehavior: Clip.antiAlias,
+      elevation: isDark ? 0 : 1,
+      shadowColor: Colors.black.withValues(alpha: 0.04),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: isLoading && settings == null
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            : error != null && settings == null
+                ? Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          error!,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: onRetry,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  )
+                : settings == null
+                    ? const SizedBox.shrink()
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SwitchListTile(
+                            key: const ValueKey('switch-ghost-mode'),
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Ghost Mode'),
+                            subtitle: const Text(
+                              'Hide online presence and discovery visibility.',
+                            ),
+                            value: settings!.ghostModeEnabled,
+                            onChanged: isSaving
+                                ? null
+                                : (value) => onChanged(
+                                      AccountPrivacySettings(
+                                        profileDiscoverability:
+                                            settings!.profileDiscoverability,
+                                        ghostModeEnabled: value,
+                                        directMessagingPolicy:
+                                            settings!.directMessagingPolicy,
+                                        allowFriendRequests:
+                                            settings!.allowFriendRequests,
+                                        showActiveModule:
+                                            settings!.showActiveModule,
+                                      ),
+                                    ),
+                          ),
+                          const Divider(height: 1),
+                          SwitchListTile(
+                            key: const ValueKey('switch-allow-friend-requests'),
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Allow Friend Requests'),
+                            value: settings!.allowFriendRequests,
+                            onChanged: isSaving
+                                ? null
+                                : (value) => onChanged(
+                                      AccountPrivacySettings(
+                                        profileDiscoverability:
+                                            settings!.profileDiscoverability,
+                                        ghostModeEnabled:
+                                            settings!.ghostModeEnabled,
+                                        directMessagingPolicy:
+                                            settings!.directMessagingPolicy,
+                                        allowFriendRequests: value,
+                                        showActiveModule:
+                                            settings!.showActiveModule,
+                                      ),
+                                    ),
+                          ),
+                          const Divider(height: 1),
+                          SwitchListTile(
+                            key: const ValueKey('switch-show-active-module'),
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Show Active Module'),
+                            value: settings!.showActiveModule,
+                            onChanged: isSaving
+                                ? null
+                                : (value) => onChanged(
+                                      AccountPrivacySettings(
+                                        profileDiscoverability:
+                                            settings!.profileDiscoverability,
+                                        ghostModeEnabled:
+                                            settings!.ghostModeEnabled,
+                                        directMessagingPolicy:
+                                            settings!.directMessagingPolicy,
+                                        allowFriendRequests:
+                                            settings!.allowFriendRequests,
+                                        showActiveModule: value,
+                                      ),
+                                    ),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Profile Discoverability'),
+                            subtitle: Text(settings!.profileDiscoverability),
+                          ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Direct Messaging Policy'),
+                            subtitle: Text(settings!.directMessagingPolicy),
+                          ),
+                        ],
+                      ),
       ),
     );
   }
