@@ -174,6 +174,37 @@ enum SharedGroupOperation {
   admissions, decideAdmission, create, configure, leave,
 }
 
+enum LearningActivityKind {
+  skillExchange('SkillExchange'),
+  pact('Pact'),
+  growthSelfReport('GrowthSelfReport'),
+  mentorshipOffer('MentorshipOffer'),
+  mentorshipRequest('MentorshipRequest'),
+  circle('Circle'),
+  connection('Connection');
+
+  const LearningActivityKind(this.wireValue);
+  final String wireValue;
+}
+
+enum LearningActivityAction {
+  read('Read'),
+  create('Create'),
+  accept('Accept'),
+  decline('Decline'),
+  cancel('Cancel'),
+  confirmCompletion('ConfirmCompletion'),
+  withdraw('Withdraw'),
+  createGoal('CreateGoal'),
+  editGoal('EditGoal'),
+  updateGoalProgress('UpdateGoalProgress'),
+  list('List'),
+  disconnect('Disconnect');
+
+  const LearningActivityAction(this.wireValue);
+  final String wireValue;
+}
+
 enum ClassroomOperation {
   discover,
   details,
@@ -2111,6 +2142,132 @@ class AndrilApiClient {
       isMeEndpoint: false,
       query: {'query': query, 'limit': '$limit'},
     );
+  }
+
+  void _authorizeLearningActivity(
+      BackendSession session, VoidCallback authorizeAccess) {
+    if (_session.backendSession != session ||
+        _session.activeModule != 'learning' ||
+        !_session.isModuleHomeAuthorized('learning')) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+    authorizeAccess();
+  }
+
+  Map<String, Object?> _interpretLearningActivityEnvelope(
+      Response<String> response) {
+    final json = _object(response.data);
+    final status = response.statusCode;
+    if (status == 200 && json != null && !json.containsKey('accountId')) {
+      return Map<String, Object?>.unmodifiable(json);
+    }
+    if (status == 400) throw const HandoffFailure(HandoffIssue.badRequest);
+    if (status == 401) {
+      throw const HandoffFailure(HandoffIssue.reauthenticationRequired);
+    }
+    if (status == 403) throw const HandoffFailure(HandoffIssue.forbidden);
+    if (status == 404) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse, statusCode: 404);
+    }
+    if (status == 409) throw const HandoffFailure(HandoffIssue.conflict);
+    if (status == 429) throw const HandoffFailure(HandoffIssue.rateLimited);
+    if (status == 503) throw const HandoffFailure(HandoffIssue.unavailable);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
+  Future<Map<String, Object?>> listLearningActivities(
+    BackendSession session, {
+    required LearningActivityKind kind,
+    String? after,
+    int limit = 50,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeLearningActivity(session, authorizeAccess);
+    authorize();
+    if (limit < 1 ||
+        limit > 100 ||
+        (after != null && !_validSocialSafetyUuid(after))) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'GET',
+      '/api/learning/activities/${kind.wireValue}',
+      session,
+      query: {
+        if (after != null) 'after': after,
+        'limit': '$limit',
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    return _interpretLearningActivityEnvelope(sent.response);
+  }
+
+  Future<Map<String, Object?>> readLearningActivity(
+    BackendSession session, {
+    required LearningActivityKind kind,
+    required String id,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeLearningActivity(session, authorizeAccess);
+    authorize();
+    if (!_validSocialSafetyUuid(id)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'GET',
+      '/api/learning/activities/${kind.wireValue}/$id',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    return _interpretLearningActivityEnvelope(sent.response);
+  }
+
+  Future<Map<String, Object?>> createLearningActivity(
+    BackendSession session, {
+    required LearningActivityKind kind,
+    required Map<String, Object?> body,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeLearningActivity(session, authorizeAccess);
+    authorize();
+    final sent = await _send(
+      'POST',
+      '/api/learning/activities/${kind.wireValue}',
+      session,
+      body: body,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    return _interpretLearningActivityEnvelope(sent.response);
+  }
+
+  Future<Map<String, Object?>> changeLearningActivity(
+    BackendSession session, {
+    required LearningActivityKind kind,
+    required String id,
+    required Map<String, Object?> body,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeLearningActivity(session, authorizeAccess);
+    authorize();
+    if (!_validSocialSafetyUuid(id)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'POST',
+      '/api/learning/activities/${kind.wireValue}/$id/commands',
+      session,
+      body: body,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    return _interpretLearningActivityEnvelope(sent.response);
   }
 
   Future<Map<String, Object?>> requestLearningPath(

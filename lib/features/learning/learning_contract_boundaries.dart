@@ -53,33 +53,31 @@ abstract final class LearningContractBoundaries {
   static const peopleDiscoveryAndConnections = LearningContractBoundary(
     featureArea: 'People Discovery & Connections',
     requirementRef: 'LRN-01 / DSC-01..05 / CON-01..05',
-    isBackendReady: false,
-    dependencyOwner: 'Backend Team (M5 / Learning Team)',
-    blockerDetails:
-        'Domain reader ILearningPartnerDiscoveryReader exists in backend, but HTTP API '
-        'endpoints are not exposed in Andril.API. Local UI fallback remains active.',
+    isBackendReady: true,
+    approvedEndpoints:
+        'GET /api/learning/people, GET/POST /api/learning/activities/Connection, '
+        'POST /api/learning/activities/Connection/{id}/commands',
   );
 
   /// 4. Skill Exchange, Classrooms, Circles and Pacts
   static const collaborationFeatures = LearningContractBoundary(
     featureArea: 'Skill Exchange, Classrooms, Circles & Pacts',
     requirementRef: 'LRN-02..03 / CF-07 / GRP-01..05',
-    isBackendReady: false,
-    dependencyOwner: 'Backend Team (Groups / Learning Team)',
-    blockerDetails:
-        'Domain models LearningCircle, LearningPact, and SkillExchange exist in domain library, '
-        'but no HTTP API controllers or routes are registered in Andril.API. Local UI fallback active.',
+    isBackendReady: true,
+    approvedEndpoints:
+        'GET /api/learning/classrooms, GET/POST /api/learning/activities/{Circle,Pact}, '
+        'POST /api/learning/activities/{Circle,Pact}/{id}/commands, /api/v1/groups/*',
   );
 
   /// 5. Growth Dashboard, Topic Gaps and Mentorship
   static const growthAndMentorship = LearningContractBoundary(
     featureArea: 'Growth Dashboard, Topic Gaps & Mentorship',
     requirementRef: 'LRN-04 / GRW-01..05',
-    isBackendReady: false,
-    dependencyOwner: 'Backend Team (Learning Team)',
-    blockerDetails:
-        'Domain entities LearningGrowthEvidence and LearningMentorship exist in backend library, '
-        'but no HTTP endpoints exist in Andril.API. Local UI fallback active.',
+    isBackendReady: true,
+    approvedEndpoints:
+        'GET/POST /api/learning/activities/{GrowthSelfReport,MentorshipOffer,MentorshipRequest}, '
+        'POST /api/learning/activities/MentorshipRequest/{id}/commands; '
+        'topic gaps remain fail-closed pending dedicated endpoints.',
   );
 
   /// 6. CV Maker, Portfolio Maker & Diary Remote Persistence

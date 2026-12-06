@@ -223,7 +223,12 @@ class LearningDependenciesScope {
       );
     }
     return _circlesViewModel ??= LearningCirclesViewModel(
-      repository: const LearningCirclesRepository(),
+      repository: LearningCirclesRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        profileBinding: learningProfileBinding,
+      ),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
       currentProfileId: currentLearningProfileId ?? '',
@@ -239,7 +244,12 @@ class LearningDependenciesScope {
       );
     }
     return _pactsViewModel ??= LearningPactsViewModel(
-      repository: const LearningPactsRepository(),
+      repository: LearningPactsRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        profileBinding: learningProfileBinding,
+      ),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
       currentProfileId: currentLearningProfileId ?? '',
@@ -256,7 +266,12 @@ class LearningDependenciesScope {
       );
     }
     return _growthViewModel ??= LearningGrowthViewModel(
-      repository: const LearningGrowthRepository(),
+      repository: LearningGrowthRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        profileBinding: learningProfileBinding,
+      ),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
       currentProfileId: currentLearningProfileId ?? '',
@@ -273,7 +288,12 @@ class LearningDependenciesScope {
       );
     }
     return _mentorshipViewModel ??= LearningMentorshipViewModel(
-      repository: const LearningGrowthRepository(),
+      repository: LearningGrowthRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        profileBinding: learningProfileBinding,
+      ),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
       currentProfileId: currentLearningProfileId ?? '',
@@ -290,7 +310,12 @@ class LearningDependenciesScope {
       );
     }
     return _connectionsViewModel ??= LearningConnectionsViewModel(
-      repository: const LearningConnectionsRepository(),
+      repository: LearningConnectionsRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        profileBinding: learningProfileBinding,
+      ),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
     );
