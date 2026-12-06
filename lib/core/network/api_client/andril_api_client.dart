@@ -2641,6 +2641,112 @@ class AndrilApiClient {
     }
   }
 
+  /// Reads account privacy settings (`GET /api/v1/account/privacy`).
+  Future<Map<String, Object?>> getAccountPrivacySettings(
+    BackendSession session,
+  ) async {
+    const path = '/api/v1/account/privacy';
+    const headers = {'Cache-Control': 'no-store'};
+    return _sendAndInterpret(
+      'GET',
+      path,
+      session,
+      isMeEndpoint: false,
+      headers: headers,
+      authorize: () {
+        if (_session.backendSession != session) {
+          throw const HandoffFailure(HandoffIssue.forbidden);
+        }
+      },
+    );
+  }
+
+  /// Updates account privacy settings (`PUT /api/v1/account/privacy`).
+  Future<Map<String, Object?>> updateAccountPrivacySettings(
+    BackendSession session, {
+    required String profileDiscoverability,
+    required bool ghostModeEnabled,
+    required String directMessagingPolicy,
+    required bool allowFriendRequests,
+    required bool showActiveModule,
+  }) async {
+    const path = '/api/v1/account/privacy';
+    const headers = {'Cache-Control': 'no-store'};
+    return _sendAndInterpret(
+      'PUT',
+      path,
+      session,
+      isMeEndpoint: false,
+      body: <String, Object?>{
+        'profileDiscoverability': profileDiscoverability,
+        'ghostModeEnabled': ghostModeEnabled,
+        'directMessagingPolicy': directMessagingPolicy,
+        'allowFriendRequests': allowFriendRequests,
+        'showActiveModule': showActiveModule,
+      },
+      headers: headers,
+      authorize: () {
+        if (_session.backendSession != session) {
+          throw const HandoffFailure(HandoffIssue.forbidden);
+        }
+      },
+    );
+  }
+
+  /// Reads account owner lifecycle state (`GET /api/v1/account/lifecycle`).
+  Future<Map<String, Object?>> getAccountLifecycle(
+    BackendSession session,
+  ) async {
+    const path = '/api/v1/account/lifecycle';
+    const headers = {'Cache-Control': 'no-store'};
+    return _sendAndInterpret(
+      'GET',
+      path,
+      session,
+      isMeEndpoint: false,
+      headers: headers,
+      authorize: () {
+        if (_session.backendSession != session) {
+          throw const HandoffFailure(HandoffIssue.forbidden);
+        }
+      },
+    );
+  }
+
+  /// Transitions account owner lifecycle state
+  /// (`POST /api/v1/account/lifecycle/{deactivate|delete|reactivate}`).
+  Future<Map<String, Object?>> transitionAccountLifecycle(
+    BackendSession session, {
+    required String operation,
+    required String requestKey,
+    required int expectedRevision,
+    bool confirmDeletion = false,
+  }) async {
+    if (!const {'deactivate', 'delete', 'reactivate'}.contains(operation)) {
+      throw ArgumentError.value(operation, 'operation');
+    }
+    _validateNotificationId(requestKey);
+    final path = '/api/v1/account/lifecycle/$operation';
+    const headers = {'Cache-Control': 'no-store'};
+    return _sendAndInterpret(
+      'POST',
+      path,
+      session,
+      isMeEndpoint: false,
+      body: <String, Object?>{
+        'requestKey': requestKey,
+        'expectedRevision': expectedRevision,
+        'confirmDeletion': confirmDeletion,
+      },
+      headers: headers,
+      authorize: () {
+        if (_session.backendSession != session) {
+          throw const HandoffFailure(HandoffIssue.forbidden);
+        }
+      },
+    );
+  }
+
   void clearSession() => _refresh = null;
 
   void close() {
