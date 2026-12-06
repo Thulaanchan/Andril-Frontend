@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -448,6 +449,52 @@ void main() {
     session.clearModuleAdmission('social');
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('c02-mock-result')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('C02 closing mock gate suppresses an in-flight synthetic response',
+      (tester) async {
+    final pending = Completer<ResponseBody>();
+    reply = (options) async {
+      if (options.uri.path.endsWith('/context/acquire')) {
+        return _json(200, acquiredOffer());
+      }
+      if (options.uri.path.endsWith('/consent/decision')) {
+        return _json(200, {
+          'outcome': 'DecisionRecorded', 'state': 'GrantedUnused',
+          'revision': _match,
+        });
+      }
+      expect(options.uri.path, endsWith('/mock/evaluate'));
+      return pending.future;
+    };
+    Widget host(bool enabled) => MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: SocialContextualConsentPanel(
+        api: api, session: session, mockEnabled: enabled,
+        authorizationChanges: session, isAuthorized: () => allowed,
+      )),
+    ));
+    await tester.pumpWidget(host(true));
+    await tester.tap(find.byKey(const Key('c02-acquire')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-allow')));
+    await tester.tap(find.byKey(const Key('c02-allow')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-evaluate-mock')));
+    await tester.tap(find.byKey(const Key('c02-evaluate-mock')));
+    await tester.pump();
+    expect(calls, 3);
+    await tester.pumpWidget(host(false));
+    pending.complete(_json(200, {
+      'kind': 'mock', 'content': '[MOCK] Social AI test response.',
+    }));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsNothing);
+    await tester.pumpWidget(host(true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsNothing);
+    expect(find.byKey(const Key('c02-evaluate-mock')), findsNothing);
+    expect(calls, 3);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
