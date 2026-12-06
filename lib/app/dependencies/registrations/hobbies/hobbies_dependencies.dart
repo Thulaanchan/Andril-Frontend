@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/api_client/andril_api_client.dart';
 import '../../../../core/security/session/session_controller.dart';
+import '../../../../features/hobbies/andril_map/data/repositories/http_hobbies_map_flight_points_repository.dart';
 import '../../../../features/hobbies/connections/data/repositories/http_hobbies_community_repository.dart';
 import '../../../../features/hobbies/gallery/data/datasources/http_hobbies_gallery_data_source.dart';
 import '../../../../features/hobbies/gallery/data/repositories/hobbies_gallery_repository_impl.dart';
@@ -69,6 +70,16 @@ class HobbiesDependenciesScope {
       throw StateError('HobbiesDependenciesScope has been disposed.');
     }
     return HttpHobbiesCommunityRepository(
+      sessionController: _sessionController,
+      apiClient: _apiClient,
+    );
+  }
+
+  HttpHobbiesMapFlightPointsRepository createMapFlightPointsRepository() {
+    if (_isDisposed) {
+      throw StateError('HobbiesDependenciesScope has been disposed.');
+    }
+    return HttpHobbiesMapFlightPointsRepository(
       sessionController: _sessionController,
       apiClient: _apiClient,
     );
