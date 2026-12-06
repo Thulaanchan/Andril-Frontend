@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:andril_mobile/core/constants/app_config.dart';
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
@@ -7,6 +8,18 @@ import '../../domain/notification.dart';
 import '../../domain/notification_repository.dart';
 import '../../domain/notification_request_context.dart';
 import '../models/notification_dto.dart';
+
+class NotificationChannelPreferences {
+  const NotificationChannelPreferences({
+    required this.inAppEnabled,
+    required this.pushEnabled,
+    required this.emailEnabled,
+  });
+
+  final bool inAppEnabled;
+  final bool pushEnabled;
+  final bool emailEnabled;
+}
 
 class NotificationsHttpRepository implements NotificationRepository {
   NotificationsHttpRepository({
@@ -102,6 +115,90 @@ class NotificationsHttpRepository implements NotificationRepository {
         module: _wire(context.module),
         notificationId: notificationId,
         session: context.session,
+      );
+      _stillCurrent(context);
+    } on HandoffFailure catch (error) {
+      throw _mapFailure(error);
+    }
+  }
+
+  Future<String> registerDeviceToken({
+    required NotificationRequestContext context,
+    required String deviceRegistrationId,
+    required String providerToken,
+    required VoidCallback authorizeAccess,
+  }) async {
+    final api = _ready(context);
+    try {
+      final result = await api.registerNotificationDeviceToken(
+        context.session,
+        module: _wire(context.module),
+        deviceRegistrationId: deviceRegistrationId,
+        providerToken: providerToken,
+        authorizeAccess: authorizeAccess,
+      );
+      _stillCurrent(context);
+      return result['deviceRegistrationId'] as String;
+    } on HandoffFailure catch (error) {
+      throw _mapFailure(error);
+    }
+  }
+
+  Future<void> revokeDeviceToken({
+    required NotificationRequestContext context,
+    required String registrationId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    final api = _ready(context);
+    try {
+      await api.revokeNotificationDeviceToken(
+        context.session,
+        module: _wire(context.module),
+        registrationId: registrationId,
+        authorizeAccess: authorizeAccess,
+      );
+      _stillCurrent(context);
+    } on HandoffFailure catch (error) {
+      throw _mapFailure(error);
+    }
+  }
+
+  Future<NotificationChannelPreferences> getChannelPreferences({
+    required NotificationRequestContext context,
+    required VoidCallback authorizeAccess,
+  }) async {
+    final api = _ready(context);
+    try {
+      final raw = await api.getNotificationChannelPreferences(
+        context.session,
+        module: _wire(context.module),
+        authorizeAccess: authorizeAccess,
+      );
+      _stillCurrent(context);
+      return NotificationChannelPreferences(
+        inAppEnabled: raw['inAppEnabled'] as bool,
+        pushEnabled: raw['pushEnabled'] as bool,
+        emailEnabled: raw['emailEnabled'] as bool,
+      );
+    } on HandoffFailure catch (error) {
+      throw _mapFailure(error);
+    }
+  }
+
+  Future<void> setChannelPreferences({
+    required NotificationRequestContext context,
+    required NotificationChannelPreferences preferences,
+    required VoidCallback authorizeAccess,
+  }) async {
+    final api = _ready(context);
+    try {
+      await api.setNotificationChannelPreferences(
+        context.session,
+        module: _wire(context.module),
+        inAppEnabled: preferences.inAppEnabled,
+        pushEnabled: preferences.pushEnabled,
+        emailEnabled: preferences.emailEnabled,
+        authorizeAccess: authorizeAccess,
       );
       _stillCurrent(context);
     } on HandoffFailure catch (error) {

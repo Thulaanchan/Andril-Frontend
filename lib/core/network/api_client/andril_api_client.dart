@@ -1947,6 +1947,367 @@ class AndrilApiClient {
     return _interpretNotificationJson(response, expectList: list);
   }
 
+  void _authorizeModuleScope(
+    BackendSession session,
+    String module,
+    VoidCallback authorizeAccess,
+  ) {
+    if (_session.backendSession != session ||
+        _session.activeModule != module ||
+        !_session.isModuleHomeAuthorized(module)) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+    authorizeAccess();
+  }
+
+  /// Registers or rotates a hashed push device token for the authenticated module.
+  Future<Map<String, Object?>> registerNotificationDeviceToken(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String deviceRegistrationId,
+    required String providerToken,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(deviceRegistrationId);
+    if (providerToken.trim().isEmpty) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'POST',
+      '/api/v1/notifications/${module.value}/devices',
+      session,
+      body: {
+        'deviceRegistrationId': deviceRegistrationId,
+        'providerToken': providerToken,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['active'] != true ||
+        raw['deviceRegistrationId']?.toString().toLowerCase() !=
+            deviceRegistrationId.toLowerCase()) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  /// Revokes a push device token registration; requires exact 204 or 404.
+  Future<void> revokeNotificationDeviceToken(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String registrationId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(registrationId);
+    final sent = await _send(
+      'DELETE',
+      '/api/v1/notifications/${module.value}/devices/$registrationId',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode == 204 &&
+        (response.data == null || response.data!.isEmpty)) {
+      return;
+    }
+    _interpretNotificationJson(response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
+  /// Reads module-scoped notification channel preferences.
+  Future<Map<String, Object?>> getNotificationChannelPreferences(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    final path = '/api/v1/notifications/${module.value}/preferences';
+    const headers = {'Cache-Control': 'no-store'};
+    final sent = await _send(
+      'GET',
+      path,
+      session,
+      headers: headers,
+      authorize: authorize,
+    );
+    final response = await _retryNotificationReadAfter401(
+      sent,
+      'GET',
+      path,
+      session,
+      headers: headers,
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['inAppEnabled'] is! bool ||
+        raw['pushEnabled'] is! bool ||
+        raw['emailEnabled'] is! bool) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  /// Updates module-scoped notification channel preferences; requires exact 204.
+  Future<void> setNotificationChannelPreferences(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required bool inAppEnabled,
+    required bool pushEnabled,
+    required bool emailEnabled,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    final sent = await _send(
+      'PUT',
+      '/api/v1/notifications/${module.value}/preferences',
+      session,
+      body: {
+        'inAppEnabled': inAppEnabled,
+        'pushEnabled': pushEnabled,
+        'emailEnabled': emailEnabled,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode == 204 &&
+        (response.data == null || response.data!.isEmpty)) {
+      return;
+    }
+    _interpretNotificationJson(response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
+  /// Lists persisted chat conversations for an authorized module.
+  Future<List<Object?>> listChatConversations(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    int limit = 50,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    if (limit < 1 || limit > 100) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'GET',
+      '/api/v1/communication/chat/conversations',
+      session,
+      query: {'module': module.value, 'limit': '$limit'},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: true);
+    if (raw is! List<Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return List<Object?>.unmodifiable(raw);
+  }
+
+  /// Creates or syncs a group chat conversation for an authorized module/group.
+  Future<Map<String, Object?>> createOrSyncGroupChatConversation(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String groupId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(groupId);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/chat/conversations/group',
+      session,
+      body: {
+        'conversationId': conversationId,
+        'groupId': groupId,
+        'module': module.value,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['module'] != module.value ||
+        raw['conversationId'] is! String ||
+        raw['groupId']?.toString().toLowerCase() != groupId.toLowerCase()) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  /// Reads persisted chat messages for an authorized module conversation.
+  Future<List<Object?>> readChatMessages(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    DateTime? beforeUtc,
+    int limit = 50,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    if (limit < 1 || limit > 100) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'GET',
+      '/api/v1/communication/chat/conversations/$conversationId/messages',
+      session,
+      query: {
+        'module': module.value,
+        'limit': '$limit',
+        if (beforeUtc != null) 'beforeUtc': beforeUtc.toUtc().toIso8601String(),
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: true);
+    if (raw is! List<Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return List<Object?>.unmodifiable(raw);
+  }
+
+  /// Sends a text message to an authorized module conversation. MoodTone stays null.
+  Future<Map<String, Object?>> sendChatTextMessage(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String messageId,
+    required String text,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(messageId);
+    if (text.trim().isEmpty || text.length > 4000) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/chat/conversations/$conversationId/messages',
+      session,
+      body: {
+        'module': module.value,
+        'messageId': messageId,
+        'text': text,
+        'moodTone': null,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode != 201) {
+      _interpretNotificationJson(response, expectList: false);
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final raw = _object(response.data);
+    if (raw == null ||
+        raw.containsKey('accountId') ||
+        raw['module'] != module.value ||
+        raw['conversationId']?.toString().toLowerCase() !=
+            conversationId.toLowerCase() ||
+        raw['messageId'] is! String ||
+        raw['text'] != text ||
+        raw['createdAtUtc'] is! String) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  /// Records a delivered or read receipt for an authorized conversation message.
+  Future<void> recordChatMessageReceipt(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String messageId,
+    required bool read,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(messageId);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/chat/conversations/$conversationId/messages/$messageId/receipts',
+      session,
+      body: {'module': module.value, 'read': read},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode == 204 &&
+        (response.data == null || response.data!.isEmpty)) {
+      return;
+    }
+    _interpretNotificationJson(response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
+  /// Reads delivery/read receipts for an authorized conversation message.
+  Future<List<Object?>> readChatMessageReceipts(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String messageId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(messageId);
+    final sent = await _send(
+      'GET',
+      '/api/v1/communication/chat/conversations/$conversationId/messages/$messageId/receipts',
+      session,
+      query: {'module': module.value},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: true);
+    if (raw is! List<Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return List<Object?>.unmodifiable(raw);
+  }
+
   /// Fixed notification operations from the published v1 contract.
   /// The profile identity remains local request context and is never sent.
   Future<Object?> listNotifications({
@@ -2813,6 +3174,138 @@ class AndrilApiClient {
       headers: headers,
       authorize: authorize,
     );
+  }
+
+  void _authorizeHobbies(BackendSession session) {
+    if (_session.backendSession != session ||
+        _session.activeModule != 'hobbies' ||
+        !_session.isModuleHomeAuthorized('hobbies')) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+  }
+
+  /// Lists owned Hobbies Gallery photos (`GET /api/v1/hobbies/gallery`).
+  Future<List<Map<String, Object?>>> listHobbiesGalleryPhotos(
+    BackendSession session,
+  ) async {
+    const path = '/api/v1/hobbies/gallery';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send('GET', path, session, headers: headers, authorize: authorize);
+    final response = await _retryNotificationReadAfter401(
+      sent, 'GET', path, session, headers: headers, authorize: authorize,
+    );
+    authorize();
+    final decoded = _interpretNotificationJson(response, expectList: true);
+    if (decoded is! List) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return decoded
+        .whereType<Map<Object?, Object?>>()
+        .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
+        .toList(growable: false);
+  }
+
+  /// Reads a single owned Hobbies Gallery photo (`GET /api/v1/hobbies/gallery/{mediaId}`).
+  Future<Map<String, Object?>> getHobbiesGalleryPhoto(
+    BackendSession session,
+    String mediaId,
+  ) async {
+    _validateNotificationId(mediaId);
+    final path = '/api/v1/hobbies/gallery/$mediaId';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send('GET', path, session, headers: headers, authorize: authorize);
+    final response = await _retryNotificationReadAfter401(
+      sent, 'GET', path, session, headers: headers, authorize: authorize,
+    );
+    authorize();
+    final decoded = _interpretNotificationJson(response, expectList: false);
+    if (decoded is! Map<String, Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return decoded;
+  }
+
+  /// Resolves a short-lived signed access grant for an owned Hobbies Gallery photo
+  /// (`GET /api/v1/hobbies/gallery/{mediaId}/access`).
+  Future<Map<String, Object?>> getHobbiesGalleryMediaAccess(
+    BackendSession session,
+    String mediaId,
+  ) async {
+    _validateNotificationId(mediaId);
+    final path = '/api/v1/hobbies/gallery/$mediaId/access';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send('GET', path, session, headers: headers, authorize: authorize);
+    final response = await _retryNotificationReadAfter401(
+      sent, 'GET', path, session, headers: headers, authorize: authorize,
+    );
+    authorize();
+    final decoded = _interpretNotificationJson(response, expectList: false);
+    if (decoded is! Map<String, Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return decoded;
+  }
+
+  /// Updates the title of an owned Hobbies Gallery photo (`PATCH /api/v1/hobbies/gallery/{mediaId}/title`).
+  Future<void> updateHobbiesGalleryPhotoTitle(
+    BackendSession session,
+    String mediaId, {
+    required String title,
+  }) async {
+    _validateNotificationId(mediaId);
+    final path = '/api/v1/hobbies/gallery/$mediaId/title';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send(
+      'PATCH',
+      path,
+      session,
+      body: <String, Object?>{'title': title},
+      headers: headers,
+      authorize: authorize,
+    );
+    authorize();
+    if (sent.response.statusCode == 200) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse, statusCode: 200);
+    }
+    _interpret(path, sent.response, isMeEndpoint: false);
+  }
+
+  /// Selects an owned Hobbies Gallery photo as the gallery cover (`PUT /api/v1/hobbies/gallery/{mediaId}/cover`).
+  Future<void> selectHobbiesGalleryCover(
+    BackendSession session,
+    String mediaId,
+  ) async {
+    _validateNotificationId(mediaId);
+    final path = '/api/v1/hobbies/gallery/$mediaId/cover';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send('PUT', path, session, headers: headers, authorize: authorize);
+    authorize();
+    if (sent.response.statusCode == 200) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse, statusCode: 200);
+    }
+    _interpret(path, sent.response, isMeEndpoint: false);
+  }
+
+  /// Logically deletes an owned Hobbies Gallery photo (`DELETE /api/v1/hobbies/gallery/{mediaId}`).
+  Future<void> deleteHobbiesGalleryPhoto(
+    BackendSession session,
+    String mediaId,
+  ) async {
+    _validateNotificationId(mediaId);
+    final path = '/api/v1/hobbies/gallery/$mediaId';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send('DELETE', path, session, headers: headers, authorize: authorize);
+    authorize();
+    if (sent.response.statusCode == 200) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse, statusCode: 200);
+    }
+    _interpret(path, sent.response, isMeEndpoint: false);
   }
 
   void clearSession() => _refresh = null;
