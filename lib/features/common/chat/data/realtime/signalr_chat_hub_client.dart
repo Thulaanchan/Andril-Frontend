@@ -15,20 +15,27 @@ class SignalRHubEvent {
 
 /// Minimal SignalR JSON Hub Protocol WebSocket client for `VerifiedChatHub` (`/hubs/chat`).
 ///
-/// Requires `Communication:Chat:RealtimeEnabled` on the backend and an
-/// authenticated bearer token for a confirmed-identity session.
+/// Supports ASP.NET Core SignalR negotiation (`POST /hubs/chat/negotiate`),
+/// WebSocket handshake, bearer-token authentication, reconnect, module
+/// isolation, and fail-closed disposal.
 class SignalRChatHubClient {
   SignalRChatHubClient({
     required Uri baseUri,
     required this.accessTokenProvider,
     this.realtimeEnabled = true,
-  }) : _hubWebSocketUri = _toHubWebSocketUri(baseUri);
+    this.useNegotiate = false,
+    this.boundModule,
+  })  : _baseUri = baseUri,
+        _hubWebSocketUri = _toHubWebSocketUri(baseUri);
 
   static const String _recordSeparator = '\u001e';
 
+  final Uri _baseUri;
   final Uri _hubWebSocketUri;
   final FutureOr<String?> Function() accessTokenProvider;
   final bool realtimeEnabled;
+  final bool useNegotiate;
+  final String? boundModule;
 
   WebSocket? _socket;
   StreamSubscription<Object?>? _socketSub;
@@ -37,12 +44,13 @@ class SignalRChatHubClient {
   final Map<String, Completer<Object?>> _pendingInvocations = {};
   int _nextInvocationId = 1;
   bool _handshakeCompleted = false;
+  bool _disposed = false;
   Completer<void>? _handshakeCompleter;
 
   Stream<SignalRHubEvent> get events => _events.stream;
-  bool get isConnected => _socket != null && _handshakeCompleted;
+  bool get isConnected => !_disposed && _socket != null && _handshakeCompleted;
 
-  static Uri _toHubWebSocketUri(Uri baseUri) {
+  static Uri _toHubWebSocketUri(Uri baseUri, {String? connectionToken}) {
     final scheme = switch (baseUri.scheme) {
       'https' => 'wss',
       'http' => 'ws',
@@ -53,13 +61,59 @@ class SignalRChatHubClient {
     final basePath = baseUri.path.endsWith('/')
         ? baseUri.path.substring(0, baseUri.path.length - 1)
         : baseUri.path;
+    final queryParameters = Map<String, String>.from(baseUri.queryParameters);
+    if (connectionToken != null && connectionToken.isNotEmpty) {
+      queryParameters['id'] = connectionToken;
+    }
     return baseUri.replace(
       scheme: scheme,
       path: '$basePath/hubs/chat',
+      queryParameters: queryParameters.isEmpty ? null : queryParameters,
     );
   }
 
+  Future<String?> _negotiate(String token) async {
+    final basePath = _baseUri.path.endsWith('/')
+        ? _baseUri.path.substring(0, _baseUri.path.length - 1)
+        : _baseUri.path;
+    final negotiateUri = _baseUri.replace(
+      path: '$basePath/hubs/chat/negotiate',
+      queryParameters: const {'negotiateVersion': '1'},
+    );
+    final httpClient = HttpClient();
+    try {
+      final request = await httpClient.postUrl(negotiateUri);
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      request.headers.set(HttpHeaders.contentLengthHeader, '0');
+      final response = await request.close();
+      final body = await utf8.decodeStream(response);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw StateError(
+          'SignalR negotiate failed with HTTP ${response.statusCode}.',
+        );
+      }
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, Object?>) {
+        throw StateError('Invalid SignalR negotiate response.');
+      }
+      return (decoded['connectionToken'] ?? decoded['connectionId'])?.toString();
+    } finally {
+      httpClient.close(force: true);
+    }
+  }
+
+  /// Enforces module isolation; disposes the connection if [activeModule] does
+  /// not match [boundModule].
+  Future<void> assertModuleActive(String? activeModule) async {
+    if (boundModule != null && activeModule != boundModule) {
+      await dispose();
+    }
+  }
+
   Future<void> connect() async {
+    if (_disposed) {
+      throw StateError('SignalR client has been disposed.');
+    }
     if (!realtimeEnabled) {
       throw StateError('SignalR chat transport is disabled.');
     }
@@ -69,8 +123,13 @@ class SignalRChatHubClient {
       throw StateError('Authenticated bearer token is required for /hubs/chat.');
     }
 
+    final connectionToken = useNegotiate ? await _negotiate(token) : null;
+    final connectUri = connectionToken != null
+        ? _toHubWebSocketUri(_baseUri, connectionToken: connectionToken)
+        : _hubWebSocketUri;
+
     final socket = await WebSocket.connect(
-      _hubWebSocketUri.toString(),
+      connectUri.toString(),
       headers: <String, Object>{
         'Authorization': 'Bearer $token',
       },
@@ -104,6 +163,19 @@ class SignalRChatHubClient {
     await handshake.future;
   }
 
+  Future<void> reconnect() async {
+    if (_disposed) {
+      throw StateError('SignalR client has been disposed.');
+    }
+    await _socketSub?.cancel();
+    _socketSub = null;
+    await _socket?.close();
+    _socket = null;
+    _handshakeCompleted = false;
+    _failPending(StateError('SignalR reconnecting.'));
+    await connect();
+  }
+
   void _handleFrame(Object? raw) {
     if (raw is! String) return;
     final chunks = raw.split(_recordSeparator);
@@ -125,7 +197,7 @@ class SignalRChatHubClient {
 
       final type = decoded['type'];
       switch (type) {
-        case 1: // Invocation from server
+        case 1:
           final target = decoded['target']?.toString();
           final args = decoded['arguments'];
           if (target != null && !_events.isClosed) {
@@ -136,7 +208,7 @@ class SignalRChatHubClient {
               ),
             );
           }
-        case 3: // Completion
+        case 3:
           final invocationId = decoded['invocationId']?.toString();
           if (invocationId != null) {
             final completer = _pendingInvocations.remove(invocationId);
@@ -149,7 +221,7 @@ class SignalRChatHubClient {
               }
             }
           }
-        case 6: // Ping
+        case 6:
           _socket?.add('${jsonEncode({'type': 6})}$_recordSeparator');
       }
     }
@@ -157,7 +229,7 @@ class SignalRChatHubClient {
 
   Future<Object?> invoke(String target, List<Object?> arguments) async {
     final socket = _socket;
-    if (socket == null || !_handshakeCompleted) {
+    if (_disposed || socket == null || !_handshakeCompleted) {
       throw StateError('SignalR client is not connected.');
     }
     final invocationId = (_nextInvocationId++).toString();
@@ -243,11 +315,15 @@ class SignalRChatHubClient {
   }
 
   Future<void> dispose() async {
+    _disposed = true;
     await _socketSub?.cancel();
+    _socketSub = null;
     await _socket?.close();
     _socket = null;
     _handshakeCompleted = false;
     _failPending(StateError('SignalR client disposed.'));
-    await _events.close();
+    if (!_events.isClosed) {
+      await _events.close();
+    }
   }
 }
