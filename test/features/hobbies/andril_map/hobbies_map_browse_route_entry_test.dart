@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:andril_mobile/app/router/hobbies_router.dart';
 import 'package:andril_mobile/core/constants/app_config.dart';
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/hobbies/andril_map/data/repositories/http_hobbies_map_flight_points_repository.dart';
 import 'package:andril_mobile/features/hobbies/andril_map/presentation/widgets/hobbies_map_browse_route_entry.dart';
+import 'package:andril_mobile/features/hobbies/home/screens/hobbies_home_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,4 +161,52 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     session.dispose();
   });
+
+  testWidgets(
+      'createHobbiesRouter enables HobbiesHomeScreen.onMapTap when mapRepositoryBuilder is provided',
+      (tester) async {
+    final session = SessionController(_SessionSource());
+    await session.start();
+    final api = AndrilApiClient(
+      AppConfig.fromValues(
+        environment: 'testing',
+        supabaseUrl: 'https://synthetic.supabase.co',
+        publicKey: 'sb_publishable_synthetic',
+        apiBaseUrl: 'https://api.example.invalid',
+      ),
+      session,
+      adapter: _TestAdapter((_) async => _jsonResponse(200, {'items': []})),
+    );
+    final repo = HttpHobbiesMapFlightPointsRepository(
+      apiClient: api,
+      sessionController: session,
+    );
+    final router = createHobbiesRouter(
+      accessPolicy: const _AuthorizedHobbiesPolicy(),
+      mapRepositoryBuilder: () => repo,
+      initialLocation: HobbiesRoutes.home,
+    );
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+
+    final home = tester.widget<HobbiesHomeScreen>(find.byType(HobbiesHomeScreen));
+    expect(home.onMapTap, isNotNull);
+    home.onMapTap!();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HobbiesMapBrowseRouteEntry), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    router.dispose();
+    session.dispose();
+  });
+}
+
+class _AuthorizedHobbiesPolicy implements HobbiesAccessPolicy {
+  const _AuthorizedHobbiesPolicy();
+  @override
+  bool get isAuthenticated => true;
+  @override
+  bool get isHobbiesActivated => true;
 }
