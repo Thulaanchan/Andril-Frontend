@@ -86,11 +86,10 @@ abstract final class LearningContractBoundaries {
   static const remoteDocumentPersistence = LearningContractBoundary(
     featureArea: 'CV Maker, Portfolio Maker & Diary Remote Persistence',
     requirementRef: 'LRN-05..06 / CV-01..05 / PORT-01..05',
-    isBackendReady: false,
-    dependencyOwner: 'Backend Team (Learning Team)',
-    blockerDetails:
-        'IsolatedLearningCvRepository and IsolatedLearningPortfolioRepository exist in backend EF library, '
-        'but HTTP CRUD endpoints are not mapped in Andril.API. Local in-memory storage & private PDF export active.',
+    isBackendReady: true,
+    approvedEndpoints: 'Authenticated, opt-in /api/learning/cvs, '
+        '/api/learning/portfolios and /api/learning/diary routes; '
+        'availability depends on the deployment and current Learning session.',
   );
 
   /// 7. AI Chat Box
@@ -100,8 +99,9 @@ abstract final class LearningContractBoundaries {
     isBackendReady: false,
     dependencyOwner: 'Backend Team (AI Team)',
     blockerDetails:
-        'AiChatController is marked [NonController] and dormant. No route attributes, registration, '
-        'or production authority exist until admission, dispatch and delivery contracts are approved.',
+        'Controlled Learning AI routes exist behind an opt-in runtime and privacy authority, '
+        'but the Flutter chat has no integrated authenticated sender. Provider availability '
+        'and the required consent and session authorities must be verified before use.',
   );
 
   /// All boundaries.
