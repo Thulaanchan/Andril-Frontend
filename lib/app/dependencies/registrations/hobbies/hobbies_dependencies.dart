@@ -2,6 +2,10 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/api_client/andril_api_client.dart';
 import '../../../../core/security/session/session_controller.dart';
+import '../../../../features/hobbies/gallery/data/datasources/http_hobbies_gallery_data_source.dart';
+import '../../../../features/hobbies/gallery/data/repositories/hobbies_gallery_repository_impl.dart';
+import '../../../../features/hobbies/gallery/domain/usecases/get_hobbies_gallery_media_usecase.dart';
+import '../../../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../../../features/hobbies/profile/domain/entities/hobbies_profile.dart';
 import '../../../../shared_core/account/data/module_profile_binding.dart';
 
@@ -45,6 +49,18 @@ class HobbiesDependenciesScope {
       interests: const <String>[],
       isDiscoverable: hobbiesProfileBinding.visibility == 'public',
     );
+  }
+
+  HobbiesGalleryViewModel createGalleryViewModel() {
+    if (_isDisposed) {
+      throw StateError('HobbiesDependenciesScope has been disposed.');
+    }
+    final dataSource = HttpHobbiesGalleryDataSource(
+      sessionController: _sessionController,
+      apiClient: _apiClient,
+    );
+    final repository = HobbiesGalleryRepositoryImpl(dataSource);
+    return HobbiesGalleryViewModel(GetHobbiesGalleryMediaUseCase(repository));
   }
 
   void dispose() {
