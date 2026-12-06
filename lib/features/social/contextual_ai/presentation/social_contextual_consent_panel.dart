@@ -62,7 +62,17 @@ class _SocialContextualConsentPanelState
       oldWidget.authorizationChanges.removeListener(_authorizationChanged);
       widget.authorizationChanges.addListener(_authorizationChanged);
     }
-    if (!_admitted) _clear();
+    if (!_admitted) {
+      _clear();
+    } else if (oldWidget.mockEnabled && !widget.mockEnabled) {
+      // Invalidate an in-flight synthetic result when the host closes the gate.
+      _mockContent = null;
+      if (_status == 'Attempting') {
+        _generation++;
+        _status = 'Unavailable';
+        _busy = false;
+      }
+    }
   }
 
   void _clear() {
@@ -286,7 +296,7 @@ class _SocialContextualConsentPanelState
                   : 'Consent preview only. Recommendation generation is unavailable.'),
               const SizedBox(height: 8),
               Text(label, key: const Key('c02-consent-status')),
-              if (_mockContent != null)
+              if (widget.mockEnabled && _mockContent != null)
                 Text(_mockContent!, key: const Key('c02-mock-result')),
               if (_busy) const LinearProgressIndicator(),
               if (_error) const Padding(
