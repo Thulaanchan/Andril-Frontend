@@ -3308,6 +3308,215 @@ class AndrilApiClient {
     _interpret(path, sent.response, isMeEndpoint: false);
   }
 
+  /// Starts an in-app Map capture session (`POST /api/v1/hobbies/map/capture-sessions`).
+  Future<Map<String, Object?>> startHobbiesMapCaptureSession(
+    BackendSession session, {
+    required String attractionId,
+  }) async {
+    _validateNotificationId(attractionId);
+    const path = '/api/v1/hobbies/map/capture-sessions';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+
+    return _sendAndInterpret(
+      'POST',
+      path,
+      session,
+      isMeEndpoint: false,
+      body: <String, Object?>{'attractionId': attractionId},
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
+  /// Completes an in-app Map capture session (`POST /api/v1/hobbies/map/capture-sessions/{sessionId}/complete`).
+  Future<void> completeHobbiesMapCaptureSession(
+    BackendSession session,
+    String captureSessionId, {
+    required String attractionId,
+  }) async {
+    _validateNotificationId(captureSessionId);
+    _validateNotificationId(attractionId);
+    final path = '/api/v1/hobbies/map/capture-sessions/$captureSessionId/complete';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+
+    final sent = await _send(
+      'POST',
+      path,
+      session,
+      body: <String, Object?>{'attractionId': attractionId},
+      headers: headers,
+      authorize: authorize,
+    );
+    authorize();
+    if (sent.response.statusCode == 200) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse, statusCode: 200);
+    }
+    _interpret(path, sent.response, isMeEndpoint: false);
+  }
+
+  /// Discovers Map attractions (`GET /api/v1/hobbies/map/attractions`).
+  Future<List<Map<String, Object?>>> listHobbiesMapAttractions(
+    BackendSession session, {
+    int offset = 0,
+    int limit = 50,
+  }) async {
+    const path = '/api/v1/hobbies/map/attractions';
+    const headers = {'Cache-Control': 'no-store'};
+    final query = <String, String>{'offset': '$offset', 'limit': '$limit'};
+    void authorize() => _authorizeHobbies(session);
+
+    final sent = await _send(
+      'GET',
+      path,
+      session,
+      query: query,
+      headers: headers,
+      authorize: authorize,
+    );
+    final response = await _retryNotificationReadAfter401(
+      sent,
+      'GET',
+      path,
+      session,
+      query: query,
+      headers: headers,
+      authorize: authorize,
+    );
+    authorize();
+    final decoded = _interpretNotificationJson(response, expectList: true);
+    if (decoded is! List) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return decoded
+        .whereType<Map<Object?, Object?>>()
+        .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
+        .toList(growable: false);
+  }
+
+  /// Submits a verified Map contribution (`POST /api/v1/hobbies/map/contributions`).
+  Future<Map<String, Object?>> submitHobbiesMapContribution(
+    BackendSession session, {
+    required String attractionId,
+    required String captureSessionId,
+    required double latitude,
+    required double longitude,
+    required double accuracyMeters,
+    required DateTime capturedAtUtc,
+    String? privatePhotoStorageObjectKey,
+    String? description,
+  }) async {
+    _validateNotificationId(attractionId);
+    _validateNotificationId(captureSessionId);
+    const path = '/api/v1/hobbies/map/contributions';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+
+    return _sendAndInterpret(
+      'POST',
+      path,
+      session,
+      isMeEndpoint: false,
+      body: <String, Object?>{
+        'attractionId': attractionId,
+        'captureSessionId': captureSessionId,
+        'latitude': latitude,
+        'longitude': longitude,
+        'accuracyMeters': accuracyMeters,
+        'capturedAtUtc': capturedAtUtc.toUtc().toIso8601String(),
+        'privatePhotoStorageObjectKey': privatePhotoStorageObjectKey,
+        'description': description,
+      },
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
+  /// Reads owner moderation status for a Map contribution
+  /// (`GET /api/v1/hobbies/map/contributions/{contributionId}`).
+  Future<Map<String, Object?>> getHobbiesMapContributionStatus(
+    BackendSession session,
+    String contributionId,
+  ) async {
+    _validateNotificationId(contributionId);
+    final path = '/api/v1/hobbies/map/contributions/$contributionId';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+
+    return _sendAndInterpret(
+      'GET',
+      path,
+      session,
+      isMeEndpoint: false,
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
+  /// Reads Hobbies Flight Points balance (`GET /api/v1/hobbies/flight-points/balance`).
+  Future<Map<String, Object?>> getHobbiesFlightPointsBalance(
+    BackendSession session,
+  ) async {
+    const path = '/api/v1/hobbies/flight-points/balance';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+
+    return _sendAndInterpret(
+      'GET',
+      path,
+      session,
+      isMeEndpoint: false,
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
+  /// Reads Hobbies Flight Points ledger history (`GET /api/v1/hobbies/flight-points/history`).
+  Future<Map<String, Object?>> getHobbiesFlightPointsHistory(
+    BackendSession session, {
+    int offset = 0,
+    int limit = 20,
+  }) async {
+    const path = '/api/v1/hobbies/flight-points/history';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+
+    return _sendAndInterpret(
+      'GET',
+      path,
+      session,
+      isMeEndpoint: false,
+      query: <String, String>{'offset': '$offset', 'limit': '$limit'},
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
+  /// Claims Flight Points for an approved Map contribution
+  /// (`POST /api/v1/hobbies/flight-points/contributions/{contributionId}/claim`).
+  Future<Map<String, Object?>> claimHobbiesFlightPoints(
+    BackendSession session,
+    String contributionId, {
+    required String attractionId,
+  }) async {
+    _validateNotificationId(contributionId);
+    _validateNotificationId(attractionId);
+    final path = '/api/v1/hobbies/flight-points/contributions/$contributionId/claim';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+
+    return _sendAndInterpret(
+      'POST',
+      path,
+      session,
+      isMeEndpoint: false,
+      body: <String, Object?>{'attractionId': attractionId},
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
   void clearSession() => _refresh = null;
 
   void close() {
