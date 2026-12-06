@@ -35,6 +35,7 @@ import '../../features/hobbies/clubs/presentation/screens/hobbies_club_managemen
 import '../../features/hobbies/clubs/presentation/screens/hobbies_club_reports_screen.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_clubs_discovery_screen.dart';
 import '../../features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
+import '../../features/hobbies/connections/presentation/widgets/hobbies_connections_route_entry.dart';
 import '../../features/hobbies/diary/domain/entities/hobbies_diary_entry.dart';
 import '../../features/hobbies/diary/presentation/screens/hobbies_diary_screen.dart';
 import '../../features/hobbies/discovery/domain/entities/hobbies_discovery_person.dart';
@@ -354,16 +355,30 @@ GoRouter createHobbiesRouter({
         path: HobbiesRoutes.connections,
         name: 'hobbies-connections',
         builder: (BuildContext context, GoRouterState state) =>
-            HobbiesConnectionsScreen(
-          onBackTap: () => context.go(HobbiesRoutes.home),
-          onTabSelected: (HobbiesNavTab tab) => _handleHobbiesNavTabSelected(
-            context,
-            tab,
-            currentTab: null,
-            chatPreview: chatPreview,
-          ),
-          availableNavTabs: navTabs,
-        ),
+            communityRepositoryBuilder != null
+                ? HobbiesConnectionsRouteEntry(
+                    repositoryBuilder: communityRepositoryBuilder,
+                    onBackTap: () => context.go(HobbiesRoutes.home),
+                    onTabSelected: (HobbiesNavTab tab) =>
+                        _handleHobbiesNavTabSelected(
+                      context,
+                      tab,
+                      currentTab: null,
+                      chatPreview: chatPreview,
+                    ),
+                    availableNavTabs: navTabs,
+                  )
+                : HobbiesConnectionsScreen(
+                    onBackTap: () => context.go(HobbiesRoutes.home),
+                    onTabSelected: (HobbiesNavTab tab) =>
+                        _handleHobbiesNavTabSelected(
+                      context,
+                      tab,
+                      currentTab: null,
+                      chatPreview: chatPreview,
+                    ),
+                    availableNavTabs: navTabs,
+                  ),
       ),
       GoRoute(
         path: HobbiesRoutes.clubs,
