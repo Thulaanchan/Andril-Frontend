@@ -280,7 +280,7 @@ GoRouter createHobbiesRouter({
               notificationRoutes != null || notificationsResolver != null
                   ? () => context.push(HobbiesRoutes.notifications)
                   : null,
-          onMapTap: mapAttractionsResolver != null
+          onMapTap: mapRepositoryBuilder != null || mapAttractionsResolver != null
               ? () => context.push(HobbiesRoutes.map)
               : null,
           onXpTap: xpProfileResolver != null
