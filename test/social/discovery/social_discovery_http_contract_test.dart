@@ -455,6 +455,7 @@ void main() {
   testWidgets('C02 closing mock gate suppresses an in-flight synthetic response',
       (tester) async {
     final pending = Completer<ResponseBody>();
+    final started = Completer<void>();
     reply = (options) async {
       if (options.uri.path.endsWith('/context/acquire')) {
         return _json(200, acquiredOffer());
@@ -466,6 +467,7 @@ void main() {
         });
       }
       expect(options.uri.path, endsWith('/mock/evaluate'));
+      if (!started.isCompleted) started.complete();
       return pending.future;
     };
     Widget host(bool enabled) => MaterialApp(home: Scaffold(
@@ -482,7 +484,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('c02-evaluate-mock')));
     await tester.tap(find.byKey(const Key('c02-evaluate-mock')));
-    await tester.pump();
+    for (var i = 0; i < 10 && !started.isCompleted; i++) {
+      await tester.pump(Duration.zero);
+    }
+    expect(started.isCompleted, isTrue);
     expect(calls, 3);
     await tester.pumpWidget(host(false));
     pending.complete(_json(200, {
