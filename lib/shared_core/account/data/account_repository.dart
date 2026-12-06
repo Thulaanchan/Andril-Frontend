@@ -45,6 +45,72 @@ class Account {
   }
 }
 
+class AccountPrivacySettings {
+  const AccountPrivacySettings({
+    required this.profileDiscoverability,
+    required this.ghostModeEnabled,
+    required this.directMessagingPolicy,
+    required this.allowFriendRequests,
+    required this.showActiveModule,
+  });
+
+  final String profileDiscoverability;
+  final bool ghostModeEnabled;
+  final String directMessagingPolicy;
+  final bool allowFriendRequests;
+  final bool showActiveModule;
+
+  factory AccountPrivacySettings.fromJson(Map<String, Object?> json) {
+    final discoverability = json['profileDiscoverability'];
+    final ghost = json['ghostModeEnabled'];
+    final dmPolicy = json['directMessagingPolicy'];
+    final friendReq = json['allowFriendRequests'];
+    final showModule = json['showActiveModule'];
+    if (discoverability is! String ||
+        ghost is! bool ||
+        dmPolicy is! String ||
+        friendReq is! bool ||
+        showModule is! bool) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return AccountPrivacySettings(
+      profileDiscoverability: discoverability,
+      ghostModeEnabled: ghost,
+      directMessagingPolicy: dmPolicy,
+      allowFriendRequests: friendReq,
+      showActiveModule: showModule,
+    );
+  }
+}
+
+class AccountLifecycleSnapshot {
+  const AccountLifecycleSnapshot({
+    required this.state,
+    required this.revision,
+    required this.changedAtUtc,
+  });
+
+  final String state;
+  final int revision;
+  final DateTime? changedAtUtc;
+
+  factory AccountLifecycleSnapshot.fromJson(Map<String, Object?> json) {
+    final state = json['state'];
+    final revRaw = json['revision'];
+    final revision =
+        revRaw is int ? revRaw : int.tryParse(revRaw?.toString() ?? '');
+    if (state is! String || revision == null) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final changedRaw = json['changedAtUtc']?.toString();
+    return AccountLifecycleSnapshot(
+      state: state,
+      revision: revision,
+      changedAtUtc: changedRaw == null ? null : DateTime.tryParse(changedRaw),
+    );
+  }
+}
+
 class AccountRepository {
   const AccountRepository(this._api);
   final AndrilApiClient _api;
@@ -57,5 +123,81 @@ class AccountRepository {
       return Account.fromJson(
           await _api.request(AccountEndpoint.initialize, session));
     }
+  }
+
+  Future<AccountPrivacySettings> getPrivacySettings(
+      BackendSession session) async {
+    return AccountPrivacySettings.fromJson(
+      await _api.getAccountPrivacySettings(session),
+    );
+  }
+
+  Future<AccountPrivacySettings> updatePrivacySettings(
+    BackendSession session,
+    AccountPrivacySettings settings,
+  ) async {
+    return AccountPrivacySettings.fromJson(
+      await _api.updateAccountPrivacySettings(
+        session,
+        profileDiscoverability: settings.profileDiscoverability,
+        ghostModeEnabled: settings.ghostModeEnabled,
+        directMessagingPolicy: settings.directMessagingPolicy,
+        allowFriendRequests: settings.allowFriendRequests,
+        showActiveModule: settings.showActiveModule,
+      ),
+    );
+  }
+
+  Future<AccountLifecycleSnapshot> getLifecycle(BackendSession session) async {
+    return AccountLifecycleSnapshot.fromJson(
+      await _api.getAccountLifecycle(session),
+    );
+  }
+
+  Future<AccountLifecycleSnapshot> deactivateAccount(
+    BackendSession session, {
+    required String requestKey,
+    required int expectedRevision,
+  }) async {
+    return AccountLifecycleSnapshot.fromJson(
+      await _api.transitionAccountLifecycle(
+        session,
+        operation: 'deactivate',
+        requestKey: requestKey,
+        expectedRevision: expectedRevision,
+      ),
+    );
+  }
+
+  Future<AccountLifecycleSnapshot> deleteAccount(
+    BackendSession session, {
+    required String requestKey,
+    required int expectedRevision,
+    required bool confirmDeletion,
+  }) async {
+    return AccountLifecycleSnapshot.fromJson(
+      await _api.transitionAccountLifecycle(
+        session,
+        operation: 'delete',
+        requestKey: requestKey,
+        expectedRevision: expectedRevision,
+        confirmDeletion: confirmDeletion,
+      ),
+    );
+  }
+
+  Future<AccountLifecycleSnapshot> reactivateAccount(
+    BackendSession session, {
+    required String requestKey,
+    required int expectedRevision,
+  }) async {
+    return AccountLifecycleSnapshot.fromJson(
+      await _api.transitionAccountLifecycle(
+        session,
+        operation: 'reactivate',
+        requestKey: requestKey,
+        expectedRevision: expectedRevision,
+      ),
+    );
   }
 }
