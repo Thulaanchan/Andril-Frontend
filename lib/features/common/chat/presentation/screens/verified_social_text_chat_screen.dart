@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../../core/network/api_client/andril_api_client.dart';
 import '../../../../../core/security/session/session_controller.dart';
+import '../../data/realtime/signalr_chat_hub_client.dart';
 import '../../domain/contracts/chat_contract.dart';
 import '../../domain/module_config.dart';
 
@@ -13,11 +16,12 @@ class VerifiedSocialTextChatScreen extends StatefulWidget {
   final String ownProfileId, peerProfileId, conversationId;
   final Listenable authorizationChanges;
   final bool Function() isAuthorized;
+  final SignalRChatHubClient? Function()? realtimeClientBuilder;
   const VerifiedSocialTextChatScreen({
     super.key, required this.api, required this.owner,
     required this.ownProfileId, required this.peerProfileId,
     required this.conversationId, required this.authorizationChanges,
-    required this.isAuthorized,
+    required this.isAuthorized, this.realtimeClientBuilder,
   });
 
   @override
@@ -31,6 +35,8 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
   bool _busy = false, _denied = false, _ready = false;
   String? _error;
   int _generation = 0;
+  SignalRChatHubClient? _realtime;
+  StreamSubscription<SignalRHubEvent>? _realtimeSub;
 
   bool get _current {
     try {
@@ -47,12 +53,61 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
   void initState() {
     super.initState();
     widget.authorizationChanges.addListener(_changed);
+    _connectRealtime();
     _load();
   }
+
+  Future<void> _connectRealtime() async {
+    final builder = widget.realtimeClientBuilder;
+    if (builder == null || !_current) return;
+    final client = builder();
+    if (client == null) return;
+    _realtime = client;
+    _realtimeSub = client.events.listen((SignalRHubEvent event) {
+      if (!mounted || !_current) return;
+      if (event.target == 'ConversationAccessRevoked') {
+        _generation++;
+        _draft.clear();
+        _disposeRealtime();
+        setState(() {
+          _denied = true;
+          _messages = const [];
+          _error = null;
+          _ready = false;
+          _busy = false;
+        });
+      } else if (event.target == 'MessageCreated') {
+        _load();
+      }
+    });
+    try {
+      await client.connect();
+      if (!mounted || !_current) {
+        await _disposeRealtime();
+        return;
+      }
+      await client.joinConversation('social', widget.conversationId);
+    } catch (_) {
+      // Fall back cleanly to manual refresh without exposing mock/dev transports.
+    }
+  }
+
+  Future<void> _disposeRealtime() async {
+    final sub = _realtimeSub;
+    _realtimeSub = null;
+    final client = _realtime;
+    _realtime = null;
+    if (client != null) {
+      await client.dispose();
+    }
+    await sub?.cancel();
+  }
+
   void _changed() {
     if (mounted && !_current) {
       _generation++;
       _draft.clear();
+      _disposeRealtime();
       setState(() {
         _denied = true;
         _messages = const [];
@@ -146,6 +201,7 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
   void dispose() {
     _generation++;
     widget.authorizationChanges.removeListener(_changed);
+    _disposeRealtime();
     _draft.dispose();
     _messages = const [];
     super.dispose();
