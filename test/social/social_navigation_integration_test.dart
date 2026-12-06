@@ -68,6 +68,9 @@ class _MockSessionController extends ChangeNotifier
   @override
   String? get subject => _subject;
 
+  @override
+  BackendSession? get backendSession => null;
+
   set subject(String? value) {
     _subject = value;
     notifyListeners();
