@@ -3623,6 +3623,52 @@ class AndrilApiClient {
     );
   }
 
+  /// Reads account language preference (`GET /api/v1/account/preferences/language`).
+  Future<Map<String, Object?>> getAccountLanguagePreference(
+    BackendSession session,
+  ) async {
+    const path = '/api/v1/account/preferences/language';
+    const headers = {'Cache-Control': 'no-store'};
+    return _sendAndInterpret(
+      'GET',
+      path,
+      session,
+      isMeEndpoint: false,
+      headers: headers,
+      authorize: () {
+        if (_session.backendSession != session) {
+          throw const HandoffFailure(HandoffIssue.forbidden);
+        }
+      },
+    );
+  }
+
+  /// Updates account language preference (`PATCH /api/v1/account/preferences/language`).
+  Future<Map<String, Object?>> updateAccountLanguagePreference(
+    BackendSession session, {
+    required String language,
+    required String mode,
+  }) async {
+    const path = '/api/v1/account/preferences/language';
+    const headers = {'Cache-Control': 'no-store'};
+    return _sendAndInterpret(
+      'PATCH',
+      path,
+      session,
+      isMeEndpoint: false,
+      body: <String, Object?>{
+        'language': language,
+        'mode': mode,
+      },
+      headers: headers,
+      authorize: () {
+        if (_session.backendSession != session) {
+          throw const HandoffFailure(HandoffIssue.forbidden);
+        }
+      },
+    );
+  }
+
   void clearSession() => _refresh = null;
 
   void close() {
