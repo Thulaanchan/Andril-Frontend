@@ -451,6 +451,49 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('C02 closing mock gate removes delivered synthetic content',
+      (tester) async {
+    reply = (options) async {
+      if (options.uri.path.endsWith('/context/acquire')) {
+        return _json(200, acquiredOffer());
+      }
+      if (options.uri.path.endsWith('/consent/decision')) {
+        return _json(200, {
+          'outcome': 'DecisionRecorded', 'state': 'GrantedUnused',
+          'revision': _match,
+        });
+      }
+      expect(options.uri.path, endsWith('/mock/evaluate'));
+      return _json(200, {
+        'kind': 'mock', 'content': '[MOCK] Social AI test response.',
+      });
+    };
+    Widget host(bool enabled) => MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: SocialContextualConsentPanel(
+        api: api, session: session, mockEnabled: enabled,
+        authorizationChanges: session, isAuthorized: () => allowed,
+      )),
+    ));
+    await tester.pumpWidget(host(true));
+    await tester.tap(find.byKey(const Key('c02-acquire')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-allow')));
+    await tester.tap(find.byKey(const Key('c02-allow')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('c02-evaluate-mock')));
+    await tester.tap(find.byKey(const Key('c02-evaluate-mock')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsOneWidget);
+    await tester.pumpWidget(host(false));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsNothing);
+    await tester.pumpWidget(host(true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-mock-result')), findsNothing);
+    expect(calls, 3);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('C02 uncertain withdrawal blocks mock until withdrawal resolves',
       (tester) async {
     var withdrawals = 0;
