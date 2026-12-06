@@ -12,12 +12,14 @@ void main() {
           .where((b) => b.isBackendReady)
           .toList();
 
-      expect(ready.length, 3);
+      expect(ready.length, 6);
       expect(ready.any((b) => b.featureArea.contains('Profile')), isTrue);
       expect(ready.any((b) => b.featureArea.contains('CV Project Import')),
           isTrue);
       expect(LearningContractBoundaries.remoteDocumentPersistence.approvedEndpoints,
           contains('/api/learning/diary'));
+      expect(LearningContractBoundaries.collaborationFeatures.approvedEndpoints,
+          contains('/api/learning/activities/'));
 
       for (final feature in ready) {
         expect(feature.approvedEndpoints, isNotNull);
@@ -30,7 +32,7 @@ void main() {
           .where((b) => !b.isBackendReady)
           .toList();
 
-      expect(blocked.length, 4);
+      expect(blocked.length, 1);
 
       for (final feature in blocked) {
         expect(feature.dependencyOwner, isNotNull);
