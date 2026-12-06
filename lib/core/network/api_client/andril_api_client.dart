@@ -3002,6 +3002,180 @@ class AndrilApiClient {
     }
   }
 
+  /// Reads the active Hobbies profile preferences (`GET /api/v1/hobbies/preferences`).
+  Future<Map<String, Object?>> getHobbiesPreferences(
+    BackendSession session,
+  ) async {
+    const path = '/api/v1/hobbies/preferences';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'hobbies' ||
+          !_session.isModuleHomeAuthorized('hobbies')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+    }
+
+    return _sendAndInterpret(
+      'GET',
+      path,
+      session,
+      isMeEndpoint: false,
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
+  /// Saves the active Hobbies profile preferences (`PUT /api/v1/hobbies/preferences`).
+  Future<Map<String, Object?>> upsertHobbiesPreferences(
+    BackendSession session, {
+    required List<String> interests,
+    String? activityStyle,
+    required bool isDiscoverableForConnections,
+    int? expectedRevision,
+  }) async {
+    const path = '/api/v1/hobbies/preferences';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'hobbies' ||
+          !_session.isModuleHomeAuthorized('hobbies')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+    }
+
+    return _sendAndInterpret(
+      'PUT',
+      path,
+      session,
+      isMeEndpoint: false,
+      body: <String, Object?>{
+        'interests': interests,
+        'activityStyle': activityStyle,
+        'isDiscoverableForConnections': isDiscoverableForConnections,
+        'expectedRevision': expectedRevision,
+      },
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
+  /// Discovers Hobbies community members (`GET /api/v1/hobbies/people`).
+  Future<Map<String, Object?>> discoverHobbiesPeople(
+    BackendSession session, {
+    String? query,
+    int limit = 25,
+  }) async {
+    const path = '/api/v1/hobbies/people';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'hobbies' ||
+          !_session.isModuleHomeAuthorized('hobbies')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+    }
+
+    final queryParams = <String, String>{
+      'limit': '$limit',
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+    };
+    return _sendAndInterpret(
+      'GET',
+      path,
+      session,
+      isMeEndpoint: false,
+      query: queryParams,
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
+  /// Lists Hobbies connections and pending requests (`GET /api/v1/hobbies/connections`).
+  Future<Map<String, Object?>> listHobbiesConnections(
+    BackendSession session,
+  ) async {
+    const path = '/api/v1/hobbies/connections';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'hobbies' ||
+          !_session.isModuleHomeAuthorized('hobbies')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+    }
+
+    return _sendAndInterpret(
+      'GET',
+      path,
+      session,
+      isMeEndpoint: false,
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
+  /// Sends a Hobbies connection request (`POST /api/v1/hobbies/connections`).
+  Future<Map<String, Object?>> requestHobbiesConnection(
+    BackendSession session,
+    String targetProfileId,
+  ) async {
+    _validateNotificationId(targetProfileId);
+    const path = '/api/v1/hobbies/connections';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'hobbies' ||
+          !_session.isModuleHomeAuthorized('hobbies')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+    }
+
+    return _sendAndInterpret(
+      'POST',
+      path,
+      session,
+      isMeEndpoint: false,
+      body: <String, Object?>{'targetProfileId': targetProfileId},
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
+  /// Transitions a Hobbies connection (`POST /api/v1/hobbies/connections/{connectionId}/action`).
+  ///
+  /// [action] follows `HobbiesConnectionAction` (1=Accept, 2=Decline, 3=Cancel, 4=Disconnect).
+  Future<Map<String, Object?>> transitionHobbiesConnection(
+    BackendSession session,
+    String connectionId, {
+    required int action,
+    required int expectedRevision,
+  }) async {
+    _validateNotificationId(connectionId);
+    final path = '/api/v1/hobbies/connections/$connectionId/action';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() {
+      if (_session.backendSession != session ||
+          _session.activeModule != 'hobbies' ||
+          !_session.isModuleHomeAuthorized('hobbies')) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
+      }
+    }
+
+    return _sendAndInterpret(
+      'POST',
+      path,
+      session,
+      isMeEndpoint: false,
+      body: <String, Object?>{
+        'action': action,
+        'expectedRevision': expectedRevision,
+      },
+      headers: headers,
+      authorize: authorize,
+    );
+  }
+
   void _authorizeHobbies(BackendSession session) {
     if (_session.backendSession != session ||
         _session.activeModule != 'hobbies' ||
