@@ -17,9 +17,11 @@ import '../../features/common/notifications/domain/notification_request_context.
 import '../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 
 import '../../features/hobbies/activation/presentation/screens/hobbies_module_inactive_screen.dart';
+import '../../features/hobbies/andril_map/data/repositories/http_hobbies_map_flight_points_repository.dart';
 import '../../features/hobbies/andril_map/domain/entities/hobbies_map_attraction.dart';
 import '../../features/hobbies/andril_map/domain/entities/hobbies_map_contribution.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_browse_screen.dart';
+import '../../features/hobbies/andril_map/presentation/widgets/hobbies_map_browse_route_entry.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_camera_capture_screen.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_contribution_form_screen.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_place_details_screen.dart';
@@ -41,9 +43,11 @@ import '../../features/hobbies/diary/presentation/screens/hobbies_diary_screen.d
 import '../../features/hobbies/discovery/domain/entities/hobbies_discovery_person.dart';
 import '../../features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
 import '../../features/hobbies/discovery/presentation/screens/hobbies_visitor_profile_screen.dart';
+import '../../features/hobbies/discovery/presentation/widgets/hobbies_people_discovery_route_entry.dart';
 import '../../features/hobbies/flight_points/domain/entities/hobbies_flight_point_transaction.dart';
 import '../../features/hobbies/flight_points/presentation/screens/hobbies_flight_points_history_screen.dart';
 import '../../features/hobbies/flight_points/presentation/screens/hobbies_flight_points_overview_screen.dart';
+import '../../features/hobbies/flight_points/presentation/widgets/hobbies_flight_points_route_entry.dart';
 import '../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
 import '../../features/hobbies/home/screens/hobbies_home_screen.dart';
@@ -166,6 +170,7 @@ GoRouter createHobbiesRouter({
   HobbiesAccessPolicy accessPolicy = const ProductionHobbiesAccessPolicy(),
   HobbiesGalleryViewModel Function()? galleryViewModelBuilder,
   HttpHobbiesCommunityRepository Function()? communityRepositoryBuilder,
+  HttpHobbiesMapFlightPointsRepository Function()? mapRepositoryBuilder,
   HobbiesClub? Function(String clubId)? clubDetailsResolver,
   HobbiesClubDetailsState Function(String clubId)? clubDetailsStateResolver,
   HobbiesClubCreationQuota? Function()? clubCreationQuotaResolver,
@@ -304,17 +309,36 @@ GoRouter createHobbiesRouter({
         path: HobbiesRoutes.peopleDiscovery,
         name: 'hobbies-people-discovery',
         builder: (BuildContext context, GoRouterState state) =>
-            HobbiesPeopleDiscoveryScreen(
-          onBackTap: () => context.go(HobbiesRoutes.home),
-          onConnectionsTap: () => context.go(HobbiesRoutes.connections),
-          onTabSelected: (HobbiesNavTab tab) => _handleHobbiesNavTabSelected(
-            context,
-            tab,
-            currentTab: HobbiesNavTab.explore,
-            chatPreview: chatPreview,
-          ),
-          availableNavTabs: navTabs,
-        ),
+            communityRepositoryBuilder != null
+                ? HobbiesPeopleDiscoveryRouteEntry(
+                    repositoryBuilder: communityRepositoryBuilder,
+                    onPersonTap: (String memberId) => context
+                        .push(HobbiesRoutes.visitorProfileLocation(memberId)),
+                    onBackTap: () => context.go(HobbiesRoutes.home),
+                    onConnectionsTap: () =>
+                        context.go(HobbiesRoutes.connections),
+                    onTabSelected: (HobbiesNavTab tab) =>
+                        _handleHobbiesNavTabSelected(
+                      context,
+                      tab,
+                      currentTab: HobbiesNavTab.explore,
+                      chatPreview: chatPreview,
+                    ),
+                    availableNavTabs: navTabs,
+                  )
+                : HobbiesPeopleDiscoveryScreen(
+                    onBackTap: () => context.go(HobbiesRoutes.home),
+                    onConnectionsTap: () =>
+                        context.go(HobbiesRoutes.connections),
+                    onTabSelected: (HobbiesNavTab tab) =>
+                        _handleHobbiesNavTabSelected(
+                      context,
+                      tab,
+                      currentTab: HobbiesNavTab.explore,
+                      chatPreview: chatPreview,
+                    ),
+                    availableNavTabs: navTabs,
+                  ),
       ),
       GoRoute(
         path: HobbiesRoutes.visitorProfile,
@@ -823,6 +847,16 @@ GoRouter createHobbiesRouter({
           refreshListenable: effectiveRefresh,
           accessPolicy: accessPolicy,
           builder: (BuildContext ctx) {
+            if (mapAttractionsResolver == null &&
+                mapRepositoryBuilder != null) {
+              return HobbiesMapBrowseRouteEntry(
+                repositoryBuilder: mapRepositoryBuilder,
+                onAttractionTap: (HobbiesMapAttraction place) =>
+                    ctx.push(HobbiesRoutes.mapPlaceDetailsLocation(place.id)),
+                onSubmissionsTap: () => ctx.push(HobbiesRoutes.mapSubmissions),
+                onBackTap: () => ctx.go(HobbiesRoutes.home),
+              );
+            }
             final List<HobbiesMapAttraction>? attractions =
                 mapAttractionsResolver?.call();
             return HobbiesMapBrowseScreen(
@@ -974,6 +1008,15 @@ GoRouter createHobbiesRouter({
           refreshListenable: effectiveRefresh,
           accessPolicy: accessPolicy,
           builder: (BuildContext ctx) {
+            if (flightPointsSummaryResolver == null &&
+                mapRepositoryBuilder != null) {
+              return HobbiesFlightPointsRouteEntry(
+                repositoryBuilder: mapRepositoryBuilder,
+                onExploreMapTap: () => ctx.push(HobbiesRoutes.map),
+                onViewHistoryTap: () =>
+                    ctx.push(HobbiesRoutes.flightPointsHistory),
+              );
+            }
             final HobbiesFlightPointsSummary? summary =
                 flightPointsSummaryResolver?.call();
             final List<HobbiesFlightPointTransaction>? txs =
