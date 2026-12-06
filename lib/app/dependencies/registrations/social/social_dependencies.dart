@@ -21,6 +21,7 @@ import '../../../../features/social/personality/presentation/viewmodels/personal
 import '../../../../features/social/profile/viewmodels/social_profile_management_repository.dart';
 import '../../../../features/social/profile/viewmodels/social_profile_repository.dart';
 import '../../../../features/social/profile/viewmodels/social_profile_management_viewmodel.dart';
+import '../../../../features/social/safety/data/social_safety_repository.dart';
 import '../../../../features/social/zones/group_contracts/social_zone_repository.dart';
 import '../../../../features/social/zones/group_contracts/social_zone_read_repository.dart';
 import '../../../../features/social/zones/presentation/social_zone_management_viewmodel.dart';
@@ -287,6 +288,33 @@ class SocialDependenciesScope {
       isAuthorized: () => !_isDisposed &&
           _accessEvidence == evidence && isSocialAuthorized,
     );
+  }
+
+  SocialSafetyRepository? createSocialSafetyRepository() {
+    _checkDisposed();
+    final session = _sessionController;
+    final api = _apiClient;
+    final evidence = _accessEvidence;
+    if (session == null || api == null) return null;
+    return SocialSafetyRepository(
+      api: api,
+      session: session,
+      isAuthorized: () =>
+          !_isDisposed && _accessEvidence == evidence && isSocialAuthorized,
+      onBlockCommitted: notifySocialBlockCommitted,
+    );
+  }
+
+  /// Invalidates affected Social discovery, relationship, and conversation-host
+  /// listeners after a server-confirmed block without touching M4 internals.
+  void notifySocialBlockCommitted() {
+    if (_isDisposed) return;
+    _relationshipViewModel?.clearPrivateState();
+    final discovery = _discoveryViewModel;
+    if (discovery != null && isSocialAuthorized) {
+      discovery.refresh();
+    }
+    _notificationAuthorizationChanges.invalidate();
   }
 
   /// Creates a scoped [SocialDiscoveryViewModel].

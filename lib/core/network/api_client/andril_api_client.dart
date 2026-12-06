@@ -150,6 +150,22 @@ class SocialContextualMockResult {
   final String content;
 }
 
+enum SocialReportedResourceType {
+  socialProfile('social_profile'),
+  socialMatch('social_match'),
+  socialMessage('social_message');
+
+  const SocialReportedResourceType(this.wireValue);
+  final String wireValue;
+
+  static SocialReportedResourceType? fromWire(Object? value) => switch (value) {
+        'social_profile' => SocialReportedResourceType.socialProfile,
+        'social_match' => SocialReportedResourceType.socialMatch,
+        'social_message' => SocialReportedResourceType.socialMessage,
+        _ => null,
+      };
+}
+
 enum SocialZoneParticipationOperation { read, requestJoin, cancelJoin, leave }
 
 /// Closed CF-07 operations. No arbitrary path or module string is accepted.
@@ -611,6 +627,203 @@ class AndrilApiClient {
   static const socialDisclosurePolicy = 'AND-M5-LEAD-RECEIVED-LIKES-20261129-01';
   static const socialDisclosureNotice =
       'Your new positive likes can be visible to their recipients when you explicitly authorize disclosure.';
+
+  bool _validSocialSafetyUuid(String value) {
+    final trimmed = value.trim();
+    if (trimmed != value ||
+        trimmed.toLowerCase() == '00000000-0000-0000-0000-000000000000') {
+      return false;
+    }
+    return RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(trimmed);
+  }
+
+  void _authorizeSocialSafety(BackendSession session, VoidCallback authorizeAccess) {
+    if (_session.backendSession != session ||
+        _session.activeModule != 'social' ||
+        !_session.isModuleHomeAuthorized('social')) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+    authorizeAccess();
+  }
+
+  /// Submits a Social-scoped abuse report with caller-supplied idempotent [reportId].
+  /// Requires explicit 201 Created confirmation; never replays POST automatically.
+  Future<Map<String, Object?>> submitSocialAbuseReport(
+    BackendSession session, {
+    required String reportId,
+    required String reportedResourceId,
+    required SocialReportedResourceType reportedResourceType,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeSocialSafety(session, authorizeAccess);
+    authorize();
+    if (!_validSocialSafetyUuid(reportId) ||
+        !_validSocialSafetyUuid(reportedResourceId)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'POST',
+      '/api/v1/social/safety/reports',
+      session,
+      body: {
+        'reportId': reportId,
+        'reportedResourceId': reportedResourceId,
+        'reportedResourceType': reportedResourceType.wireValue,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode != 201) {
+      _interpretNotificationJson(response, expectList: false);
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final raw = _object(response.data);
+    if (raw == null ||
+        raw.containsKey('accountId') ||
+        raw['moduleScope'] != 'social' ||
+        raw['reportId'] is! String ||
+        (raw['reportId'] as String).toLowerCase() != reportId.toLowerCase() ||
+        raw['reportedResourceId'] is! String ||
+        (raw['reportedResourceId'] as String).toLowerCase() !=
+            reportedResourceId.toLowerCase() ||
+        raw['reportedResourceType'] != reportedResourceType.wireValue ||
+        raw['submittedAtUtc'] is! String ||
+        DateTime.tryParse(raw['submittedAtUtc'] as String) == null) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  /// Reads an authorized Social abuse report owned by the current Social profile.
+  /// Returns null on 404 (missing or foreign report hidden under RLS).
+  Future<Map<String, Object?>?> getSocialAbuseReport(
+    BackendSession session, {
+    required String reportId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeSocialSafety(session, authorizeAccess);
+    authorize();
+    if (!_validSocialSafetyUuid(reportId)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'GET',
+      '/api/v1/social/safety/reports/$reportId',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode == 404) return null;
+    final raw = _interpretNotificationJson(response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw.containsKey('accountId') ||
+        raw['moduleScope'] != 'social' ||
+        raw['reportId'] is! String ||
+        (raw['reportId'] as String).toLowerCase() != reportId.toLowerCase() ||
+        raw['reporterProfileId'] is! String ||
+        !_validSocialSafetyUuid(raw['reporterProfileId'] as String) ||
+        raw['reportedResourceId'] is! String ||
+        !_validSocialSafetyUuid(raw['reportedResourceId'] as String) ||
+        SocialReportedResourceType.fromWire(raw['reportedResourceType']) == null ||
+        raw['submittedAtUtc'] is! String ||
+        DateTime.tryParse(raw['submittedAtUtc'] as String) == null) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  /// Commits a directional Social block on [targetProfileId]; requires exact 204.
+  Future<void> blockSocialProfile(
+    BackendSession session, {
+    required String targetProfileId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeSocialSafety(session, authorizeAccess);
+    authorize();
+    if (!_validSocialSafetyUuid(targetProfileId)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'PUT',
+      '/api/v1/social/safety/blocks/$targetProfileId',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode == 204 &&
+        (response.data == null || response.data!.isEmpty)) {
+      return;
+    }
+    _interpretNotificationJson(response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
+  /// Removes a directional Social block on [targetProfileId]; requires exact 204.
+  Future<void> unblockSocialProfile(
+    BackendSession session, {
+    required String targetProfileId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeSocialSafety(session, authorizeAccess);
+    authorize();
+    if (!_validSocialSafetyUuid(targetProfileId)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'DELETE',
+      '/api/v1/social/safety/blocks/$targetProfileId',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode == 204 &&
+        (response.data == null || response.data!.isEmpty)) {
+      return;
+    }
+    _interpretNotificationJson(response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
+  /// Sets a Social moderation restriction on [targetProfileId].
+  /// Server enforces active Social moderation operator grant; requires exact 204.
+  Future<void> setSocialRestriction(
+    BackendSession session, {
+    required String targetProfileId,
+    required bool restricted,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeSocialSafety(session, authorizeAccess);
+    authorize();
+    if (!_validSocialSafetyUuid(targetProfileId)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'PUT',
+      '/api/v1/social/safety/restrictions/$targetProfileId',
+      session,
+      body: {'restricted': restricted},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final response = sent.response;
+    if (response.statusCode == 204 &&
+        (response.data == null || response.data!.isEmpty)) {
+      return;
+    }
+    _interpretNotificationJson(response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
 
   /// Explicit per-decision acknowledgement. Never automatically replay a write.
   Future<Map<String, Object?>> acknowledgeSocialDisclosure(
