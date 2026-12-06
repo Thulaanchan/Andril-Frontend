@@ -3002,6 +3002,138 @@ class AndrilApiClient {
     }
   }
 
+  void _authorizeHobbies(BackendSession session) {
+    if (_session.backendSession != session ||
+        _session.activeModule != 'hobbies' ||
+        !_session.isModuleHomeAuthorized('hobbies')) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+  }
+
+  /// Lists owned Hobbies Gallery photos (`GET /api/v1/hobbies/gallery`).
+  Future<List<Map<String, Object?>>> listHobbiesGalleryPhotos(
+    BackendSession session,
+  ) async {
+    const path = '/api/v1/hobbies/gallery';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send('GET', path, session, headers: headers, authorize: authorize);
+    final response = await _retryNotificationReadAfter401(
+      sent, 'GET', path, session, headers: headers, authorize: authorize,
+    );
+    authorize();
+    final decoded = _interpretNotificationJson(response, expectList: true);
+    if (decoded is! List) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return decoded
+        .whereType<Map<Object?, Object?>>()
+        .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
+        .toList(growable: false);
+  }
+
+  /// Reads a single owned Hobbies Gallery photo (`GET /api/v1/hobbies/gallery/{mediaId}`).
+  Future<Map<String, Object?>> getHobbiesGalleryPhoto(
+    BackendSession session,
+    String mediaId,
+  ) async {
+    _validateNotificationId(mediaId);
+    final path = '/api/v1/hobbies/gallery/$mediaId';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send('GET', path, session, headers: headers, authorize: authorize);
+    final response = await _retryNotificationReadAfter401(
+      sent, 'GET', path, session, headers: headers, authorize: authorize,
+    );
+    authorize();
+    final decoded = _interpretNotificationJson(response, expectList: false);
+    if (decoded is! Map<String, Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return decoded;
+  }
+
+  /// Resolves a short-lived signed access grant for an owned Hobbies Gallery photo
+  /// (`GET /api/v1/hobbies/gallery/{mediaId}/access`).
+  Future<Map<String, Object?>> getHobbiesGalleryMediaAccess(
+    BackendSession session,
+    String mediaId,
+  ) async {
+    _validateNotificationId(mediaId);
+    final path = '/api/v1/hobbies/gallery/$mediaId/access';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send('GET', path, session, headers: headers, authorize: authorize);
+    final response = await _retryNotificationReadAfter401(
+      sent, 'GET', path, session, headers: headers, authorize: authorize,
+    );
+    authorize();
+    final decoded = _interpretNotificationJson(response, expectList: false);
+    if (decoded is! Map<String, Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return decoded;
+  }
+
+  /// Updates the title of an owned Hobbies Gallery photo (`PATCH /api/v1/hobbies/gallery/{mediaId}/title`).
+  Future<void> updateHobbiesGalleryPhotoTitle(
+    BackendSession session,
+    String mediaId, {
+    required String title,
+  }) async {
+    _validateNotificationId(mediaId);
+    final path = '/api/v1/hobbies/gallery/$mediaId/title';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send(
+      'PATCH',
+      path,
+      session,
+      body: <String, Object?>{'title': title},
+      headers: headers,
+      authorize: authorize,
+    );
+    authorize();
+    if (sent.response.statusCode == 200) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse, statusCode: 200);
+    }
+    _interpret(path, sent.response, isMeEndpoint: false);
+  }
+
+  /// Selects an owned Hobbies Gallery photo as the gallery cover (`PUT /api/v1/hobbies/gallery/{mediaId}/cover`).
+  Future<void> selectHobbiesGalleryCover(
+    BackendSession session,
+    String mediaId,
+  ) async {
+    _validateNotificationId(mediaId);
+    final path = '/api/v1/hobbies/gallery/$mediaId/cover';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send('PUT', path, session, headers: headers, authorize: authorize);
+    authorize();
+    if (sent.response.statusCode == 200) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse, statusCode: 200);
+    }
+    _interpret(path, sent.response, isMeEndpoint: false);
+  }
+
+  /// Logically deletes an owned Hobbies Gallery photo (`DELETE /api/v1/hobbies/gallery/{mediaId}`).
+  Future<void> deleteHobbiesGalleryPhoto(
+    BackendSession session,
+    String mediaId,
+  ) async {
+    _validateNotificationId(mediaId);
+    final path = '/api/v1/hobbies/gallery/$mediaId';
+    const headers = {'Cache-Control': 'no-store'};
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send('DELETE', path, session, headers: headers, authorize: authorize);
+    authorize();
+    if (sent.response.statusCode == 200) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse, statusCode: 200);
+    }
+    _interpret(path, sent.response, isMeEndpoint: false);
+  }
+
   void clearSession() => _refresh = null;
 
   void close() {
