@@ -26,6 +26,7 @@ import '../../../../features/common/chat/presentation/screens/verified_social_te
 import '../../../../features/common/live_streaming/presentation/live_streaming_screen.dart';
 import '../../../../features/common/safety_reporting/presentation/safety_report_screen.dart';
 import '../../../../features/social/safety/presentation/social_safety_report_host.dart';
+import '../../../../features/common/chat/domain/contracts/chat_contract.dart';
 import '../../../../features/common/chat/domain/module_config.dart';
 import '../../../themes/social/social_prototype_theme.dart';
 import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_screen.dart';
@@ -600,8 +601,7 @@ class SocialRouter {
           viewModel: scope.zonesViewModel,
         ),
       SocialRoutes.groupMessages => args is SocialZone && args.isJoined
-          ? GroupChatRouteFactory.productionConversation(
-              AndrilModuleConfig.social)
+          ? _buildGroupMessagesRoute(args)
           : const SocialAccessDeniedScreen(),
       SocialRoutes.liveViewer => args is SocialZone &&
               args.isJoined &&
@@ -853,6 +853,51 @@ class SocialRouter {
       // profile binding. Access evidence userId is an account subject.
       moduleProfileId: (module) =>
           module == NotificationModule.social ? datingProfileId?.call() : null,
+    );
+  }
+
+  Widget _buildGroupMessagesRoute(SocialZone zone) {
+    final session = scope.sessionController;
+    final owner = session?.backendSession;
+    final api = scope.notificationApiClient;
+    final profile = datingProfileId?.call();
+    final evidence = scope.accessEvidence;
+    String? canonicalGroupId;
+    try {
+      canonicalGroupId = canonicalChatId(zone.id);
+    } catch (_) {
+      canonicalGroupId = null;
+    }
+    if (session == null ||
+        owner == null ||
+        api == null ||
+        profile == null ||
+        evidence == null ||
+        canonicalGroupId == null) {
+      return GroupChatRouteFactory.productionConversation(
+        AndrilModuleConfig.social,
+      );
+    }
+    return GroupChatRouteFactory.verifiedConversation(
+      api: api,
+      owner: owner,
+      module: AndrilModuleType.social,
+      ownProfileId: profile,
+      conversationId: canonicalGroupId,
+      groupId: canonicalGroupId,
+      title: zone.name,
+      authorizationChanges: Listenable.merge([
+        session,
+        scope.notificationAuthorizationChanges,
+      ]),
+      isAuthorized: () =>
+          !scope.isDisposed &&
+          scope.isSocialAuthorized &&
+          scope.accessEvidence == evidence &&
+          session.backendSession == owner &&
+          session.activeModule == 'social' &&
+          session.isModuleHomeAuthorized('social') &&
+          datingProfileId?.call() == profile,
     );
   }
 }
