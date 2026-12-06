@@ -25,6 +25,7 @@ import '../../../../features/common/chat/presentation/navigation/group_chat_rout
 import '../../../../features/common/chat/presentation/screens/verified_social_text_chat_screen.dart';
 import '../../../../features/common/live_streaming/presentation/live_streaming_screen.dart';
 import '../../../../features/common/safety_reporting/presentation/safety_report_screen.dart';
+import '../../../../features/social/safety/presentation/social_safety_report_host.dart';
 import '../../../../features/common/chat/domain/module_config.dart';
 import '../../../themes/social/social_prototype_theme.dart';
 import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_screen.dart';
@@ -274,6 +275,13 @@ class SocialRouter {
                           },
                         ),
                 onReport: args.id.trim().isEmpty
+                    ? null
+                    : () => Navigator.of(context).pushNamed(
+                          SocialRoutes.reportMember,
+                          arguments: args,
+                        ),
+                onBlock: args.id.trim().isEmpty ||
+                        scope.createSocialSafetyRepository() == null
                     ? null
                     : () => Navigator.of(context).pushNamed(
                           SocialRoutes.reportMember,
@@ -607,12 +615,39 @@ class SocialRouter {
           : const SocialAccessDeniedScreen(),
       SocialRoutes.reportMember =>
         args is SocialCandidate && args.id.trim().isNotEmpty
-            ? SafetyReportScreen(
-                module: AndrilModuleType.social,
-                targetId: args.id,
-                targetLabel: args.displayName,
-                onSubmit: onSubmitMemberReport,
-              )
+            ? (onSubmitMemberReport != null
+                ? SafetyReportScreen(
+                    module: AndrilModuleType.social,
+                    targetId: args.id,
+                    targetLabel: args.displayName,
+                    onSubmit: onSubmitMemberReport,
+                  )
+                : Builder(
+                    builder: (context) {
+                      final repo = scope.createSocialSafetyRepository();
+                      if (repo == null) {
+                        return SafetyReportScreen(
+                          module: AndrilModuleType.social,
+                          targetId: args.id,
+                          targetLabel: args.displayName,
+                        );
+                      }
+                      final session = scope.sessionController;
+                      return SocialSafetyReportHost(
+                        repository: repo,
+                        targetProfileId: args.id,
+                        targetLabel: args.displayName,
+                        isAuthorized: () =>
+                            !scope.isDisposed && scope.isSocialAuthorized,
+                        authorizationChanges: session == null
+                            ? scope.notificationAuthorizationChanges
+                            : Listenable.merge([
+                                session,
+                                scope.notificationAuthorizationChanges,
+                              ]),
+                      );
+                    },
+                  ))
             : const SocialAccessDeniedScreen(),
       SocialRoutes.personalityIntro => Builder(
           builder: (context) => PersonalityIntroScreen(
