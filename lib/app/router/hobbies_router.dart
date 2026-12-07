@@ -28,6 +28,7 @@ import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_camer
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_contribution_form_screen.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_place_details_screen.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_my_map_submissions_screen.dart';
+import '../../features/common/groups/data/repositories/hobbies_shared_groups_repository.dart';
 import '../../features/hobbies/clubs/domain/entities/hobbies_club.dart';
 import '../../features/hobbies/clubs/domain/entities/hobbies_club_creation_policy.dart';
 import '../../features/hobbies/clubs/domain/entities/hobbies_club_join_request_preview.dart';
@@ -38,6 +39,7 @@ import '../../features/hobbies/clubs/presentation/screens/hobbies_club_discussio
 import '../../features/hobbies/clubs/presentation/screens/hobbies_club_management_screen.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_club_reports_screen.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_clubs_discovery_screen.dart';
+import '../../features/hobbies/clubs/presentation/widgets/hobbies_clubs_discovery_route_entry.dart';
 import '../../features/hobbies/connections/presentation/screens/hobbies_connections_screen.dart';
 import '../../features/hobbies/connections/presentation/widgets/hobbies_connections_route_entry.dart';
 import '../../features/hobbies/diary/domain/entities/hobbies_diary_entry.dart';
@@ -173,6 +175,7 @@ GoRouter createHobbiesRouter({
   HobbiesGalleryViewModel Function()? galleryViewModelBuilder,
   HttpHobbiesCommunityRepository Function()? communityRepositoryBuilder,
   HttpHobbiesMapFlightPointsRepository Function()? mapRepositoryBuilder,
+  HobbiesSharedGroupsRepository Function()? clubsRepositoryBuilder,
   HobbiesClub? Function(String clubId)? clubDetailsResolver,
   HobbiesClubDetailsState Function(String clubId)? clubDetailsStateResolver,
   HobbiesClubCreationQuota? Function()? clubCreationQuotaResolver,
@@ -413,6 +416,24 @@ GoRouter createHobbiesRouter({
           final HobbiesClubCreationQuota? quota =
               clubCreationQuotaResolver?.call();
           final bool canCreate = quota != null && quota.isCreationAuthorized;
+
+          if (clubsRepositoryBuilder != null) {
+            return HobbiesClubsDiscoveryRouteEntry(
+              repositoryBuilder: clubsRepositoryBuilder,
+              onBackTap: () => context.go(HobbiesRoutes.home),
+              onCreateClubTap:
+                  canCreate ? () => context.push(HobbiesRoutes.clubCreate) : null,
+              onClubTap: (String clubId) =>
+                  context.push(HobbiesRoutes.clubDetailsLocation(clubId)),
+              onTabSelected: (HobbiesNavTab tab) => _handleHobbiesNavTabSelected(
+                context,
+                tab,
+                currentTab: HobbiesNavTab.clubs,
+                chatPreview: chatPreview,
+              ),
+              availableNavTabs: navTabs,
+            );
+          }
 
           return HobbiesClubsDiscoveryScreen(
             onBackTap: () => context.go(HobbiesRoutes.home),
