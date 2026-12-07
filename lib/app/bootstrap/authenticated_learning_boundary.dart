@@ -75,6 +75,7 @@ class _LearningRouterHostState extends State<_LearningRouterHost> {
     super.initState();
     _dependencies = LearningDependenciesScope(
       sessionController: widget.session,
+      apiClient: widget.handoff.api,
       learningProfileBinding: widget.binding,
     );
     _router = createLearningRouter(
