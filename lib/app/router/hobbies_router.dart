@@ -8,8 +8,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/network/api_client/andril_api_client.dart';
 import '../../core/security/session/session_controller.dart';
 
+import '../../features/common/chat/domain/contracts/chat_contract.dart';
 import '../../features/common/chat/domain/module_config.dart';
 import '../../features/common/chat/presentation/lifecycle/module_chat_lifecycle.dart';
+import '../../features/common/chat/presentation/navigation/group_chat_route_factory.dart';
 import '../../features/common/chat/presentation/navigation/chat_entry_handoff.dart';
 import '../../features/common/chat/presentation/screens/andril_chat_screen.dart';
 import '../../features/common/chat/presentation/screens/andril_chats_list_screen.dart';
@@ -680,6 +682,10 @@ GoRouter createHobbiesRouter({
               context,
               chatPreview,
               conversationId: state.pathParameters['conversationId'],
+              api: notificationApiClient,
+              session: notificationSessionController,
+              ownProfileId: currentHobbiesUserIdResolver?.call(),
+              accessPolicy: accessPolicy,
             ),
           ),
         ],
@@ -1287,7 +1293,41 @@ Widget _hobbiesChatEntry(
   BuildContext context,
   ModuleChatLifecycle? scope, {
   String? conversationId,
+  AndrilApiClient? api,
+  SessionController? session,
+  String? ownProfileId,
+  HobbiesAccessPolicy? accessPolicy,
 }) {
+  if (conversationId != null &&
+      api != null &&
+      session != null &&
+      session.backendSession != null &&
+      ownProfileId != null &&
+      ownProfileId.trim().isNotEmpty) {
+    final owner = session.backendSession!;
+    String? canonicalId;
+    try {
+      canonicalId = canonicalChatId(conversationId);
+    } catch (_) {
+      canonicalId = null;
+    }
+    if (canonicalId != null) {
+      return GroupChatRouteFactory.verifiedConversation(
+        api: api,
+        owner: owner,
+        module: AndrilModuleType.hobbies,
+        ownProfileId: ownProfileId,
+        conversationId: canonicalId,
+        groupId: canonicalId,
+        title: 'Hobbies Chat',
+        authorizationChanges: session,
+        isAuthorized: () =>
+            session.backendSession == owner &&
+            (accessPolicy?.isAuthenticated ?? true) &&
+            (accessPolicy?.isHobbiesActivated ?? true),
+      );
+    }
+  }
   if (scope == null || scope.moduleType != AndrilModuleType.hobbies) {
     return AndrilHobbiesScaffold(
       title: 'Hobbies Chat',

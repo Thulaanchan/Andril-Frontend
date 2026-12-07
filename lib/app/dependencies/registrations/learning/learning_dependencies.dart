@@ -82,6 +82,8 @@ class LearningDependenciesScope {
         _sessionController?.registerPrivateStateClearer(dispose);
   }
 
+  AndrilApiClient? get apiClient => _isDisposed ? null : _apiClient;
+
   static AndrilApiClient? _createApiClient(
     AppConfig? config,
     SessionController? session,
