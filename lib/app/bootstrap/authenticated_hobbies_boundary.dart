@@ -114,6 +114,7 @@ class _HobbiesRouterHostState extends State<_HobbiesRouterHost> {
       galleryViewModelBuilder: _dependencies.createGalleryViewModel,
       communityRepositoryBuilder: _dependencies.createCommunityRepository,
       mapRepositoryBuilder: _dependencies.createMapFlightPointsRepository,
+      clubsRepositoryBuilder: _dependencies.createSharedGroupsRepository,
       currentHobbiesUserIdResolver: () => widget.binding.profileId,
       chatPreview: _chatLifecycle,
       refreshListenable: profileChanges,
