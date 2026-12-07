@@ -35,6 +35,7 @@ import '../../features/hobbies/clubs/domain/entities/hobbies_club_join_request_p
 import '../../features/hobbies/clubs/domain/entities/hobbies_club_member_preview.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_club_create_screen.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_club_details_screen.dart';
+import '../../features/hobbies/clubs/presentation/widgets/hobbies_club_details_route_entry.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_club_discussion_screen.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_club_management_screen.dart';
 import '../../features/hobbies/clubs/presentation/screens/hobbies_club_reports_screen.dart';
@@ -640,6 +641,13 @@ GoRouter createHobbiesRouter({
             builder: (BuildContext ctx) {
               // Security Invariant: Arbitrary `state.extra` is strictly ignored.
               // Only the trusted injected resolver may supply club details.
+              if (clubsRepositoryBuilder != null && clubDetailsResolver == null) {
+                return HobbiesClubDetailsRouteEntry(
+                  clubId: clubId,
+                  repositoryBuilder: clubsRepositoryBuilder,
+                  onBackTap: () => handleBack(ctx),
+                );
+              }
               final HobbiesClub? resolvedClub =
                   clubId.isEmpty ? null : clubDetailsResolver?.call(clubId);
 
