@@ -3669,6 +3669,71 @@ class AndrilApiClient {
     );
   }
 
+  /// Reads the caller's coin wallet balance (`GET /api/v1/economy/wallet`).
+  Future<Map<String, Object?>> getEconomyWallet(BackendSession session) async {
+    return _sendAndInterpret(
+      'GET',
+      '/api/v1/economy/wallet',
+      session,
+      isMeEndpoint: false,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: () {
+        if (_session.backendSession != session) {
+          throw const HandoffFailure(HandoffIssue.forbidden);
+        }
+      },
+    );
+  }
+
+  /// Reads the caller's coin wallet transaction history (`GET /api/v1/economy/wallet/history`).
+  Future<List<Map<String, Object?>>> getEconomyWalletHistory(
+    BackendSession session, {
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final sent = await _send(
+      'GET',
+      '/api/v1/economy/wallet/history',
+      session,
+      query: <String, String>{'limit': '$limit', 'offset': '$offset'},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: () {
+        if (_session.backendSession != session) {
+          throw const HandoffFailure(HandoffIssue.forbidden);
+        }
+      },
+    );
+    final decoded = _interpretNotificationJson(sent.response, expectList: true);
+    if (decoded is! List) throw const HandoffFailure(HandoffIssue.invalidResponse);
+    return decoded
+        .whereType<Map<String, dynamic>>()
+        .map((e) => Map<String, Object?>.unmodifiable(e))
+        .toList(growable: false);
+  }
+
+  /// Reads the caller's active Premium membership coverage (`GET /api/v1/economy/premium`).
+  Future<List<Map<String, Object?>>> getEconomyPremiumCoverage(
+    BackendSession session,
+  ) async {
+    final sent = await _send(
+      'GET',
+      '/api/v1/economy/premium',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: () {
+        if (_session.backendSession != session) {
+          throw const HandoffFailure(HandoffIssue.forbidden);
+        }
+      },
+    );
+    final decoded = _interpretNotificationJson(sent.response, expectList: true);
+    if (decoded is! List) throw const HandoffFailure(HandoffIssue.invalidResponse);
+    return decoded
+        .whereType<Map<String, dynamic>>()
+        .map((e) => Map<String, Object?>.unmodifiable(e))
+        .toList(growable: false);
+  }
+
   void clearSession() => _refresh = null;
 
   void close() {
