@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/network/api_client/andril_api_client.dart';
 import '../../../core/security/session/session_controller.dart';
+import '../../account/account_handoff_controller.dart';
 import '../../language_selection/domain/models/app_language.dart';
 import '../models/settings_destination.dart';
 import '../screens/about_andril_screen.dart';
@@ -47,9 +49,22 @@ abstract final class SettingsRoutes {
         _ => null,
       };
 
+  static AndrilApiClient? _resolveApiClient(
+    BuildContext context,
+    AndrilApiClient? explicit,
+  ) {
+    if (explicit != null) return explicit;
+    try {
+      return context.read<AccountHandoffController?>()?.api;
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   static Route<void>? onGenerateRoute(
     RouteSettings settings, {
     SessionController? session,
+    AndrilApiClient? apiClient,
   }) {
     final appLanguage = settings.arguments is AppLanguage
         ? settings.arguments as AppLanguage
@@ -95,6 +110,7 @@ abstract final class SettingsRoutes {
           settings: settings,
           builder: (context) => PremiumMembershipScreen(
             session: session ?? context.read<SessionController?>(),
+            apiClient: _resolveApiClient(context, apiClient),
             language: appLanguage,
           ),
         ),
@@ -109,6 +125,7 @@ abstract final class SettingsRoutes {
           settings: settings,
           builder: (context) => CoinWalletScreen(
             session: session ?? context.read<SessionController?>(),
+            apiClient: _resolveApiClient(context, apiClient),
             language: appLanguage,
           ),
         ),
