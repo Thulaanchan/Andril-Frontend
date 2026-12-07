@@ -50,6 +50,7 @@ import '../../features/learning/profile/screens/learning_profile_screen.dart';
 import '../../features/learning/profile/screens/learning_profile_owner_screen.dart';
 import '../../features/learning/profile/screens/learning_welcome_screen.dart';
 import '../../features/learning/skill_exchange/presentation/screens/skill_exchange_hub_screen.dart';
+import '../../features/learning/skill_exchange/presentation/widgets/learning_skill_exchange_route_entry.dart';
 import '../../features/shared/presentation/scaffolds/learning_scaffold.dart';
 import '../dependencies/registrations/learning/learning_dependencies.dart';
 import '../themes/learning/learning_colors.dart';
@@ -395,19 +396,32 @@ GoRouter createLearningRouter({
       GoRoute(
         path: '/learning/skill-exchange',
         name: 'learning-skill-exchange',
-        builder: (context, state) => SkillExchangeHubScreen(
-          currentUserId: '',
-          currentAccountId: '',
-          currentDisplayName: '',
-          userSkillsToShare: const [],
-          userSkillsToLearn: const [],
-          initialPartners: const [],
-          initialExchanges: const [],
-          isLearningActivated: accessPolicy.isLearningActivated,
-          isUnavailable: true,
-          onOpenPacts: () => context.go('/learning/pacts'),
-          onBack: () => context.go('/learning/home'),
-        ),
+        builder: (context, state) {
+          if (dependencies != null &&
+              accessPolicy.isAuthenticated &&
+              accessPolicy.isLearningActivated) {
+            return LearningSkillExchangeRouteEntry(
+              repositoryBuilder: dependencies.createSkillExchangeRepository,
+              currentUserId: dependencies.currentLearningProfileId ?? '',
+              isLearningActivated: accessPolicy.isLearningActivated,
+              onOpenPacts: () => context.go('/learning/pacts'),
+              onBack: () => context.go('/learning/home'),
+            );
+          }
+          return SkillExchangeHubScreen(
+            currentUserId: '',
+            currentAccountId: '',
+            currentDisplayName: '',
+            userSkillsToShare: const [],
+            userSkillsToLearn: const [],
+            initialPartners: const [],
+            initialExchanges: const [],
+            isLearningActivated: accessPolicy.isLearningActivated,
+            isUnavailable: true,
+            onOpenPacts: () => context.go('/learning/pacts'),
+            onBack: () => context.go('/learning/home'),
+          );
+        },
       ),
       GoRoute(
         path: '/learning/classrooms/hub',

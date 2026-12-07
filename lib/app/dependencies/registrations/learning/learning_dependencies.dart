@@ -27,6 +27,7 @@ import '../../../../features/learning/profile/data/repositories/learning_profile
 import '../../../../features/learning/profile/data/repositories/learning_setup_api_repository.dart';
 import '../../../../features/learning/profile/domain/repositories/profile_repository.dart';
 import '../../../../features/learning/profile/viewmodels/learning_onboarding_viewmodel.dart';
+import '../../../../features/learning/skill_exchange/data/repositories/learning_skill_exchange_repository.dart';
 import '../../../router/learning_router.dart';
 
 /// Scoped dependency container managing lifecycle and instances of Learning module services.
@@ -344,6 +345,20 @@ class LearningDependenciesScope {
   LearningOnboardingViewModel get onboardingViewModel {
     if (_isDisposed) return LearningOnboardingViewModel();
     return _onboardingViewModel ??= LearningOnboardingViewModel();
+  }
+
+  /// Creates a scoped [LearningSkillExchangeRepository] backed by
+  /// `/api/learning/activities/SkillExchange`.
+  LearningSkillExchangeRepository createSkillExchangeRepository() {
+    if (_isDisposed) {
+      return const LearningSkillExchangeRepository();
+    }
+    return LearningSkillExchangeRepository(
+      isBackendActivated: _apiClient != null,
+      api: _apiClient,
+      sessionController: _sessionController,
+      profileBinding: learningProfileBinding,
+    );
   }
 
   /// Disposes all owned resources and clears private in-memory state.
