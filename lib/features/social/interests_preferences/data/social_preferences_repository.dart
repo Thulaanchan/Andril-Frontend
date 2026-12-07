@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:andril_mobile/core/constants/app_config.dart';
+import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import '../domain/social_preferences_model.dart';
 
@@ -77,17 +78,20 @@ abstract class ISocialPreferencesRepository {
 /// - Redacts credentials, tokens, and raw response bodies from logs and diagnostics.
 class SocialPreferencesRepository implements ISocialPreferencesRepository {
   final SessionController _sessionController;
+  final AndrilApiClient? _apiClient;
   final Dio? _dio;
   final String? _boundSubject;
   SocialPreferencesModel _cachedPreferences;
 
   SocialPreferencesRepository({
     required SessionController sessionController,
+    AndrilApiClient? apiClient,
     AppConfig? config,
     HttpClientAdapter? adapter,
     String? boundSubject,
     SocialPreferencesModel? initialPreferences,
   })  : _sessionController = sessionController,
+        _apiClient = apiClient,
         _boundSubject = boundSubject ?? _extractSubject(sessionController),
         _cachedPreferences = initialPreferences ?? const SocialPreferencesModel.empty(),
         _dio = config != null ? _createDio(config, adapter) : null;
@@ -361,6 +365,71 @@ class SocialPreferencesRepository implements ISocialPreferencesRepository {
         errorMessage: 'Please select at least one interest.',
         failureType: SocialPreferencesFailureType.badRequest,
       );
+    }
+
+    // Persist matching preferences when authenticated Social API client is available
+    final apiClient = _apiClient;
+    if (apiClient != null) {
+      final session = _sessionController.backendSession;
+      if (session == null ||
+          _sessionController.activeModule != 'social' ||
+          !_sessionController.isModuleHomeAuthorized('social')) {
+        return const SocialPreferencesResult.failure(
+          errorMessage: 'Caller is not authorized.',
+          failureType: SocialPreferencesFailureType.unauthorized,
+        );
+      }
+      final mappedShowMe = switch (preferences.showMe) {
+        'Women' => 'Women',
+        'Men' => 'Men',
+        _ => 'All',
+      };
+      final languages = preferences.languages
+          .where((l) => l.trim().isNotEmpty)
+          .toList(growable: false);
+      final goals = preferences.relationshipGoals
+          .where((g) => g.trim().isNotEmpty)
+          .toList(growable: false);
+      try {
+        await apiClient.saveSocialMatchingPreferences(
+          session,
+          discoverable: true,
+          showMe: mappedShowMe,
+          minAge: preferences.minAge,
+          maxAge: preferences.maxAge,
+          minDistanceKm: 0,
+          maxDistanceKm: preferences.maxDistanceKm,
+          languages: languages.isEmpty ? const ['English'] : languages,
+          connectionGoals: goals.isEmpty ? const ['Friendship'] : goals,
+          authorizeAccess: () {
+            if (_sessionController.phase != SessionPhase.signedIn ||
+                _sessionController.backendSession != session ||
+                _sessionController.activeModule != 'social' ||
+                !_sessionController.isModuleHomeAuthorized('social')) {
+              throw const HandoffFailure(HandoffIssue.forbidden);
+            }
+          },
+        );
+      } on HandoffFailure catch (err) {
+        return SocialPreferencesResult.failure(
+          errorMessage: err.issue == HandoffIssue.forbidden ||
+                  err.issue == HandoffIssue.reauthenticationRequired ||
+                  err.issue == HandoffIssue.verificationRequired
+              ? 'Caller is not authorized.'
+              : 'Failed to persist Social matching preferences.',
+          failureType: switch (err.issue) {
+            HandoffIssue.reauthenticationRequired ||
+            HandoffIssue.verificationRequired ||
+            HandoffIssue.forbidden =>
+              SocialPreferencesFailureType.unauthorized,
+            HandoffIssue.badRequest => SocialPreferencesFailureType.badRequest,
+            HandoffIssue.conflict => SocialPreferencesFailureType.conflict,
+            HandoffIssue.unavailable =>
+              SocialPreferencesFailureType.serviceUnavailable,
+            _ => SocialPreferencesFailureType.unknown,
+          },
+        );
+      }
     }
 
     // Synchronize language with account preference if available
