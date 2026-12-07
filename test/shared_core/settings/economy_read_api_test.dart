@@ -5,11 +5,14 @@ import 'dart:typed_data';
 import 'package:andril_mobile/core/constants/app_config.dart';
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
+import 'package:andril_mobile/shared_core/account/account_handoff_controller.dart';
+import 'package:andril_mobile/shared_core/settings/navigation/settings_navigation.dart';
 import 'package:andril_mobile/shared_core/settings/screens/coin_wallet_screen.dart';
 import 'package:andril_mobile/shared_core/settings/screens/premium_membership_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 import '../authentication/foundation_fakes.dart';
 
@@ -157,6 +160,49 @@ void main() {
     expect(find.text('Andril Pro'), findsOneWidget);
     expect(find.text('ACTIVE'), findsOneWidget);
 
+    session.dispose();
+  });
+
+  testWidgets('SettingsRoutes.onGenerateRoute injects AccountHandoffController api into CoinWalletScreen', (tester) async {
+    final config = AppConfig.fromValues(
+      environment: 'testing',
+      supabaseUrl: 'https://synthetic.supabase.co',
+      publicKey: 'sb_publishable_synthetic',
+      apiBaseUrl: 'https://andril.invalid:8443/',
+    );
+    final session = SessionController(_EconomySessionSource());
+    await session.start();
+    final api = AndrilApiClient(
+      config,
+      session,
+      adapter: _EconomyAdapter((options) {
+        if (options.uri.path == '/api/v1/economy/wallet') {
+          return _json({'coins': 990});
+        }
+        if (options.uri.path == '/api/v1/economy/wallet/history') {
+          return _json(const []);
+        }
+        return ResponseBody.fromString('', 404);
+      }),
+    );
+    final handoff = AccountHandoffController(session, api);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SessionController?>.value(value: session),
+          ChangeNotifierProvider<AccountHandoffController?>.value(value: handoff),
+        ],
+        child: const MaterialApp(
+          initialRoute: SettingsRoutes.coinWallet,
+          onGenerateRoute: SettingsRoutes.onGenerateRoute,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('990'), findsOneWidget);
+
+    handoff.dispose();
     session.dispose();
   });
 }
