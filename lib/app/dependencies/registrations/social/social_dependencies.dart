@@ -494,6 +494,7 @@ class SocialDependenciesScope {
     return _preferencesRepository ??= _explicitPreferencesRepository ??
         SocialPreferencesRepository(
           sessionController: session,
+          apiClient: _apiClient,
           config: _appConfig,
         );
   }

@@ -173,15 +173,18 @@ class SocialRouter {
           }
           final loaded = vm.status == SocialPreferencesStatus.ready ||
               vm.status == SocialPreferencesStatus.success;
+          final hasApi = scope.notificationApiClient != null;
           return SocialPreferencesScreen(
             initialPreferences: loaded ? vm.preferences : null,
-            initialErrorMessage: loaded
-                ? 'Saving Social preferences is unavailable until the service is connected.'
-                : 'Preferences could not be loaded. Saving is unavailable right now.',
+            initialErrorMessage: !loaded
+                ? 'Preferences could not be loaded. Saving is unavailable right now.'
+                : (hasApi
+                    ? null
+                    : 'Saving Social preferences is unavailable until the service is connected.'),
             onBack: () => Navigator.of(context).maybePop(),
-            // The repository currently acknowledges only an in-memory cache
-            // update. Do not present that as a persisted account preference.
-            onSave: (_) async => false,
+            onSave: hasApi
+                ? (updated) => vm.savePreferences(updated)
+                : (_) async => false,
             onContinue: (_) => Navigator.of(context).maybePop(),
           );
         },
