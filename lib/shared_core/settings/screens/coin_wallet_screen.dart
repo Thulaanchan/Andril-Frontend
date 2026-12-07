@@ -4,6 +4,7 @@ import '../../../app/themes/shared_core/colors/m2_colors.dart';
 import '../../../app/themes/shared_core/components/m2_buttons.dart';
 import '../../../app/themes/shared_core/spacing/m2_spacing.dart';
 import '../../../app/themes/shared_core/typography/m2_typography.dart';
+import '../../../core/network/api_client/andril_api_client.dart';
 import '../../../core/security/session/session_controller.dart';
 import '../../language_selection/domain/models/app_language.dart';
 import '../localization/settings_localizations.dart';
@@ -34,11 +35,13 @@ class CoinWalletScreen extends StatefulWidget {
   const CoinWalletScreen({
     super.key,
     required this.session,
+    this.apiClient,
     this.language,
     this.initialBalance,
   });
 
   final SessionController? session;
+  final AndrilApiClient? apiClient;
   final AppLanguage? language;
   final int? initialBalance;
 
@@ -73,6 +76,24 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
     final session = widget.session;
     if (session != null) {
       _access = SettingsAccessController(session)..addListener(_changed);
+      _loadWalletReadState();
+    }
+  }
+
+  Future<void> _loadWalletReadState() async {
+    final api = widget.apiClient;
+    final backendSession = widget.session?.backendSession;
+    if (api == null || backendSession == null) return;
+    try {
+      final wallet = await api.getEconomyWallet(backendSession);
+      await api.getEconomyWalletHistory(backendSession);
+      if (!mounted || widget.session?.backendSession != backendSession) return;
+      final rawCoins = wallet['coins'] ?? wallet['balance'];
+      if (rawCoins is int) {
+        setState(() => _balance = rawCoins);
+      }
+    } catch (_) {
+      // Fail closed: retain unavailable state when wallet read is not active.
     }
   }
 

@@ -4,6 +4,7 @@ import '../../../app/themes/shared_core/colors/m2_colors.dart';
 import '../../../app/themes/shared_core/components/m2_buttons.dart';
 import '../../../app/themes/shared_core/spacing/m2_spacing.dart';
 import '../../../app/themes/shared_core/typography/m2_typography.dart';
+import '../../../core/network/api_client/andril_api_client.dart';
 import '../../../core/security/session/session_controller.dart';
 import '../../language_selection/domain/models/app_language.dart';
 import '../localization/settings_localizations.dart';
@@ -19,10 +20,12 @@ class PremiumMembershipScreen extends StatefulWidget {
   const PremiumMembershipScreen({
     super.key,
     required this.session,
+    this.apiClient,
     this.language,
   });
 
   final SessionController? session;
+  final AndrilApiClient? apiClient;
   final AppLanguage? language;
 
   @override
@@ -32,6 +35,8 @@ class PremiumMembershipScreen extends StatefulWidget {
 
 class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
   SettingsAccessController? _access;
+  String? _coverageLabel;
+  String? _coverageBadge;
 
   @override
   void initState() {
@@ -39,6 +44,31 @@ class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
     final session = widget.session;
     if (session != null) {
       _access = SettingsAccessController(session)..addListener(_changed);
+      _loadPremiumCoverage();
+    }
+  }
+
+  Future<void> _loadPremiumCoverage() async {
+    final api = widget.apiClient;
+    final backendSession = widget.session?.backendSession;
+    if (api == null || backendSession == null) return;
+    try {
+      final coverages = await api.getEconomyPremiumCoverage(backendSession);
+      if (!mounted || widget.session?.backendSession != backendSession) return;
+      final active = coverages
+          .where((c) => c['revoked'] != true && c['coverage'] is String)
+          .toList(growable: false);
+      setState(() {
+        if (active.isNotEmpty) {
+          _coverageLabel = active.first['coverage'] as String;
+          _coverageBadge = 'ACTIVE';
+        } else {
+          _coverageLabel = 'No active membership';
+          _coverageBadge = 'NONE';
+        }
+      });
+    } catch (_) {
+      // Fail closed: retain unverified state when premium read is unavailable.
     }
   }
 
@@ -145,7 +175,8 @@ class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        'Membership status unavailable',
+                                        _coverageLabel ??
+                                            'Membership status unavailable',
                                         style: TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.bold,
@@ -162,9 +193,9 @@ class _PremiumMembershipScreenState extends State<PremiumMembershipScreen> {
                                     color: const Color(0xFFF1F5F9),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: const Text(
-                                    'UNVERIFIED',
-                                    style: TextStyle(
+                                  child: Text(
+                                    _coverageBadge ?? 'UNVERIFIED',
+                                    style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                       color: Color(0xFF64748B),
