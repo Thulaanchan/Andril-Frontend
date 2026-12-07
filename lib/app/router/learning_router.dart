@@ -11,9 +11,11 @@ import '../../features/common/notifications/presentation/screens/notifications_r
 import '../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
 
 import '../../core/security/session/session_controller.dart';
+import '../../features/common/chat/domain/contracts/chat_contract.dart';
 import '../../features/common/chat/domain/module_config.dart';
 import '../../features/common/chat/presentation/lifecycle/module_chat_lifecycle.dart';
 import '../../features/common/chat/presentation/navigation/chat_navigation_contract.dart';
+import '../../features/common/chat/presentation/navigation/group_chat_route_factory.dart';
 import '../../features/common/chat/presentation/screens/andril_chat_screen.dart';
 import '../../features/common/chat/presentation/screens/andril_chats_list_screen.dart';
 import '../../features/common/chat/preview/main_app_chat_route_preview.dart';
@@ -642,6 +644,40 @@ GoRouter createLearningRouter({
                     builder: (context, state) {
                       final conversationId =
                           state.pathParameters['conversationId'];
+                      final api = dependencies?.apiClient;
+                      final session = dependencies?.sessionController;
+                      final owner = session?.backendSession;
+                      final ownProfileId =
+                          dependencies?.currentLearningProfileId;
+                      String? canonicalId;
+                      if (conversationId != null) {
+                        try {
+                          canonicalId = canonicalChatId(conversationId);
+                        } catch (_) {
+                          canonicalId = null;
+                        }
+                      }
+                      if (api != null &&
+                          session != null &&
+                          owner != null &&
+                          ownProfileId != null &&
+                          canonicalId != null) {
+                        return GroupChatRouteFactory.verifiedConversation(
+                          api: api,
+                          owner: owner,
+                          module: AndrilModuleType.learning,
+                          ownProfileId: ownProfileId,
+                          conversationId: canonicalId,
+                          groupId: canonicalId,
+                          title: 'Learning Chat',
+                          authorizationChanges: session,
+                          isAuthorized: () =>
+                              !dependencies!.isDisposed &&
+                              accessPolicy.isAuthenticated &&
+                              accessPolicy.isLearningActivated &&
+                              session.backendSession == owner,
+                        );
+                      }
                       final partnerExtra = state.extra is AndrilModuleProfile
                           ? state.extra as AndrilModuleProfile
                           : null;
