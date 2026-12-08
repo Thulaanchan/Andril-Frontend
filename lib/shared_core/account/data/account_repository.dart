@@ -125,6 +125,16 @@ class AccountRepository {
     }
   }
 
+  Future<int> synchronizeSession(BackendSession session) async {
+    final json = await _api.request(
+      AccountEndpoint.sessionSynchronizePost,
+      session,
+    );
+    final revision = json['revision'];
+    if (revision is int && revision > 0) return revision;
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
   Future<AccountPrivacySettings> getPrivacySettings(
       BackendSession session) async {
     return AccountPrivacySettings.fromJson(

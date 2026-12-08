@@ -23,7 +23,8 @@ enum AccountEndpoint {
   locationsGet('GET', '/api/v1/account/locations'),
   moduleStatusGet('GET', '/api/v1/account/modules/status'),
   sessionCurrentGet('GET', '/api/v1/account/sessions/current'),
-  sessionRevokePost('POST', '/api/v1/account/sessions/revoke');
+  sessionRevokePost('POST', '/api/v1/account/sessions/revoke'),
+  sessionSynchronizePost('POST', '/api/v1/account/sessions/synchronize');
 
   const AccountEndpoint(this.method, this.path);
   final String method;

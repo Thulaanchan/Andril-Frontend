@@ -1173,4 +1173,32 @@ void main() {
     await source.signals.close();
     router.dispose();
   });
+
+  test(
+    'synchronizes trusted provider session with empty POST before account load when enabled',
+    () async {
+      final f = await _setup();
+      f.http.reply = (r) => switch (r.uri.path) {
+            '/api/v1/account/sessions/synchronize' =>
+              _response(200, {'revision': 4}),
+            '/api/v1/account/me' => _response(200, _account),
+            '/api/v1/onboarding/status' => _response(200, _status),
+            _ => _response(404, {}),
+          };
+      final handoff = AccountHandoffController(
+        f.session,
+        f.api,
+        synchronizeTrustedSession: true,
+      );
+      await handoff.retry();
+      expect(f.http.calls.map((c) => '${c.method} ${c.uri.path}'), [
+        'POST /api/v1/account/sessions/synchronize',
+        'GET /api/v1/account/me',
+        'GET /api/v1/onboarding/status',
+      ]);
+      expect(f.http.calls.first.data, isNull);
+      expect(handoff.account?.accountId, _account['accountId']);
+      handoff.dispose();
+    },
+  );
 }
