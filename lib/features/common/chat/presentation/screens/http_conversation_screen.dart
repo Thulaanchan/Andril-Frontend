@@ -5,21 +5,12 @@ import 'package:flutter/material.dart';
 import '../../domain/contracts/chat_contract.dart';
 import '../viewmodels/chat_viewmodel.dart';
 
-/// Route-owned HTTP conversation screen bound to [ChatViewModel] (e.g.
-/// [ChatDependencies.httpDevelopment] for private or group chat).
-///
-/// Fails closed with an unavailable state when [viewModelBuilder] is null or
-/// returns null (never falls back to preview/mock chat data).
+/// Route-owned HTTP conversation. Missing bindings fail closed.
 class HttpConversationScreen extends StatefulWidget {
-  const HttpConversationScreen({
-    super.key,
-    required this.title,
-    this.viewModelBuilder,
-  });
-
+  const HttpConversationScreen(
+      {super.key, required this.title, this.viewModelBuilder});
   final String title;
   final ChatViewModel? Function()? viewModelBuilder;
-
   @override
   State<HttpConversationScreen> createState() => _HttpConversationScreenState();
 }
@@ -27,6 +18,14 @@ class HttpConversationScreen extends StatefulWidget {
 class _HttpConversationScreenState extends State<HttpConversationScreen> {
   final TextEditingController _composer = TextEditingController();
   ChatViewModel? _viewModel;
+  bool _busy = true;
+  bool get _canSend =>
+      !_busy &&
+      (_viewModel?.state == ChatViewState.loaded ||
+          _viewModel?.state == ChatViewState.empty);
+  bool _terminal(ChatViewState state) =>
+      state == ChatViewState.accessDenied ||
+      state == ChatViewState.sessionExpired;
 
   @override
   void initState() {
@@ -39,17 +38,20 @@ class _HttpConversationScreenState extends State<HttpConversationScreen> {
   }
 
   Future<void> _bootstrap(ChatViewModel vm) async {
-    await vm.openConversation();
-    if (!mounted) return;
-    if (vm.state != ChatViewState.accessDenied &&
-        vm.state != ChatViewState.sessionExpired &&
-        vm.state != ChatViewState.serviceUnavailable) {
+    if (mounted) setState(() => _busy = true);
+    try {
+      await vm.openConversation();
+      if (!mounted || _terminal(vm.state)) return;
       await vm.loadHistory(pageSize: 50);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   void _onChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (_terminal(_viewModel!.state)) _composer.clear();
+    setState(() {});
   }
 
   static String _newUuid() {
@@ -65,9 +67,92 @@ class _HttpConversationScreenState extends State<HttpConversationScreen> {
   Future<void> _send() async {
     final vm = _viewModel;
     final text = _composer.text.trim();
-    if (vm == null || text.isEmpty) return;
+    if (vm == null || text.isEmpty || !_canSend) return;
+    final submission = ChatSubmission(requestId: _newUuid(), text: text);
+    // Preserve the exact draft and request ID in the existing submission ledger.
     _composer.clear();
-    await vm.submit(ChatSubmission(requestId: _newUuid(), text: text));
+    await _submit(vm, submission);
+  }
+
+  Future<void> _submit(ChatViewModel vm, ChatSubmission submission) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await vm.submit(submission);
+      if (!mounted || _terminal(vm.state)) return;
+      if (vm.submissions[submission.requestId]?.state ==
+          LocalSubmissionState.confirmed) {
+        await vm.loadHistory(pageSize: 50);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _submission(LocalChatSubmission item) => ListTile(
+        key: ValueKey('chat-submission-${item.submission.requestId}'),
+        title: Text(item.submission.text),
+        subtitle: Text(switch (item.state) {
+          LocalSubmissionState.pending => 'Sending…',
+          LocalSubmissionState.confirmed =>
+            'Saved. Refresh history to see this message.',
+          LocalSubmissionState.failed => 'Message could not be sent.',
+          LocalSubmissionState.uncertain =>
+            'Send status unknown. Refresh history before retrying.',
+        }),
+        trailing: item.state == LocalSubmissionState.failed ||
+                item.state == LocalSubmissionState.uncertain
+            ? TextButton(
+                onPressed:
+                    _busy ? null : () => _submit(_viewModel!, item.submission),
+                child: const Text('Retry send'),
+              )
+            : null,
+      );
+
+  Widget _history(ChatViewModel vm) {
+    if (vm.state == ChatViewState.initial ||
+        vm.state == ChatViewState.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (vm.state == ChatViewState.accessDenied) {
+      return const Center(
+          key: ValueKey('chat-access-denied-state'),
+          child: Text('Access denied for this conversation.'));
+    }
+    if (vm.state == ChatViewState.sessionExpired) {
+      return const Center(
+          child: Text('Session expired. Please sign in again.'));
+    }
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      children: [
+        if (vm.state == ChatViewState.serviceUnavailable ||
+            vm.state == ChatViewState.recoverableError)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(children: [
+              Text(vm.state == ChatViewState.serviceUnavailable
+                  ? 'Messaging is unavailable.'
+                  : 'Messaging could not be updated.'),
+              TextButton(
+                  onPressed: _busy ? null : () => _bootstrap(vm),
+                  child: const Text('Retry')),
+            ]),
+          ),
+        if (vm.history.isEmpty && vm.submissions.isEmpty && _canSend)
+          const Center(child: Text('No messages yet.')),
+        for (final msg in vm.history) ListTile(title: Text(msg.text)),
+        for (final item in vm.submissions.values)
+          if (!vm.history
+              .any((msg) => msg.messageId == item.canonicalMessageId))
+            _submission(item),
+        if (vm.nextCursor != null)
+          TextButton(
+              onPressed: _busy ? null : vm.loadMore,
+              child: const Text('Load older messages')),
+      ],
+    );
   }
 
   @override
@@ -82,72 +167,41 @@ class _HttpConversationScreenState extends State<HttpConversationScreen> {
   Widget build(BuildContext context) {
     final vm = _viewModel;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(title: Text(widget.title), actions: [
+        if (vm != null && !_terminal(vm.state))
+          IconButton(
+            tooltip: 'Refresh message history',
+            icon: const Icon(Icons.refresh),
+            onPressed: _busy ? null : () => _bootstrap(vm),
+          ),
+      ]),
       body: vm == null
           ? const Center(
               key: ValueKey('chat-unavailable-state'),
-              child: Text('Messaging is unavailable.'),
-            )
-          : Column(
-              children: [
-                Expanded(
-                  child: switch (vm.state) {
-                    ChatViewState.loading => const Center(
-                        child: CircularProgressIndicator(),
-                      ),
-                    ChatViewState.accessDenied => const Center(
-                        key: ValueKey('chat-access-denied-state'),
-                        child: Text('Access denied for this conversation.'),
-                      ),
-                    ChatViewState.sessionExpired => const Center(
-                        child: Text('Session expired. Please sign in again.'),
-                      ),
-                    ChatViewState.serviceUnavailable ||
-                    ChatViewState.recoverableError =>
-                      Center(
-                        child: TextButton(
-                          onPressed: () => _bootstrap(vm),
-                          child: const Text('Retry'),
-                        ),
-                      ),
-                    _ => vm.history.isEmpty
-                        ? const Center(child: Text('No messages yet.'))
-                        : ListView.builder(
-                            itemCount: vm.history.length,
-                            itemBuilder: (context, index) {
-                              final msg = vm.history[index];
-                              return ListTile(
-                                title: Text(msg.text),
-                              );
-                            },
-                          ),
-                  },
-                ),
-                Padding(
+              child: Text('Messaging is unavailable.'))
+          : SafeArea(
+              child: Column(children: [
+              Expanded(child: _history(vm)),
+              Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Expanded(
+                  child: Row(children: [
+                    Expanded(
                         child: TextField(
-                          key: const ValueKey('chat-composer-input'),
-                          controller: _composer,
-                          decoration: const InputDecoration(
-                            hintText: 'Message',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        key: const ValueKey('chat-send-button'),
-                        icon: const Icon(Icons.send),
-                        onPressed: _send,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+                      key: const ValueKey('chat-composer-input'),
+                      controller: _composer,
+                      enabled: _canSend,
+                      decoration: const InputDecoration(
+                          hintText: 'Message', border: OutlineInputBorder()),
+                    )),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      key: const ValueKey('chat-send-button'),
+                      tooltip: 'Send message',
+                      icon: const Icon(Icons.send),
+                      onPressed: _canSend ? _send : null,
+                    ),
+                  ])),
+            ])),
     );
   }
 }
