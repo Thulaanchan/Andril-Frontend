@@ -11,11 +11,13 @@ class NotificationInboxScreen extends StatefulWidget {
   const NotificationInboxScreen({
     required this.viewModel,
     required this.module,
+    this.onOpenPreferences,
     super.key,
   });
 
   final NotificationsViewModel viewModel;
   final NotificationModule module;
+  final VoidCallback? onOpenPreferences;
 
   @override
   State<NotificationInboxScreen> createState() =>
@@ -35,7 +37,15 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
             foregroundColor: notificationAccent(widget.module),
-            title: Text('${_moduleLabel(widget.module)} notifications')),
+            title: Text('${_moduleLabel(widget.module)} notifications'),
+            actions: [
+              if (widget.onOpenPreferences != null)
+                IconButton(
+                  tooltip: 'Notification preferences',
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: widget.onOpenPreferences,
+                )
+            ]),
         body: AnimatedBuilder(
           animation: widget.viewModel,
           builder: (context, _) => _buildState(context, widget.viewModel.state),
