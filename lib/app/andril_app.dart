@@ -373,6 +373,7 @@ AccountHandoffController? _createAccountHandoff(SessionController session) {
     session,
     AndrilApiClient(AppConfig.fromEnvironment(), session),
     loadExtendedModuleBindings: true,
+    synchronizeTrustedSession: true,
   );
 }
 
