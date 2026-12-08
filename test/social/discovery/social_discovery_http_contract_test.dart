@@ -1510,4 +1510,54 @@ void main() {
       throwsA(isA<HandoffFailure>().having((e) => e.issue, 'issue', HandoffIssue.forbidden)),
     );
   });
+
+  testWidgets('SocialContextualConsentPanel invokes evaluateSocialContextualRecommendation after Allow', (tester) async {
+    const consentRev = '77777777-7777-4777-8777-777777777777';
+    final seenPaths = <String>[];
+    reply = (r) async {
+      seenPaths.add(r.uri.path);
+      return switch (r.uri.path) {
+        '/api/v1/social/ai/contextual/context/acquire' =>
+          _json(200, acquiredOffer()),
+        '/api/v1/social/ai/contextual/consent/decision' => _json(200, {
+            'outcome': 'DecisionRecorded',
+            'state': 'GrantedUnused',
+            'revision': consentRev,
+          }),
+        '/api/v1/social/ai/contextual/recommendations/evaluate' => _json(200, {
+            'delivered': true,
+            'suppressed': false,
+          }),
+        _ => _json(404, {}),
+      };
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SocialContextualConsentPanel(
+              api: api,
+              session: session,
+              liveEvaluationEnabled: true,
+              authorizationChanges: session,
+              isAuthorized: () => true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('c02-acquire')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('c02-allow')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-evaluate-live')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('c02-evaluate-live')));
+    await tester.pumpAndSettle();
+    expect(seenPaths, [
+      '/api/v1/social/ai/contextual/context/acquire',
+      '/api/v1/social/ai/contextual/consent/decision',
+      '/api/v1/social/ai/contextual/recommendations/evaluate',
+    ]);
+    expect(find.text('Synthetic suggestion delivered.'), findsOneWidget);
+  });
 }

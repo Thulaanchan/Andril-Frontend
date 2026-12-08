@@ -11,6 +11,7 @@ class SocialContextualConsentPanel extends StatefulWidget {
     required this.api,
     required this.session,
     this.mockEnabled = false,
+    this.liveEvaluationEnabled = false,
     required this.authorizationChanges,
     required this.isAuthorized,
   });
@@ -18,6 +19,7 @@ class SocialContextualConsentPanel extends StatefulWidget {
   final AndrilApiClient api;
   final SessionController session;
   final bool mockEnabled;
+  final bool liveEvaluationEnabled;
   final Listenable authorizationChanges;
   final bool Function() isAuthorized;
 
@@ -32,6 +34,7 @@ class _SocialContextualConsentPanelState
   SocialContextualConsentOffer? _offer;
   SocialContextualConsentReference? _reference;
   String? _status;
+  String? _consentRevision;
   String? _mockContent;
   String? _acquireKey;
   String? _decisionKey;
@@ -162,6 +165,36 @@ class _SocialContextualConsentPanelState
     }
   }
 
+  Future<void> _evaluateRecommendation() async {
+    final reference = _reference;
+    final consentRevision = _consentRevision;
+    if (!widget.liveEvaluationEnabled || !_admitted || _busy ||
+        _withdrawKey != null || reference == null || consentRevision == null ||
+        _status != 'GrantedUnused') return;
+    setState(() {
+      _status = 'Attempting';
+      _mockContent = null;
+    });
+    final attemptId = const Uuid().v4();
+    await _run<SocialContextualRecommendationResult>(
+      (authorize) => widget.api.evaluateSocialContextualRecommendation(
+        _owner!,
+        reference: reference,
+        consentRevision: consentRevision,
+        attemptId: attemptId,
+        authorizeAccess: authorize,
+      ),
+      (result) {
+        _status = result.delivered && !result.suppressed
+            ? 'Completed'
+            : 'Unavailable';
+      },
+    );
+    if (mounted && _admitted && _status == 'Attempting') {
+      setState(() => _status = 'Unavailable');
+    }
+  }
+
   Future<void> _acquire() async {
     if (!_admitted || _busy || (_reference != null && !_terminal)) return;
     final request = _acquireKey ??= const Uuid().v4();
@@ -176,6 +209,7 @@ class _SocialContextualConsentPanelState
         _offer = offer;
         _reference = offer.reference;
         _status = 'AwaitingConsent';
+        _consentRevision = null;
         _mockContent = null;
         _acquireKey = null;
         _decisionKey = null;
@@ -254,6 +288,11 @@ class _SocialContextualConsentPanelState
     if (const {'AwaitingConsent', 'GrantedUnused', 'Declined', 'Expired', 'Revoked'}
         .contains(state)) {
       _status = state;
+      if (state == 'GrantedUnused') {
+        _consentRevision = result.revision;
+      } else {
+        _consentRevision = null;
+      }
       if (state != 'AwaitingConsent') {
         _pendingDecision = null;
         _decisionKey = null;
@@ -350,6 +389,12 @@ class _SocialContextualConsentPanelState
                   key: const Key('c02-evaluate-mock'),
                   onPressed: _busy || _withdrawKey != null ? null : _evaluateMock,
                   child: const Text('Show mock suggestion'),
+                ),
+              if (granted && widget.liveEvaluationEnabled && _consentRevision != null)
+                FilledButton(
+                  key: const Key('c02-evaluate-live'),
+                  onPressed: _busy || _withdrawKey != null ? null : _evaluateRecommendation,
+                  child: const Text('Evaluate suggestion'),
                 ),
               if (granted)
                 OutlinedButton(
