@@ -1458,4 +1458,56 @@ void main() {
         DiscoveryFailureType.unauthorized);
     expect(calls, 2);
   });
+
+  test('evaluates live C02 contextual recommendation and enforces no-store and admission', () async {
+    const conv = '11111111-1111-4111-8111-111111111111';
+    const op = '22222222-2222-4222-8222-222222222222';
+    const sess = '33333333-3333-4333-8333-333333333333';
+    const mod = '44444444-4444-4444-8444-444444444444';
+    const rev = '55555555-5555-4555-8555-555555555555';
+    const att = '66666666-6666-4666-8666-666666666666';
+    const ref = SocialContextualConsentReference(
+      conversationId: conv,
+      operationId: op,
+      sessionEpoch: sess,
+      moduleEpoch: mod,
+    );
+    reply = (_) async => _json(200, {'delivered': true, 'suppressed': false});
+    final ok = await api.evaluateSocialContextualRecommendation(
+      session.backendSession!,
+      reference: ref,
+      consentRevision: rev,
+      attemptId: att,
+      authorizeAccess: () {},
+    );
+    expect(ok.delivered, isTrue);
+    expect(ok.suppressed, isFalse);
+
+    reply = (_) async => _json(503, {'title': 'unavailable'});
+    await expectLater(
+      api.evaluateSocialContextualRecommendation(
+        session.backendSession!,
+        reference: ref,
+        consentRevision: rev,
+        attemptId: att,
+        authorizeAccess: () {},
+      ),
+      throwsA(isA<HandoffFailure>().having((e) => e.issue, 'issue', HandoffIssue.unavailable)),
+    );
+
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {'delivered': true, 'suppressed': false});
+    };
+    await expectLater(
+      api.evaluateSocialContextualRecommendation(
+        session.backendSession!,
+        reference: ref,
+        consentRevision: rev,
+        attemptId: att,
+        authorizeAccess: () {},
+      ),
+      throwsA(isA<HandoffFailure>().having((e) => e.issue, 'issue', HandoffIssue.forbidden)),
+    );
+  });
 }

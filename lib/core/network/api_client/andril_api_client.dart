@@ -151,6 +151,16 @@ class SocialContextualMockResult {
   final String content;
 }
 
+class SocialContextualRecommendationResult {
+  const SocialContextualRecommendationResult({
+    required this.delivered,
+    required this.suppressed,
+  });
+
+  final bool delivered;
+  final bool suppressed;
+}
+
 enum SocialReportedResourceType {
   socialProfile('social_profile'),
   socialMatch('social_match'),
@@ -1462,6 +1472,54 @@ class AndrilApiClient {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
     }
     return SocialContextualMockResult(raw['content'] as String);
+  }
+
+  /// Evaluates an admitted canonical contextual recommendation attempt once.
+  /// Requires server-issued epochs, consentRevision, and attemptId.
+  Future<SocialContextualRecommendationResult> evaluateSocialContextualRecommendation(
+    BackendSession session, {
+    required SocialContextualConsentReference reference,
+    required String consentRevision,
+    required String attemptId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeContextualAcquisition(session, authorizeAccess);
+    authorize();
+    if (!_validContextualId(reference.conversationId) ||
+        !_validContextualId(reference.operationId) ||
+        !_validContextualId(reference.sessionEpoch) ||
+        !_validContextualId(reference.moduleEpoch) ||
+        !_validContextualId(consentRevision) ||
+        !_validContextualId(attemptId)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'POST',
+      '/api/v1/social/ai/contextual/recommendations/evaluate',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      body: {
+        'conversationId': reference.conversationId,
+        'operationId': reference.operationId,
+        'sessionEpoch': reference.sessionEpoch,
+        'moduleEpoch': reference.moduleEpoch,
+        'consentRevision': consentRevision,
+        'attemptId': attemptId,
+      },
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw.length != 2 ||
+        raw['delivered'] is! bool ||
+        raw['suppressed'] is! bool) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return SocialContextualRecommendationResult(
+      delivered: raw['delivered'] as bool,
+      suppressed: raw['suppressed'] as bool,
+    );
   }
 
   Future<Map<String, Object?>> requestSocialRelationship(
