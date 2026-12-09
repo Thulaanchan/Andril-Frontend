@@ -55,6 +55,7 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
+    - assets/images/hobbies/home/
     - assets/branding/andril_black_logo.png
     - assets/gifts/
     - assets/gifts/learning/

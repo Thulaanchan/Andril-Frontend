@@ -29,7 +29,9 @@ class HobbiesMapContributionDraft {
 ///
 /// Server Authority Invariant:
 /// - Validates capture window (<= 120s), proximity (<= 100m), GPS accuracy (<= 30m),
-///   and caption length (<= 280 chars) before delegating to injected [onSubmit].
+///   and a required description before delegating to injected [onSubmit].
+/// - A description length limit is applied only when provided by a verified contract;
+///   the BRD leaves the exact limit pending (P-12).
 /// - Never fabricates a submission success or awards Flight Points locally when
 ///   [onSubmit] is unavailable.
 class HobbiesMapContributionFormScreen extends StatefulWidget {
@@ -40,6 +42,7 @@ class HobbiesMapContributionFormScreen extends StatefulWidget {
   final double? gpsAccuracyMeters;
   final ValueChanged<HobbiesMapContributionDraft>? onSubmit;
   final VoidCallback? onRetake;
+  final int? maxCaptionLength;
 
   const HobbiesMapContributionFormScreen({
     super.key,
@@ -50,6 +53,7 @@ class HobbiesMapContributionFormScreen extends StatefulWidget {
     this.gpsAccuracyMeters,
     this.onSubmit,
     this.onRetake,
+    this.maxCaptionLength,
   });
 
   @override
@@ -70,13 +74,14 @@ class _HobbiesMapContributionFormScreenState
   }
 
   void _handleSubmit() {
-    if (_hasSubmitted) return;
+    if (_hasSubmitted || widget.onSubmit == null) return;
     final String? error = HobbiesMapContributionPolicy.validateSubmission(
       elapsedSeconds: widget.elapsedSeconds,
       accuracyMeters: widget.gpsAccuracyMeters,
       distanceMeters: widget.distanceMeters ?? widget.attraction.distanceMeters,
       capturedViaLiveCamera: widget.capturedPhotoRef.trim().isNotEmpty,
       caption: _captionController.text,
+      captionLimit: widget.maxCaptionLength,
     );
     if (error != null) {
       setState(() => _validationError = error);
@@ -87,8 +92,8 @@ class _HobbiesMapContributionFormScreenState
       _validationError = null;
       _hasSubmitted = true;
     });
-    widget.onSubmit?.call(
-      HobbiesMapContributionDraft(
+    try {
+      widget.onSubmit!(HobbiesMapContributionDraft(
         attractionId: widget.attraction.id,
         photoRef: widget.capturedPhotoRef,
         caption: _captionController.text.trim(),
@@ -96,8 +101,15 @@ class _HobbiesMapContributionFormScreenState
         distanceMeters:
             widget.distanceMeters ?? widget.attraction.distanceMeters,
         gpsAccuracyMeters: widget.gpsAccuracyMeters,
-      ),
-    );
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _hasSubmitted = false;
+        _validationError =
+            'Unable to submit your contribution. Please try again.';
+      });
+    }
   }
 
   @override
@@ -165,10 +177,10 @@ class _HobbiesMapContributionFormScreenState
             TextField(
               key: const Key('hobbies_map_form_caption_field'),
               controller: _captionController,
-              maxLength: HobbiesMapContributionPolicy.maxCaptionLength,
+              maxLength: widget.maxCaptionLength,
               maxLines: 3,
               decoration: InputDecoration(
-                labelText: 'Photo Note (Optional)',
+                labelText: 'Short description *',
                 hintText: 'Describe what makes this spot special...',
                 filled: true,
                 fillColor: Colors.white,

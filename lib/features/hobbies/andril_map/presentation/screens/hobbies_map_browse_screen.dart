@@ -7,6 +7,7 @@ import '../../data/mapbox/hobbies_mapbox_config.dart';
 import '../../domain/entities/hobbies_map_attraction.dart';
 import '../widgets/hobbies_map_dialogs.dart';
 import '../widgets/hobbies_map_widgets.dart';
+import '../widgets/hobbies_live_map_surface.dart';
 
 /// Presentation states for [HobbiesMapBrowseScreen].
 enum HobbiesMapBrowseState {
@@ -243,10 +244,13 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
                 },
               )
             else
-              HobbiesFallbackMapSurface(
+              HobbiesLiveMapSurface(
+                key: ValueKey(Object.hash(
+                    widget.initialAttractions,
+                    widget.mapboxConfig,
+                    filtered.map((place) => place.id).join('|'))),
                 config: widget.mapboxConfig,
                 attractions: filtered,
-                selectedAttraction: _selectedAttraction,
                 onSelectAttraction: (HobbiesMapAttraction attr) {
                   setState(() => _selectedAttraction = attr);
                 },
@@ -300,20 +304,20 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
   }
 
   Widget _buildUnavailableState(BuildContext context) {
-    return Center(
-      key: const Key('hobbies_map_unavailable_state'),
+    return const Center(
+      key: Key('hobbies_map_unavailable_state'),
       child: Padding(
-        padding: const EdgeInsets.all(24.0),
+        padding: EdgeInsets.all(24.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(
+            Icon(
               Icons.map_outlined,
               size: 56.0,
               color: HobbiesTheme.textSecondary,
             ),
-            const SizedBox(height: 14.0),
-            const Text(
+            SizedBox(height: 14.0),
+            Text(
               'Andril Map Integration Pending',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -322,12 +326,11 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
                 color: HobbiesTheme.textDark,
               ),
             ),
-            const SizedBox(height: 8.0),
+            SizedBox(height: 8.0),
             Text(
-              'Map attraction discovery and Mapbox runtime services are awaiting backend activation. '
-              '${widget.mapboxConfig.readinessReason}',
+              'Places are currently unavailable. Please try again later.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.0,
                 color: HobbiesTheme.textSecondary,
                 height: 1.4,

@@ -25,14 +25,14 @@ class HobbiesMapCameraCaptureScreen extends StatefulWidget {
   final double? gpsAccuracyMeters;
   final bool isCameraPermissionGranted;
   final LivePhotoCapturedCallback? onPhotoCaptured;
-  final String Function()? liveCaptureProvider;
+  final FutureOr<String> Function()? liveCaptureProvider;
 
   const HobbiesMapCameraCaptureScreen({
     super.key,
     required this.attraction,
     this.distanceMeters,
-    this.gpsAccuracyMeters = 8.5,
-    this.isCameraPermissionGranted = true,
+    this.gpsAccuracyMeters,
+    this.isCameraPermissionGranted = false,
     this.onPhotoCaptured,
     this.liveCaptureProvider,
   });
@@ -47,6 +47,11 @@ class _HobbiesMapCameraCaptureScreenState
   int _remainingSeconds = HobbiesMapContributionPolicy.maxCaptureWindowSeconds;
   Timer? _timer;
   bool _expiredDialogShown = false;
+  final Stopwatch _sessionClock = Stopwatch();
+  bool _capturing = false;
+  bool _hasCaptured = false;
+  int _sessionGeneration = 0;
+  String? _captureError;
 
   @override
   void initState() {
@@ -57,14 +62,21 @@ class _HobbiesMapCameraCaptureScreenState
   @override
   void dispose() {
     _timer?.cancel();
+    _sessionClock.stop();
     super.dispose();
   }
 
   void _startSession() {
     _timer?.cancel();
     _expiredDialogShown = false;
+    _sessionGeneration++;
+    _sessionClock.reset();
+    _sessionClock.start();
     setState(() {
       _remainingSeconds = HobbiesMapContributionPolicy.maxCaptureWindowSeconds;
+      _capturing = false;
+      _hasCaptured = false;
+      _captureError = null;
     });
     _timer = Timer.periodic(const Duration(seconds: 1), (Timer t) {
       if (!mounted) {
@@ -73,8 +85,16 @@ class _HobbiesMapCameraCaptureScreenState
       }
       if (_remainingSeconds > 0) {
         setState(() {
-          _remainingSeconds--;
+          final wallRemaining =
+              HobbiesMapContributionPolicy.maxCaptureWindowSeconds -
+                  _sessionClock.elapsed.inSeconds;
+          _remainingSeconds =
+              (_remainingSeconds - 1).clamp(0, wallRemaining.clamp(0, 120));
         });
+        if (_isSessionExpired) {
+          t.cancel();
+          _showExpiredDialog();
+        }
       } else {
         t.cancel();
         _showExpiredDialog();
@@ -97,7 +117,10 @@ class _HobbiesMapCameraCaptureScreenState
     );
   }
 
-  bool get _isSessionExpired => _remainingSeconds <= 0;
+  bool get _isSessionExpired =>
+      _remainingSeconds <= 0 ||
+      _sessionClock.elapsed.inSeconds >=
+          HobbiesMapContributionPolicy.maxCaptureWindowSeconds;
 
   String get _formattedTimer {
     final int mins = _remainingSeconds ~/ 60;
@@ -105,7 +128,8 @@ class _HobbiesMapCameraCaptureScreenState
     return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
   }
 
-  void _handleShutterTap() {
+  Future<void> _handleShutterTap() async {
+    if (_capturing || _hasCaptured) return;
     if (_isSessionExpired) {
       _showExpiredDialog();
       return;
@@ -145,15 +169,46 @@ class _HobbiesMapCameraCaptureScreenState
       return;
     }
 
-    _timer?.cancel();
-    final int elapsed = HobbiesMapContributionPolicy.maxCaptureWindowSeconds -
-        _remainingSeconds;
-    final String captured =
-        widget.liveCaptureProvider?.call() ?? 'live_camera_capture_unavailable';
-    widget.onPhotoCaptured?.call(
-      capturedTokenOrPath: captured,
-      elapsedSeconds: elapsed,
-    );
+    final provider = widget.liveCaptureProvider;
+    if (provider == null || widget.onPhotoCaptured == null) {
+      setState(() => _captureError =
+          'Camera capture is currently unavailable. Please try again later.');
+      return;
+    }
+    final generation = _sessionGeneration;
+    setState(() {
+      _capturing = true;
+      _captureError = null;
+    });
+    try {
+      final captured = await provider();
+      if (!mounted || generation != _sessionGeneration) return;
+      if (_isSessionExpired) {
+        _showExpiredDialog();
+        return;
+      }
+      if (captured.trim().isEmpty) {
+        throw StateError('Missing camera evidence');
+      }
+      final timerElapsed =
+          HobbiesMapContributionPolicy.maxCaptureWindowSeconds -
+              _remainingSeconds;
+      final elapsed = _sessionClock.elapsed.inSeconds > timerElapsed
+          ? _sessionClock.elapsed.inSeconds
+          : timerElapsed;
+      _hasCaptured = true;
+      _timer?.cancel();
+      widget.onPhotoCaptured!(
+          capturedTokenOrPath: captured, elapsedSeconds: elapsed);
+    } catch (_) {
+      if (!mounted || generation != _sessionGeneration) return;
+      setState(() => _captureError =
+          'Unable to capture a photo. Please retry within this session.');
+    } finally {
+      if (mounted && generation == _sessionGeneration) {
+        setState(() => _capturing = false);
+      }
+    }
   }
 
   @override
@@ -270,10 +325,22 @@ class _HobbiesMapCameraCaptureScreenState
                       ),
                     ),
                   ),
+                  if (_captureError != null)
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                        _captureError!,
+                        key: const Key('hobbies_map_camera_error'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
                   const SizedBox(height: 18.0),
                   GestureDetector(
                     key: const Key('hobbies_map_camera_shutter_btn'),
-                    onTap: _isSessionExpired ? null : _handleShutterTap,
+                    onTap: (_isSessionExpired || _capturing || _hasCaptured)
+                        ? null
+                        : _handleShutterTap,
                     child: Container(
                       width: 72.0,
                       height: 72.0,

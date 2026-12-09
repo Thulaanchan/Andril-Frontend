@@ -89,10 +89,14 @@ class AndrilHobbiesScaffold extends StatelessWidget {
                     height: waveHeight,
                     child: IgnorePointer(
                       child: ExcludeSemantics(
-                        child: CustomPaint(
-                          painter: TealWavePainter(waveHeight: waveHeight),
-                          child: const SizedBox.expand(),
-                        ),
+                        // Preserve the decorative geometry on the soft mint
+                        // prototype canvas without a saturated teal block.
+                        child: Opacity(
+                            opacity: 0.08,
+                            child: CustomPaint(
+                              painter: TealWavePainter(waveHeight: waveHeight),
+                              child: const SizedBox.expand(),
+                            )),
                       ),
                     ),
                   ),

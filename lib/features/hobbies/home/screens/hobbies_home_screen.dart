@@ -44,6 +44,8 @@ enum HobbiesHomeScreenState {
 /// - Gallery callback consistency: All three Gallery entry points delegate to the same injected [onGalleryTap].
 /// - Presentation-only: Zero direct backend calls, zero fabricated defaults, fail-closed privacy.
 class HobbiesHomeScreen extends StatelessWidget {
+  final bool useReferenceArtwork;
+
   /// Overall presentation state of the screen.
   final HobbiesHomeScreenState state;
 
@@ -129,6 +131,7 @@ class HobbiesHomeScreen extends StatelessWidget {
   /// Creates a [HobbiesHomeScreen].
   const HobbiesHomeScreen({
     super.key,
+    this.useReferenceArtwork = false,
     this.state = HobbiesHomeScreenState.ready,
     this.errorMessage,
     this.onRetry,
@@ -221,6 +224,7 @@ class HobbiesHomeScreen extends StatelessWidget {
         children: <Widget>[
           // 1. Branded App Header (reusing scaffold wave header)
           HobbiesAppHeader(
+            useDarkForeground: true,
             unreadNotificationsCount: effectiveNotifications,
             onNotificationTap: onNotificationTap,
           ),
@@ -232,8 +236,19 @@ class HobbiesHomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                if (useReferenceArtwork) ...<Widget>[
+                  const Text('Hobbies home',
+                      style: TextStyle(
+                          fontSize: 27,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0B392F))),
+                  const SizedBox(height: 8),
+                  Container(width: 34, height: 3, color: HobbiesColors.primary),
+                  const SizedBox(height: 12),
+                ],
                 // 2. Hero Banner Carousel
                 HobbiesHeroBanner(
+                  useReferenceArtwork: useReferenceArtwork,
                   flightPoints: effectiveFp,
                   onExploreTap: onExploreTap,
                   onMapTap: onMapTap,

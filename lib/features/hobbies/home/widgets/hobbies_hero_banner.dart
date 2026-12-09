@@ -33,6 +33,10 @@ class HobbiesHeroBanner extends StatefulWidget {
   /// When zero or positive, displays the supplied balance (e.g. '0 FP', '10 FP').
   final int? flightPoints;
 
+  /// Original prototype banners, with accessible native actions. The existing
+  /// text layout remains available for enlarged text and embedding callers.
+  final bool useReferenceArtwork;
+
   /// Creates a [HobbiesHeroBanner].
   const HobbiesHeroBanner({
     super.key,
@@ -40,6 +44,7 @@ class HobbiesHeroBanner extends StatefulWidget {
     this.onMapTap,
     this.onGalleryTap,
     this.flightPoints,
+    this.useReferenceArtwork = false,
   });
 
   @override
@@ -70,6 +75,10 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
 
   void _animateToPage(int index) {
     if (_pageController.hasClients) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _pageController.jumpToPage(index);
+        return;
+      }
       _pageController.animateToPage(
         index,
         duration: const Duration(milliseconds: 260),
@@ -163,15 +172,19 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final TextScaler textScaler = MediaQuery.textScalerOf(context);
+        final bool showArtwork =
+            widget.useReferenceArtwork && textScaler.scale(16) <= 20;
         final double availableWidth =
             constraints.maxWidth.isFinite && constraints.maxWidth > 0
                 ? constraints.maxWidth
                 : 360.0;
 
-        final double bannerHeight = _calculateContentDrivenHeight(
-          contentWidth: availableWidth,
-          textScaler: textScaler,
-        );
+        final double bannerHeight = showArtwork
+            ? availableWidth / 2.6
+            : _calculateContentDrivenHeight(
+                contentWidth: availableWidth,
+                textScaler: textScaler,
+              );
 
         return Semantics(
           container: true,
@@ -202,9 +215,25 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
                   controller: _pageController,
                   onPageChanged: _onPageChanged,
                   children: <Widget>[
-                    _buildSlide1CreativeTribe(context),
-                    _buildSlide2FlightPoints(context),
-                    _buildSlide3PhotoGallery(context),
+                    if (showArtwork) ...<Widget>[
+                      _buildReferenceSlide(
+                        'assets/images/hobbies/home/explore_hobbies.webp',
+                        'Explore Hobbies. Turn your passion into connections.',
+                        const Key('hobbies_hero_banner_explore_btn'),
+                        widget.onExploreTap,
+                      ),
+                      _buildReferenceSlide(
+                        'assets/images/hobbies/home/andril_map.webp',
+                        'Open Andril Map. Explore and share real places. Flight Points require admin approval.',
+                        const Key('hobbies_hero_banner_map_btn'),
+                        widget.onMapTap,
+                      ),
+                      _buildReferenceGallery(),
+                    ] else ...<Widget>[
+                      _buildSlide1CreativeTribe(context),
+                      _buildSlide2FlightPoints(context),
+                      _buildSlide3PhotoGallery(context),
+                    ],
                   ],
                 ),
               ),
@@ -234,9 +263,13 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
                             width: isActive ? 16.0 : 7.0,
                             height: 7.0,
                             decoration: BoxDecoration(
-                              color: isActive
-                                  ? const Color(0xFF0891B2)
-                                  : const Color(0xFFA5F3FC),
+                              color: showArtwork
+                                  ? (isActive
+                                      ? HobbiesColors.primary
+                                      : Colors.white)
+                                  : isActive
+                                      ? const Color(0xFF0891B2)
+                                      : const Color(0xFFA5F3FC),
                               borderRadius: BorderRadius.circular(4.0),
                               border: Border.all(
                                 color: const Color(0xFF0891B2),
@@ -254,6 +287,61 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildReferenceSlide(
+      String asset, String label, Key key, VoidCallback? onTap) {
+    return Semantics(
+      label: onTap == null ? '$label Unavailable.' : label,
+      button: true,
+      enabled: onTap != null,
+      child: Material(
+        child: Ink.image(
+          image: AssetImage(asset),
+          fit: BoxFit.contain,
+          child: InkWell(key: key, onTap: onTap),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReferenceGallery() {
+    return Material(
+      color: const Color(0xFF064E3B),
+      child: InkWell(
+        key: const Key('hobbies_hero_banner_gallery_btn'),
+        onTap: widget.onGalleryTap,
+        child: Row(children: <Widget>[
+          Expanded(
+              child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: SingleChildScrollView(
+                child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                  const Text('Showcase your hobby photos',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  Text(
+                      widget.onGalleryTap == null
+                          ? 'Gallery unavailable'
+                          : 'Open gallery →',
+                      style: const TextStyle(color: Colors.white)),
+                ])),
+          )),
+          Expanded(
+              child: Image.asset(
+                  'assets/images/hobbies/home/gallery_painting.jpg',
+                  fit: BoxFit.cover,
+                  height: double.infinity,
+                  excludeFromSemantics: true)),
+        ]),
+      ),
     );
   }
 

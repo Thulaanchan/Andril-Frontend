@@ -14,6 +14,8 @@ import '../../features/common/notifications/presentation/screens/notifications_r
 
 import '../../features/hobbies/activation/presentation/screens/hobbies_module_inactive_screen.dart';
 import '../../features/hobbies/andril_map/domain/entities/hobbies_map_attraction.dart';
+import '../../features/hobbies/andril_map/data/mapbox/hobbies_mapbox_config.dart';
+import '../../features/hobbies/andril_map/presentation/widgets/hobbies_map_binding.dart';
 import '../../features/hobbies/andril_map/domain/entities/hobbies_map_contribution.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_browse_screen.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_place_details_screen.dart';
@@ -163,6 +165,7 @@ GoRouter createHobbiesRouter({
   VoidCallback? onEditHobbiesProfileTap,
   VoidCallback? onEditHobbiesPreferencesTap,
   List<HobbiesMapAttraction>? Function()? mapAttractionsResolver,
+  Future<List<HobbiesMapAttraction>> Function()? mapAttractionsLoader,
   HobbiesMapAttraction? Function(String placeId)? mapAttractionByIdResolver,
   List<HobbiesMapContribution>? Function()? mapSubmissionsResolver,
   HobbiesFlightPointsSummary? Function()? flightPointsSummaryResolver,
@@ -244,19 +247,14 @@ GoRouter createHobbiesRouter({
         name: 'hobbies-home',
         builder: (BuildContext context, GoRouterState state) =>
             HobbiesHomeScreen(
+          useReferenceArtwork: true,
           onNotificationTap:
               notificationRoutes != null || notificationsResolver != null
                   ? () => context.push(HobbiesRoutes.notifications)
                   : null,
-          onMapTap: mapAttractionsResolver != null
-              ? () => context.push(HobbiesRoutes.map)
-              : null,
-          onXpTap: xpProfileResolver != null
-              ? () => context.push(HobbiesRoutes.xp)
-              : null,
-          onDiaryTap: diaryEntriesResolver != null
-              ? () => context.push(HobbiesRoutes.diary)
-              : null,
+          onMapTap: () => context.push(HobbiesRoutes.map),
+          onXpTap: () => context.push(HobbiesRoutes.xp),
+          onDiaryTap: () => context.push(HobbiesRoutes.diary),
           onGalleryTap: () => context.push(HobbiesRoutes.gallery),
           onExploreTap: () => context.go(HobbiesRoutes.peopleDiscovery),
           onSeeAllRecommendationsTap: () =>
@@ -782,9 +780,18 @@ GoRouter createHobbiesRouter({
           refreshListenable: effectiveRefresh,
           accessPolicy: accessPolicy,
           builder: (BuildContext ctx) {
+            if (mapAttractionsLoader != null) {
+              return HobbiesMapBinding(
+                loadAttractions: mapAttractionsLoader,
+                onAttractionTap: (place) =>
+                    ctx.push(HobbiesRoutes.mapPlaceDetailsLocation(place.id)),
+                onSubmissionsTap: () => ctx.push(HobbiesRoutes.mapSubmissions),
+              );
+            }
             final List<HobbiesMapAttraction>? attractions =
                 mapAttractionsResolver?.call();
             return HobbiesMapBrowseScreen(
+              mapboxConfig: HobbiesMapboxConfig.fromEnvironment(),
               initialAttractions: attractions,
               state: attractions == null
                   ? HobbiesMapBrowseState.unavailable

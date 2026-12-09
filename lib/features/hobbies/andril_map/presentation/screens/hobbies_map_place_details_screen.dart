@@ -26,8 +26,8 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
   const HobbiesMapPlaceDetailsScreen({
     super.key,
     required this.attraction,
-    this.gpsAccuracyMeters = 8.5,
-    this.isCameraPermissionGranted = true,
+    this.gpsAccuracyMeters,
+    this.isCameraPermissionGranted = false,
     this.isAlreadyRewardedForPlace = false,
     this.onStartLiveCapture,
     this.onBackTap,

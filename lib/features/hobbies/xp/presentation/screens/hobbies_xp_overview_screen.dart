@@ -11,7 +11,7 @@ enum HobbiesXpScreenState { unavailable, loading, ready, error, accessDenied }
 
 /// Hobbies XP & Levels Overview Screen (CF-09 / H93).
 ///
-/// Retains Levels, excludes removed Badges/Achievements, enforces module
+/// Retains Levels and server-authoritative Achievements, enforces module
 /// isolation, and fails closed when backend Hobbies XP is unavailable.
 class HobbiesXpOverviewScreen extends StatelessWidget {
   const HobbiesXpOverviewScreen({
@@ -31,13 +31,16 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isAuthorized = screenState != HobbiesXpScreenState.accessDenied;
+    final bool isAuthorized =
+        screenState != HobbiesXpScreenState.accessDenied &&
+            (profile == null || profile!.moduleScope == 'hobbies');
 
     return AndrilHobbiesScaffold(
       title: 'Hobbies XP & Levels',
       body: HobbiesAnimatedStateSwitcher(
         isAuthorized: isAuthorized,
-        child: switch (screenState) {
+        child: switch (
+            isAuthorized ? screenState : HobbiesXpScreenState.accessDenied) {
           HobbiesXpScreenState.loading => const Center(
               key: ValueKey<String>('xp_loading'),
               child: CircularProgressIndicator(color: HobbiesColors.primary),
@@ -60,14 +63,14 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
               actionLabel: onRetry != null ? 'Retry' : null,
               onAction: onRetry,
             ),
-          HobbiesXpScreenState.unavailable when profile == null =>
-            const HobbiesStatusNoticeCard(
+          HobbiesXpScreenState.ready when profile != null =>
+            _buildReadyBody(profile!),
+          _ => const HobbiesStatusNoticeCard(
               key: ValueKey<String>('xp_unavailable'),
               icon: Icons.bolt_rounded,
               title: 'Hobbies XP Unavailable',
               message: HobbiesXpPolicy.unavailableNotice,
             ),
-          _ => _buildReadyBody(profile!),
         },
       ),
     );
@@ -158,7 +161,7 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Hobbies XP tracks strictly inside the Hobbies module and is independent from Flight Points, Coins, Learning XP, and Social XP. Badges and Achievements are retired from Hobbies scope.',
+                'Hobbies XP and achievements are separate from Flight Points, Coins, Learning XP, and Social XP. Progress and unlocks are verified by the server.',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: HobbiesTheme.textSecondary,
@@ -179,6 +182,36 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 12),
+        HobbiesSurfaceCard(
+          key: const Key('hobbies_xp_achievements'),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Achievements',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            if (data.achievements == null)
+              const Text(
+                  'Achievements are currently unavailable. Please try again later.')
+            else if (data.achievements!
+                .where((a) => a.moduleScope == 'hobbies')
+                .isEmpty)
+              const Text('No Hobbies achievements yet.')
+            else
+              for (final achievement in data.achievements!
+                  .where((a) => a.moduleScope == 'hobbies'))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(achievement.unlockedAt == null
+                      ? Icons.lock_outline
+                      : Icons.emoji_events_outlined),
+                  title: Text(achievement.title),
+                  subtitle: Text(achievement.description),
+                  trailing: Text(
+                      achievement.unlockedAt == null ? 'Locked' : 'Unlocked'),
+                ),
+          ]),
         ),
       ],
     );

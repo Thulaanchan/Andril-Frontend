@@ -57,8 +57,12 @@ class _HobbiesAiAssistantSheetState extends State<HobbiesAiAssistantSheet> {
   }
 
   Future<void> _send() async {
+    if (_sending) return;
     final prompt = _controller.text.trim();
-    if (prompt.isEmpty) return;
+    if (prompt.isEmpty) {
+      setState(() => _error = 'Enter a message before sending.');
+      return;
+    }
     if (prompt.length > HobbiesAiAssistantSheet.maxPromptCharacters) {
       setState(() {
         _error =
@@ -68,8 +72,7 @@ class _HobbiesAiAssistantSheetState extends State<HobbiesAiAssistantSheet> {
     }
     if (!widget.isAvailable || widget.onSubmitPrompt == null) {
       setState(() {
-        _error =
-            'Hobbies AI endpoint is not enabled in this build (Learning-only backend active).';
+        _error = 'Hobbies AI is currently unavailable. Please try again later.';
       });
       return;
     }
@@ -84,6 +87,9 @@ class _HobbiesAiAssistantSheetState extends State<HobbiesAiAssistantSheet> {
     try {
       final reply = await widget.onSubmitPrompt!(prompt);
       if (!mounted) return;
+      if (reply.trim().isEmpty) {
+        throw StateError('Empty AI response');
+      }
       setState(() {
         _sending = false;
         _messages.add((false, reply));
@@ -93,6 +99,7 @@ class _HobbiesAiAssistantSheetState extends State<HobbiesAiAssistantSheet> {
       setState(() {
         _sending = false;
         _error = 'AI response failed. Try again when the service is online.';
+        if (_controller.text.isEmpty) _controller.text = prompt;
       });
     }
   }
@@ -102,7 +109,9 @@ class _HobbiesAiAssistantSheetState extends State<HobbiesAiAssistantSheet> {
     final tierLabel =
         widget.isPremium ? 'Premium • 500 char max' : 'Free • 500 char max';
 
-    return Padding(
+    return SafeArea(
+        child: SingleChildScrollView(
+            child: Padding(
       padding: EdgeInsets.fromLTRB(
         16,
         16,
@@ -133,7 +142,7 @@ class _HobbiesAiAssistantSheetState extends State<HobbiesAiAssistantSheet> {
             const Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
-                'Fail-closed notice: Hobbies AI integration awaits M1/backend Hobbies AI authorization.',
+                'Hobbies AI is currently unavailable. Please try again later.',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: HobbiesTheme.textSecondary,
@@ -145,10 +154,12 @@ class _HobbiesAiAssistantSheetState extends State<HobbiesAiAssistantSheet> {
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 200),
               child: ListView.builder(
+                reverse: true,
                 shrinkWrap: true,
                 itemCount: _messages.length,
                 itemBuilder: (context, index) {
-                  final (isUser, text) = _messages[index];
+                  final (isUser, text) =
+                      _messages[_messages.length - 1 - index];
                   return Align(
                     alignment:
                         isUser ? Alignment.centerRight : Alignment.centerLeft,
@@ -203,6 +214,6 @@ class _HobbiesAiAssistantSheetState extends State<HobbiesAiAssistantSheet> {
           ),
         ],
       ),
-    );
+    )));
   }
 }
