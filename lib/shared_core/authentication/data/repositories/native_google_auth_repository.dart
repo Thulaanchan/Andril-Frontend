@@ -11,6 +11,13 @@ import '../../domain/repositories/google_auth_repository.dart';
 /// Test composition only. GoTrue can install a session during the token
 /// exchange before the caller resumes, and the SDK writer is independent.
 class NativeGoogleAuthRepository implements GoogleAuthRepository {
+  /// Production constructor wrapping [GoogleSignIn] and [GoTrueClient].
+  NativeGoogleAuthRepository(
+    this._google,
+    this._auth, {
+    required String? serverClientId,
+  }) : _serverClientId = serverClientId;
+
   @visibleForTesting
   NativeGoogleAuthRepository.forContractTests(
     this._google,

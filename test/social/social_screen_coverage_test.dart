@@ -287,7 +287,7 @@ void main() {
   group('M5 Preferences & Languages Screen Coverage (S80, S81)', () {
     testWidgets('renders S80 SocialPreferencesScreen', (tester) async {
       await tester.pumpWidget(host(const SocialPreferencesScreen()));
-      expect(find.text('Interests & Preferences'), findsOneWidget);
+      expect(find.text('Set Your\nSocial Preferences', findRichText: true), findsOneWidget);
     });
 
     testWidgets('renders S81 SocialDiscoveryLanguagesScreen', (tester) async {
@@ -425,8 +425,8 @@ void main() {
   group('M5 Personality & Smart Matching Screen Coverage (S25, S28, S37, S77, S82)', () {
     testWidgets('renders S25 PersonalityIntroScreen', (tester) async {
       await tester.pumpWidget(host(PersonalityIntroScreen(onStart: () {}, onSkip: () {})));
-      expect(find.text('Personality Assessment'), findsOneWidget);
-      expect(find.text('Discover Your Vibe'), findsOneWidget);
+      expect(find.textContaining('Discover Your'), findsOneWidget);
+      expect(find.text('Start Personality Quiz'), findsOneWidget);
     });
 
     testWidgets('renders S77 PersonalityQuestionnaireScreen', (tester) async {
@@ -474,8 +474,8 @@ void main() {
         ),
       )));
       expect(find.text('Why We Matched'), findsOneWidget);
-      expect(find.text('Compatibility Highlights'), findsOneWidget);
-      expect(find.text('Shared preferences between you and Ananya'), findsOneWidget);
+      expect(find.text('Common interests'), findsOneWidget);
+      expect(find.text('Photography'), findsOneWidget);
     });
   });
 
@@ -488,7 +488,9 @@ void main() {
         isSocialOptedIn: true,
       );
       await tester.pumpWidget(host(SocialMyProfileScreen(viewModel: vm)));
-      expect(find.text('My Profile'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Private Profile'), findsOneWidget);
+      expect(find.text('Test User'), findsOneWidget);
       vm.dispose();
     });
 
@@ -500,7 +502,7 @@ void main() {
         isSocialOptedIn: true,
       );
       await tester.pumpWidget(host(SocialEditProfileScreen(viewModel: vm)));
-      expect(find.text('Edit Profile'), findsOneWidget);
+      expect(find.text('Edit Social Profile'), findsOneWidget);
       vm.dispose();
     });
 

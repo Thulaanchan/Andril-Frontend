@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -474,8 +475,332 @@ void main() {
     });
 
     // =========================================================================
-    // SECTION 5: RESPONSIVENESS & ACCESSIBILITY
-    // =========================================================================
+    // Offline recovery coverage. Callback completions are controlled test doubles;
+    // they do not represent a provider-side cancellation or AI response.
+    testWidgets(
+        'AI-QA-01: consent withdrawal clears private conversation state',
+        (tester) async {
+      setupTestViewport(tester);
+      final privateMessage = AiChatMessage(
+        id: 'consent-private',
+        role: AiChatRole.user,
+        text: 'Private consent-bound prompt',
+        timestamp: DateTime.utc(2026, 11, 30),
+      );
+      final accepted = AiConversation(
+        conversationId: 'consent-conversation',
+        ownerLearningProfileId: 'owner-a',
+        hasAcceptedPrivacyNotice: true,
+        messages: [privateMessage],
+      );
+      await tester.pumpWidget(buildTestHarness(
+          child: LearningAiChatScreen(
+        currentUserId: 'owner-a',
+        ownerLearningProfileId: 'owner-a',
+        initialConversation: accepted,
+      )));
+      expect(find.text('Private consent-bound prompt'), findsOneWidget);
+      await tester.enterText(
+          find.byKey(const Key('ai_chat_input_field')), 'consent-bound draft');
+      await tester.pumpWidget(buildTestHarness(
+          child: const LearningAiChatScreen(
+        currentUserId: 'owner-a',
+        ownerLearningProfileId: 'owner-a',
+        initialConversation: AiConversation(
+          conversationId: 'consent-conversation',
+          ownerLearningProfileId: 'owner-a',
+          hasAcceptedPrivacyNotice: false,
+        ),
+      )));
+      await tester.pump();
+      expect(find.text('Private consent-bound prompt'), findsNothing);
+      expect(find.byKey(const Key('ai_privacy_notice_card')), findsOneWidget);
+      await safeTap(tester, find.byKey(const Key('accept_ai_privacy_button')));
+      expect(find.text('Private consent-bound prompt'), findsNothing);
+      final field = tester
+          .widget<TextField>(find.byKey(const Key('ai_chat_input_field')));
+      expect(field.controller!.text, isEmpty);
+    });
+
+    AiConversation recoveryConversation({
+      String owner = 'owner-a',
+      String module = 'learning',
+      bool consent = true,
+      String? privateText,
+    }) {
+      return AiConversation(
+        conversationId: 'offline-$owner-$module',
+        ownerLearningProfileId: owner,
+        module: module,
+        hasAcceptedPrivacyNotice: consent,
+        messages: privateText == null
+            ? const []
+            : [
+                AiChatMessage(
+                  id: 'offline-private',
+                  role: AiChatRole.user,
+                  text: privateText,
+                  timestamp: DateTime.utc(2026, 11, 30),
+                ),
+              ],
+      );
+    }
+
+    Finder assistantBubbles() => find.byWidgetPredicate((widget) {
+          final key = widget.key;
+          return key is ValueKey<String> &&
+              key.value.startsWith('ai_message_assistant_');
+        });
+
+    for (final transition in ['access', 'module']) {
+      testWidgets('AI-QA-01: $transition change clears messages and draft',
+          (tester) async {
+        setupTestViewport(tester);
+        final conversation =
+            recoveryConversation(privateText: 'private history');
+        Widget screen({bool changed = false}) => buildTestHarness(
+              child: LearningAiChatScreen(
+                currentUserId: 'owner-a',
+                ownerLearningProfileId: 'owner-a',
+                module:
+                    changed && transition == 'module' ? 'hobbies' : 'learning',
+                isAccessDenied: changed && transition == 'access',
+                initialConversation: conversation,
+              ),
+            );
+        await tester.pumpWidget(screen());
+        await tester.pumpAndSettle();
+        expect(find.text('private history'), findsOneWidget);
+        await tester.enterText(
+            find.byKey(const Key('ai_chat_input_field')), 'private draft');
+        await tester.pumpWidget(screen(changed: true));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('access_denied_card')), findsOneWidget);
+        expect(find.text('private history'), findsNothing);
+        expect(find.text('private draft'), findsNothing);
+        await tester.pumpWidget(screen());
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('ai_privacy_notice_card')), findsOneWidget);
+        await safeTap(
+            tester, find.byKey(const Key('accept_ai_privacy_button')));
+        expect(find.text('private history'), findsNothing);
+        expect(find.text('private draft'), findsNothing);
+        expect(find.byKey(const Key('ai_empty_chat_view')), findsOneWidget);
+        final field = tester
+            .widget<TextField>(find.byKey(const Key('ai_chat_input_field')));
+        expect(field.controller!.text, isEmpty);
+      });
+    }
+
+    for (final lateError in [false, true]) {
+      testWidgets(
+          'AI-QA-02: cancellation ignores late ${lateError ? "error" : "completion"} and protects a newer request',
+          (tester) async {
+        setupTestViewport(tester);
+        final first = Completer<void>();
+        final second = Completer<void>();
+        var calls = 0;
+        await tester.pumpWidget(buildTestHarness(
+          child: LearningAiChatScreen(
+            currentUserId: 'owner-a',
+            ownerLearningProfileId: 'owner-a',
+            initialConversation: recoveryConversation(),
+            onSendMessage: (_) => ++calls == 1 ? first.future : second.future,
+          ),
+        ));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+            find.byKey(const Key('ai_chat_input_field')), 'first prompt');
+        await tester.pump();
+        expect(
+            tester
+                .widget<IconButton>(find.byKey(const Key('ai_send_button')))
+                .onPressed,
+            isNotNull);
+        await tester.tap(find.byKey(const Key('ai_send_button')));
+        await tester.pump();
+        expect(calls, 1);
+        expect(find.byKey(const Key('ai_cancel_button')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('ai_cancel_button')));
+        await tester.pumpAndSettle();
+        expect(
+            find.text(
+                'Response waiting cancelled. Execution status is unavailable.'),
+            findsOneWidget);
+        expect(find.byKey(const Key('ai_typing_indicator')), findsNothing);
+        expect(find.byKey(const Key('ai_retry_button')), findsNothing);
+        expect(calls, 1, reason: 'Cancellation must not replay the request.');
+        await tester.enterText(
+            find.byKey(const Key('ai_chat_input_field')), 'second prompt');
+        await tester.pump();
+        expect(
+            tester
+                .widget<IconButton>(find.byKey(const Key('ai_send_button')))
+                .onPressed,
+            isNotNull);
+        await tester.tap(find.byKey(const Key('ai_send_button')));
+        await tester.pump();
+        expect(calls, 2);
+        if (lateError) {
+          first.completeError(StateError('controlled offline failure'));
+        } else {
+          first.complete();
+        }
+        await tester.pump();
+        expect(find.byKey(const Key('ai_typing_indicator')), findsOneWidget,
+            reason: 'An old completion must not end the newer request.');
+        expect(find.byKey(const Key('ai_error_card')), findsNothing);
+        expect(assistantBubbles(), findsNothing);
+        second.complete();
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('ai_typing_indicator')), findsNothing);
+        expect(assistantBubbles(), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets(
+        'AI-QA-03: unavailable provider is a service state without assistant messages',
+        (tester) async {
+      setupTestViewport(tester);
+      await tester.pumpWidget(buildTestHarness(
+        child: LearningAiChatScreen(
+          currentUserId: 'owner-a',
+          ownerLearningProfileId: 'owner-a',
+          initialConversation: recoveryConversation(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('ai_chat_input_field')), 'offline prompt');
+      await tester.pump();
+      expect(
+          tester
+              .widget<IconButton>(find.byKey(const Key('ai_send_button')))
+              .onPressed,
+          isNotNull);
+      await tester.tap(find.byKey(const Key('ai_send_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('offline prompt'), findsOneWidget);
+      expect(
+          find.descendant(
+            of: find.byKey(const Key('ai_error_card')),
+            matching: find.text(
+                'AI service is unavailable. Your prompt has been preserved.'),
+          ),
+          findsOneWidget);
+      expect(assistantBubbles(), findsNothing);
+      expect(find.byKey(const Key('ai_typing_indicator')), findsNothing);
+      expect(find.byKey(const Key('ai_cancel_button')), findsNothing);
+    });
+
+    for (final foreignModule in ['hobbies', 'dating']) {
+      for (final entryModule in ['learning', foreignModule]) {
+        testWidgets(
+            'AI-QA-05: $entryModule entry rejects $foreignModule conversation context',
+            (tester) async {
+          setupTestViewport(tester);
+          var calls = 0;
+          await tester.pumpWidget(buildTestHarness(
+            child: LearningAiChatScreen(
+              currentUserId: 'learning-owner',
+              ownerLearningProfileId: 'learning-owner',
+              module: entryModule,
+              initialConversation: recoveryConversation(
+                owner: 'learning-owner',
+                module: foreignModule,
+                privateText: '$foreignModule private context',
+              ),
+              onSendMessage: (_) async {
+                calls++;
+              },
+            ),
+          ));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('access_denied_card')), findsOneWidget);
+          expect(find.text('$foreignModule private context'), findsNothing);
+          expect(find.byKey(const Key('ai_chat_input_bar')), findsNothing);
+          expect(calls, 0);
+        });
+      }
+    }
+
+    for (final transition in ['identity', 'access', 'consent', 'module']) {
+      for (final lateError in [false, true]) {
+        testWidgets(
+            'AI-QA-06: $transition clearing rejects stale ${lateError ? "error" : "completion"}',
+            (tester) async {
+          setupTestViewport(tester);
+          final pending = Completer<void>();
+          var calls = 0;
+          Widget screen({bool changed = false}) => buildTestHarness(
+                child: LearningAiChatScreen(
+                  currentUserId: changed && transition == 'identity'
+                      ? 'owner-b'
+                      : 'owner-a',
+                  ownerLearningProfileId: changed && transition == 'identity'
+                      ? 'owner-b'
+                      : 'owner-a',
+                  module: changed && transition == 'module'
+                      ? 'hobbies'
+                      : 'learning',
+                  isAccessDenied: changed && transition == 'access',
+                  initialConversation: recoveryConversation(
+                    owner: changed && transition == 'identity'
+                        ? 'owner-b'
+                        : 'owner-a',
+                    module: changed && transition == 'module'
+                        ? 'hobbies'
+                        : 'learning',
+                    consent: !(changed && transition == 'consent'),
+                  ),
+                  onSendMessage: (_) {
+                    calls++;
+                    return pending.future;
+                  },
+                ),
+              );
+          await tester.pumpWidget(screen());
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byKey(const Key('ai_chat_input_field')),
+              'stale private prompt');
+          await tester.pump();
+          expect(
+              tester
+                  .widget<IconButton>(find.byKey(const Key('ai_send_button')))
+                  .onPressed,
+              isNotNull);
+          await tester.tap(find.byKey(const Key('ai_send_button')));
+          await tester.pump();
+          expect(calls, 1);
+          expect(find.byKey(const Key('ai_typing_indicator')), findsOneWidget);
+          await tester.pumpWidget(screen(changed: true));
+          await tester.pump();
+          expect(find.text('stale private prompt'), findsNothing);
+          if (lateError) {
+            pending
+                .completeError(StateError('controlled stale callback failure'));
+          } else {
+            pending.complete();
+          }
+          await tester.pumpAndSettle();
+          await tester.pumpWidget(screen());
+          await tester.pumpAndSettle();
+          expect(
+              find.byKey(const Key('ai_privacy_notice_card')), findsOneWidget);
+          await safeTap(
+              tester, find.byKey(const Key('accept_ai_privacy_button')));
+          expect(find.byKey(const Key('ai_empty_chat_view')), findsOneWidget);
+          expect(find.text('stale private prompt'), findsNothing);
+          expect(find.byKey(const Key('ai_error_card')), findsNothing);
+          expect(find.byKey(const Key('ai_retry_button')), findsNothing);
+          expect(find.byKey(const Key('ai_typing_indicator')), findsNothing);
+          expect(assistantBubbles(), findsNothing);
+          expect(calls, 1);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
 
     testWidgets(
         'TEST-AI-16: Responsive layout renders across 320dp, 360dp, 412dp viewports without overflow',

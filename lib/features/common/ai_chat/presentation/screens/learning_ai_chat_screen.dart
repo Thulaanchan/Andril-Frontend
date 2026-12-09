@@ -79,6 +79,7 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
   late final ScrollController _scrollController;
   late bool _hasAcceptedPrivacyNotice;
   bool _isSending = false;
+  int _requestEpoch = 0;
   String? _activeError;
   String? _lastSubmittedPrompt;
 
@@ -114,10 +115,14 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
 
     // Identity change or access revocation clears private conversation state
     final identityChanged = oldWidget.currentUserId != widget.currentUserId ||
-        oldWidget.ownerLearningProfileId != widget.ownerLearningProfileId;
+        oldWidget.ownerLearningProfileId != widget.ownerLearningProfileId ||
+        oldWidget.module != widget.module;
     final accessRevoked = !oldWidget.isAccessDenied && widget.isAccessDenied;
 
-    if (identityChanged || accessRevoked) {
+    final consentRevoked =
+        oldWidget.initialConversation?.hasAcceptedPrivacyNotice == true &&
+            widget.initialConversation?.hasAcceptedPrivacyNotice == false;
+    if (identityChanged || accessRevoked || consentRevoked) {
       _clearPrivateState();
     }
 
@@ -128,7 +133,13 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
 
   void _clearPrivateState() {
     setState(() {
-      _conversation = _conversation.clearMessages();
+      _requestEpoch++;
+      _hasAcceptedPrivacyNotice = false;
+      _conversation = AiConversation(
+        conversationId: const Uuid().v4(),
+        ownerLearningProfileId: widget.ownerLearningProfileId,
+        module: widget.module,
+      );
       _textController.clear();
       _activeError = null;
       _lastSubmittedPrompt = null;
@@ -138,6 +149,7 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
 
   @override
   void dispose() {
+    _requestEpoch++;
     _textController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -152,6 +164,8 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
     if (widget.currentUserId.trim().isEmpty) return false;
     if (widget.currentUserId != widget.ownerLearningProfileId) return false;
     if (widget.module != 'learning') return false;
+    if (_conversation.ownerLearningProfileId != widget.ownerLearningProfileId ||
+        _conversation.module != widget.module) return false;
     return true;
   }
 
@@ -169,12 +183,15 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
 
   Future<void> _handleSend() async {
     final rawText = _textController.text;
-    if (!AiInputValidator.isValidInput(rawText) ||
+    if (!_hasAccess ||
+        !_hasAcceptedPrivacyNotice ||
+        !AiInputValidator.isValidInput(rawText) ||
         _isSending ||
         widget.isLoading) {
       return;
     }
 
+    final epoch = ++_requestEpoch;
     final prompt = rawText.trim();
     _lastSubmittedPrompt = prompt;
     _textController.clear();
@@ -198,35 +215,41 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
       if (widget.onSendMessage != null) {
         await widget.onSendMessage!(prompt);
       } else {
-        // Disconnected baseline: Record pending service notice without fabricating AI text
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        final pendingNotice = AiChatMessage(
-          id: const Uuid().v4(),
-          role: AiChatRole.assistant,
-          text: AiInputValidator.disconnectedNotice,
-          timestamp: DateTime.now().toUtc(),
-        );
-        if (mounted) {
-          setState(() {
-            _conversation = _conversation.addMessage(pendingNotice);
-          });
-        }
+        // Unavailable is a service state, never a generated assistant reply.
+        _activeError =
+            'AI service is unavailable. Your prompt has been preserved.';
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted &&
+          epoch == _requestEpoch &&
+          _hasAccess &&
+          _hasAcceptedPrivacyNotice) {
         setState(() {
           _activeError =
               'Failed to receive AI response. Your prompt has been preserved.';
         });
       }
     } finally {
-      if (mounted) {
+      if (mounted &&
+          epoch == _requestEpoch &&
+          _hasAccess &&
+          _hasAcceptedPrivacyNotice) {
         setState(() {
           _isSending = false;
         });
         _scrollToBottom();
       }
     }
+  }
+
+  void _handleCancel() {
+    setState(() {
+      _requestEpoch++;
+      _isSending = false;
+      _activeError =
+          'Response waiting cancelled. Execution status is unavailable.';
+      _lastSubmittedPrompt = null; // No blind replay of an uncertain operation.
+    });
   }
 
   void _handleRetry() {
@@ -523,6 +546,13 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
         // Typing / Loading Indicator
         if (_isSending || widget.isLoading) _buildTypingIndicator(),
 
+        if (_isSending)
+          TextButton(
+            key: const Key('ai_cancel_button'),
+            onPressed: _handleCancel,
+            child: const Text('Cancel waiting'),
+          ),
+
         // Input Bar
         _buildInputBar(),
       ],
@@ -581,61 +611,94 @@ class _LearningAiChatScreenState extends State<LearningAiChatScreen> {
       child: SingleChildScrollView(
         key: const Key('ai_empty_chat_view'),
         padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(18.0),
-              decoration: BoxDecoration(
-                color: LearningColors.primary.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF1E40AF), LearningColors.primary],
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: LearningColors.primary.withValues(alpha: 0.2),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(Icons.auto_awesome_rounded,
+                          color: Colors.white, size: 27),
+                    ),
+                    const SizedBox(height: 22),
+                    const Text(
+                      'How can I help your learning today?',
+                      key: Key('empty_chat_heading'),
+                      style: TextStyle(
+                        fontSize: 22,
+                        height: 1.18,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Explore a topic or start with a study prompt below.',
+                      style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.4,
+                          color: Color(0xFFDBEAFE)),
+                    ),
+                  ],
+                ),
               ),
-              child: const Icon(
-                Icons.auto_awesome,
-                size: 40.0,
-                color: LearningColors.primary,
-              ),
-            ),
-            const SizedBox(height: 16.0),
-            const Text(
-              'How can I help your learning today?',
-              key: Key('empty_chat_heading'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18.0,
-                fontWeight: FontWeight.bold,
-                color: LearningColors.heading,
-              ),
-            ),
-            const SizedBox(height: 8.0),
-            const Text(
-              'Ask questions, clarify concepts, or explore suggestions below.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13.5,
-                color: LearningColors.secondaryText,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 24.0),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8.0,
-              runSpacing: 8.0,
-              children: _suggestedPrompts.asMap().entries.map((entry) {
-                final index = entry.key;
-                final text = entry.value;
-                return ActionChip(
-                  key: Key('suggestion_chip_$index'),
-                  avatar: const Icon(Icons.chat_bubble_outline, size: 14.0),
-                  label: Text(text, style: const TextStyle(fontSize: 12.0)),
-                  backgroundColor: LearningColors.cardSurface,
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
-                  onPressed: () => _handleSelectSuggestion(text),
-                );
-              }).toList(),
-            ),
-          ],
+              const SizedBox(height: 22),
+              const Text('START WITH A PROMPT',
+                  style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 1.3,
+                      fontWeight: FontWeight.w800,
+                      color: LearningColors.secondaryText)),
+              const SizedBox(height: 9),
+              ..._suggestedPrompts.asMap().entries.map((entry) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ActionChip(
+                      key: Key('suggestion_chip_${entry.key}'),
+                      avatar: const Icon(Icons.arrow_outward_rounded,
+                          size: 17, color: LearningColors.primary),
+                      label: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(entry.value,
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w600)),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 11),
+                      backgroundColor: LearningColors.cardSurface,
+                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                      onPressed: () => _handleSelectSuggestion(entry.value),
+                    ),
+                  )),
+            ],
+          ),
         ),
       ),
     );

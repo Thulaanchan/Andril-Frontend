@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'social_discovery_scaffold.dart';
+import '../../../../app/themes/social/social_prototype_theme.dart';
 import '../domain/social_candidate.dart';
 import 'social_search_viewmodel.dart';
 
@@ -10,13 +12,16 @@ import 'social_search_viewmodel.dart';
 /// - Responsive layout supporting 320dp, 400dp, and 800dp viewports.
 class SocialSearchScreen extends StatefulWidget {
   final SocialSearchViewModel viewModel;
-  final List<SocialCandidate> candidates;
+
+  /// Null means no authorized search source is connected; an empty list is a
+  /// supplied source with no candidates.
+  final List<SocialCandidate>? candidates;
   final ValueChanged<SocialCandidate>? onViewProfile;
 
   const SocialSearchScreen({
     super.key,
     required this.viewModel,
-    this.candidates = const [],
+    this.candidates,
     this.onViewProfile,
   });
 
@@ -61,22 +66,30 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = SocialPrototypeTheme.lightTheme;
     final vm = widget.viewModel;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Search People'),
-      ),
+    return SocialDiscoveryScaffold(
+      title: 'Search People',
+      subtitle: 'Search within your eligible Social network.',
+      appBar: AppBar(title: const Text('Search People')),
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               child: TextField(
                 key: const Key('search_people_field'),
                 controller: _searchController,
                 decoration: InputDecoration(
+                  filled: true,
+                  fillColor: Colors.white,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: const BorderSide(
+                      color: SocialPrototypeColors.borderLight,
+                    ),
+                  ),
                   hintText: 'Search by name, interests, or bio...',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _searchController.text.isNotEmpty
@@ -90,15 +103,16 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
                         )
                       : null,
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                 ),
               ),
             ),
-            Expanded(
-              child: _buildBody(context, vm, theme),
-            ),
+            Expanded(child: _buildBody(context, vm, theme)),
           ],
         ),
       ),
@@ -114,7 +128,7 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
       return _buildAccessDeniedState(theme, vm);
     }
 
-    if (vm.isError) {
+    if (vm.isError || vm.status == SocialSearchViewStatus.serviceUnavailable) {
       return _buildErrorState(theme, vm);
     }
 
@@ -165,8 +179,9 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
           children: [
             Text(
               '${candidate.displayLabel}',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
             if (candidate.isVerified) ...[
               const SizedBox(width: 4),
@@ -204,23 +219,54 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
   }
 
   Widget _buildInitialPrompt(ThemeData theme) {
-    return Center(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.search,
-              size: 56, color: theme.colorScheme.primary.withAlpha(128)),
-          const SizedBox(height: 16),
-          Text(
-            'Search Social Members',
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.bold),
+          const Text(
+            'Suggestions',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Enter a name, interest, or keyword to find people.',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: SocialPrototypeColors.borderLight),
+            ),
+            child: const Row(
+              children: [
+                Icon(
+                  Icons.person_search_outlined,
+                  color: SocialPrototypeColors.copperAccent,
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Search Social Members',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Enter a name, interest, or keyword to find people.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: SocialPrototypeColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -234,13 +280,17 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.person_search_outlined,
-                size: 64, color: theme.colorScheme.outline),
+            Icon(
+              Icons.person_search_outlined,
+              size: 64,
+              color: theme.colorScheme.outline,
+            ),
             const SizedBox(height: 16),
             Text(
               'No People Found',
-              style: theme.textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -289,8 +339,10 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
             const SizedBox(height: 16),
             Text('Search Error', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(vm.errorMessage ?? 'An error occurred during search.',
-                textAlign: TextAlign.center),
+            Text(
+              vm.errorMessage ?? 'An error occurred during search.',
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),

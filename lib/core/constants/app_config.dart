@@ -1,14 +1,28 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 /// Public build configuration only. Never include privileged provider keys.
 class AppConfig {
   AppConfig._(
-      this.environment, this.supabaseUrl, this.publicKey, this.apiBaseUrl);
+    this.environment,
+    this.supabaseUrl,
+    this.publicKey,
+    this.apiBaseUrl, {
+    this.googleServerClientId,
+    this.authRedirectUrl,
+    this.localBackendCaPemBase64,
+  });
 
   final String environment;
   final Uri supabaseUrl;
   final String publicKey;
   final Uri apiBaseUrl;
+  final String? googleServerClientId;
+  final Uri? authRedirectUrl;
+
+  /// Public CA for a configured development backend in debug builds only.
+  final String? localBackendCaPemBase64;
 
   String get storageNamespace =>
       'andril.auth.v1.$environment.${supabaseUrl.host}';
@@ -19,6 +33,12 @@ class AppConfig {
         supabaseUrl: const String.fromEnvironment('ANDRIL_SUPABASE_URL'),
         publicKey: const String.fromEnvironment('ANDRIL_SUPABASE_PUBLIC_KEY'),
         apiBaseUrl: const String.fromEnvironment('ANDRIL_API_BASE_URL'),
+        googleServerClientId:
+            const String.fromEnvironment('ANDRIL_GOOGLE_SERVER_CLIENT_ID'),
+        authRedirectUrl:
+            const String.fromEnvironment('ANDRIL_AUTH_REDIRECT_URL'),
+        localBackendCaPemBase64:
+            const String.fromEnvironment('ANDRIL_LOCAL_BACKEND_CA_PEM_B64'),
       );
 
   factory AppConfig.fromValues({
@@ -26,19 +46,55 @@ class AppConfig {
     required String supabaseUrl,
     required String publicKey,
     required String apiBaseUrl,
+    String? googleServerClientId,
+    String? authRedirectUrl,
+    String? localBackendCaPemBase64,
   }) {
-    if (!const {'development', 'staging', 'production'}.contains(environment)) {
+    if (!const {'development', 'testing', 'staging', 'production'}
+        .contains(environment)) {
       throw const ConfigurationException();
     }
     final supabase = _httpsUrl(supabaseUrl);
     final backend = _httpsUrl(apiBaseUrl);
+    final localCa = localBackendCaPemBase64?.trim();
+    if (localCa != null && localCa.isNotEmpty &&
+        (!kDebugMode || environment != 'development')) {
+      throw const ConfigurationException();
+    }
     if (!supabase.host.endsWith('.supabase.co') ||
         supabase.host == '.supabase.co' ||
         (supabase.path.isNotEmpty && supabase.path != '/') ||
         !_isPublicKey(publicKey)) {
       throw const ConfigurationException();
     }
-    return AppConfig._(environment, supabase, publicKey, backend);
+    final trimmedGoogleId = googleServerClientId?.trim();
+    final trimmedRedirect = authRedirectUrl?.trim();
+    Uri? parsedRedirect;
+    if (trimmedRedirect != null && trimmedRedirect.isNotEmpty) {
+      final candidate = Uri.tryParse(trimmedRedirect);
+      if (candidate == null ||
+          candidate.scheme.isEmpty ||
+          (candidate.scheme != 'https' && candidate.scheme != 'andril') ||
+          candidate.host.isEmpty ||
+          candidate.userInfo.isNotEmpty ||
+          candidate.hasFragment) {
+        throw const ConfigurationException();
+      }
+      parsedRedirect = candidate;
+    }
+    return AppConfig._(
+      environment,
+      supabase,
+      publicKey,
+      backend,
+      googleServerClientId: trimmedGoogleId == null || trimmedGoogleId.isEmpty
+          ? null
+          : trimmedGoogleId,
+      authRedirectUrl: parsedRedirect,
+      localBackendCaPemBase64: localCa == null || localCa.isEmpty
+          ? null
+          : localCa,
+    );
   }
 
   static Uri _httpsUrl(String value) {

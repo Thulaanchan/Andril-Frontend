@@ -25,6 +25,7 @@ android/key.properties
 .env
 .env.*
 !.env.example
+dart_defines.local.json
 secrets.json
 google-services.json
 GoogleService-Info.plist

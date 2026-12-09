@@ -4,6 +4,8 @@ import '../../../../../core/security/session/session_controller.dart';
 import '../../domain/entities/learning_growth_evidence.dart';
 import '../../domain/entities/learning_mentorship.dart';
 import '../../domain/repositories/i_learning_growth_repository.dart';
+import '../../../profile/domain/entities/learning_profile.dart';
+import '../../../profile/domain/repositories/profile_repository.dart';
 
 enum MentorshipViewStatus {
   initial,
@@ -34,8 +36,9 @@ class LearningMentorshipViewModel extends ChangeNotifier {
   final ILearningGrowthRepository repository;
   final SessionController? sessionController;
   final bool isLearningActivated;
-  final String currentProfileId;
-  final String currentAccountId;
+  String currentProfileId;
+  final ProfileRepository? profileRepository;
+  String currentAccountId;
   final String currentDisplayName;
 
   VoidCallback? _unregisterSessionClearer;
@@ -50,13 +53,15 @@ class LearningMentorshipViewModel extends ChangeNotifier {
 
   int _requestEpoch = 0;
   bool _disposed = false;
+  bool _revoked = false;
 
   LearningMentorshipViewModel({
     required this.repository,
     this.sessionController,
     this.isLearningActivated = false,
     this.currentProfileId = 'current_learner_prof',
-    this.currentAccountId = 'current_learner_acc',
+    this.profileRepository,
+    this.currentAccountId = '',
     this.currentDisplayName = 'Current Learner',
     List<LearningMentorshipOffer>? initialOffers,
     List<LearningMentorship>? initialMentorships,
@@ -130,12 +135,25 @@ class LearningMentorshipViewModel extends ChangeNotifier {
     notifyListeners();
 
     final currentEpoch = ++_requestEpoch;
-
     try {
+      final profiles = profileRepository;
+      if (profiles != null) {
+        final result = await profiles.getProfile();
+        if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
+        if (result is! ProfileSuccess<LearningProfile> ||
+            !result.data.isActivated) {
+          _onSessionCleared();
+          return;
+        }
+        currentProfileId = result.data.profileId;
+        currentAccountId = result.data.accountId;
+      }
+
       final offersResult = await repository.getMentorshipOffers();
+      if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
       final mentorshipsResult = await repository.getMentorships();
 
-      if (_disposed || currentEpoch != _requestEpoch) return;
+      if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
 
       if (offersResult.failureType ==
               LearningGrowthFailureType.serviceUnavailable ||
@@ -150,6 +168,7 @@ class LearningMentorshipViewModel extends ChangeNotifier {
       if (offersResult.failureType == LearningGrowthFailureType.accessDenied ||
           mentorshipsResult.failureType ==
               LearningGrowthFailureType.accessDenied) {
+        _onSessionCleared();
         _status = MentorshipViewStatus.accessDenied;
         _errorMessage = offersResult.errorMessage;
         notifyListeners();
@@ -166,14 +185,16 @@ class LearningMentorshipViewModel extends ChangeNotifier {
       }
 
       _offers = List.unmodifiable(offersResult.data ?? const []);
-      _mentorships = List.unmodifiable(mentorshipsResult.data ?? const []);
+      _mentorships = List.unmodifiable(
+          (mentorshipsResult.data ?? const <LearningMentorship>[])
+              .where(_participates));
 
       _status = (_offers.isEmpty && _mentorships.isEmpty)
           ? MentorshipViewStatus.empty
           : MentorshipViewStatus.ready;
       notifyListeners();
     } catch (e) {
-      if (_disposed || currentEpoch != _requestEpoch) return;
+      if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
       _status = MentorshipViewStatus.error;
       _errorMessage =
           'An unexpected error occurred while loading mentorship records.';
@@ -181,170 +202,120 @@ class LearningMentorshipViewModel extends ChangeNotifier {
     }
   }
 
-  /// Sends a voluntary mentorship request to an available mentor offer.
+  /// A request binds to an exact available offer from the authorized listing.
   Future<bool> sendMentorshipRequest({
     required LearningMentorshipOffer offer,
     required String learningGoal,
     required String message,
   }) async {
-    if (!_isAuthorized()) return false;
-    final cleanGoal = learningGoal.trim();
-    final cleanMsg = message.trim();
-    if (cleanGoal.isEmpty || cleanMsg.isEmpty) {
-      _errorMessage = 'Learning goal and message are required.';
-      notifyListeners();
+    final listed = _offers.where((o) => o.id == offer.id).firstOrNull;
+    if (listed == null ||
+        listed.mentor != offer.mentor ||
+        !listed.isAvailable ||
+        !offer.isAvailable ||
+        learningGoal.trim().isEmpty ||
+        message.trim().isEmpty ||
+        listed.mentor.learningProfileId == currentProfileId ||
+        listed.mentor.accountId == currentAccountId) return false;
+    final peer = listed.mentor.learningProfileId;
+    if (_mentorships.any((m) =>
+        m.status.isPending &&
+        (m.mentor.learningProfileId == peer ||
+            m.learner.learningProfileId == peer))) return false;
+    return _mutate(
+        'peer:$peer',
+        () => repository.requestMentorship(
+            offerId: listed.id,
+            learningGoal: learningGoal.trim(),
+            message: message.trim()),
+        (m) =>
+            m.offer.id == listed.id &&
+            m.mentor == listed.mentor &&
+            m.learner.learningProfileId == currentProfileId &&
+            m.status.isPending);
+  }
+
+  Future<bool> acceptMentorship(String id) =>
+      _transition(id, repository.acceptMentorship,
+          mentorAction: true, next: LearningMentorshipStatus.accepted);
+  Future<bool> declineMentorship(String id) =>
+      _transition(id, repository.declineMentorship,
+          mentorAction: true, next: LearningMentorshipStatus.declined);
+  Future<bool> cancelMentorship(String id) =>
+      _transition(id, repository.cancelMentorship,
+          mentorAction: false, next: LearningMentorshipStatus.cancelled);
+
+  Future<bool> _transition(
+      String id,
+      Future<LearningGrowthResult<LearningMentorship>> Function(String)
+          operation,
+      {required bool mentorAction,
+      required LearningMentorshipStatus next}) async {
+    final existing = _mentorships.where((m) => m.id == id.trim()).firstOrNull;
+    if (existing == null || !existing.status.isPending) return false;
+    final actor = mentorAction ? existing.mentor : existing.learner;
+    if (actor.learningProfileId != currentProfileId ||
+        (currentAccountId.isNotEmpty && actor.accountId != currentAccountId))
       return false;
-    }
+    return _mutate(
+        existing.id,
+        () => operation(existing.id),
+        (m) =>
+            m.id == existing.id &&
+            m.offer.id == existing.offer.id &&
+            m.mentor == existing.mentor &&
+            m.learner == existing.learner &&
+            m.status == next);
+  }
 
-    final opKey = 'request_${offer.id}';
-    _activeOperations.add(opKey);
+  Future<bool> _mutate(
+      String key,
+      Future<LearningGrowthResult<LearningMentorship>> Function() operation,
+      bool Function(LearningMentorship) validate) async {
+    if (!_isAuthorized() ||
+        currentProfileId.isEmpty ||
+        !_activeOperations.add(key)) return false;
+    final epoch = _requestEpoch;
+    _errorMessage = null;
     notifyListeners();
-
     try {
-      final result = await repository.requestMentorship(
-        offerId: offer.id,
-        learningGoal: cleanGoal,
-        message: cleanMsg,
-      );
-
-      _activeOperations.remove(opKey);
-
-      final newMentorship = result.data ??
-          LearningMentorship.request(
-            id: 'mentorship_${DateTime.now().millisecondsSinceEpoch}',
-            learner: LearningMentorshipParticipant(
-              accountId: currentAccountId,
-              learningProfileId: currentProfileId,
-              displayName: currentDisplayName,
-            ),
-            offer: offer,
-            learningGoal: cleanGoal,
-            message: cleanMsg,
-          );
-
-      final list = List<LearningMentorship>.of(_mentorships);
-      list.insert(0, newMentorship);
-      _mentorships = List.unmodifiable(list);
-
-      if (_status == MentorshipViewStatus.empty) {
-        _status = MentorshipViewStatus.ready;
+      final result = await operation();
+      if (!_isAuthorized() || epoch != _requestEpoch) return false;
+      final record = result.data;
+      if (!result.isSuccess || record == null) {
+        _errorMessage = result.errorMessage ?? 'The change could not be saved.';
+        if (result.failureType == LearningGrowthFailureType.accessDenied)
+          _onSessionCleared();
+        return false;
       }
-      notifyListeners();
+      if (record.module != 'learning' ||
+          !_participates(record) ||
+          !validate(record)) {
+        _errorMessage = 'The returned mentorship could not be verified.';
+        return false;
+      }
+      _mentorships = List.unmodifiable(
+          [record, ..._mentorships.where((m) => m.id != record.id)]);
+      _status = MentorshipViewStatus.ready;
       return true;
-    } catch (e) {
-      _activeOperations.remove(opKey);
-      _errorMessage = 'Error submitting mentorship request.';
-      notifyListeners();
+    } catch (_) {
+      if (_isAuthorized() && epoch == _requestEpoch)
+        _errorMessage = 'The change could not be saved.';
       return false;
+    } finally {
+      if (_isAuthorized() && epoch == _requestEpoch) {
+        _activeOperations.remove(key);
+        notifyListeners();
+      }
     }
   }
 
-  /// Accepts a pending mentorship request (mentor action).
-  Future<bool> acceptMentorship(String mentorshipId) async {
-    if (!_isAuthorized()) return false;
-    final opKey = 'accept_$mentorshipId';
-    _activeOperations.add(opKey);
-    notifyListeners();
-
-    try {
-      final result = await repository.acceptMentorship(mentorshipId);
-      _activeOperations.remove(opKey);
-
-      final currentParticipant = LearningMentorshipParticipant(
-        accountId: currentAccountId,
-        learningProfileId: currentProfileId,
-        displayName: currentDisplayName,
-      );
-
-      final updatedList = _mentorships.map((m) {
-        if (m.id == mentorshipId) {
-          return result.data ?? m.accept(currentParticipant);
-        }
-        return m;
-      }).toList();
-
-      _mentorships = List.unmodifiable(updatedList);
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _activeOperations.remove(opKey);
-      _errorMessage = 'Failed to accept mentorship request.';
-      notifyListeners();
-      return false;
-    }
-  }
-
-  /// Declines a pending mentorship request (mentor action).
-  Future<bool> declineMentorship(String mentorshipId) async {
-    if (!_isAuthorized()) return false;
-    final opKey = 'decline_$mentorshipId';
-    _activeOperations.add(opKey);
-    notifyListeners();
-
-    try {
-      final result = await repository.declineMentorship(mentorshipId);
-      _activeOperations.remove(opKey);
-
-      final currentParticipant = LearningMentorshipParticipant(
-        accountId: currentAccountId,
-        learningProfileId: currentProfileId,
-        displayName: currentDisplayName,
-      );
-
-      final updatedList = _mentorships.map((m) {
-        if (m.id == mentorshipId) {
-          return result.data ?? m.decline(currentParticipant);
-        }
-        return m;
-      }).toList();
-
-      _mentorships = List.unmodifiable(updatedList);
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _activeOperations.remove(opKey);
-      _errorMessage = 'Failed to decline mentorship request.';
-      notifyListeners();
-      return false;
-    }
-  }
-
-  /// Cancels a pending mentorship request (learner action).
-  Future<bool> cancelMentorship(String mentorshipId) async {
-    if (!_isAuthorized()) return false;
-    final opKey = 'cancel_$mentorshipId';
-    _activeOperations.add(opKey);
-    notifyListeners();
-
-    try {
-      final result = await repository.cancelMentorship(mentorshipId);
-      _activeOperations.remove(opKey);
-
-      final currentParticipant = LearningMentorshipParticipant(
-        accountId: currentAccountId,
-        learningProfileId: currentProfileId,
-        displayName: currentDisplayName,
-      );
-
-      final updatedList = _mentorships.map((m) {
-        if (m.id == mentorshipId) {
-          return result.data ?? m.cancel(currentParticipant);
-        }
-        return m;
-      }).toList();
-
-      _mentorships = List.unmodifiable(updatedList);
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _activeOperations.remove(opKey);
-      _errorMessage = 'Failed to cancel mentorship request.';
-      notifyListeners();
-      return false;
-    }
-  }
-
+  bool _participates(LearningMentorship record) =>
+      [record.learner, record.mentor].any((p) =>
+          p.learningProfileId == currentProfileId &&
+          (currentAccountId.isEmpty || p.accountId == currentAccountId));
   bool _isAuthorized() {
+    if (_disposed || _revoked) return false;
     final session = sessionController;
     if (session != null && session.phase != SessionPhase.signedIn) {
       return false;
@@ -353,6 +324,12 @@ class LearningMentorshipViewModel extends ChangeNotifier {
   }
 
   void _onSessionCleared() {
+    if (_disposed) return;
+    _revoked = true;
+    if (profileRepository != null) {
+      currentProfileId = '';
+      currentAccountId = '';
+    }
     _offers = const [];
     _mentorships = const [];
     _status = MentorshipViewStatus.accessDenied;
@@ -370,6 +347,8 @@ class LearningMentorshipViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
+    _onSessionCleared();
     _disposed = true;
     _unregisterSessionClearer?.call();
     sessionController?.removeListener(_onSessionStateChanged);

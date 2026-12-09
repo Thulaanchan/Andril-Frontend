@@ -13,6 +13,9 @@ class _FakeRelationshipViewModel extends ChangeNotifier implements SocialRelatio
   SocialRelationshipViewStatus get status => SocialRelationshipViewStatus.ready;
 
   @override
+  bool get usesMinimalLists => false;
+
+  @override
   bool get isLoading => false;
 
   @override

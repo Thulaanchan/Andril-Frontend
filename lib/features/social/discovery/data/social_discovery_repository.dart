@@ -1,7 +1,8 @@
-import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
-import '../../social_http.dart';
 import 'package:flutter/foundation.dart';
+import '../../../../core/network/api_client/andril_api_client.dart';
+import '../../../../core/security/session/session_controller.dart';
 import '../domain/social_candidate.dart';
+import '../../interests_preferences/domain/social_preferences_model.dart';
 
 /// Sealed failure categorization for Social Discovery operations.
 enum DiscoveryFailureType {
@@ -30,15 +31,15 @@ class DiscoveryResult<T> {
   final bool isSuccess;
 
   const DiscoveryResult.success(this.data)
-      : errorMessage = null,
-        failureType = null,
-        isSuccess = true;
+    : errorMessage = null,
+      failureType = null,
+      isSuccess = true;
 
   const DiscoveryResult.failure({
     required this.errorMessage,
     required this.failureType,
-  })  : data = null,
-        isSuccess = false;
+  }) : data = null,
+       isSuccess = false;
 
   bool get isFailure => !isSuccess;
 }
@@ -68,11 +69,11 @@ class SocialInterestResult {
   }
 
   Map<String, dynamic> toJson() => {
-        'success': success,
-        'matchCreated': matchCreated,
-        if (matchId != null) 'matchId': matchId,
-        'visibleState': visibleState,
-      };
+    'success': success,
+    'matchCreated': matchCreated,
+    if (matchId != null) 'matchId': matchId,
+    'visibleState': visibleState,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -107,21 +108,115 @@ abstract class ISocialDiscoveryRepository {
   });
 }
 
-/// Production implementation of [ISocialDiscoveryRepository].
-///
-/// Follows M5-FE-S09-DATA-01 requirements:
-/// - Fails closed: Discovery endpoints remain dormant until backend activation is formally authorized.
-/// - Returns explicit [DiscoveryFailureType.serviceUnavailable] rather than faking production mock data.
-/// - Sanitizes all error messages to protect privacy and internal system state.
+/// Authenticated, module-scoped transport for the Social matching v1 contract.
 class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
-  /// Whether backend discovery endpoints have been formally authorized for live network traffic.
-  /// Defaults to false (dormant safe boundary).
   final bool isBackendActivated;
-  final SocialHttp? http;
+  final AndrilApiClient? api;
+  final SessionController? sessionController;
+  final bool Function()? isAuthorized;
 
   const SocialDiscoveryRepository({
     this.isBackendActivated = false,
-    this.http,
+    this.api,
+    this.sessionController,
+    this.isAuthorized,
+  });
+
+  static final _uuid = RegExp(
+    r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
+  );
+
+  static bool _isId(Object? value) =>
+      value is String &&
+      _uuid.hasMatch(value) &&
+      value != '00000000-0000-0000-0000-000000000000';
+
+  bool get _available =>
+      isBackendActivated && api != null && sessionController != null;
+
+  void _authorize(BackendSession owner) {
+    final session = sessionController;
+    if (session == null ||
+        session.backendSession != owner ||
+        session.activeModule != 'social' ||
+        !session.isModuleHomeAuthorized('social') ||
+        isAuthorized?.call() != true) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+  }
+
+  Future<DiscoveryResult<T>> _execute<T>(
+    Future<T> Function(AndrilApiClient client, BackendSession owner) action,
+  ) async {
+    if (!_available) {
+      return const DiscoveryResult.failure(
+        errorMessage: 'Dating discovery service is currently unavailable.',
+        failureType: DiscoveryFailureType.serviceUnavailable,
+      );
+    }
+    try {
+      final owner = sessionController!.backendSession;
+      if (owner == null) {
+        throw const HandoffFailure(HandoffIssue.reauthenticationRequired);
+      }
+      _authorize(owner);
+      final result = await action(api!, owner);
+      _authorize(owner);
+      return DiscoveryResult.success(result);
+    } on HandoffFailure catch (error) {
+      return DiscoveryResult.failure(
+        errorMessage: 'Dating discovery request could not be completed.',
+        failureType: switch (error.issue) {
+          HandoffIssue.reauthenticationRequired ||
+          HandoffIssue.verificationRequired ||
+          HandoffIssue.forbidden ||
+          HandoffIssue.sessionChanged => DiscoveryFailureType.unauthorized,
+          HandoffIssue.badRequest => DiscoveryFailureType.badRequest,
+          HandoffIssue.invalidResponse => DiscoveryFailureType.unknown,
+          _ => DiscoveryFailureType.serviceUnavailable,
+        },
+      );
+    } on FormatException {
+      return const DiscoveryResult.failure(
+        errorMessage: 'Dating discovery response could not be verified.',
+        failureType: DiscoveryFailureType.unknown,
+      );
+    }
+  }
+
+  static Never _invalid() =>
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+
+  /// Returns the submitted draft only after the server commits HTTP 204.
+  /// This is not a readback of authoritative stored preferences.
+  Future<DiscoveryResult<SocialPreferencesModel>> saveMatchingPreferences(
+    SocialPreferencesModel draft, {
+    required int minDistanceKm,
+    required bool discoverable,
+    required VoidCallback authorizeSave,
+  }) => _execute((client, owner) async {
+    final showMe = switch (draft.showMe) {
+      'Everyone' => 'All',
+      'Men' => 'Men',
+      'Women' => 'Women',
+      _ => throw const HandoffFailure(HandoffIssue.badRequest),
+    };
+    await client.saveSocialMatchingPreferences(
+      owner,
+      discoverable: discoverable,
+      showMe: showMe,
+      minAge: draft.minAge,
+      maxAge: draft.maxAge,
+      minDistanceKm: minDistanceKm,
+      maxDistanceKm: draft.maxDistanceKm,
+      languages: draft.languages,
+      connectionGoals: draft.relationshipGoals,
+      authorizeAccess: () {
+        _authorize(owner);
+        authorizeSave();
+      },
+    );
+    return draft;
   });
 
   @override
@@ -129,136 +224,154 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
     int rotationOffset = 0,
     int limit = 20,
   }) async {
-    if (rotationOffset < 0 || limit <= 0) {
+    if (rotationOffset < 0 ||
+        rotationOffset > 2147483647 ||
+        limit < 1 ||
+        limit > 100) {
       return const DiscoveryResult.failure(
         errorMessage: 'Invalid pagination arguments.',
         failureType: DiscoveryFailureType.badRequest,
       );
     }
-
-    // Dormant endpoint guard: do not invoke dormant production endpoints without authorization.
-    if (!isBackendActivated) {
-      return const DiscoveryResult.failure(
-        errorMessage:
-            'Social discovery service is currently preparing and unavailable.',
-        failureType: DiscoveryFailureType.serviceUnavailable,
+    return _execute((client, owner) async {
+      final response = await client.requestSocialDiscovery(
+        owner,
+        rotationOffset: rotationOffset,
+        limit: limit,
+        authorizeAccess: () => _authorize(owner),
       );
-    }
-
-    return socialDiscoveryRequest(http, (api) async {
-      final rows = await api.list(SocialEndpoint.explore, query: {
-        'rotationOffset': '$rotationOffset',
-        'limit': '$limit',
-      });
-      return List.unmodifiable(rows
-          .map((row) => SocialCandidate.fromJson(row as Map<String, Object?>)));
+      if (response is! List || response.length > limit) _invalid();
+      final seen = <String>{};
+      final cards = <SocialCandidate>[];
+      for (final item in response) {
+        if (item is! Map<String, dynamic>) _invalid();
+        final id = item['candidateProfileId'];
+        final name = item['displayName'];
+        final age = item['age'];
+        final distance = item['approximateDistanceKm'];
+        final languages = item['sharedLanguages'];
+        final goals = item['sharedConnectionGoals'];
+        if (!_isId(id) ||
+            !seen.add((id as String).toLowerCase()) ||
+            name is! String ||
+            name.trim().isEmpty ||
+            age is! int ||
+            age < 18 ||
+            !item.containsKey('approximateDistanceKm') ||
+            (distance != null && (distance is! int || distance < 0)) ||
+            languages is! List ||
+            languages.any((value) => value is! String) ||
+            goals is! List ||
+            goals.any((value) => value is! String)) {
+          _invalid();
+        }
+        // Explicit projection: no account ID, photo, precise GPS, raw answers
+        // or other fields outside the approved ExploreCard contract.
+        cards.add(
+          SocialCandidate(
+            id: id,
+            displayName: name,
+            age: age,
+            approximateDistanceKm: distance as int?,
+            sharedLanguages: languages.cast<String>(),
+            sharedConnectionGoals: goals.cast<String>(),
+          ),
+        );
+      }
+      return List<SocialCandidate>.unmodifiable(cards);
     });
   }
-
-  Future<DiscoveryResult<void>> updateLocation(
-      double latitude, double longitude,
-      {required bool consent}) {
-    if (!consent ||
-        !latitude.isFinite ||
-        !longitude.isFinite ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180) {
-      return Future.value(const DiscoveryResult.failure(
-        errorMessage: 'A valid consented location is required.',
-        failureType: DiscoveryFailureType.badRequest,
-      ));
-    }
-    return socialDiscoveryRequest(http, (api) async {
-      await api.object(SocialEndpoint.location, body: {
-        'latitude': latitude,
-        'longitude': longitude,
-        'consent': true,
-      });
-    });
-  }
-
-  Future<DiscoveryResult<void>> withdrawLocation() =>
-      socialDiscoveryRequest(http, (api) async {
-        await api.object(SocialEndpoint.withdrawLocation);
-      });
 
   @override
   Future<DiscoveryResult<SocialInterestResult>> recordInterest({
     required String targetProfileId,
     required bool isPositive,
+  }) =>
+      _recordInterest(targetProfileId: targetProfileId, isPositive: isPositive);
+
+  /// Called only after the user selects disclosure for this specific Like.
+  /// Acknowledgement evidence stays in this operation, never in local storage.
+  Future<DiscoveryResult<SocialInterestResult>> recordDisclosedInterest({
+    required String targetProfileId,
+    required VoidCallback authorizeDecision,
+  }) => _recordInterest(
+    targetProfileId: targetProfileId,
+    isPositive: true,
+    authorizeDisclosure: authorizeDecision,
+  );
+
+  Future<DiscoveryResult<SocialInterestResult>> _recordInterest({
+    required String targetProfileId,
+    required bool isPositive,
+    VoidCallback? authorizeDisclosure,
   }) async {
-    if (targetProfileId.trim().isEmpty) {
+    if (!_isId(targetProfileId)) {
       return const DiscoveryResult.failure(
-        errorMessage: 'Target profile ID must not be empty.',
+        errorMessage: 'Invalid target profile identity.',
         failureType: DiscoveryFailureType.badRequest,
       );
     }
+    return _execute((client, owner) async {
+      void authorize() {
+        _authorize(owner);
+        authorizeDisclosure?.call();
+      }
 
-    // Dormant endpoint guard.
-    if (!isBackendActivated) {
-      return const DiscoveryResult.failure(
-        errorMessage:
-            'Social relationship service is currently preparing and unavailable.',
-        failureType: DiscoveryFailureType.serviceUnavailable,
+      String? acknowledgementId;
+      if (authorizeDisclosure != null) {
+        authorize();
+        final acknowledgement = await client.acknowledgeSocialDisclosure(
+          owner,
+          authorizeAccess: authorize,
+        );
+        authorize();
+        final id = acknowledgement['acknowledgementId'];
+        final rawDate = acknowledgement['acknowledgedAtUtc'];
+        final date = rawDate is String ? DateTime.tryParse(rawDate) : null;
+        if (acknowledgement.length != 4 ||
+            !_isId(id) ||
+            acknowledgement['policyVersion'] !=
+                AndrilApiClient.socialDisclosurePolicy ||
+            acknowledgement['notice'] !=
+                AndrilApiClient.socialDisclosureNotice ||
+            date == null ||
+            !date.isUtc) {
+          _invalid();
+        }
+        acknowledgementId = id as String;
+      }
+      final response = await client.requestSocialDiscovery(
+        owner,
+        targetProfileId: targetProfileId,
+        isPositive: isPositive,
+        disclosureAcknowledgementId: acknowledgementId,
+        authorizeAccess: authorize,
       );
-    }
-
-    return socialDiscoveryRequest(http, (api) async {
-      final json = await api.object(SocialEndpoint.interest, body: {
-        'targetProfileId': targetProfileId,
-        'isPositive': isPositive,
-      });
-      final result = SocialInterestResult.fromJson(json);
-      if (!result.success) throw const HandoffFailure(HandoffIssue.conflict);
-      return result;
+      if (response is! Map<String, dynamic>) _invalid();
+      final success = response['success'];
+      final created = response['matchCreated'];
+      final matchId = response['matchId'];
+      final state = response['visibleState'];
+      if (success != true ||
+          created is! bool ||
+          state is! String ||
+          !const {
+            'None',
+            'PendingUnilateral',
+            'Matched',
+            'Passed',
+          }.contains(state) ||
+          !response.containsKey('matchId') ||
+          (state == 'Matched' ? !_isId(matchId) : matchId != null) ||
+          (created && (!isPositive || state != 'Matched'))) {
+        _invalid();
+      }
+      return SocialInterestResult(
+        success: true,
+        matchCreated: created,
+        matchId: matchId as String?,
+        visibleState: state,
+      );
     });
-  }
-}
-
-Future<DiscoveryResult<T>> socialDiscoveryRequest<T>(
-    SocialHttp? api, Future<T> Function(SocialHttp) action) async {
-  if (api == null) {
-    return const DiscoveryResult.failure(
-      errorMessage: 'Social service is currently unavailable.',
-      failureType: DiscoveryFailureType.serviceUnavailable,
-    );
-  }
-  try {
-    return DiscoveryResult.success(await action(api));
-  } on HandoffFailure catch (error) {
-    final type = switch (error.statusCode) {
-      400 => DiscoveryFailureType.badRequest,
-      401 || 403 => DiscoveryFailureType.unauthorized,
-      404 || 503 => DiscoveryFailureType.serviceUnavailable,
-      _ => switch (error.issue) {
-          HandoffIssue.reauthenticationRequired ||
-          HandoffIssue.verificationRequired ||
-          HandoffIssue.forbidden =>
-            DiscoveryFailureType.unauthorized,
-          HandoffIssue.badRequest => DiscoveryFailureType.badRequest,
-          HandoffIssue.unavailable => DiscoveryFailureType.networkError,
-          _ => DiscoveryFailureType.unknown,
-        },
-    };
-    return DiscoveryResult.failure(
-      errorMessage: switch (type) {
-        DiscoveryFailureType.unauthorized => 'Social access is unavailable.',
-        DiscoveryFailureType.badRequest => 'The request is invalid.',
-        _ => 'Social service is currently unavailable.',
-      },
-      failureType: type,
-    );
-  } on FormatException {
-    return const DiscoveryResult.failure(
-      errorMessage: 'Social service returned an invalid response.',
-      failureType: DiscoveryFailureType.unknown,
-    );
-  } on TypeError {
-    return const DiscoveryResult.failure(
-      errorMessage: 'Social service returned an invalid response.',
-      failureType: DiscoveryFailureType.unknown,
-    );
   }
 }

@@ -7,11 +7,11 @@ import 'package:andril_mobile/app/router/learning_router.dart';
 import 'package:andril_mobile/app/themes/learning/learning_theme.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/learning/circles/presentation/screens/learning_circles_hub_screen.dart';
-import 'package:andril_mobile/features/learning/cv_maker/presentation/screens/cv_editor_screen.dart';
+import 'package:andril_mobile/features/learning/documents/learning_documents_screen.dart';
+import 'package:andril_mobile/features/learning/documents/learning_document_repository.dart';
 import 'package:andril_mobile/features/learning/growth_mentorship/presentation/screens/my_growth_dashboard_screen.dart';
 import 'package:andril_mobile/features/learning/pacts/presentation/screens/learning_pacts_hub_screen.dart';
 import 'package:andril_mobile/features/learning/portfolio_maker/domain/models/portfolio_models.dart';
-import 'package:andril_mobile/features/learning/portfolio_maker/presentation/screens/portfolio_editor_screen.dart';
 import 'package:andril_mobile/features/learning/profile/screens/learning_onboarding_screen.dart';
 import 'package:andril_mobile/features/learning/profile/screens/learning_welcome_screen.dart';
 
@@ -100,7 +100,7 @@ void main() {
 
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/access-denied');
-      expect(find.text('Access Restricted'), findsOneWidget);
+      expect(find.text('Learning setup required'), findsOneWidget);
     });
 
     testWidgets('3. Authenticated user can access /learning/onboarding',
@@ -156,8 +156,8 @@ void main() {
         ('/learning/circles', LearningCirclesHubScreen),
         ('/learning/pacts', LearningPactsHubScreen),
         ('/learning/growth', MyGrowthDashboardScreen),
-        ('/learning/cv-maker', CvEditorScreen),
-        ('/learning/portfolio-maker', PortfolioEditorScreen),
+        ('/learning/cv-maker', LearningDocumentsScreen),
+        ('/learning/portfolio-maker', LearningDocumentsScreen),
       ];
 
       for (final (path, widgetType) in routesToVerify) {
@@ -171,6 +171,17 @@ void main() {
 
         expect(router.routeInformationProvider.value.uri.path, path);
         expect(find.byType(widgetType), findsOneWidget);
+        if (widgetType == LearningDocumentsScreen) {
+          final screen =
+              tester.widget<LearningDocumentsScreen>(find.byType(widgetType));
+          expect(
+              screen.kind,
+              path == '/learning/cv-maker'
+                  ? LearningDocumentKind.cv
+                  : LearningDocumentKind.portfolio);
+          expect(find.text('Private document service is unavailable.'),
+              findsOneWidget);
+        }
       }
     });
 

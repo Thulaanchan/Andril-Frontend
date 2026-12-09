@@ -130,7 +130,7 @@ void main() {
         () => LearningTopicGap(
           id: 'gap_123',
           accountId: 'acc_1',
-          learningProfileId: 'prof_1',
+          learningProfileId: 'prof_learner_1',
           topicTitle: 'Topic',
           topicDomain: 'Domain',
           explanation: 'Explanation',
@@ -146,7 +146,7 @@ void main() {
         () => LearningTopicGap(
           id: 'gap_123',
           accountId: 'acc_1',
-          learningProfileId: 'prof_1',
+          learningProfileId: 'prof_learner_1',
           topicTitle: 'Topic',
           topicDomain: 'Domain',
           explanation: 'Explanation',
@@ -162,7 +162,7 @@ void main() {
         () => LearningTopicGap(
           id: '  ',
           accountId: 'acc_1',
-          learningProfileId: 'prof_1',
+          learningProfileId: 'prof_learner_1',
           topicTitle: 'Topic',
           topicDomain: 'Domain',
           explanation: 'Explanation',
@@ -174,7 +174,7 @@ void main() {
         () => LearningTopicGap(
           id: 'gap_1',
           accountId: 'acc_1',
-          learningProfileId: 'prof_1',
+          learningProfileId: 'prof_learner_1',
           topicTitle: '',
           topicDomain: 'Domain',
           explanation: 'Explanation',
@@ -186,7 +186,7 @@ void main() {
         () => LearningTopicGap(
           id: 'gap_1',
           accountId: 'acc_1',
-          learningProfileId: 'prof_1',
+          learningProfileId: 'prof_learner_1',
           topicTitle: 'Topic',
           topicDomain: 'Domain',
           explanation: '   ',
@@ -198,7 +198,7 @@ void main() {
         () => LearningTopicGap(
           id: 'gap_1',
           accountId: 'acc_1',
-          learningProfileId: 'prof_1',
+          learningProfileId: 'prof_learner_1',
           topicTitle: 'Topic',
           topicDomain: 'Domain',
           explanation: 'Explanation',
@@ -213,7 +213,7 @@ void main() {
       final gap = LearningTopicGap(
         id: 'gap_1',
         accountId: 'acc_1',
-        learningProfileId: 'prof_1',
+        learningProfileId: 'prof_learner_1',
         topicTitle: 'Topic',
         topicDomain: 'Domain',
         explanation: 'Explanation',
@@ -230,7 +230,7 @@ void main() {
       final gap = LearningTopicGap.insufficientEvidence(
         id: 'gap_insuff_1',
         accountId: 'acc_1',
-        learningProfileId: 'prof_1',
+        learningProfileId: 'prof_learner_1',
         topicTitle: 'Deep Async Concurrency',
         topicDomain: 'Architecture',
       );
@@ -270,7 +270,7 @@ void main() {
       final original = LearningTopicGap(
         id: 'gap_json_1',
         accountId: 'acc_1',
-        learningProfileId: 'prof_1',
+        learningProfileId: 'prof_learner_1',
         topicTitle: 'Serialization Patterns',
         topicDomain: 'Data Architecture',
         isSufficientEvidence: true,
@@ -305,6 +305,7 @@ void main() {
     test('rejects unauthenticated or deactivated profile with accessDenied',
         () async {
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: false,
@@ -323,6 +324,7 @@ void main() {
         () async {
       repository.isBackendActivated = false;
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -338,6 +340,7 @@ void main() {
 
     test('successfully initializes and loads sufficient topic gap', () async {
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -359,12 +362,13 @@ void main() {
       repository.gapToReturn = LearningTopicGap.insufficientEvidence(
         id: 'gap_insuff',
         accountId: 'acc_1',
-        learningProfileId: 'prof_1',
+        learningProfileId: 'prof_learner_1',
         topicTitle: 'Reactive Streams',
         topicDomain: 'Architecture',
       );
 
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -384,6 +388,7 @@ void main() {
       repository.failureType = LearningGrowthFailureType.unknown;
 
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -398,6 +403,7 @@ void main() {
 
     test('purges private topic gap state upon session revocation', () async {
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -420,6 +426,7 @@ void main() {
       repository.delayCompleter = completer1;
 
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -433,7 +440,7 @@ void main() {
       repository.gapToReturn = LearningTopicGap(
         id: 'gap_second',
         accountId: 'acc_1',
-        learningProfileId: 'prof_1',
+        learningProfileId: 'prof_learner_1',
         topicTitle: 'Second Topic',
         topicDomain: 'Architecture',
         explanation: 'Updated narrative',
@@ -448,7 +455,7 @@ void main() {
       repository.gapToReturn = LearningTopicGap(
         id: 'gap_first',
         accountId: 'acc_1',
-        learningProfileId: 'prof_1',
+        learningProfileId: 'prof_learner_1',
         topicTitle: 'First Topic',
         topicDomain: 'Architecture',
         explanation: 'First narrative',
@@ -500,6 +507,7 @@ void main() {
       repository.delayCompleter = completer;
 
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -517,6 +525,7 @@ void main() {
 
     testWidgets('displays access denied when unauthorized', (tester) async {
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: false,
@@ -533,6 +542,7 @@ void main() {
     testWidgets('displays unavailable state with retry action', (tester) async {
       repository.isBackendActivated = false;
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -560,6 +570,7 @@ void main() {
       repository.shouldFail = true;
       repository.errorMessage = 'Simulated backend failure';
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -590,6 +601,7 @@ void main() {
       bool mentorshipTapped = false;
 
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -650,12 +662,13 @@ void main() {
       repository.gapToReturn = LearningTopicGap.insufficientEvidence(
         id: 'gap_sparse_evidence',
         accountId: 'acc_1',
-        learningProfileId: 'prof_1',
+        learningProfileId: 'prof_learner_1',
         topicTitle: 'Advanced WebSockets',
         topicDomain: 'Networking',
       );
 
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -677,6 +690,7 @@ void main() {
     testWidgets('renders cleanly on 320dp viewport without overflow',
         (tester) async {
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -698,6 +712,7 @@ void main() {
     testWidgets('renders cleanly on 360dp viewport without overflow',
         (tester) async {
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -719,6 +734,7 @@ void main() {
     testWidgets('renders cleanly on 412dp viewport without overflow',
         (tester) async {
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,
@@ -740,6 +756,7 @@ void main() {
     testWidgets('renders cleanly with 1.5x dynamic font scale without overflow',
         (tester) async {
       final vm = LearningTopicGapViewModel(
+        currentProfileId: 'prof_learner_1',
         repository: repository,
         sessionController: sessionController,
         isLearningActivated: true,

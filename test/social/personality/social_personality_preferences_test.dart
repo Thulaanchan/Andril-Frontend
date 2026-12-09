@@ -123,10 +123,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Why We Matched'), findsOneWidget);
-      expect(find.text('Compatibility Highlights'), findsOneWidget);
-      expect(find.text('Shared preferences between you and Aria'), findsOneWidget);
-      expect(find.text('Meaningful friendships'), findsOneWidget);
-      expect(find.text('Photography'), findsOneWidget);
+      expect(find.text('A clear explanation, without private answers.'),
+          findsOneWidget);
+      expect(find.textContaining('Meaningful friendships'), findsOneWidget);
+      expect(find.textContaining('Photography'), findsOneWidget);
       expect(find.text('12 km away'), findsOneWidget);
 
       // Back button
@@ -276,7 +276,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Review Answers'), findsOneWidget);
+      expect(find.text('Questionnaire Review'), findsOneWidget);
       expect(find.text('All Required Questions Answered'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('edit_question_0')));

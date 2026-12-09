@@ -60,7 +60,7 @@ class LearningProfileScreen extends StatefulWidget {
   final VoidCallback? onRetry;
 
   /// Optional callback invoked when the user saves profile modifications.
-  final ValueChanged<LearningProfile>? onSaveProfile;
+  final Future<bool> Function(LearningProfile)? onSaveProfile;
 
   /// Optional callback invoked when the user navigates back.
   final VoidCallback? onBack;
@@ -115,6 +115,8 @@ class _LearningProfileScreenState extends State<LearningProfileScreen> {
 
   String? _statusBannerMessage;
   String? _errorBannerMessage;
+  bool _isSaving = false;
+  int _saveEpoch = 0;
 
   // Suggested catalogue chips for quick addition
   static const List<String> _suggestedSkillsToLearn = [
@@ -176,6 +178,8 @@ class _LearningProfileScreenState extends State<LearningProfileScreen> {
 
     // Security invariant: if authenticated caller changes, immediately purge private state
     if (oldWidget.currentUserId != widget.currentUserId) {
+      _saveEpoch++;
+      _isSaving = false;
       _displayNameController.dispose();
       _bioController.dispose();
       _customSkillToLearnController.clear();
@@ -261,7 +265,11 @@ class _LearningProfileScreenState extends State<LearningProfileScreen> {
     );
   }
 
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_isSaving ||
+        widget.isAccessDenied ||
+        _profile.profileId != widget.currentUserId ||
+        _profile.module != LearningProfile.moduleScope) return;
     if (_displayNameController.text.trim().isEmpty) {
       setState(() {
         _errorBannerMessage = 'Display name cannot be empty.';
@@ -271,16 +279,42 @@ class _LearningProfileScreenState extends State<LearningProfileScreen> {
     }
 
     final updated = _buildEditedProfile();
+    if (widget.onSaveProfile != null) {
+      final epoch = ++_saveEpoch;
+      final ownerId = widget.currentUserId;
+      setState(() {
+        _isSaving = true;
+        _errorBannerMessage = null;
+        _statusBannerMessage = null;
+      });
+      bool persisted = false;
+      try {
+        persisted = await widget.onSaveProfile!(updated);
+      } catch (_) {
+        // Repository exceptions are presented as failures, never success.
+      }
+      if (!mounted || epoch != _saveEpoch || ownerId != widget.currentUserId) {
+        return;
+      }
+      setState(() {
+        _isSaving = false;
+        if (persisted) {
+          _profile = updated;
+          _isEditing = false;
+          _statusBannerMessage = 'Profile updated successfully.';
+        } else {
+          _errorBannerMessage = 'Profile could not be saved. Please try again.';
+        }
+      });
+      return;
+    }
     setState(() {
       _profile = updated;
       _isEditing = false;
       _errorBannerMessage = null;
-      _statusBannerMessage = widget.onSaveProfile != null
-          ? 'Profile updated successfully.'
-          : 'Draft saved locally. Remote repository persistence contract pending.';
+      _statusBannerMessage =
+          'Draft saved on this device. It will not appear elsewhere until syncing is available.';
     });
-
-    widget.onSaveProfile?.call(updated);
   }
 
   Future<void> _handleCancel() async {
@@ -447,7 +481,7 @@ class _LearningProfileScreenState extends State<LearningProfileScreen> {
             icon:
                 const Icon(Icons.check_rounded, color: LearningColors.primary),
             tooltip: 'Save Profile',
-            onPressed: _handleSave,
+            onPressed: _isSaving ? null : _handleSave,
           ),
         ],
       ],
@@ -1023,8 +1057,8 @@ class _LearningProfileScreenState extends State<LearningProfileScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  onPressed: _handleSave,
-                  child: const Text('Save Profile'),
+                  onPressed: _isSaving ? null : _handleSave,
+                  child: Text(_isSaving ? 'Saving…' : 'Save Profile'),
                 ),
               ),
             ],
@@ -1851,8 +1885,8 @@ class _LearningProfileScreenState extends State<LearningProfileScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Underlying M2 authentication or backend service is currently unavailable. '
-              'Showing disconnected profile surface.',
+              'Learning profile access is unavailable right now. '
+              'Please try again later.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,

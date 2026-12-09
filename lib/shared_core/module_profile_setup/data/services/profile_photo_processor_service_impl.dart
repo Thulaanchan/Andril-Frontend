@@ -19,7 +19,8 @@ import '../../domain/services/profile_photo_processor_service.dart';
 /// - Main photo: 1:1 square crop, scaled to max 1024x1024 longest edge.
 /// - Additional photo: aspect ratio preservation, scaled to max 1024 px longest edge.
 /// - Safe temporary-file lifecycle: tracks and cleans only application-owned temp files.
-class ProfilePhotoProcessorServiceImpl implements IProfilePhotoProcessorService {
+class ProfilePhotoProcessorServiceImpl
+    implements IProfilePhotoProcessorService {
   ProfilePhotoProcessorServiceImpl({Directory? tempDirectory})
       : _customTempDirectory = tempDirectory;
 
@@ -83,7 +84,8 @@ class ProfilePhotoProcessorServiceImpl implements IProfilePhotoProcessorService 
     if (!isJpeg(header) && !isPng(header)) {
       return const PhotoValidationResult.failure(
         PhotoValidationError.invalidFormat,
-        message: 'Unsupported format. Only JPEG and PNG photographs are supported.',
+        message:
+            'Unsupported format. Only JPEG and PNG photographs are supported.',
       );
     }
 
@@ -97,14 +99,17 @@ class ProfilePhotoProcessorServiceImpl implements IProfilePhotoProcessorService 
       );
     }
 
-    if (decoded.width < minDimensionPixels || decoded.height < minDimensionPixels) {
+    if (decoded.width < minDimensionPixels ||
+        decoded.height < minDimensionPixels) {
       return const PhotoValidationResult.failure(
         PhotoValidationError.resolutionTooSmall,
-        message: 'Image resolution is too low. Minimum resolution is 300x300 pixels.',
+        message:
+            'Image resolution is too low. Minimum resolution is 300x300 pixels.',
       );
     }
 
-    if (decoded.width > maxDimensionPixels || decoded.height > maxDimensionPixels) {
+    if (decoded.width > maxDimensionPixels ||
+        decoded.height > maxDimensionPixels) {
       return const PhotoValidationResult.failure(
         PhotoValidationError.resolutionTooLarge,
         message: 'Image resolution exceeds maximum limit of 4096x4096 pixels.',
@@ -166,6 +171,11 @@ class ProfilePhotoProcessorServiceImpl implements IProfilePhotoProcessorService 
     }
 
     // 4. Encode as clean JPEG (stripping EXIF/GPS metadata)
+    // Re-encoding retains image metadata in package:image. Clear it explicitly
+    // only after orientation has been baked into the pixel buffer.
+    resized.exif = img.ExifData();
+    resized.iccProfile = null;
+    resized.textData = null;
     Uint8List encodedBytes = Uint8List.fromList(
       img.encodeJpg(resized, quality: defaultJpegQuality),
     );
@@ -239,6 +249,11 @@ class ProfilePhotoProcessorServiceImpl implements IProfilePhotoProcessorService 
     }
 
     // 3. Encode as clean JPEG (stripping all metadata)
+    // Re-encoding retains image metadata in package:image. Clear it explicitly
+    // only after orientation has been baked into the pixel buffer.
+    resized.exif = img.ExifData();
+    resized.iccProfile = null;
+    resized.textData = null;
     Uint8List encodedBytes = Uint8List.fromList(
       img.encodeJpg(resized, quality: defaultJpegQuality),
     );

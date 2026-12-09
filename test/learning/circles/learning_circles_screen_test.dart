@@ -400,7 +400,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('service_unavailable_circles_view')),
           findsOneWidget);
-      expect(find.text('Service Notice'), findsOneWidget);
+      expect(find.text('Circles unavailable'), findsOneWidget);
     });
 
     testWidgets('renders Error state and retry button works', (tester) async {

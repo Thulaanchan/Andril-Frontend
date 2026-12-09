@@ -16,7 +16,7 @@ void main() {
           equals(LearningDiscoveryFailureType.serviceUnavailable));
       expect(
         result.errorMessage,
-        contains('Remote discovery backend contract pending in OpenAPI v1'),
+        contains('Learning people discovery is currently unavailable'),
       );
     });
 

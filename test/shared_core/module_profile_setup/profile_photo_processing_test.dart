@@ -71,7 +71,8 @@ void main() {
   setUp(() {
     tempFixtureDir = Directory.systemTemp.createTempSync('photo_fixtures_');
     tempOutputDir = Directory.systemTemp.createTempSync('photo_output_');
-    processorService = ProfilePhotoProcessorServiceImpl(tempDirectory: tempOutputDir);
+    processorService =
+        ProfilePhotoProcessorServiceImpl(tempDirectory: tempOutputDir);
     mockPicker = MockPhotoPickerService();
     mockRepo = MockModuleProfileRepository();
   });
@@ -92,6 +93,7 @@ void main() {
   group('03.01 — Main Profile Photo Picker Tests', () {
     test('Learning Profile allows saving without photo (optional)', () async {
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -109,6 +111,7 @@ void main() {
 
     test('Hobbies Profile allows saving without photo (optional)', () async {
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.hobbies(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -123,8 +126,10 @@ void main() {
       expect(vm.profilePhotoPath, isNull);
     });
 
-    test('Social Profile requires photo and blocks submission if missing', () async {
+    test('Social Profile requires photo and blocks submission if missing',
+        () async {
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.social(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -141,8 +146,10 @@ void main() {
     });
 
     test('Picker cancellation preserves existing profile photo', () async {
-      final fixtureFile = _createTestJpeg(tempFixtureDir, 'initial.jpg', 600, 600);
+      final fixtureFile =
+          _createTestJpeg(tempFixtureDir, 'initial.jpg', 600, 600);
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.social(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -166,8 +173,10 @@ void main() {
     });
 
     test('Successful pick processes photo and updates state', () async {
-      final fixtureFile = _createTestJpeg(tempFixtureDir, 'avatar.jpg', 800, 800);
+      final fixtureFile =
+          _createTestJpeg(tempFixtureDir, 'avatar.jpg', 800, 800);
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -186,12 +195,14 @@ void main() {
   });
 
   group('03.02 — Additional Photo Slots Tests', () {
-    test('accepts up to 3 additional photos across independent slots', () async {
+    test('accepts up to 3 additional photos across independent slots',
+        () async {
       final pic1 = _createTestJpeg(tempFixtureDir, 'pic1.jpg', 500, 700);
       final pic2 = _createTestJpeg(tempFixtureDir, 'pic2.jpg', 600, 400);
       final pic3 = _createTestJpeg(tempFixtureDir, 'pic3.jpg', 500, 500);
 
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.hobbies(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -218,6 +229,7 @@ void main() {
       final pic4 = _createTestJpeg(tempFixtureDir, 'pic4.jpg', 500, 500);
 
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.hobbies(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -239,12 +251,15 @@ void main() {
       expect(vm.addAdditionalPhoto(pic4.path), isFalse);
     });
 
-    test('replaces an existing slot atomically without disturbing other slots', () async {
+    test('replaces an existing slot atomically without disturbing other slots',
+        () async {
       final pic1 = _createTestJpeg(tempFixtureDir, 'pic1.jpg', 500, 500);
       final pic2 = _createTestJpeg(tempFixtureDir, 'pic2.jpg', 500, 500);
-      final replacement = _createTestJpeg(tempFixtureDir, 'replacement.jpg', 600, 600);
+      final replacement =
+          _createTestJpeg(tempFixtureDir, 'replacement.jpg', 600, 600);
 
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.hobbies(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -269,12 +284,14 @@ void main() {
     test('strict cross-module photo isolation prevents leakage', () async {
       final pic = _createTestJpeg(tempFixtureDir, 'hobbies_art.jpg', 600, 600);
       final vmHobbies = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.hobbies(),
         repository: mockRepo,
         photoPickerService: mockPicker,
         photoProcessorService: processorService,
       );
       final vmSocial = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.social(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -284,7 +301,8 @@ void main() {
 
       mockPicker.nextResult = pic.path;
       await vmHobbies.pickProfilePhoto(source: PhotoSource.gallery);
-      await vmHobbies.pickAdditionalPhoto(slotIndex: 0, source: PhotoSource.gallery);
+      await vmHobbies.pickAdditionalPhoto(
+          slotIndex: 0, source: PhotoSource.gallery);
 
       expect(vmHobbies.profilePhotoPath, isNotNull);
       expect(vmHobbies.additionalPhotoPaths.length, equals(1));
@@ -296,7 +314,8 @@ void main() {
   });
 
   group('03.03 — Camera and Gallery Selection UI Tests', () {
-    testWidgets('PhotoSourceBottomSheet renders Camera, Gallery and Cancel options',
+    testWidgets(
+        'PhotoSourceBottomSheet renders Camera, Gallery and Cancel options',
         (tester) async {
       PhotoSource? chosenSource;
 
@@ -328,7 +347,8 @@ void main() {
       expect(chosenSource, equals(PhotoSource.camera));
     });
 
-    testWidgets('PhotoSourceBottomSheet returns PhotoSource.gallery when chosen',
+    testWidgets(
+        'PhotoSourceBottomSheet returns PhotoSource.gallery when chosen',
         (tester) async {
       PhotoSource? chosenSource;
 
@@ -356,8 +376,10 @@ void main() {
       expect(chosenSource, equals(PhotoSource.gallery));
     });
 
-    test('gracefully handles picker permission errors without crashing', () async {
+    test('gracefully handles picker permission errors without crashing',
+        () async {
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -368,15 +390,18 @@ void main() {
       await vm.pickProfilePhoto(source: PhotoSource.camera);
 
       expect(vm.profilePhotoPath, isNull);
-      expect(vm.photoError, contains('Camera or Gallery permission permanently denied'));
+      expect(vm.photoError,
+          contains('Camera or Gallery permission permanently denied'));
       expect(vm.isPhotoLoading, isFalse);
     });
   });
 
   group('03.04 — Photo Removal and Replacement Tests', () {
-    test('removing profile photo cleans up temporary file and clears state', () async {
+    test('removing profile photo cleans up temporary file and clears state',
+        () async {
       final fixture = _createTestJpeg(tempFixtureDir, 'avatar.jpg', 600, 600);
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -401,6 +426,7 @@ void main() {
     test('removing additional photo cleans up temporary file', () async {
       final fixture = _createTestJpeg(tempFixtureDir, 'art.jpg', 600, 600);
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.hobbies(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -420,11 +446,13 @@ void main() {
     });
 
     test('processor failure preserves previous photo', () async {
-      final validFixture = _createTestJpeg(tempFixtureDir, 'valid.jpg', 600, 600);
+      final validFixture =
+          _createTestJpeg(tempFixtureDir, 'valid.jpg', 600, 600);
       final corruptedFile = File('${tempFixtureDir.path}/corrupt.jpg')
         ..writeAsBytesSync([0xFF, 0xD8, 0xFF, 0x00, 0x11]); // Corrupted JPEG
 
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.learning(),
         repository: mockRepo,
         photoPickerService: mockPicker,
@@ -449,9 +477,11 @@ void main() {
   group('03.05 — Main Photo Square Cropping Tests', () {
     test('crops rectangular image to 1:1 square output', () async {
       // Landscape 1200x800 input
-      final landscape = _createTestJpeg(tempFixtureDir, 'landscape.jpg', 1200, 800);
+      final landscape =
+          _createTestJpeg(tempFixtureDir, 'landscape.jpg', 1200, 800);
 
-      final result = await processorService.processMainPhoto(sourcePath: landscape.path);
+      final result =
+          await processorService.processMainPhoto(sourcePath: landscape.path);
 
       expect(result.isSquare, isTrue);
       expect(result.width, equals(result.height));
@@ -473,9 +503,11 @@ void main() {
       expect(result.width, equals(result.height));
     });
 
-    testWidgets('PhotoCropScreen renders with rule-of-thirds grid and confirm button',
+    testWidgets(
+        'PhotoCropScreen renders with rule-of-thirds grid and confirm button',
         (tester) async {
-      final testPhoto = _createTestJpeg(tempFixtureDir, 'croppable.jpg', 600, 600);
+      final testPhoto =
+          _createTestJpeg(tempFixtureDir, 'croppable.jpg', 600, 600);
       Rect? confirmedRect;
 
       await tester.pumpWidget(
@@ -514,9 +546,11 @@ void main() {
   group('03.06 — Additional Photo Aspect-Ratio Preservation Tests', () {
     test('preserves portrait aspect ratio (height > width)', () async {
       // 600x1200 portrait (ratio = 0.5)
-      final portrait = _createTestJpeg(tempFixtureDir, 'portrait.jpg', 600, 1200);
+      final portrait =
+          _createTestJpeg(tempFixtureDir, 'portrait.jpg', 600, 1200);
 
-      final result = await processorService.processAdditionalPhoto(sourcePath: portrait.path);
+      final result = await processorService.processAdditionalPhoto(
+          sourcePath: portrait.path);
 
       expect(result.isPortrait, isTrue);
       expect(result.isSquare, isFalse);
@@ -527,9 +561,11 @@ void main() {
 
     test('preserves landscape aspect ratio (width > height)', () async {
       // 1600x800 landscape (ratio = 2.0)
-      final landscape = _createTestJpeg(tempFixtureDir, 'landscape_wide.jpg', 1600, 800);
+      final landscape =
+          _createTestJpeg(tempFixtureDir, 'landscape_wide.jpg', 1600, 800);
 
-      final result = await processorService.processAdditionalPhoto(sourcePath: landscape.path);
+      final result = await processorService.processAdditionalPhoto(
+          sourcePath: landscape.path);
 
       expect(result.isLandscape, isTrue);
       expect(result.width, equals(1024)); // Longest edge scaled to 1024
@@ -540,7 +576,8 @@ void main() {
     test('preserves square aspect ratio without distortion', () async {
       final square = _createTestJpeg(tempFixtureDir, 'square.jpg', 1500, 1500);
 
-      final result = await processorService.processAdditionalPhoto(sourcePath: square.path);
+      final result = await processorService.processAdditionalPhoto(
+          sourcePath: square.path);
 
       expect(result.isSquare, isTrue);
       expect(result.width, equals(1024));
@@ -563,7 +600,8 @@ void main() {
 
       expect(validation.isValid, isFalse);
       expect(validation.error, equals(PhotoValidationError.resolutionTooSmall));
-      expect(validation.errorMessage, contains('Minimum resolution is 300x300'));
+      expect(
+          validation.errorMessage, contains('Minimum resolution is 300x300'));
     });
 
     test('rejects image larger than 4096x4096 maximum resolution', () async {
@@ -572,15 +610,53 @@ void main() {
 
       expect(validation.isValid, isFalse);
       expect(validation.error, equals(PhotoValidationError.resolutionTooLarge));
-      expect(validation.errorMessage, contains('exceeds maximum limit of 4096x4096'));
+      expect(validation.errorMessage,
+          contains('exceeds maximum limit of 4096x4096'));
     });
   });
 
   group('03.08 — Image Metadata Removal and Sanitization Tests', () {
-    test('sanitizes metadata: EXIF and GPS stripped on re-encoding', () async {
-      final fixture = _createTestJpeg(tempFixtureDir, 'camera_exif.jpg', 600, 600);
+    test('camera EXIF and GPS are removed from main and additional output',
+        () async {
+      final source = _generateImage(800, 600);
+      source.exif.imageIfd.make = 'Synthetic camera';
+      source.exif.imageIfd.model = 'Fixture model';
+      source.exif.imageIfd.orientation = 6;
+      source.exif.gpsIfd.gpsLatitudeRef = 'N';
+      source.exif.gpsIfd.gpsLatitude = 1.0;
+      source.exif.gpsIfd.gpsLongitudeRef = 'E';
+      source.exif.gpsIfd.gpsLongitude = 2.0;
+      final fixture = File('${tempFixtureDir.path}/tagged_camera.jpg');
+      final original = img.encodeJpg(source, quality: 90);
+      await fixture.writeAsBytes(original);
+      final decodedSource = img.decodeJpg(original)!;
+      expect(decodedSource.exif.imageIfd.make, 'Synthetic camera');
+      expect(decodedSource.exif.gpsIfd.gpsLatitude, isNotNull);
+      final main =
+          await processorService.processMainPhoto(sourcePath: fixture.path);
+      final additional = await processorService.processAdditionalPhoto(
+          sourcePath: fixture.path);
+      for (final output in [main, additional]) {
+        final bytes = await File(output.path).readAsBytes();
+        final decoded = img.decodeJpg(bytes)!;
+        expect(decoded.exif.isEmpty, isTrue);
+        expect(decoded.exif.gpsIfd.isEmpty, isTrue);
+        expect(decoded.width, output.width);
+        expect(decoded.height, output.height);
+        expect(bytes.length, lessThanOrEqualTo(5242880));
+      }
+      expect(main.width, main.height);
+      expect(additional.width, 600);
+      expect(additional.height, 800);
+      expect(await fixture.readAsBytes(), original);
+    });
 
-      final processed = await processorService.processMainPhoto(sourcePath: fixture.path);
+    test('sanitizes metadata: EXIF and GPS stripped on re-encoding', () async {
+      final fixture =
+          _createTestJpeg(tempFixtureDir, 'camera_exif.jpg', 600, 600);
+
+      final processed =
+          await processorService.processMainPhoto(sourcePath: fixture.path);
       final processedBytes = await File(processed.path).readAsBytes();
       final decoded = img.decodeImage(processedBytes);
 
@@ -592,7 +668,8 @@ void main() {
     });
 
     test('original source file remains byte-for-byte identical', () async {
-      final fixture = _createTestJpeg(tempFixtureDir, 'immutable.jpg', 500, 500);
+      final fixture =
+          _createTestJpeg(tempFixtureDir, 'immutable.jpg', 500, 500);
       final originalBytes = await fixture.readAsBytes();
 
       await processorService.processMainPhoto(sourcePath: fixture.path);
@@ -631,7 +708,8 @@ void main() {
       final result = await processorService.validateSourceImage(webpFile.path);
       expect(result.isValid, isFalse);
       expect(result.error, equals(PhotoValidationError.invalidFormat));
-      expect(result.errorMessage, contains('Only JPEG and PNG photographs are supported'));
+      expect(result.errorMessage,
+          contains('Only JPEG and PNG photographs are supported'));
     });
 
     test('rejects GIF format', () async {
@@ -644,7 +722,8 @@ void main() {
     });
 
     test('rejects 0-byte or corrupted file', () async {
-      final emptyFile = File('${tempFixtureDir.path}/empty.jpg')..writeAsBytesSync([]);
+      final emptyFile = File('${tempFixtureDir.path}/empty.jpg')
+        ..writeAsBytesSync([]);
 
       final result = await processorService.validateSourceImage(emptyFile.path);
       expect(result.isValid, isFalse);
@@ -652,7 +731,8 @@ void main() {
     });
 
     test('rejects non-existent file path', () async {
-      final result = await processorService.validateSourceImage('${tempFixtureDir.path}/non_existent.jpg');
+      final result = await processorService
+          .validateSourceImage('${tempFixtureDir.path}/non_existent.jpg');
       expect(result.isValid, isFalse);
       expect(result.error, equals(PhotoValidationError.fileNotFound));
     });
@@ -678,11 +758,13 @@ void main() {
   });
 
   group('Lifecycle and Account Isolation Tests', () {
-    test('reset clears all photos and cleans up owned temporary files', () async {
+    test('reset clears all photos and cleans up owned temporary files',
+        () async {
       final avatar = _createTestJpeg(tempFixtureDir, 'avatar.jpg', 600, 600);
       final pic = _createTestJpeg(tempFixtureDir, 'gallery.jpg', 600, 600);
 
       final vm = ModuleProfileViewModel(
+        access: testProfileAccess,
         config: ProfileCreationConfig.hobbies(),
         repository: mockRepo,
         photoPickerService: mockPicker,

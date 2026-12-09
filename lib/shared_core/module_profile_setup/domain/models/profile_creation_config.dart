@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/module_preferences_navigator.dart';
 
 /// Configuration specifying the visual theme, copy, validation rules, and controls
 /// for a module profile creation screen (Screens 12, 14, and 16).
@@ -22,16 +23,7 @@ class ProfileCreationConfig {
     this.aboutMeMaxLength = 100,
     required this.locationPlaceholder,
     required this.locationHelperText,
-    this.locationOptions = const [
-      'Colombo',
-      'Kandy',
-      'Galle',
-      'Jaffna',
-      'Gampaha',
-      'Kurunegala',
-      'Batticaloa',
-      'Remote / Online',
-    ],
+    this.locationOptions = const [],
     required this.additionalPhotosTitle,
     required this.additionalPhotosSubtitle,
     this.maxAdditionalPhotos = 3,
@@ -118,6 +110,11 @@ class ProfileCreationConfig {
 
   /// Whether 18+ eligibility is required (strictly true for Social).
   final bool requiresSocialEligibility;
+
+  /// The target Preferences route for handoff upon successful submission.
+  String get preferencesRoute =>
+      ModulePreferencesNavigator.getPreferencesRoute(moduleId) ??
+      ModulePreferencesNavigator.learningPreferencesRoute;
 
   /// Configuration for Screen 12 – Create Your Learning Profile.
   factory ProfileCreationConfig.learning() {

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:andril_mobile/core/constants/app_config.dart';
+import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
+import 'package:andril_mobile/features/social/smart_matching/data/social_personality_evidence_repository.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/personality/data/repositories/personality_questionnaire_repository.dart';
 import 'package:andril_mobile/features/social/personality/domain/entities/personality_questionnaire.dart';
@@ -150,6 +152,70 @@ Future<
 }
 
 void main() {
+  test('A04 private personality evidence rejects malformed results and module loss', () async {
+    final f = await _setup();
+    f.session.setModuleAdmission(
+      owner: f.session.backendSession!,
+      module: 'social',
+      authorized: true,
+      setActive: true,
+    );
+    final api = AndrilApiClient(_config(), f.session, adapter: f.transport);
+    addTearDown(api.close);
+    final repo = SocialPersonalityEvidenceRepository(
+      api: api, session: f.session, isAuthorized: () => true,
+    );
+    f.transport.reply = (options) {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/social/matching/personality/me');
+      return _response(200, {
+        'questionnaireResponseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+        'questionnaireVersion': 'v1',
+        'unresolvedAxes': ['Planning'],
+        'hasConfirmation': false,
+        'partnerPreferences': {'social': 0, 'communication': 1, 'planning': 2},
+      });
+    };
+    final result = await repo.read();
+    expect(result.hasCompletedQuestionnaire, isTrue);
+    expect(result.unresolvedAxes, ['Planning']);
+    expect(result.partnerPreferences?['planning'], 2);
+    f.transport.reply = (options) {
+      expect(options.method, 'PUT');
+      expect(options.uri.path, '/api/v1/social/matching/personality/preferences');
+      expect(jsonDecode(options.data as String), {
+        'social': null, 'communication': null, 'planning': null,
+      });
+      return _response(204, null);
+    };
+    await repo.savePreferences({'social': null, 'communication': null, 'planning': null});
+    await expectLater(repo.savePreferences({'social': 0, 'communication': null, 'planning': 1}),
+        throwsA(isA<HandoffFailure>()));
+    f.transport.reply = (options) {
+      expect(options.uri.path, '/api/v1/social/matching/personality/confirmation');
+      expect(jsonDecode(options.data as String), {
+        'questionnaireResponseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+        'planning': 1,
+      });
+      return _response(204, null);
+    };
+    await repo.confirm(result, {'Planning': 1});
+    await expectLater(repo.confirm(result, {'Communication': 0}),
+        throwsA(isA<HandoffFailure>()));
+    f.transport.reply = (_) => _response(200, {
+      'questionnaireResponseId': null,
+      'questionnaireVersion': null,
+      'unresolvedAxes': ['Planning'],
+      'hasConfirmation': false,
+      'partnerPreferences': null,
+    });
+    await expectLater(repo.read(), throwsA(isA<HandoffFailure>()));
+    final calls = f.transport.calls.length;
+    f.session.setActiveModule('learning');
+    await expectLater(repo.read(), throwsA(isA<HandoffFailure>()));
+    expect(f.transport.calls.length, calls);
+  });
+
   group('PersonalityQuestionnaireRepository (Task 151)', () {
     test('valid session sends GET to configured origin with bearer token and decodes response', () async {
       final f = await _setup();
@@ -373,7 +439,7 @@ void main() {
           expect(decoded['version'], 'v1.0');
           expect(decoded['skip'], false);
           expect(decoded['answers'], hasLength(2));
-          return _response(200, {'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b', 'status': 'Active'});
+          return _response(200, {'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b', 'status': 'Completed'});
         };
 
         final draft = PersonalityAnswerDraft(
@@ -384,6 +450,26 @@ void main() {
         final result = await f.repo.submitAnswers(draft);
         expect(result.isSuccess, isTrue);
         expect(result.data, isTrue);
+      });
+
+      test('submission rejects false success and strips answers when explicitly skipped', () async {
+        final f = await _setup();
+        final draft = PersonalityAnswerDraft(
+          questionnaireVersion: 'v1',
+          answers: {'q01': 'opt1'},
+        );
+        f.transport.reply = (_) => _response(200, {'status': 'Completed'});
+        expect((await f.repo.submitAnswers(draft)).isSuccess, isFalse);
+        f.transport.reply = (options) {
+          expect(jsonDecode(options.data as String), {
+            'version': 'v1', 'skip': true, 'answers': [],
+          });
+          return _response(200, {
+            'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+            'status': 'Skipped',
+          });
+        };
+        expect((await f.repo.submitAnswers(draft, skip: true)).isSuccess, isTrue);
       });
 
       test('dormant backend endpoint (404/503) maps to serviceUnavailable', () async {
@@ -412,7 +498,7 @@ void main() {
 
         final futureResult = f.repo.submitAnswers(draft);
         f.source.switchUser('user-b', 'fake.b.token');
-        completer.complete(_response(200, {'responseId': 'test-id', 'status': 'Active'}));
+        completer.complete(_response(200, {'responseId': 'test-id', 'status': 'Completed'}));
 
         final result = await futureResult;
         expect(result.isSuccess, isFalse);
@@ -421,6 +507,28 @@ void main() {
     });
 
     group('getSavedAnswers (Task 154)', () {
+      test('recorded skip is distinct from an invalid or missing response', () async {
+        final f = await _setup();
+        f.transport.reply = (_) => _response(200, {
+          'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+          'version': 'v1',
+          'status': 'Skipped',
+          'createdAtUtc': '2026-11-27T12:00:00Z',
+          'answers': [],
+        });
+        final result = await f.repo.getSavedAnswers();
+        expect(result.isSuccess, isTrue);
+        expect(result.data?.recordedStatus, 'Skipped');
+        expect(result.data?.answers, isEmpty);
+        f.transport.reply = (_) => _response(200, {
+          'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
+          'version': 'v1',
+          'status': 'Skipped',
+          'createdAtUtc': '2026-11-27T12:00:00Z',
+          'answers': [{'questionId': 'q01', 'optionId': 'opt1'}],
+        });
+        expect((await f.repo.getSavedAnswers()).isSuccess, isFalse);
+      });
       test('valid session retrieves saved questionnaire answers', () async {
         final f = await _setup();
         f.transport.reply = (options) {
@@ -430,7 +538,7 @@ void main() {
           return _response(200, {
             'responseId': 'b6d46d2a-4df8-4f10-b74c-47ea1e37e96b',
             'version': 'v1.0',
-            'status': 'Active',
+            'status': 'Completed',
             'createdAtUtc': '2026-11-27T12:00:00Z',
             'answers': [
               {'questionId': 'q01', 'optionId': 'opt1'},
@@ -444,6 +552,7 @@ void main() {
         expect(result.data?.questionnaireVersion, 'v1.0');
         expect(result.data?.answers['q01'], 'opt1');
         expect(result.data?.answers['q02'], 'opt2');
+        expect(result.data?.recordedStatus, 'Completed');
       });
 
       test('dormant backend endpoint (404/503) maps to serviceUnavailable', () async {

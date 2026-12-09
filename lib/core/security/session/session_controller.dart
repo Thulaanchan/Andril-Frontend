@@ -10,7 +10,7 @@ enum SessionEventKind {
   refreshed,
   signedOut,
   recovery,
-  updated
+  updated,
 }
 
 /// Opaque source context is never exposed by SessionController to presentation.
@@ -47,12 +47,19 @@ abstract interface class BackendSessionSource {
 }
 
 class BackendCredential {
-  const BackendCredential(this.subject, this.accessToken,
-      {required this.emailConfirmed});
+  const BackendCredential(
+    this.subject,
+    this.accessToken, {
+    required this.emailConfirmed,
+    this.expiresAtUtc,
+  });
 
   final String subject;
   final String accessToken;
   final bool emailConfirmed;
+
+  /// Provider-reported expiry. Missing evidence cannot authorize settings.
+  final DateTime? expiresAtUtc;
 
   @override
   String toString() => 'BackendCredential(redacted)';
@@ -74,6 +81,8 @@ class SessionController extends ChangeNotifier {
   StreamSubscription<SessionEvent>? _subscription;
   StreamSubscription<void>? _storageSubscription;
   final Set<VoidCallback> _privateStateClearers = {};
+  final Map<String, BackendSession> _authorizedModules = {};
+  String? _activeModule;
   Future<void>? _start;
   SessionPhase _phase = SessionPhase.restoring;
   String? _subject;
@@ -85,12 +94,68 @@ class SessionController extends ChangeNotifier {
   bool _disposed = false;
   bool _storageFailed = false;
   bool _settled = false;
+  Timer? _credentialExpiry;
 
   SessionPhase get phase => _phase;
   String? get subject => _subject;
   int get generation => _generation;
-  bool get moduleHomeAuthorized => false;
+  String? get activeModule => _activeModule;
+  bool isModuleHomeAuthorized(String module) {
+    final session = backendSession;
+    return session != null && _authorizedModules[module] == session;
+  }
+
+  bool get moduleHomeAuthorized =>
+      _activeModule != null && isModuleHomeAuthorized(_activeModule!);
   bool get supportsBackend => _source is BackendSessionSource;
+
+  void setModuleAdmission({
+    required BackendSession owner,
+    required String module,
+    required bool authorized,
+    bool setActive = false,
+  }) {
+    if (_disposed || backendSession != owner) return;
+    if (authorized) {
+      _authorizedModules[module] = owner;
+    } else {
+      _authorizedModules.remove(module);
+    }
+    if (setActive) {
+      _activeModule = module;
+    }
+    notifyListeners();
+  }
+
+  void setActiveModule(String? module) {
+    if (_disposed || _activeModule == module) return;
+    _activeModule = module;
+    notifyListeners();
+  }
+
+  void clearModuleAdmission(String module) {
+    if (_disposed) return;
+    _authorizedModules.remove(module);
+    if (_activeModule == module) {
+      _activeModule = null;
+    }
+    notifyListeners();
+  }
+
+  /// Terminates local protected access immediately (used as fail-safe on
+  /// offline/failed remote logout or confirmed backend session revocation).
+  void terminateLocalSession() {
+    if (_disposed) return;
+    ++_generation;
+    _clearPrivateState();
+    _subject = null;
+    _identity = null;
+    _ordinaryIdentity = null;
+    _recovery = false;
+    _settled = true;
+    _phase = SessionPhase.signedOut;
+    notifyListeners();
+  }
 
   BackendSession? get backendSession {
     final subject = _subject;
@@ -110,7 +175,9 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<void> refreshBackendCredential(
-      BackendSession session, BackendCredential rejected) async {
+    BackendSession session,
+    BackendCredential rejected,
+  ) async {
     final source = _source;
     final current = credentialFor(session);
     if (source is BackendSessionSource &&
@@ -170,7 +237,8 @@ class SessionController extends ChangeNotifier {
     _identity = event.subject;
     // Keep the mounted navigation tree during a refresh of the active account.
     // Resolution failures still transition to unavailable and clear private state.
-    final refreshingActiveSession = event.kind == SessionEventKind.refreshed &&
+    final refreshingActiveSession =
+        event.kind == SessionEventKind.refreshed &&
         _phase == SessionPhase.signedIn &&
         _subject == event.subject &&
         ordinarySessionActive;
@@ -206,18 +274,44 @@ class SessionController extends ChangeNotifier {
       _phase = _subject == null
           ? SessionPhase.signedOut
           : _recovery
-              ? SessionPhase.recovery
-              : SessionPhase.signedIn;
+          ? SessionPhase.recovery
+          : SessionPhase.signedIn;
+      if (!_scheduleCredentialExpiry()) return;
       notifyListeners();
     } catch (_) {
       if (isCurrent(ticket)) _fail();
     }
   }
 
+  bool _scheduleCredentialExpiry() {
+    _credentialExpiry?.cancel();
+    _credentialExpiry = null;
+    final owner = backendSession;
+    final expiry = owner == null ? null : credentialFor(owner)?.expiresAtUtc;
+    if (owner == null || expiry == null) return true;
+    final remaining = expiry.difference(DateTime.now().toUtc());
+    if (remaining <= Duration.zero) {
+      _fail();
+      return false;
+    }
+    _credentialExpiry = Timer(remaining, () {
+      if (backendSession == owner &&
+          credentialFor(owner)?.expiresAtUtc == expiry)
+        _fail();
+    });
+    return true;
+  }
+
   bool _clearPrivateState() {
+    _credentialExpiry?.cancel();
+    _credentialExpiry = null;
+    _authorizedModules.clear();
+    _activeModule = null;
     ++_backendEpoch;
     var success = true;
     for (final clear in List<VoidCallback>.of(_privateStateClearers)) {
+      // An owning scope can unregister disposed children during this clear pass.
+      if (!_privateStateClearers.contains(clear)) continue;
       try {
         clear();
       } catch (_) {

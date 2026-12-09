@@ -458,7 +458,10 @@ void main() {
             initialProfile: profile,
             currentUserId: testUserId,
             isEditMode: true,
-            onSaveProfile: (p) => savedResult = p,
+            onSaveProfile: (p) async {
+              savedResult = p;
+              return true;
+            },
           ),
         ),
       );
@@ -508,9 +511,24 @@ void main() {
           findsOneWidget);
       expect(
         find.text(
-            'Draft saved locally. Remote repository persistence contract pending.'),
+            'Draft saved on this device. It will not appear elsewhere until syncing is available.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('failed repository save keeps the editor open', (tester) async {
+      await tester.pumpWidget(_buildTestApp(LearningProfileScreen(
+        initialProfile: createSampleProfile(),
+        currentUserId: testUserId,
+        isEditMode: true,
+        onSaveProfile: (_) async => false,
+      )));
+      await tester.pumpAndSettle();
+      await _safeTap(tester, find.byKey(const Key('btn_save_profile')));
+      expect(find.text('Profile updated successfully.'), findsNothing);
+      expect(find.text('Profile could not be saved. Please try again.'),
+          findsOneWidget);
+      expect(find.byKey(const Key('btn_save_profile')), findsOneWidget);
     });
   });
 

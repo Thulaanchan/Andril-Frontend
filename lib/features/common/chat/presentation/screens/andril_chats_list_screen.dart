@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import '../lifecycle/module_chat_lifecycle.dart';
 import 'package:andril_mobile/app/themes/common/chat_theme.dart';
 import 'package:andril_mobile/features/common/chat/domain/module_config.dart';
 import 'package:andril_mobile/features/common/chat/presentation/screens/andril_chat_screen.dart';
 import 'package:andril_mobile/features/common/chat/presentation/widgets/andril_profile_avatar.dart';
+import '../../../notifications/domain/notification_request_context.dart';
+import '../../../notifications/presentation/screens/notifications_unavailable_screen.dart';
 
 /// Represents a conversation item inside the module-scoped Chats List.
 class ConversationItem {
@@ -98,11 +101,21 @@ class ChatListPreviewScope extends InheritedWidget {
 class AndrilChatsListScreen extends StatefulWidget {
   final AndrilModuleConfig moduleConfig;
   final ValueChanged<ConversationItem>? onOpenConversation;
+  final VoidCallback? onBackPressed;
+  final VoidCallback? onNotificationsTap;
+  final Widget? bottomNavigationBar;
+  final bool showPreviewBadge;
+  final bool previewNotificationIndicator;
 
   const AndrilChatsListScreen({
     super.key,
     required this.moduleConfig,
     this.onOpenConversation,
+    this.onBackPressed,
+    this.onNotificationsTap,
+    this.bottomNavigationBar,
+    this.showPreviewBadge = true,
+    this.previewNotificationIndicator = false,
   });
 
   @override
@@ -112,8 +125,15 @@ class AndrilChatsListScreen extends StatefulWidget {
 class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
   final TextEditingController _searchController = TextEditingController();
   ChatListPreviewScope? _preview;
+  ModuleChatLifecycle? _lifecycle;
+  Object? _lifecycleBoundary;
 
   ChatListPreviewStatus get _status {
+    if (_lifecycle != null &&
+        (!_lifecycle!.isActive ||
+            _lifecycle!.moduleType != widget.moduleConfig.type)) {
+      return ChatListPreviewStatus.unavailable;
+    }
     final preview = _preview;
     if (preview == null) return ChatListPreviewStatus.content;
     // Never substitute seeds when a retained input belongs to another module.
@@ -125,10 +145,13 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
 
   List<ConversationItem> get _conversations =>
       _status == ChatListPreviewStatus.content
-          ? _preview?.conversations ??
-              _seedModuleConversations(widget.moduleConfig.type)
+          ? (_preview?.conversations ??
+                  _seedModuleConversations(widget.moduleConfig.type))
+              .where((item) => _lifecycle?.canOpen(item.id) ?? true)
+              .toList()
           : const [];
   String _searchQuery = '';
+  bool _unreadOnly = false;
 
   @override
   void initState() {
@@ -140,6 +163,10 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final next = ChatListPreviewScope.maybeOf(context);
+    _lifecycle = ModuleChatScope.maybeOf(context);
+    final boundary = (_lifecycle, _lifecycle?.generation);
+    if (_lifecycleBoundary != boundary) _resetSearch();
+    _lifecycleBoundary = boundary;
     if (_preview?.moduleType != next?.moduleType ||
         _preview?.status != next?.status) {
       _resetSearch();
@@ -156,6 +183,7 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
   void _resetSearch() {
     // Lifecycle callbacks already schedule a build; avoid listener-driven setState.
     _searchQuery = '';
+    _unreadOnly = false;
     _searchController.removeListener(_onSearchChanged);
     _searchController.clear();
     _searchController.addListener(_onSearchChanged);
@@ -213,6 +241,18 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
       case AndrilModuleType.social:
         return [
           const ConversationItem(
+            id: 'soc_ava',
+            partner: AndrilModuleProfile(
+              name: 'Ava',
+              status: 'Online',
+              avatarAsset: 'assets/profile/ava_avatar.webp',
+              moduleType: AndrilModuleType.social,
+            ),
+            lastMessage: 'See you at the coffee shop tomorrow! ☕',
+            lastMessageTime: 'Yesterday',
+            unreadCount: 0,
+          ),
+          const ConversationItem(
             id: 'soc_aira',
             partner: AndrilModuleProfile(
               name: 'Aira',
@@ -224,33 +264,22 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
             lastMessageTime: '05:24 PM',
             unreadCount: 0,
           ),
-          const ConversationItem(
-            id: 'soc_ava',
-            partner: AndrilModuleProfile(
-              name: 'Ava',
-              status: 'Offline',
-              avatarAsset: 'assets/profile/ava_avatar.webp',
-              moduleType: AndrilModuleType.social,
-            ),
-            lastMessage: 'See you at the coffee shop tomorrow! ☕',
-            lastMessageTime: 'Yesterday',
-            unreadCount: 1,
-          ),
         ];
     }
   }
 
   List<ConversationItem> get _filteredConversations {
-    if (_searchQuery.isEmpty) return _conversations;
     return _conversations.where((item) {
       final nameMatches =
           item.partner.name.toLowerCase().contains(_searchQuery);
       final msgMatches = item.lastMessage.toLowerCase().contains(_searchQuery);
-      return nameMatches || msgMatches;
+      return (!_unreadOnly || item.unreadCount > 0) &&
+          (nameMatches || msgMatches);
     }).toList();
   }
 
   void _openChat(ConversationItem item) {
+    if (!mounted || !(_lifecycle?.canOpen(item.id) ?? true)) return;
     // Reject callbacks captured before context/data replacement. Not authorization.
     if (_status != ChatListPreviewStatus.content ||
         item.partner.moduleType != widget.moduleConfig.type ||
@@ -280,178 +309,209 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
     final theme = widget.moduleConfig.theme;
     return Scaffold(
       backgroundColor: theme.background,
-      body: Column(
-        children: [
-          // Let scaled header text determine its height; keep the list bounded.
-          _buildHeader(theme),
-          _buildSearchBar(theme),
-          Expanded(
-            child: _buildPresentation(theme),
-          ),
+      bottomNavigationBar: widget.bottomNavigationBar,
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+          SliverToBoxAdapter(child: _buildHeader(theme)),
+          SliverToBoxAdapter(child: _buildSearchBar(theme)),
+          SliverToBoxAdapter(child: _buildFilters(theme)),
         ],
+        body: _buildPresentation(theme),
       ),
     );
   }
 
-  Widget _buildHeader(AndrilChatTheme theme) {
-    final headerGradient = widget.moduleConfig.type == AndrilModuleType.learning
-        ? const LinearGradient(
-            colors: [Color(0xFFF6F8FF), Color(0xFFE8EEFF)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          )
-        : widget.moduleConfig.type == AndrilModuleType.hobbies
-            ? const LinearGradient(
-                colors: [Color(0xFFF3FFFB), Color(0xFFE6FBF5)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              )
-            : const LinearGradient(
-                colors: [Color(0xFFFFFBFC), Color(0xFFF8E8F3)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              );
+  String get _moduleLabel => widget.moduleConfig.type == AndrilModuleType.social
+      ? 'Dating'
+      : widget.moduleConfig.name;
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: headerGradient,
-        border: Border(bottom: BorderSide(color: theme.border, width: 1)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 82),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          child: Row(
-            children: [
-              if (Navigator.of(context).canPop())
-                IconButton(
-                  key: const Key('chats_list_back_button'),
-                  icon: Icon(Icons.arrow_back, color: theme.dark),
-                  tooltip: 'Back',
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${widget.moduleConfig.name} Chats',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: theme.ink,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: theme.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            'MOCK PREVIEW',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: theme.primary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            'Private ${widget.moduleConfig.name} identity',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.ink.withValues(alpha: 0.65),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  void _openNotifications() {
+    if (!mounted ||
+        (_lifecycle != null &&
+            (!_lifecycle!.isActive ||
+                _lifecycle!.moduleType != widget.moduleConfig.type))) return;
+    if (widget.onNotificationsTap != null) {
+      widget.onNotificationsTap!();
+    } else {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => NotificationsUnavailableScreen(
+              module:
+                  NotificationModule.values[widget.moduleConfig.type.index])));
+    }
   }
 
-  Widget _buildSearchBar(AndrilChatTheme theme) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: theme.border, width: 0.8)),
-      ),
-      child: Container(
-        height: 42 +
-            (MediaQuery.textScalerOf(context).scale(14) - 14)
-                .clamp(0.0, double.infinity)
-                .toDouble(),
+  Widget _buildHeader(AndrilChatTheme theme) => Container(
         decoration: BoxDecoration(
-          color: theme.background,
-          borderRadius: BorderRadius.circular(21),
-          border: Border.all(color: theme.border),
+          borderRadius:
+              const BorderRadius.vertical(bottom: Radius.circular(32)),
+          gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(theme.background, Colors.white, .6)!,
+                Color.lerp(theme.background, theme.primary, .08)!
+              ]),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Row(
-          children: [
-            Icon(Icons.search,
-                size: 20, color: theme.ink.withValues(alpha: 0.5)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                key: const Key('conversation_search_input'),
-                controller: _searchController,
-                enabled: _status == ChatListPreviewStatus.content &&
-                    _conversations.isNotEmpty,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => FocusScope.of(context).unfocus(),
-                style: TextStyle(fontSize: 14, color: theme.ink),
-                decoration: InputDecoration(
-                  hintText: 'Search ${widget.moduleConfig.name} chats...',
-                  hintStyle: TextStyle(
-                    fontSize: 13.5,
-                    color: theme.ink.withValues(alpha: 0.45),
-                  ),
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-            ),
-            if (_searchQuery.isNotEmpty)
-              IconButton(
-                key: const Key('clear_search_button'),
-                tooltip: 'Clear search',
-                icon: const Icon(Icons.close, size: 18),
-                color: theme.ink.withValues(alpha: 0.5),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () {
-                  _searchController.clear();
-                },
-              ),
-          ],
+        child: SafeArea(
+            bottom: false,
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        ColorFiltered(
+                            // Remove white backing while preserving the black logo.
+                            colorFilter: const ColorFilter.matrix([
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              -.2126,
+                              -.7152,
+                              -.0722,
+                              1,
+                              0,
+                            ]),
+                            child: Image.asset(
+                                'assets/branding/andril_black_logo.png',
+                                width: 106,
+                                height: 36,
+                                fit: BoxFit.contain,
+                                semanticLabel: 'Andril')),
+                        const Spacer(),
+                        if (widget.onBackPressed != null ||
+                            Navigator.of(context).canPop())
+                          IconButton(
+                              key: const Key('chats_list_back_button'),
+                              tooltip: 'Back',
+                              onPressed: widget.onBackPressed ??
+                                  () => Navigator.of(context).pop(),
+                              icon: Icon(Icons.arrow_back, color: theme.ink)),
+                        Stack(children: [
+                          IconButton(
+                              key: const Key('chat_notifications_button'),
+                              tooltip: 'Notifications',
+                              onPressed: _openNotifications,
+                              style: IconButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  foregroundColor: theme.primary,
+                                  minimumSize: const Size(48, 48)),
+                              icon:
+                                  const Icon(Icons.notifications_none_rounded)),
+                          if (widget.showPreviewBadge &&
+                              widget.previewNotificationIndicator &&
+                              _status == ChatListPreviewStatus.content)
+                            Positioned(
+                                top: 10,
+                                right: 10,
+                                child: Semantics(
+                                    label: 'Unread notification preview',
+                                    child: Container(
+                                        key: const Key(
+                                            'chat_notification_indicator'),
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                            color: theme.primary,
+                                            shape: BoxShape.circle)))),
+                        ]),
+                      ]),
+                      const SizedBox(height: 2),
+                      Semantics(
+                          header: true,
+                          label: '$_moduleLabel Chats',
+                          excludeSemantics: true,
+                          child: Text('Chats',
+                              key: const Key('chats_list_heading'),
+                              style: TextStyle(
+                                  fontSize: 30,
+                                  height: 1.15,
+                                  fontWeight: FontWeight.w800,
+                                  color: theme.ink,
+                                  letterSpacing: -.8))),
+                      const SizedBox(height: 4),
+                      Text('Continue meaningful conversations.',
+                          style: TextStyle(
+                              fontSize: 13,
+                              height: 1.4,
+                              color: theme.ink.withValues(alpha: .65))),
+                    ]))),
+      );
+
+  Widget _buildSearchBar(AndrilChatTheme theme) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+        child: TextField(
+          key: const Key('conversation_search_input'),
+          controller: _searchController,
+          cursorColor: theme.primary,
+          enabled: _status == ChatListPreviewStatus.content &&
+              _conversations.isNotEmpty,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => FocusScope.of(context).unfocus(),
+          style: TextStyle(fontSize: 14, color: theme.ink),
+          decoration: InputDecoration(
+              hintText: 'Search your conversations',
+              filled: true,
+              fillColor: Colors.white,
+              hintStyle: TextStyle(
+                  color: theme.ink.withValues(alpha: .5), fontSize: 13),
+              prefixIcon: Icon(Icons.search_rounded, color: theme.primary),
+              contentPadding:
+                  const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(color: theme.border)),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(color: theme.border)),
+              focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(color: theme.primary)),
+              suffixIcon: _searchQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      key: const Key('clear_search_button'),
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close),
+                      onPressed: _searchController.clear)),
         ),
-      ),
-    );
-  }
+      );
+
+  Widget _buildFilters(AndrilChatTheme theme) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Wrap(children: [
+        for (final unread in [false, true])
+          Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                key: Key(unread ? 'chat_filter_unread' : 'chat_filter_all'),
+                label: Text(unread ? 'Unread' : 'All'),
+                selected: _unreadOnly == unread,
+                showCheckmark: false,
+                selectedColor: theme.primary,
+                backgroundColor: Colors.white,
+                side: BorderSide.none,
+                labelStyle: TextStyle(
+                    color: _unreadOnly == unread ? Colors.white : theme.ink,
+                    fontWeight: FontWeight.w600),
+                shape: const StadiumBorder(),
+                onSelected: _status == ChatListPreviewStatus.content
+                    ? (_) => setState(() => _unreadOnly = unread)
+                    : null,
+              )),
+      ]));
 
   Widget _buildPresentation(AndrilChatTheme theme) {
     switch (_status) {
@@ -561,140 +621,150 @@ class _AndrilChatsListScreenState extends State<AndrilChatsListScreen> {
       return _buildNotice(theme,
           key: const Key('empty_search_state'),
           icon: Icons.search_off_rounded,
-          title: 'No conversations found',
-          description: 'No results matching "$_searchQuery".');
+          title: _unreadOnly && _searchQuery.isEmpty
+              ? 'No unread conversations'
+              : 'No conversations found',
+          description: _unreadOnly && _searchQuery.isEmpty
+              ? 'You have no unread conversations in this module.'
+              : 'No results matching "$_searchQuery".');
     }
 
     return ListView.separated(
       key: const Key('chats_list_view'),
       itemCount: filtered.length,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      separatorBuilder: (context, index) => Divider(
-        height: 1,
-        indent: 76,
-        endIndent: 16,
-        color: theme.border.withValues(alpha: 0.7),
-      ),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final item = filtered[index];
         final partner = item.partner;
 
-        return InkWell(
-          key: Key('conversation_${partner.name}'),
-          onTap: () => _openChat(item),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                // Avatar with online status
-                Stack(
+        return Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: Key('conversation_${partner.name}'),
+              onTap: () => _openChat(item),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
                   children: [
-                    AndrilProfileAvatar(
-                      avatarAsset: partner.avatarAsset,
-                      moduleType: widget.moduleConfig.type,
-                      size: 54,
-                      borderWidth: 2,
-                      fallbackInitial:
-                          partner.name.isNotEmpty ? partner.name[0] : '?',
-                    ),
-                    if (partner.status.toLowerCase() == 'online')
-                      Positioned(
-                        right: 2,
-                        bottom: 2,
-                        child: Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF00C95B),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
-                          ),
+                    // Avatar with online status
+                    Stack(
+                      children: [
+                        AndrilProfileAvatar(
+                          avatarAsset: partner.avatarAsset,
+                          moduleType: widget.moduleConfig.type,
+                          size: 54,
+                          fillFrame: true,
+                          borderWidth: 2,
+                          fallbackInitial:
+                              partner.name.isNotEmpty ? partner.name[0] : '?',
                         ),
-                      ),
-                  ],
-                ),
-                const SizedBox(width: 14),
-
-                // Name and message preview
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              partner.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w700,
-                                color: theme.ink,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            item.lastMessageTime,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: item.unreadCount > 0
-                                  ? theme.primary
-                                  : const Color(0xFF8E9BA0),
-                              fontWeight: item.unreadCount > 0
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              item.lastMessage,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: item.unreadCount > 0
-                                    ? theme.ink
-                                    : theme.ink.withValues(alpha: 0.65),
-                                fontWeight: item.unreadCount > 0
-                                    ? FontWeight.w600
-                                    : FontWeight.normal,
-                              ),
-                            ),
-                          ),
-                          if (item.unreadCount > 0)
-                            Container(
-                              margin: const EdgeInsets.only(left: 8),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
+                        if (partner.status.toLowerCase() == 'online')
+                          Positioned(
+                            right: 2,
+                            bottom: 2,
+                            child: Container(
+                              key: Key('online_status_${partner.name}'),
+                              width: 12,
+                              height: 12,
                               decoration: BoxDecoration(
-                                color: theme.primary,
-                                borderRadius: BorderRadius.circular(10),
+                                color: const Color(0xFF00C95B),
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: Colors.white, width: 2),
                               ),
-                              child: Text(
-                                '${item.unreadCount}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(width: 14),
+
+                    // Name and message preview
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  partner.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: theme.ink,
+                                  ),
                                 ),
                               ),
-                            ),
+                              Flexible(
+                                  child: Text(
+                                item.lastMessageTime,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: item.unreadCount > 0
+                                      ? theme.primary
+                                      : const Color(0xFF8E9BA0),
+                                  fontWeight: item.unreadCount > 0
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              )),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  item.lastMessage,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: item.unreadCount > 0
+                                        ? theme.ink
+                                        : theme.ink.withValues(alpha: 0.65),
+                                    fontWeight: item.unreadCount > 0
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
+                              if (item.unreadCount > 0)
+                                Container(
+                                  margin: const EdgeInsets.only(left: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: theme.primary,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    '${item.unreadCount}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        );
+              ),
+            ));
       },
     );
   }

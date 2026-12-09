@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../presentation/lifecycle/module_chat_lifecycle.dart';
+import '../../../social/likes_matches/domain/social_relationship.dart';
 import 'package:andril_mobile/app/themes/social/social_theme.dart';
 import 'package:andril_mobile/features/common/chat/domain/module_config.dart';
 import 'package:andril_mobile/features/common/chat/presentation/navigation/chat_navigation_contract.dart';
@@ -24,6 +26,12 @@ class DatingChatPreviewHost extends StatefulWidget {
 
   /// Callback invoked when back navigation resolves to an external surface.
   final ValueChanged<DatingBackNavigationIntent>? onBackResolved;
+  final bool Function()? canAccess;
+  final ModuleChatLifecycle? lifecycle;
+  final Listenable? accessChanges;
+  final SocialRelationship? Function(String)? relationshipLookup;
+  final VoidCallback? onNotificationsTap;
+  final Widget? bottomNavigationBar;
 
   const DatingChatPreviewHost({
     super.key,
@@ -31,6 +39,12 @@ class DatingChatPreviewHost extends StatefulWidget {
     this.initialIntent,
     this.onIntentChanged,
     this.onBackResolved,
+    this.canAccess,
+    this.lifecycle,
+    this.accessChanges,
+    this.relationshipLookup,
+    this.onNotificationsTap,
+    this.bottomNavigationBar,
   });
 
   @override
@@ -39,6 +53,8 @@ class DatingChatPreviewHost extends StatefulWidget {
 
 class _DatingChatPreviewHostState extends State<DatingChatPreviewHost> {
   late DatingChatHandoffIntent _currentIntent;
+  bool _returning = false;
+  bool get _allowed => widget.canAccess?.call() ?? true;
 
   @override
   void initState() {
@@ -66,16 +82,25 @@ class _DatingChatPreviewHostState extends State<DatingChatPreviewHost> {
   }
 
   void _handleBack() {
+    if (!mounted || _returning || !(ModalRoute.of(context)?.isCurrent ?? false))
+      return;
     final backIntent = widget.coordinator.resolveBackNavigation(_currentIntent);
-    widget.onBackResolved?.call(backIntent);
 
-    if (backIntent.targetReturnScreen == 'chat_list') {
+    // A list selection is internal even when relationship revalidation uses
+    // the coordinator's Connections entry method.
+    if (_allowed && _currentIntent.returnLocation == 'chat_list') {
       _updateIntent(
         widget.coordinator.handleHomeDestinationSelected(
           DatingChatHandoffCoordinator.socialChatTabIndex,
           returnLocation: 'social_home',
         ),
       );
+    } else if (widget.onBackResolved != null) {
+      _returning = true;
+      widget.onBackResolved!(backIntent);
+    } else if (Navigator.of(context).canPop()) {
+      _returning = true;
+      Navigator.of(context).pop();
     }
   }
 
@@ -90,10 +115,30 @@ class _DatingChatPreviewHostState extends State<DatingChatPreviewHost> {
       ),
       child: Scaffold(
         backgroundColor: AndrilSocialColors.cream,
-        body: _buildContent(context),
+        body: widget.accessChanges == null
+            ? _buildGuardedContent(context)
+            : ListenableBuilder(
+                listenable: widget.accessChanges!,
+                builder: (context, _) => _buildGuardedContent(context)),
       ),
     );
   }
+
+  Widget _buildGuardedContent(BuildContext context) => PopScope(
+        canPop: !(_allowed && _currentIntent.returnLocation == 'chat_list'),
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) _handleBack();
+        },
+        child: !_allowed
+            ? ChatRouteDeniedScreen(
+                reason: 'Social chat preview unavailable.',
+                onReturn: _handleBack)
+            : widget.lifecycle == null
+                ? _buildContent(context)
+                : ModuleChatScope(
+                    lifecycle: widget.lifecycle!,
+                    child: _buildContent(context)),
+      );
 
   Widget _buildContent(BuildContext context) {
     final intent = _currentIntent;
@@ -127,13 +172,24 @@ class _DatingChatPreviewHostState extends State<DatingChatPreviewHost> {
     return AndrilChatsListScreen(
       key: const ValueKey('dating_chats_list_screen'),
       moduleConfig: AndrilModuleConfig.social,
+      onBackPressed: _handleBack,
+      onNotificationsTap: widget.onNotificationsTap,
+      bottomNavigationBar: widget.bottomNavigationBar,
       onOpenConversation: (item) {
-        final detailIntent = widget.coordinator.handleConversationEntry(
-          rawModule: 'social',
-          conversationId: item.id,
-          partner: item.partner,
-          returnLocation: 'chat_list',
-        );
+        if (!mounted ||
+            !_allowed ||
+            !identical(intent, _currentIntent) ||
+            !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+        final lookup = widget.relationshipLookup;
+        final detailIntent = lookup != null
+            ? widget.coordinator.handleConnectionsOpenChat(item.id,
+                lookup: lookup, returnLocation: 'chat_list')
+            : widget.coordinator.handleConversationEntry(
+                rawModule: 'social',
+                conversationId: item.id,
+                partner: item.partner,
+                returnLocation: 'chat_list',
+              );
         _updateIntent(detailIntent);
       },
     );

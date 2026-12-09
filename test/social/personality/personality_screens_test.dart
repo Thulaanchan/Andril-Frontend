@@ -94,9 +94,12 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Discover Your Vibe'), findsOneWidget);
-      expect(find.text('Private & Protected'), findsOneWidget);
-      expect(find.text('Completely Optional'), findsOneWidget);
+      expect(find.textContaining('Discover Your'), findsOneWidget);
+      expect(find.text('Communication'), findsOneWidget);
+      expect(find.text('Social Energy'), findsOneWidget);
+      expect(find.text('Planning Style'), findsOneWidget);
+      expect(find.text('Personal Space'), findsOneWidget);
+      expect(find.text('Private & Secure'), findsOneWidget);
 
       final startBtn = find.byKey(const Key('start_quiz_button'));
       await tester.ensureVisible(startBtn);
@@ -140,6 +143,8 @@ void main() {
 
       // Now Next button enabled
       expect(tester.widget<FilledButton>(nextBtn).onPressed, isNotNull);
+      await tester.ensureVisible(nextBtn);
+      await tester.pumpAndSettle();
       await tester.tap(nextBtn);
       await tester.pumpAndSettle();
 
@@ -150,6 +155,8 @@ void main() {
       // Since Q2 is optional, finish button is enabled
       final finishBtn = find.byKey(const Key('finish_quiz_button'));
       expect(tester.widget<FilledButton>(finishBtn).onPressed, isNotNull);
+      await tester.ensureVisible(finishBtn);
+      await tester.pumpAndSettle();
 
       await tester.tap(finishBtn);
       expect(completed, isTrue);
@@ -176,7 +183,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Review Answers'), findsOneWidget);
+      expect(find.text('Questionnaire Review'), findsOneWidget);
       expect(find.text('All Required Questions Answered'), findsOneWidget);
       expect(find.text('Exploring outdoors'), findsOneWidget);
       expect(find.text('Skipped (Optional)'), findsOneWidget);
@@ -221,9 +228,8 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Compatibility Highlights'), findsOneWidget);
-      expect(find.text('Long-term dating'), findsOneWidget);
-      expect(find.text('Coffee'), findsOneWidget);
+      expect(find.textContaining('Long-term dating'), findsOneWidget);
+      expect(find.textContaining('Coffee'), findsOneWidget);
       expect(find.text('8 km away'), findsOneWidget);
     });
   });

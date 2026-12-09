@@ -55,7 +55,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Learning Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Maya'), findsOneWidget);
       expect(find.text('Nila'), findsNothing);
       expect(find.text('Aira'), findsNothing);
@@ -72,7 +72,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Hobbies Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Nila'), findsOneWidget);
       expect(find.text('Maya'), findsNothing);
       expect(find.text('Aira'), findsNothing);
@@ -89,9 +89,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Social Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Aira'), findsOneWidget);
       expect(find.text('Ava'), findsOneWidget);
+      expect(find.byKey(const Key('conversation_Aira')), findsOneWidget);
+      expect(find.byKey(const Key('conversation_Ava')), findsOneWidget);
+      expect(find.byKey(const Key('online_status_Ava')), findsOneWidget);
       expect(find.text('Maya'), findsNothing);
       expect(find.text('Nila'), findsNothing);
     });
@@ -206,7 +209,7 @@ void main() {
 
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
       expect(router.state.uri.path, '/preview/chat/hobbies');
-      expect(find.text('Hobbies Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
     });
 
     testWidgets(
@@ -309,13 +312,22 @@ void main() {
       await tester.pumpWidget(MainAppChatRoutePreviewApp(router: router));
       await tester.pumpAndSettle();
 
+      void expectPreviewBalance40() {
+        final balance = find.descendant(
+          of: find.byKey(const Key('gift_picker_sheet')),
+          matching: find.byKey(const Key('coin_balance')),
+        );
+        expect(balance, findsOneWidget);
+        expect(tester.widget<Text>(balance).data, '40');
+      }
+
       // 1. Open gift picker sheet
       await tester.tap(find.byKey(const Key('open_gifts_button')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('gift_picker_sheet')), findsOneWidget);
       expect(find.byKey(const Key('gift_tile_0')), findsOneWidget);
-      expect(find.text('40 Coins'), findsOneWidget);
+      expectPreviewBalance40();
 
       // 2. Tap first gift tile to open confirmation
       await tester.tap(find.byKey(const Key('gift_tile_0')));
@@ -328,7 +340,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('confirm_gift_dialog')), findsNothing);
-      expect(find.text('40 Coins'), findsOneWidget);
+      expectPreviewBalance40();
 
       // 4. GiftPickerSheet remains open; tap visible gift tile again
       expect(find.byKey(const Key('gift_picker_sheet')), findsOneWidget);

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'social_discovery_scaffold.dart';
+import '../../../../app/themes/social/social_prototype_theme.dart';
 
 import '../../../../app/themes/social/social_theme.dart';
 import '../domain/social_candidate.dart';
@@ -36,11 +38,13 @@ class SocialSavedProfilesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return SocialDiscoveryScaffold(
+      title: 'Saved Profiles',
+      subtitle: 'Profiles you privately bookmarked.',
       backgroundColor: AndrilSocialColors.cream,
       appBar: AppBar(
         backgroundColor: AndrilSocialColors.cream,
-        foregroundColor: AndrilSocialColors.ink,
+        foregroundColor: SocialPrototypeColors.textPrimary,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded),
@@ -52,13 +56,11 @@ class SocialSavedProfilesScreen extends StatelessWidget {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: AndrilSocialColors.ink,
+            color: SocialPrototypeColors.textPrimary,
           ),
         ),
       ),
-      body: SafeArea(
-        child: _buildBody(context),
-      ),
+      body: SafeArea(child: _buildBody(context)),
     );
   }
 
@@ -69,9 +71,7 @@ class SocialSavedProfilesScreen extends StatelessWidget {
 
     if (isLoading) {
       return const Center(
-        child: CircularProgressIndicator(
-          color: AndrilSocialColors.royalPurple,
-        ),
+        child: CircularProgressIndicator(color: AndrilSocialColors.royalPurple),
       );
     }
 
@@ -85,8 +85,6 @@ class SocialSavedProfilesScreen extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth >= 600 ? 3 : 2;
-
         return Column(
           children: [
             // Notice: In-session bookmark notice
@@ -95,7 +93,7 @@ class SocialSavedProfilesScreen extends StatelessWidget {
               margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AndrilSocialColors.faintPurple,
+                color: SocialPrototypeColors.lavenderTint,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: AndrilSocialColors.royalPurple.withValues(alpha: 0.2),
@@ -114,7 +112,7 @@ class SocialSavedProfilesScreen extends StatelessWidget {
                       'Bookmarks are retained during your active session.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: AndrilSocialColors.ink,
+                        color: SocialPrototypeColors.textPrimary,
                       ),
                     ),
                   ),
@@ -123,19 +121,35 @@ class SocialSavedProfilesScreen extends StatelessWidget {
             ),
             // Profile Grid
             Expanded(
-              child: GridView.builder(
+              child: ListView.builder(
                 padding: const EdgeInsets.all(16.0),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: crossAxisCount,
-                  childAspectRatio: 0.68,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                ),
-                itemCount: savedProfiles.length,
+                itemCount: savedProfiles.length + 1,
                 itemBuilder: (context, index) {
+                  if (index == savedProfiles.length)
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 24,
+                      ),
+                      child: SizedBox(
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: onExploreMore,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: SocialPrototypeColors.actionPurple,
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: const Text('Explore people'),
+                        ),
+                      ),
+                    );
                   final candidate = savedProfiles[index];
-                  return _SavedProfileCard(
-                    candidate: candidate,
+                  return SocialPrototypeMemberRow(
+                    name: '${candidate.displayName}, ${candidate.age}',
+                    location: candidate.locationName ?? '',
+                    photoUrl: candidate.primaryPhotoUrl,
+                    verified: candidate.isVerified,
                     onTap: () => onOpenProfile?.call(candidate),
                     onRemove: () => onRemoveProfile?.call(candidate),
                   );
@@ -166,7 +180,7 @@ class SocialSavedProfilesScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: AndrilSocialColors.ink,
+                color: SocialPrototypeColors.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
@@ -175,7 +189,7 @@ class SocialSavedProfilesScreen extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
-                color: AndrilSocialColors.ink,
+                color: SocialPrototypeColors.textPrimary,
               ),
             ),
             const SizedBox(height: 20),
@@ -216,14 +230,17 @@ class SocialSavedProfilesScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: AndrilSocialColors.ink,
+                color: SocialPrototypeColors.textPrimary,
               ),
             ),
             SizedBox(height: 8),
             Text(
               'Signed-in module authorization is required to view saved profiles.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: AndrilSocialColors.ink),
+              style: TextStyle(
+                fontSize: 14,
+                color: SocialPrototypeColors.textPrimary,
+              ),
             ),
           ],
         ),
@@ -249,151 +266,19 @@ class SocialSavedProfilesScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: AndrilSocialColors.ink,
+                color: SocialPrototypeColors.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               errorMessage ?? 'An error occurred.',
               textAlign: TextAlign.center,
-              style:
-                  const TextStyle(fontSize: 14, color: AndrilSocialColors.ink),
+              style: const TextStyle(
+                fontSize: 14,
+                color: SocialPrototypeColors.textPrimary,
+              ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SavedProfileCard extends StatelessWidget {
-  final SocialCandidate candidate;
-  final VoidCallback? onTap;
-  final VoidCallback? onRemove;
-
-  const _SavedProfileCard({
-    required this.candidate,
-    this.onTap,
-    this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final photoUrl = candidate.primaryPhotoUrl;
-
-    return Semantics(
-      label: '${candidate.displayLabel}',
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        elevation: 2,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Photo Area
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (photoUrl != null && photoUrl.isNotEmpty)
-                      Image.network(
-                        photoUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _buildFallback(),
-                      )
-                    else
-                      _buildFallback(),
-                    // Remove bookmark button overlay
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: CircleAvatar(
-                        radius: 16,
-                        backgroundColor: Colors.black.withValues(alpha: 0.45),
-                        child: IconButton(
-                          padding: EdgeInsets.zero,
-                          icon: const Icon(
-                            Icons.bookmark_remove_rounded,
-                            size: 16,
-                            color: Colors.white,
-                          ),
-                          tooltip: 'Remove',
-                          onPressed: onRemove,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Card Details
-              Padding(
-                padding: const EdgeInsets.all(10.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            '${candidate.displayLabel}',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: AndrilSocialColors.ink,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (candidate.isVerified) ...[
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.verified_rounded,
-                            size: 14,
-                            color: Colors.blueAccent,
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      candidate.locationName ??
-                          (candidate.approximateDistanceKm != null
-                              ? '${candidate.approximateDistanceKm} km away'
-                              : 'Online'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AndrilSocialColors.ink.withValues(alpha: 0.65),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFallback() {
-    return Container(
-      color: AndrilSocialColors.faintPurple,
-      child: Center(
-        child: Text(
-          candidate.displayName.isNotEmpty
-              ? candidate.displayName[0].toUpperCase()
-              : '?',
-          style: const TextStyle(
-            fontSize: 36,
-            fontWeight: FontWeight.bold,
-            color: AndrilSocialColors.royalPurple,
-          ),
         ),
       ),
     );

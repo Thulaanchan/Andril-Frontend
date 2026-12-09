@@ -25,8 +25,7 @@ class CoinDot extends StatelessWidget {
   }
 }
 
-/// Exact reproduction of the HTML reference compact 5×2 Virtual Gift Picker Sheet.
-/// Supports module-specific gift catalogs and theme palettes.
+/// Shared five-column gift sheet. Catalogs and action colours remain module-scoped.
 class GiftPickerSheet extends StatelessWidget {
   final int balance;
   final ValueChanged<AndrilGift> onGiftTap;
@@ -47,31 +46,32 @@ class GiftPickerSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final width = media.size.width;
-    final tileHeight = width < 360 ? 98.0 : 108.0;
-    final desiredHeight = math.min(
-      545.0,
-      math.max(390.0, media.size.height * 0.68),
-    );
+    final shortViewport = media.size.height <= 720;
+    final narrowViewport = width < 365;
+    final tileHeight = narrowViewport
+        ? 94.0
+        : shortViewport
+            ? 96.0
+            : 107.0;
+    final maxSheetHeight = math.min(520.0, media.size.height * 0.88);
+    const columns = 5;
+    final rows = (giftCatalog.length / columns).ceil();
+    final gridHeight =
+        rows * tileHeight + (rows - 1) * (narrowViewport ? 5 : 7);
 
     return Container(
       key: const Key('gift_picker_sheet'),
-      height: desiredHeight,
+      constraints: BoxConstraints(maxHeight: maxSheetHeight),
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
       decoration: const BoxDecoration(
         borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
         color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x33204A41),
-            blurRadius: 35,
-            offset: Offset(0, -8),
-          ),
-        ],
       ),
       child: SafeArea(
         top: false,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             // Handle bar
             Container(
@@ -84,44 +84,44 @@ class GiftPickerSheet extends StatelessWidget {
               ),
             ),
 
-            // Header matching HTML: <h2>Virtual Gifts</h2> + Coin balance + Close btn
+            // The active module colour displays the supplied balance.
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    'Virtual Gifts',
+                    'Choose a Gift',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: theme.primary,
+                      color: theme.giftHeaderColor,
                       letterSpacing: -0.7,
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Container(
+                  key: const Key('gift_balance_badge'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFBF4E8),
-                    border: Border.all(color: const Color(0xFFF1D8B4)),
+                    color: theme.primary,
                     borderRadius: BorderRadius.circular(25),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const CoinDot(diameter: 12),
-                      const SizedBox(width: 5),
+                      const CoinDot(diameter: 19),
+                      const SizedBox(width: 7),
                       Text(
-                        '$balance Coins',
+                        '$balance',
                         key: const Key('coin_balance'),
                         style: const TextStyle(
-                          color: Color(0xFF8B4D08),
-                          fontSize: 12.5,
+                          color: Colors.white,
+                          fontSize: 14,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -145,14 +145,15 @@ class GiftPickerSheet extends StatelessWidget {
             const SizedBox(height: 14),
 
             // Exact 5-column × 2-row grid matching HTML
-            Expanded(
+            SizedBox(
+              height: gridHeight,
               child: GridView.builder(
                 key: const Key('gift_grid'),
                 physics: const ClampingScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 5,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 6,
+                  mainAxisSpacing: narrowViewport ? 5 : 7,
+                  crossAxisSpacing: narrowViewport ? 5 : 7,
                   mainAxisExtent: tileHeight,
                 ),
                 itemCount: giftCatalog.length,
@@ -162,45 +163,73 @@ class GiftPickerSheet extends StatelessWidget {
                     button: true,
                     label: 'Send ${gift.name}, ${gift.coins} coins',
                     child: Material(
-                      color: theme.giftTile,
-                      borderRadius: BorderRadius.circular(16),
+                      color: Colors.transparent,
+                      elevation: 0,
+                      borderRadius:
+                          BorderRadius.circular(narrowViewport ? 13 : 17),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         key: Key('gift_tile_$index'),
                         onTap: () => onGiftTap(gift),
                         child: Container(
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFE2EFED)),
+                            borderRadius:
+                                BorderRadius.circular(narrowViewport ? 13 : 17),
+                            gradient: LinearGradient(
+                              colors: [Colors.white, theme.giftTile],
+                            ),
+                            border: Border.all(
+                                color: Color.lerp(
+                                    Colors.white, theme.primary, .12)!),
                           ),
-                          padding: const EdgeInsets.fromLTRB(2, 4, 2, 6),
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: Image.asset(
-                                  gift.assetPath,
-                                  key: Key('gift_image_$index'),
-                                  fit: BoxFit.contain,
-                                  width: double.infinity,
-                                  filterQuality: FilterQuality.high,
-                                ),
-                              ),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                          padding: EdgeInsets.fromLTRB(
+                            narrowViewport ? 2 : 3,
+                            narrowViewport ? 3 : 4,
+                            narrowViewport ? 2 : 3,
+                            narrowViewport ? 6 : 8,
+                          ),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final imageHeight = math.min(
+                                narrowViewport
+                                    ? 62.0
+                                    : shortViewport
+                                        ? 65.0
+                                        : 73.0,
+                                math.max(0.0, constraints.maxHeight - 22),
+                              );
+                              return Column(
                                 children: [
-                                  const CoinDot(diameter: 10),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    '${gift.coins}',
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      color: Color(0xFF151F24),
-                                      fontWeight: FontWeight.w800,
+                                  SizedBox(
+                                    height: imageHeight,
+                                    child: Image.asset(
+                                      gift.assetPath,
+                                      key: Key('gift_image_$index'),
+                                      fit: BoxFit.contain,
+                                      width: double.infinity,
+                                      filterQuality: FilterQuality.high,
                                     ),
                                   ),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      CoinDot(
+                                        diameter: narrowViewport ? 13 : 17,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        '${gift.coins}',
+                                        style: TextStyle(
+                                          fontSize: narrowViewport ? 13 : 14,
+                                          color: const Color(0xFF151F24),
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ],
-                              ),
-                            ],
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -210,44 +239,38 @@ class GiftPickerSheet extends StatelessWidget {
               ),
             ),
 
-            // Footer matching HTML: Tap hint + Buy Coins button
+            // The module-specific purchase action stays aligned to the right.
             Padding(
-              padding: const EdgeInsets.only(top: 10, bottom: 2),
+              padding: const EdgeInsets.only(top: 13, bottom: 2),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  const Flexible(
-                    child: Text(
-                      'Tap a gift to view details',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF6B7280),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 44,
-                    child: ElevatedButton(
+                  Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(17),
+                    elevation: 0,
+                    child: InkWell(
                       key: const Key('buy_coins'),
-                      onPressed: onBuyCoins,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 2,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                      onTap: onBuyCoins,
+                      borderRadius: BorderRadius.circular(17),
+                      child: Ink(
+                        height: 44,
+                        decoration: BoxDecoration(
+                          gradient: theme.giftActionGradient,
+                          borderRadius: BorderRadius.circular(17),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                      ),
-                      child: const Text(
-                        'Buy Coins',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: narrowViewport ? 18 : 20,
+                        ),
+                        child: const Center(
+                          child: Text(
+                            'Buy Coins',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ),
                     ),

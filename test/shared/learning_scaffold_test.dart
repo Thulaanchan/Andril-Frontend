@@ -23,6 +23,7 @@ Widget _buildTestApp(Widget child, {TextScaler? textScaler, Size? size}) {
           )
         : MediaQuery(
             data: MediaQueryData(
+              size: const Size(800, 600),
               textScaler: textScaler ?? TextScaler.noScaling,
             ),
             child: child,
@@ -51,7 +52,7 @@ void main() {
     testWidgets('2. Correct order and labels', (tester) async {
       const expectedLabels = [
         'Home',
-        'Classrooms',
+        'Classroom',
         'Explore',
         'Chat',
         'Profile',
@@ -106,12 +107,12 @@ void main() {
       expect(navBar.selectedIndex, 1);
     });
 
-    testWidgets('5. Explore selection (index 2)', (tester) async {
+    testWidgets('5. Discover selection (index 2)', (tester) async {
       await tester.pumpWidget(
         _buildTestApp(
           const LearningScaffold(
             currentIndex: 2,
-            child: Text('Explore Content'),
+            child: Text('Discover Content'),
           ),
         ),
       );
@@ -196,6 +197,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Class'), findsOneWidget);
+      expect(tester.getSize(find.text('Class')).height, lessThan(18));
     });
 
     testWidgets('10. Responsive 360dp layout', (tester) async {
@@ -300,7 +303,7 @@ void main() {
 
       expect(find.text('Branch Home State'), findsOneWidget);
 
-      await tester.tap(find.text('Classrooms'));
+      await tester.tap(find.text('Classroom'));
       await tester.pumpAndSettle();
 
       expect(activeIndex, 1);
@@ -315,7 +318,8 @@ void main() {
       );
 
       expect(scaffold, isA<StatelessWidget>());
-      expect(scaffold.appBar, isNotNull);
+      await tester.pumpWidget(_buildTestApp(scaffold));
+      expect(find.byType(AndrilModuleAppBar), findsOneWidget);
       expect(scaffold.currentIndex, 0);
     });
   });

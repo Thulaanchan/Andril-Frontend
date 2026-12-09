@@ -269,7 +269,7 @@ class _CvEditorScreenState extends State<CvEditorScreen> {
       _currentDraft = updated;
       _statusBannerMessage = widget.onSaveDraft != null
           ? 'Draft "${updated.title}" saved.'
-          : 'Draft "${updated.title}" saved locally. Remote repository persistence contract pending.';
+          : 'Draft "${updated.title}" saved on this device. It will not appear elsewhere until syncing is available.';
     });
 
     widget.onSaveDraft?.call(updated);

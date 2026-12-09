@@ -13,17 +13,21 @@ class LanguageCard extends StatelessWidget {
     required this.language,
     required this.isSelected,
     required this.onTap,
+    this.compact = false,
     super.key,
   });
 
   final AppLanguage language;
   final bool isSelected;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration:
+          reduceMotion ? Duration.zero : const Duration(milliseconds: 200),
       curve: Curves.easeInOut,
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.9),
@@ -48,22 +52,28 @@ class LanguageCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(M2Spacing.radiusLg),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: M2Spacing.md,
-              vertical: M2Spacing.md,
-            ),
+            padding: compact
+                ? const EdgeInsets.symmetric(
+                    horizontal: M2Spacing.sm,
+                    vertical: M2Spacing.xs,
+                  )
+                : const EdgeInsets.symmetric(
+                    horizontal: M2Spacing.md,
+                    vertical: M2Spacing.md,
+                  ),
             child: Row(
               children: [
                 // Colored Language Badge
                 Container(
-                  width: 52.0,
-                  height: 52.0,
+                  width: compact ? 44 : 52,
+                  height: compact ? 44 : 52,
                   decoration: BoxDecoration(
                     gradient: language.badgeGradient,
                     borderRadius: BorderRadius.circular(M2Spacing.radiusMd),
                     boxShadow: [
                       BoxShadow(
-                        color: language.badgeGradient.colors.last.withValues(alpha: 0.3),
+                        color: language.badgeGradient.colors.last
+                            .withValues(alpha: 0.3),
                         blurRadius: 8.0,
                         offset: const Offset(0, 3),
                       ),
@@ -76,7 +86,7 @@ class LanguageCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: M2Spacing.md),
+                SizedBox(width: compact ? M2Spacing.sm : M2Spacing.md),
 
                 // Language Title and Subtitle
                 Expanded(
@@ -86,17 +96,27 @@ class LanguageCard extends StatelessWidget {
                     children: [
                       Text(
                         language.title,
-                        style: M2Typography.cardTitle,
+                        style: compact
+                            ? M2Typography.cardTitle.copyWith(
+                                fontSize: 16,
+                                height: 1.15,
+                              )
+                            : M2Typography.cardTitle,
                       ),
                       const SizedBox(height: M2Spacing.xxs),
                       Text(
                         language.subtitle,
-                        style: M2Typography.cardSubtitle,
+                        style: compact
+                            ? M2Typography.cardSubtitle.copyWith(
+                                fontSize: 12,
+                                height: 1.15,
+                              )
+                            : M2Typography.cardSubtitle,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: M2Spacing.xs),
+                SizedBox(width: compact ? M2Spacing.xxs : M2Spacing.xs),
 
                 // Radio Button Indicator
                 Container(
@@ -113,7 +133,9 @@ class LanguageCard extends StatelessWidget {
                   ),
                   child: Center(
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
                       width: isSelected ? 12.0 : 0.0,
                       height: isSelected ? 12.0 : 0.0,
                       decoration: const BoxDecoration(

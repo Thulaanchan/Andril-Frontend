@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
+
+import '../../../../app/themes/social/social_prototype_theme.dart';
 import '../../discovery/domain/social_candidate.dart';
 import '../domain/social_relationship.dart';
+import 'social_relationship_prototype_scaffold.dart';
 import 'social_relationship_viewmodel.dart';
 
-/// Presentation screen for Sent Dating Interest ('Sent Likes') (S11 Interest Sent).
-///
-/// Follows M5-FE-S11 presentation governance:
-/// - Displays caller's sent directional interest and relationship status.
-/// - Unreciprocated decisions remain confidential; reveals matching standing safely.
-/// - Provides profile navigation and refresh capability.
+/// S54: sent interest awaiting the other member's response.
 class SocialSentLikesScreen extends StatefulWidget {
   final SocialRelationshipViewModel viewModel;
   final ValueChanged<SocialCandidate>? onViewProfile;
@@ -30,7 +28,8 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
   void initState() {
     super.initState();
     widget.viewModel.addListener(_onViewModelChanged);
-    if (widget.onViewProfile != null || widget.viewModel.status == SocialRelationshipViewStatus.initial) {
+    if (widget.viewModel.usesMinimalLists ||
+        widget.viewModel.status == SocialRelationshipViewStatus.initial) {
       widget.viewModel.loadSentLikes();
     }
   }
@@ -56,251 +55,193 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final vm = widget.viewModel;
+    return SocialRelationshipPrototypeScaffold(
+      title: 'Pending Interest',
+      subtitle: 'Your expressed interests are still waiting.',
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.refresh_rounded),
+          tooltip: 'Refresh',
+          onPressed: vm.isLoading
+              ? null
+              : () => vm.loadSentLikes(refresh: true),
+        ),
+      ],
+      body: _buildBody(context, vm),
+    );
+  }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
+  Widget _buildBody(BuildContext context, SocialRelationshipViewModel vm) {
+    if (vm.isAccessDenied ||
+        (vm.usesMinimalLists && !vm.hasMinimalListAccess)) {
+      return _stateCard(
+        icon: Icons.lock_outline_rounded,
+        title: 'Access Restricted',
+        message:
+            vm.errorMessage ??
+            'Adult eligibility verification and Social opt-in are required.',
+        actionLabel: 'Retry',
+        onAction: () => vm.loadSentLikes(refresh: true),
+      );
+    }
+    if (vm.isServiceUnavailable) {
+      return _stateCard(
+        icon: Icons.cloud_off_outlined,
+        title: 'Service Preparing',
+        message:
+            vm.errorMessage ??
+            'Sent likes service is currently preparing and unavailable.',
+        actionLabel: 'Check Again',
+        onAction: () => vm.loadSentLikes(refresh: true),
+      );
+    }
+    if (vm.status == SocialRelationshipViewStatus.error) {
+      return _stateCard(
+        icon: Icons.error_outline_rounded,
+        title: 'Something Went Wrong',
+        message: vm.errorMessage ?? 'An unexpected error occurred.',
+        actionLabel: 'Try Again',
+        onAction: () => vm.loadSentLikes(refresh: true),
+      );
+    }
+    if (vm.usesMinimalLists) {
+      if (vm.isLoading) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      final entries = vm.minimalEntries(mutual: false);
+      if (entries.isEmpty) return _emptyState();
+      return RefreshIndicator(
+        onRefresh: () => vm.loadSentLikes(refresh: true),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           children: [
-            const Text('Sent Likes'),
-            if (vm.sentLikes.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.secondary,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '${vm.sentLikes.length}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSecondary,
-                    fontWeight: FontWeight.bold,
+            const Text(
+              'Sent Likes',
+              style: SocialPrototypeTypography.sectionTitle,
+            ),
+            const SizedBox(height: 12),
+            for (final entry in entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SocialRelationshipPrototypeCard(
+                  child: ListTile(
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(entry.displayName),
+                    subtitle: const Text('Interest Sent • No chat access'),
                   ),
                 ),
               ),
-            ],
+            if (vm.hasNextMinimalPage(mutual: false))
+              OutlinedButton(
+                onPressed: () => vm.loadMinimalList(mutual: false, next: true),
+                child: const Text('Next page'),
+              ),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
-            onPressed:
-                vm.isLoading ? null : () => vm.loadSentLikes(refresh: true),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: _buildBody(context, vm, theme),
-      ),
-    );
-  }
-
-  Widget _buildBody(
-    BuildContext context,
-    SocialRelationshipViewModel vm,
-    ThemeData theme,
-  ) {
-    if (vm.isAccessDenied) {
-      return _buildAccessDeniedState(theme, vm);
+      );
     }
-
-    if (vm.isServiceUnavailable) {
-      return _buildServiceUnavailableState(theme, vm);
-    }
-
-    if (vm.status == SocialRelationshipViewStatus.error) {
-      return _buildErrorState(theme, vm);
-    }
-
     if (vm.isLoading && vm.sentLikes.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
-
-    if (vm.sentLikes.isEmpty) {
-      return _buildEmptyState(theme);
-    }
+    if (vm.sentLikes.isEmpty) return _emptyState();
 
     return RefreshIndicator(
       onRefresh: () => vm.loadSentLikes(refresh: true),
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: vm.sentLikes.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final rel = vm.sentLikes[index];
-          return _buildSentLikeCard(context, rel, vm, theme);
-        },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        children: [
+          const Text(
+            'Sent Likes',
+            style: SocialPrototypeTypography.sectionTitle,
+          ),
+          const SizedBox(height: 12),
+          ...vm.sentLikes.map(
+            (relationship) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _sentCard(relationship),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSentLikeCard(
-    BuildContext context,
-    SocialRelationship rel,
-    SocialRelationshipViewModel vm,
-    ThemeData theme,
-  ) {
-    final candidate = rel.candidate;
+  Widget _sentCard(SocialRelationship relationship) {
+    final candidate = relationship.candidate;
+    final isMatched = relationship.hasActiveMatch;
 
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: CircleAvatar(
-          radius: 26,
-          backgroundColor: theme.colorScheme.primaryContainer,
-          backgroundImage: candidate.primaryPhotoUrl != null
-              ? NetworkImage(candidate.primaryPhotoUrl!)
-              : null,
-          child: candidate.primaryPhotoUrl == null
-              ? Icon(Icons.person, color: theme.colorScheme.onPrimaryContainer)
-              : null,
-        ),
-        title: Row(
-          children: [
-            Flexible(
-              child: Text(
-                '${candidate.displayLabel}',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (candidate.isVerified) ...[
-              const SizedBox(width: 4),
-              Icon(Icons.verified, size: 16, color: theme.colorScheme.primary),
-            ],
-          ],
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            if (candidate.approximateDistanceKm != null)
-              Text('${candidate.approximateDistanceKm} km away'),
-            const SizedBox(height: 6),
-            _buildStatusChip(rel.state, theme),
-          ],
-        ),
-        trailing: const Icon(Icons.chevron_right),
+    return SocialRelationshipPrototypeCard(
+      padding: const EdgeInsets.all(12),
+      child: InkWell(
         onTap: () => widget.onViewProfile?.call(candidate),
-      ),
-    );
-  }
-
-  Widget _buildStatusChip(SocialRelationshipState state, ThemeData theme) {
-    Color bg;
-    Color fg;
-    String label;
-
-    switch (state) {
-      case SocialRelationshipState.matched:
-        bg = Colors.green.withAlpha(38);
-        fg = Colors.green.shade800;
-        label = 'Matched';
-        break;
-      case SocialRelationshipState.passed:
-        bg = Colors.grey.withAlpha(38);
-        fg = Colors.grey.shade700;
-        label = 'Passed';
-        break;
-      case SocialRelationshipState.revoked:
-        bg = Colors.orange.withAlpha(38);
-        fg = Colors.orange.shade800;
-        label = 'Revoked';
-        break;
-      case SocialRelationshipState.pendingUnilateral:
-      default:
-        bg = theme.colorScheme.primaryContainer.withAlpha(128);
-        fg = theme.colorScheme.onPrimaryContainer;
-        label = 'Interest Sent';
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: fg,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(ThemeData theme) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        borderRadius: BorderRadius.circular(16),
+        child: Row(
           children: [
-            Icon(
-              Icons.send_outlined,
-              size: 64,
-              color: theme.colorScheme.secondary.withAlpha(128),
+            SocialRelationshipAvatar(
+              photoUrl: candidate.primaryPhotoUrl,
+              size: 76,
+              semanticLabel: 'Profile image for ' + candidate.displayName,
             ),
-            const SizedBox(height: 16),
-            Text(
-              'No Sent Likes',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          candidate.displayName +
+                              ', ' +
+                              candidate.age.toString(),
+                          style: SocialPrototypeTypography.cardTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (candidate.isVerified) ...[
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.verified_rounded,
+                          size: 17,
+                          color: SocialPrototypeColors.primaryPurple,
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    isMatched ? 'Mutual match' : 'Interest Sent',
+                    style: SocialPrototypeTypography.body.copyWith(
+                      color: isMatched
+                          ? const Color(0xFF168B68)
+                          : SocialPrototypeColors.textSecondary,
+                    ),
+                  ),
+                  if (!isMatched) ...[
+                    const SizedBox(height: 2),
+                    const Text(
+                      'No chat access',
+                      style: SocialPrototypeTypography.caption,
+                    ),
+                  ],
+                  if (candidate.approximateDistanceKm != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      candidate.approximateDistanceKm.toString() + ' km away',
+                      style: SocialPrototypeTypography.caption,
+                    ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              "When you like someone's profile, they will appear here while pending their decision.",
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (widget.onExplore != null) ...[
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                icon: const Icon(Icons.explore),
-                label: const Text('Discover People'),
-                onPressed: widget.onExplore,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAccessDeniedState(
-      ThemeData theme, SocialRelationshipViewModel vm) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.lock_outline, size: 56, color: theme.colorScheme.error),
-            const SizedBox(height: 16),
-            Text('Access Restricted', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(
-              vm.errorMessage ??
-                  'Adult eligibility verification and Social opt-in are required.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: () => vm.loadSentLikes(refresh: true),
-              child: const Text('Retry'),
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: SocialPrototypeColors.primaryPurple,
             ),
           ],
         ),
@@ -308,58 +249,71 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
     );
   }
 
-  Widget _buildServiceUnavailableState(
-    ThemeData theme,
-    SocialRelationshipViewModel vm,
-  ) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.cloud_off_outlined,
-                size: 56, color: theme.colorScheme.secondary),
-            const SizedBox(height: 16),
-            Text('Service Preparing', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(
-              vm.errorMessage ??
-                  'Sent likes service is currently preparing and unavailable.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: () => vm.loadSentLikes(refresh: true),
-              child: const Text('Check Again'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildErrorState(ThemeData theme, SocialRelationshipViewModel vm) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, size: 56, color: theme.colorScheme.error),
-            const SizedBox(height: 16),
-            Text('Something Went Wrong', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(vm.errorMessage ?? 'An unexpected error occurred.',
-                textAlign: TextAlign.center),
-            const SizedBox(height: 16),
+  Widget _emptyState() => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.send_outlined,
+            size: 62,
+            color: SocialPrototypeColors.copperAccent,
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'No Sent Likes',
+            style: SocialPrototypeTypography.headline,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            "When you like someone's profile, they will appear here while pending their decision.",
+            textAlign: TextAlign.center,
+            style: SocialPrototypeTypography.body,
+          ),
+          if (widget.onExplore != null) ...[
+            const SizedBox(height: 20),
             FilledButton(
-              onPressed: () => vm.loadSentLikes(refresh: true),
-              child: const Text('Try Again'),
+              onPressed: widget.onExplore,
+              child: const Text('Discover People'),
             ),
+          ],
+          const SizedBox(height: 4),
+          const Text('Sent Likes', style: SocialPrototypeTypography.caption),
+        ],
+      ),
+    ),
+  );
+
+  Widget _stateCard({
+    required IconData icon,
+    required String title,
+    required String message,
+    required String actionLabel,
+    required VoidCallback onAction,
+  }) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: SocialRelationshipPrototypeCard(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: SocialPrototypeColors.copperAccent),
+            const SizedBox(height: 12),
+            Text(title, style: SocialPrototypeTypography.headline),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: SocialPrototypeTypography.body,
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
+            const SizedBox(height: 4),
+            const Text('Sent Likes', style: SocialPrototypeTypography.caption),
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }

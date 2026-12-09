@@ -9,8 +9,11 @@ import 'package:andril_mobile/shared_core/privacy/screens/eligibility_policies_s
 import '../authentication/test_doubles/mock_auth_repository.dart';
 import '../module_activation/test_doubles/mock_starter_module_repository.dart';
 import '../privacy/test_doubles/mock_eligibility_repository.dart';
+import '../privacy/fixtures/synthetic_policy_fixtures.dart';
+import 'visual_test_font.dart';
 
 void main() {
+  setUpAll(loadVisualTestFont);
   Future<void> captureFinalScreenshot({
     required WidgetTester tester,
     required Widget widget,
@@ -25,6 +28,7 @@ void main() {
         key: repaintKey,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
+          theme: visualTestTheme,
           home: Scaffold(
             body: widget,
           ),
@@ -34,10 +38,12 @@ void main() {
     await tester.pump();
     await tester.runAsync(() async {
       final element = repaintKey.currentContext!;
-      await precacheImage(
-        const AssetImage('assets/branding/andril_black_logo.png'),
-        element,
-      );
+      await Future.wait([
+        'assets/branding/andril_black_logo.png',
+        'assets/images/shared_core/onboarding/10 Choose_Modules_No_Logo_1440x3120/learning.png',
+        'assets/images/shared_core/onboarding/10 Choose_Modules_No_Logo_1440x3120/hobbies.png',
+        'assets/images/shared_core/onboarding/10 Choose_Modules_No_Logo_1440x3120/social.png',
+      ].map((path) => precacheImage(AssetImage(path), element)));
     });
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -79,7 +85,9 @@ void main() {
 
     testWidgets('captures rendered Screen 09 Eligibility & Policies',
         (tester) async {
-      final eligRepo = MockEligibilityRepository();
+      final eligRepo = MockEligibilityRepository(
+        initialPolicies: SyntheticPolicyFixtures.defaultFixtures(),
+      );
       await captureFinalScreenshot(
         tester: tester,
         widget: EligibilityPoliciesScreen(repository: eligRepo),

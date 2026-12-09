@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../app/themes/social/social_theme.dart';
+import '../../profile/screens/social_profile_prototype.dart';
 import '../domain/social_preferences_model.dart';
 
 /// Screen S81: Edit Discovery Languages.
@@ -17,6 +17,7 @@ class SocialDiscoveryLanguagesScreen extends StatefulWidget {
   final List<String>? availableLanguages;
   final ValueChanged<Set<String>>? onSave;
   final VoidCallback? onCancel;
+  final Future<bool> Function(Set<String>)? onPersist;
   final SocialPreferencesModel? preferencesContext;
   final ValueChanged<SocialPreferencesModel>? onApplyPreferences;
 
@@ -26,6 +27,7 @@ class SocialDiscoveryLanguagesScreen extends StatefulWidget {
     this.availableLanguages,
     this.onSave,
     this.onCancel,
+    this.onPersist,
     this.preferencesContext,
     this.onApplyPreferences,
   });
@@ -40,6 +42,8 @@ class _SocialDiscoveryLanguagesScreenState
   late Set<String> _selectedLanguages;
   late TextEditingController _searchController;
   String _searchQuery = '';
+  bool _saving = false;
+  String? _saveError;
 
   List<String> get _languages =>
       widget.availableLanguages ?? SocialPreferencesModel.defaultLanguages;
@@ -47,7 +51,9 @@ class _SocialDiscoveryLanguagesScreenState
   List<String> get _filteredLanguages {
     if (_searchQuery.trim().isEmpty) return _languages;
     final query = _searchQuery.trim().toLowerCase();
-    return _languages.where((lang) => lang.toLowerCase().contains(query)).toList();
+    return _languages
+        .where((lang) => lang.toLowerCase().contains(query))
+        .toList();
   }
 
   @override
@@ -68,6 +74,7 @@ class _SocialDiscoveryLanguagesScreenState
   }
 
   void _toggleLanguage(String language) {
+    if (_saving) return;
     setState(() {
       if (_selectedLanguages.contains(language)) {
         _selectedLanguages.remove(language);
@@ -78,16 +85,31 @@ class _SocialDiscoveryLanguagesScreenState
   }
 
   void _clearAll() {
+    if (_saving) return;
     setState(() {
       _selectedLanguages.clear();
     });
   }
 
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_saving) return;
     final unmodifiableSelection = Set<String>.unmodifiable(_selectedLanguages);
+    final persist = widget.onPersist;
+    if (persist != null) {
+      setState(() { _saving = true; _saveError = null; });
+      var saved = false;
+      try { saved = await persist(unmodifiableSelection); } catch (_) { saved = false; }
+      if (!mounted) return;
+      setState(() { _saving = false; });
+      if (!saved) {
+        setState(() => _saveError = 'Languages could not be verified as saved. Reload and try again.');
+        return;
+      }
+    }
     widget.onSave?.call(unmodifiableSelection);
 
-    if (widget.preferencesContext != null && widget.onApplyPreferences != null) {
+    if (widget.preferencesContext != null &&
+        widget.onApplyPreferences != null) {
       final updatedModel = widget.preferencesContext!.copyWith(
         languages: _selectedLanguages,
       );
@@ -101,199 +123,129 @@ class _SocialDiscoveryLanguagesScreenState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final filtered = _filteredLanguages;
-
-    return Scaffold(
-      backgroundColor: AndrilSocialColors.cream,
-      appBar: AppBar(
-        backgroundColor: AndrilSocialColors.cream,
-        foregroundColor: AndrilSocialColors.ink,
-        elevation: 0,
-        leading: IconButton(
-          key: const Key('cancel_languages_button'),
-          icon: const Icon(Icons.close_rounded),
-          tooltip: 'Cancel',
-          onPressed: widget.onCancel ?? () => Navigator.of(context).maybePop(),
-        ),
-        title: const Text(
-          'Edit Discovery Languages',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AndrilSocialColors.ink,
-          ),
-        ),
-        actions: [
-          if (_selectedLanguages.isNotEmpty)
-            TextButton(
-              key: const Key('clear_all_languages_button'),
-              onPressed: _clearAll,
-              style: TextButton.styleFrom(
-                foregroundColor: AndrilSocialColors.royalPurple,
-              ),
-              child: const Text(
-                'Clear All',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Informational header
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: Colors.white,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return SocialDiscoveryScaffold(
+        title: 'Edit Discovery Languages',
+        subtitle: 'Choose languages you communicate in.',
+        appBar: AppBar(
+            leading: IconButton(
+                key: const Key('cancel_languages_button'),
+                tooltip: 'Cancel',
+                icon: const Icon(Icons.arrow_back),
+                onPressed:
+                    widget.onCancel ?? () => Navigator.of(context).maybePop()),
+            actions: [
+              if (_selectedLanguages.isNotEmpty)
+                TextButton(
+                    key: const Key('clear_all_languages_button'),
+                    onPressed: _clearAll,
+                    child: const Text('Clear All'))
+            ]),
+        body: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Select the languages you prefer members in Discovery to speak.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: const Color(0xFF6B7280),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  // Search bar
+                  const Text(
+                      'Select the languages you prefer members in Discovery to speak.',
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: SocialPrototypeColors.textSecondary)),
+                  const SizedBox(height: 12),
+                  if (_saveError != null) Text(_saveError!, key: const Key('language_save_error')),
                   TextField(
-                    key: const Key('language_search_field'),
-                    controller: _searchController,
-                    onChanged: (val) {
-                      setState(() {
-                        _searchQuery = val;
-                      });
-                    },
-                    decoration: InputDecoration(
-                      hintText: 'Search languages...',
-                      hintStyle: const TextStyle(color: Color(0xFF6B7280)),
-                      prefixIcon: const Icon(Icons.search, color: Color(0xFF6B7280)),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, size: 18),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() {
-                                  _searchQuery = '';
-                                });
-                              },
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: AndrilSocialColors.cream,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AndrilSocialColors.border),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AndrilSocialColors.border),
-                      ),
-                    ),
-                  ),
+                      key: const Key('language_search_field'),
+                      controller: _searchController,
+                      onChanged: (value) =>
+                          setState(() => _searchQuery = value),
+                      decoration: InputDecoration(
+                          hintText: 'Search languages...',
+                          filled: true,
+                          fillColor: Colors.white,
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _searchQuery.isEmpty
+                              ? null
+                              : IconButton(
+                                  icon: const Icon(Icons.clear, size: 18),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _searchQuery = '');
+                                  }),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: const BorderSide(
+                                  color: SocialPrototypeColors.borderLight)),
+                          enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: const BorderSide(
+                                  color: SocialPrototypeColors.borderLight)))),
                   const SizedBox(height: 8),
-                  Text(
-                    'Selected (${_selectedLanguages.length})',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: AndrilSocialColors.royalPurple,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1, color: AndrilSocialColors.border),
-
-            // Languages list
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
-                      child: Padding(
+                  Text('Selected (${_selectedLanguages.length})',
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: SocialPrototypeColors.primaryPurple)),
+                  const SizedBox(height: 16),
+                  if (filtered.isEmpty)
+                    Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                          'No languages found matching "$_searchQuery".',
-                          style: const TextStyle(color: Color(0xFF6B7280)),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: filtered.length,
-                      separatorBuilder: (context, index) =>
-                          const Divider(height: 1, indent: 16, endIndent: 16, color: AndrilSocialColors.border),
-                      itemBuilder: (context, index) {
-                        final language = filtered[index];
-                        final isSelected = _selectedLanguages.contains(language);
-
-                        return CheckboxListTile(
-                          key: Key('language_tile_$language'),
-                          title: Text(
-                            language,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                              color: AndrilSocialColors.ink,
-                            ),
-                          ),
-                          value: isSelected,
-                          activeColor: AndrilSocialColors.royalPurple,
-                          checkColor: Colors.white,
-                          onChanged: (_) => _toggleLanguage(language),
-                          controlAffinity: ListTileControlAffinity.trailing,
-                        );
-                      },
-                    ),
-            ),
-
-            // Bottom Sticky Save Button
-            Container(
-              padding: const EdgeInsets.all(16.0),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, -3),
-                  ),
-                ],
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  key: const Key('save_languages_button'),
-                  onPressed: _handleSave,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AndrilSocialColors.royalPurple,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: const Text(
-                    'Save Languages',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+                            'No languages found matching "$_searchQuery".',
+                            textAlign: TextAlign.center))
+                  else
+                    SocialProfileSurface(
+                        radius: 18,
+                        padding: EdgeInsets.zero,
+                        child: ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, __) => const Divider(
+                                height: 1,
+                                indent: 20,
+                                endIndent: 20,
+                                color: SocialPrototypeColors.borderSubtle),
+                            itemBuilder: (context, index) {
+                              final language = filtered[index];
+                              return Material(
+                                  color: Colors.transparent,
+                                  child: CheckboxListTile(
+                                      key: Key('language_tile_$language'),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 20, vertical: 8),
+                                      title: Text(language,
+                                          style: const TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                              color: SocialPrototypeColors
+                                                  .textPrimary)),
+                                      value:
+                                          _selectedLanguages.contains(language),
+                                      onChanged: (_) =>
+                                          _toggleLanguage(language),
+                                      activeColor:
+                                          SocialPrototypeColors.primaryPurple,
+                                      controlAffinity:
+                                          ListTileControlAffinity.trailing));
+                            })),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                      height: 52,
+                      child: ElevatedButton(
+                          key: const Key('save_languages_button'),
+                          onPressed: _saving ? null : _handleSave,
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor:
+                                  SocialPrototypeColors.primaryPurple,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16))),
+                          child: const Text('Save Languages',
+                              style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'Roboto')))),
+                ])));
   }
 }

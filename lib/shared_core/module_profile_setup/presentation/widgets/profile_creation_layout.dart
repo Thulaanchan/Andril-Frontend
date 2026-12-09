@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../domain/models/profile_submission_result.dart';
+import '../../../onboarding/presentation/localization/onboarding_localizations.dart';
 import '../../../../app/themes/shared_core/components/m2_buttons.dart';
 import '../viewmodels/module_profile_viewmodel.dart';
 import 'module_progress_badge.dart';
@@ -18,6 +20,7 @@ class ProfileCreationLayout extends StatelessWidget {
     required this.onContinue,
     this.onPickProfilePhoto,
     this.onAddGalleryPhoto,
+    this.onOpenPreferences,
   });
 
   final ModuleProfileViewModel viewModel;
@@ -25,17 +28,24 @@ class ProfileCreationLayout extends StatelessWidget {
   final VoidCallback onContinue;
   final VoidCallback? onPickProfilePhoto;
   final VoidCallback? onAddGalleryPhoto;
+  final Future<bool> Function(ProfileSubmissionResult)? onOpenPreferences;
 
   void _handleContinue(BuildContext context) async {
     final success = await viewModel.saveProfile();
-    if (success) {
-      onContinue();
+    if (success && context.mounted) {
+      await viewModel.openPreferences(onOpenPreferences ??
+          (_) async {
+            if (!context.mounted) return false;
+            onContinue();
+            return true;
+          });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final config = viewModel.config;
+    final l10n = OnboardingLocalizations.of(context);
 
     return Scaffold(
       backgroundColor: config.backgroundColor,
@@ -144,7 +154,7 @@ class ProfileCreationLayout extends StatelessWidget {
                 isRequired: config.isProfilePhotoRequired,
                 photoPath: viewModel.profilePhotoPath,
                 helperText: config.profilePhotoHelperText,
-                errorText: viewModel.photoError,
+                errorText: l10n.profileMessage(viewModel.photoError),
                 isLoading: viewModel.isLoading || viewModel.isPhotoLoading,
                 onPickPhoto: onPickProfilePhoto ??
                     () => viewModel.pickProfilePhoto(context: context),
@@ -164,7 +174,10 @@ class ProfileCreationLayout extends StatelessWidget {
                       placeholder: config.displayNamePlaceholder,
                       helperText: config.displayNameHelperText,
                       initialValue: viewModel.displayName,
-                      errorText: viewModel.displayNameError,
+                      errorText:
+                          l10n.profileMessage(viewModel.displayNameError),
+                      availabilityState: viewModel.availabilityState,
+                      onRetry: () => viewModel.checkDisplayNameAvailability(),
                       primaryColor: config.primaryColor,
                       onChanged: viewModel.setDisplayName,
                     ),
@@ -175,6 +188,7 @@ class ProfileCreationLayout extends StatelessWidget {
                       placeholder: config.aboutMePlaceholder,
                       initialValue: viewModel.aboutMe,
                       maxLength: config.aboutMeMaxLength,
+                      errorText: l10n.profileMessage(viewModel.aboutMeError),
                       primaryColor: config.primaryColor,
                       onChanged: viewModel.setAboutMe,
                     ),
@@ -185,7 +199,18 @@ class ProfileCreationLayout extends StatelessWidget {
                       selectedLocation: viewModel.location,
                       placeholder: config.locationPlaceholder,
                       helperText: config.locationHelperText,
-                      options: config.locationOptions,
+                      options: viewModel.locationOptions,
+                      isLoading: viewModel.isLocationLoading,
+                      isUnavailable: viewModel.locationServiceUnavailable,
+                      onRetry: viewModel.loadLocations,
+                      retryText: l10n.retryButton,
+                      statusText: viewModel.isLocationLoading
+                          ? l10n.profileCatalogLoading
+                          : viewModel.locationServiceUnavailable
+                              ? l10n.profileCatalogUnavailable
+                              : viewModel.locationOptions.isEmpty
+                                  ? l10n.profileCatalogEmpty
+                                  : null,
                       primaryColor: config.primaryColor,
                       onChanged: viewModel.setLocation,
                       onClear: viewModel.clearLocation,
@@ -241,7 +266,7 @@ class ProfileCreationLayout extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                viewModel.generalError!,
+                                l10n.profileMessage(viewModel.generalError)!,
                                 style: const TextStyle(
                                   color: Color(0xFFB91C1C),
                                   fontSize: 13,

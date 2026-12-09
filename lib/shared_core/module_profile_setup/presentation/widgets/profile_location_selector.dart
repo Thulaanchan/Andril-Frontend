@@ -11,6 +11,11 @@ class ProfileLocationSelector extends StatelessWidget {
     required this.primaryColor,
     required this.onChanged,
     required this.onClear,
+    this.isLoading = false,
+    this.isUnavailable = false,
+    this.onRetry,
+    this.statusText,
+    this.retryText = 'Retry',
   });
 
   final String selectedLocation;
@@ -20,6 +25,11 @@ class ProfileLocationSelector extends StatelessWidget {
   final Color primaryColor;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
+  final bool isLoading;
+  final bool isUnavailable;
+  final VoidCallback? onRetry;
+  final String? statusText;
+  final String retryText;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +60,9 @@ class ProfileLocationSelector extends StatelessWidget {
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               isExpanded: true,
-              value: hasSelection ? selectedLocation : null,
+              value: hasSelection && options.contains(selectedLocation)
+                  ? selectedLocation
+                  : null,
               hint: Text(
                 placeholder,
                 style: const TextStyle(
@@ -62,9 +74,16 @@ class ProfileLocationSelector extends StatelessWidget {
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        InkWell(
-                          onTap: onClear,
-                          child: const Icon(
+                        IconButton(
+                          tooltip: 'Clear location',
+                          onPressed:
+                              isLoading || isUnavailable ? null : onClear,
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(
                             Icons.close_rounded,
                             size: 18,
                             color: Color(0xFF64748B),
@@ -108,15 +127,21 @@ class ProfileLocationSelector extends StatelessWidget {
                   ),
                 );
               }).toList(),
-              onChanged: (val) {
-                if (val != null) {
-                  onChanged(val);
-                }
-              },
+              onChanged: isLoading || isUnavailable
+                  ? null
+                  : (val) {
+                      if (val != null) {
+                        onChanged(val);
+                      }
+                    },
             ),
           ),
         ),
 
+        if (statusText != null) Text(statusText!),
+        if (isUnavailable)
+          TextButton(
+              onPressed: isLoading ? null : onRetry, child: Text(retryText)),
         // Privacy explanation
         const SizedBox(height: 6),
         Row(

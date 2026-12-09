@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../../../../../core/security/session/session_controller.dart';
 import '../../domain/entities/learning_growth_evidence.dart';
 import '../../domain/repositories/i_learning_growth_repository.dart';
+import '../../../profile/domain/entities/learning_profile.dart';
+import '../../../profile/domain/repositories/profile_repository.dart';
 
 /// Presentation statuses for Learning Growth Dashboard (LRN-04).
 enum LearningGrowthViewStatus {
@@ -43,7 +45,9 @@ class LearningGrowthViewModel extends ChangeNotifier {
   final ILearningGrowthRepository repository;
   final SessionController? sessionController;
   final bool isLearningActivated;
-  final String currentProfileId;
+  String currentProfileId;
+  String currentAccountId;
+  final ProfileRepository? profileRepository;
   final String currentDisplayName;
 
   VoidCallback? _unregisterSessionClearer;
@@ -62,6 +66,7 @@ class LearningGrowthViewModel extends ChangeNotifier {
 
   int _requestEpoch = 0;
   bool _disposed = false;
+  bool _revoked = false;
 
   /// Notice displayed when running in local presentation mode.
   static const String disconnectedNotice =
@@ -76,6 +81,8 @@ class LearningGrowthViewModel extends ChangeNotifier {
     this.sessionController,
     this.isLearningActivated = false,
     this.currentProfileId = 'current_learner_prof',
+    this.profileRepository,
+    this.currentAccountId = '',
     this.currentDisplayName = 'Current Learner',
     List<LearningGrowthEvidence>? initialEvidence,
     List<LearningTrackedSkill>? initialSkills,
@@ -203,11 +210,23 @@ class LearningGrowthViewModel extends ChangeNotifier {
     notifyListeners();
 
     final currentEpoch = ++_requestEpoch;
-
     try {
+      final profiles = profileRepository;
+      if (profiles != null) {
+        final result = await profiles.getProfile();
+        if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
+        if (result is! ProfileSuccess<LearningProfile> ||
+            !result.data.isActivated) {
+          _onSessionCleared();
+          return;
+        }
+        currentProfileId = result.data.profileId;
+        currentAccountId = result.data.accountId;
+      }
+
       final summaryResult = await repository.getGrowthSummary();
 
-      if (_disposed || currentEpoch != _requestEpoch) return;
+      if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
 
       if (summaryResult.failureType ==
           LearningGrowthFailureType.serviceUnavailable) {
@@ -218,6 +237,7 @@ class LearningGrowthViewModel extends ChangeNotifier {
       }
 
       if (summaryResult.failureType == LearningGrowthFailureType.accessDenied) {
+        _onSessionCleared();
         _status = LearningGrowthViewStatus.accessDenied;
         _errorMessage = summaryResult.errorMessage;
         notifyListeners();
@@ -234,11 +254,34 @@ class LearningGrowthViewModel extends ChangeNotifier {
 
       // If backend returned empty in presentation mode, load evidence and skills lists
       final evidenceResult = await repository.getEvidenceList();
+      if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
       final skillsResult = await repository.getTrackedSkills();
 
-      if (_disposed || currentEpoch != _requestEpoch) return;
+      if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
 
-      _evidence = List.unmodifiable(evidenceResult.data ?? const []);
+      if (evidenceResult.isFailure || skillsResult.isFailure) {
+        _evidence = const [];
+        _skills = const [];
+        _summary = const LearningGrowthSummary();
+        if (evidenceResult.failureType ==
+                LearningGrowthFailureType.accessDenied ||
+            skillsResult.failureType ==
+                LearningGrowthFailureType.accessDenied) {
+          _onSessionCleared();
+        } else {
+          _status = LearningGrowthViewStatus.unavailableService;
+          _errorMessage =
+              evidenceResult.errorMessage ?? skillsResult.errorMessage;
+          notifyListeners();
+        }
+        return;
+      }
+      _evidence = List.unmodifiable(
+          (evidenceResult.data ?? const <LearningGrowthEvidence>[]).where((e) =>
+              e.module == 'learning' &&
+              e.isPrivate &&
+              e.learningProfileId == currentProfileId &&
+              (currentAccountId.isEmpty || e.accountId == currentAccountId)));
       _skills = List.unmodifiable(skillsResult.data ?? const []);
 
       _summary = LearningGrowthSummary.fromData(
@@ -251,7 +294,7 @@ class LearningGrowthViewModel extends ChangeNotifier {
           : LearningGrowthViewStatus.ready;
       notifyListeners();
     } catch (e) {
-      if (_disposed || currentEpoch != _requestEpoch) return;
+      if (!_isAuthorized() || currentEpoch != _requestEpoch) return;
       _status = LearningGrowthViewStatus.error;
       _errorMessage =
           'An unexpected error occurred while loading growth records.';
@@ -277,7 +320,8 @@ class LearningGrowthViewModel extends ChangeNotifier {
     }
 
     const opKey = 'record_self_reported';
-    _activeOperations.add(opKey);
+    if (!_activeOperations.add(opKey)) return false;
+    final epoch = _requestEpoch;
     notifyListeners();
 
     try {
@@ -291,18 +335,22 @@ class LearningGrowthViewModel extends ChangeNotifier {
 
       _activeOperations.remove(opKey);
 
-      final newEvidence = result.data ??
-          LearningGrowthEvidence.recordSelfReport(
-            id: 'ev_${DateTime.now().millisecondsSinceEpoch}',
-            accountId: 'acc_$currentProfileId',
-            learningProfileId: currentProfileId,
-            title: cleanTitle,
-            description: cleanDesc,
-            skillIds: skillIds,
-            skillNames: skillNames,
-            sourceReference: sourceReference,
-          );
-
+      if (!_isAuthorized() || epoch != _requestEpoch) return false;
+      final newEvidence = result.data;
+      if (!result.isSuccess ||
+          newEvidence == null ||
+          newEvidence.learningProfileId != currentProfileId ||
+          (currentAccountId.isNotEmpty &&
+              newEvidence.accountId != currentAccountId) ||
+          !newEvidence.isPrivate ||
+          !newEvidence.kind.isSelfReported) {
+        _errorMessage =
+            result.errorMessage ?? 'The evidence could not be saved.';
+        if (result.failureType == LearningGrowthFailureType.accessDenied)
+          _onSessionCleared();
+        if (_isAuthorized()) notifyListeners();
+        return false;
+      }
       _addEvidence(newEvidence);
       if (_status == LearningGrowthViewStatus.empty) {
         _status = LearningGrowthViewStatus.ready;
@@ -310,6 +358,7 @@ class LearningGrowthViewModel extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
+      if (!_isAuthorized() || epoch != _requestEpoch) return false;
       _activeOperations.remove(opKey);
       _errorMessage = 'Error recording self-reported evidence.';
       notifyListeners();
@@ -357,6 +406,7 @@ class LearningGrowthViewModel extends ChangeNotifier {
   }
 
   bool _isAuthorized() {
+    if (_disposed || _revoked) return false;
     final session = sessionController;
     if (session != null && session.phase != SessionPhase.signedIn) {
       return false;
@@ -365,12 +415,20 @@ class LearningGrowthViewModel extends ChangeNotifier {
   }
 
   void _onSessionCleared() {
+    if (_disposed) return;
+    _revoked = true;
+    if (profileRepository != null) {
+      currentProfileId = '';
+      currentAccountId = '';
+    }
     _evidence = const [];
     _skills = const [];
     _summary = const LearningGrowthSummary();
     _status = LearningGrowthViewStatus.accessDenied;
     _errorMessage = null;
     _activeOperations.clear();
+    _searchQuery = '';
+    _kindFilter = null;
     _requestEpoch++;
     notifyListeners();
   }
@@ -383,6 +441,8 @@ class LearningGrowthViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
+    _onSessionCleared();
     _disposed = true;
     _unregisterSessionClearer?.call();
     sessionController?.removeListener(_onSessionStateChanged);

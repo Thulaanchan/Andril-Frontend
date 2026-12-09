@@ -111,6 +111,14 @@ class HobbiesGalleryViewModel extends ChangeNotifier {
                 mediaUrl: m.mediaUrl,
                 hobbyTag: m.hobbyTag,
                 createdAt: m.createdAt,
+                visibility: m.isPrivate
+                    ? HobbiesGalleryMediaVisibility.privateOnly
+                    : HobbiesGalleryMediaVisibility.visible,
+                isCover: m.isCover,
+                mediaType: m.mediaType == 'video' ||
+                        (m.mediaType?.startsWith('video/') ?? false)
+                    ? HobbiesGalleryMediaType.video
+                    : HobbiesGalleryMediaType.photo,
               ))
           .toList(growable: false);
 

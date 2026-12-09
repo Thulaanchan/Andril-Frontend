@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/themes/hobbies/hobbies_colors.dart';
 import '../../../../app/themes/hobbies/hobbies_theme.dart';
 import '../../../../app/themes/hobbies/hobbies_typography.dart';
+import '../../gallery/presentation/widgets/hobbies_gallery_media_preview.dart';
 import '../widgets/andril_hobbies_scaffold.dart';
 
 /// Available presentation states for [HobbiesGalleryScreen].
@@ -22,6 +23,12 @@ enum HobbiesGalleryStatus {
   /// An unexpected error occurred while loading gallery media.
   error,
 }
+
+/// Supported media kinds in the Hobbies Media Gallery (HOB-01 / HOB-09).
+enum HobbiesGalleryMediaType { photo, video }
+
+/// Visibility / review status of a gallery item.
+enum HobbiesGalleryMediaVisibility { visible, privateOnly, pendingReview }
 
 /// Presentation model representing an item in the Hobbies Media Gallery.
 ///
@@ -50,6 +57,18 @@ class HobbiesGalleryItem {
   /// Timestamp when the media was recorded or uploaded.
   final DateTime? createdAt;
 
+  /// Media kind (photo or video).
+  final HobbiesGalleryMediaType mediaType;
+
+  /// Visibility / review status badge.
+  final HobbiesGalleryMediaVisibility visibility;
+
+  /// Optional formatted video duration label (e.g. '0:34').
+  final String? durationLabel;
+
+  /// Whether this item is marked as profile cover media.
+  final bool isCover;
+
   /// Creates a [HobbiesGalleryItem].
   const HobbiesGalleryItem({
     required this.id,
@@ -58,6 +77,10 @@ class HobbiesGalleryItem {
     this.mediaUrl,
     this.hobbyTag,
     this.createdAt,
+    this.mediaType = HobbiesGalleryMediaType.photo,
+    this.visibility = HobbiesGalleryMediaVisibility.visible,
+    this.durationLabel,
+    this.isCover = false,
   });
 }
 
@@ -112,12 +135,15 @@ abstract final class HobbiesGalleryMockFixtures {
 /// - Presents responsive grid layout, loading, empty, denied-access, and error states.
 /// - Touch-friendly interactive item callbacks and retry controls.
 /// - Responsive across compact (320x568) and standard viewports with dynamic text scaling.
-class HobbiesGalleryScreen extends StatelessWidget {
+/// Filter categories supported by [HobbiesGalleryScreen].
+enum HobbiesGalleryFilterTab { all, photos, videos }
+
+class HobbiesGalleryScreen extends StatefulWidget {
   /// Unique screen identifier matching project tracking specification.
   static const String screenId = 'M3-HOB-01-GALLERY-01';
 
   /// Standard screen title.
-  static const String defaultTitle = 'Hobbies Media Gallery';
+  static const String defaultTitle = 'My Hobbies media';
 
   /// Standard explanatory subtitle.
   static const String defaultSubtitle =
@@ -151,6 +177,12 @@ class HobbiesGalleryScreen extends StatelessWidget {
 
   /// Optional callback invoked when the user taps a gallery thumbnail card.
   final void Function(HobbiesGalleryItem item)? onItemTapped;
+  final Widget Function(BuildContext, HobbiesGalleryItem)? mediaPreviewBuilder;
+
+  /// Optional callbacks for authorized item selection actions.
+  final void Function(HobbiesGalleryItem item)? onSetCoverPressed;
+  final void Function(HobbiesGalleryItem item)? onEditTitlePressed;
+  final void Function(HobbiesGalleryItem item)? onDeleteItemPressed;
 
   /// Custom error message to display when [status] is [HobbiesGalleryStatus.error].
   final String? errorMessage;
@@ -190,16 +222,62 @@ class HobbiesGalleryScreen extends StatelessWidget {
     this.onRetry,
     this.onUploadPressed,
     this.onItemTapped,
+    this.mediaPreviewBuilder,
+    this.onSetCoverPressed,
+    this.onEditTitlePressed,
+    this.onDeleteItemPressed,
     this.errorMessage,
     this.deniedMessage,
     this.isUploadEnabled = false,
   });
 
   @override
+  State<HobbiesGalleryScreen> createState() => _HobbiesGalleryScreenState();
+}
+
+class _HobbiesGalleryScreenState extends State<HobbiesGalleryScreen> {
+  HobbiesGalleryFilterTab _selectedFilter = HobbiesGalleryFilterTab.all;
+  HobbiesGalleryItem? _selectedItem;
+
+  List<HobbiesGalleryItem> get _filteredItems {
+    switch (_selectedFilter) {
+      case HobbiesGalleryFilterTab.all:
+        return widget.items;
+      case HobbiesGalleryFilterTab.photos:
+        return widget.items
+            .where((i) => i.mediaType == HobbiesGalleryMediaType.photo)
+            .toList(growable: false);
+      case HobbiesGalleryFilterTab.videos:
+        return widget.items
+            .where((i) => i.mediaType == HobbiesGalleryMediaType.video)
+            .toList(growable: false);
+    }
+  }
+
+  @override
+  void didUpdateWidget(HobbiesGalleryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.status != HobbiesGalleryStatus.populated) {
+      _selectedItem = null;
+    } else if (_selectedItem != null &&
+        !widget.items.any((i) => i.id == _selectedItem!.id)) {
+      _selectedItem = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final bool hasSelectedBar =
+        widget.status == HobbiesGalleryStatus.populated &&
+        _selectedItem != null &&
+        (widget.onSetCoverPressed != null ||
+            widget.onEditTitlePressed != null ||
+            widget.onDeleteItemPressed != null);
+
     return AndrilHobbiesScaffold(
-      title: title,
+      title: widget.title,
       showWave: true,
+      bottomNavigationBar: hasSelectedBar ? _buildSelectionActionBar() : null,
       body: CustomScrollView(
         key: const Key('hobbies_gallery_scroll_view'),
         physics: const AlwaysScrollableScrollPhysics(
@@ -217,7 +295,7 @@ class HobbiesGalleryScreen extends StatelessWidget {
 
                   // Explanatory Subtitle
                   Text(
-                    subtitle,
+                    widget.subtitle,
                     style: HobbiesTypography.secondaryText.copyWith(
                       color: HobbiesTheme.textSecondary,
                     ),
@@ -233,6 +311,12 @@ class HobbiesGalleryScreen extends StatelessWidget {
                   // Metrics Summary & Add Media Action Row
                   _buildMetricsAndUploadRow(context),
 
+                  if (widget.status ==
+                      HobbiesGalleryStatus.populated) ...<Widget>[
+                    const SizedBox(height: 12.0),
+                    _buildMediaFilterTabs(),
+                  ],
+
                   const SizedBox(height: 14.0),
                 ],
               ),
@@ -243,10 +327,143 @@ class HobbiesGalleryScreen extends StatelessWidget {
           ..._buildStatusSlivers(context),
 
           // Bottom safe padding
-          const SliverToBoxAdapter(
-            child: SizedBox(height: 24.0),
-          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 24.0)),
         ],
+      ),
+    );
+  }
+
+  Widget _buildMediaFilterTabs() {
+    final int allCount = widget.items.length;
+    final int photoCount = widget.items
+        .where((i) => i.mediaType == HobbiesGalleryMediaType.photo)
+        .length;
+    final int videoCount = widget.items
+        .where((i) => i.mediaType == HobbiesGalleryMediaType.video)
+        .length;
+
+    return Wrap(
+      key: const Key('hobbies_gallery_filter_tabs'),
+      spacing: 8.0,
+      runSpacing: 6.0,
+      children: <Widget>[
+        _buildFilterPill(
+          key: const Key('hobbies_gallery_filter_all'),
+          label: 'All ($allCount)',
+          tab: HobbiesGalleryFilterTab.all,
+        ),
+        _buildFilterPill(
+          key: const Key('hobbies_gallery_filter_photos'),
+          label: 'Photos ($photoCount)',
+          tab: HobbiesGalleryFilterTab.photos,
+        ),
+        _buildFilterPill(
+          key: const Key('hobbies_gallery_filter_videos'),
+          label: 'Videos ($videoCount)',
+          tab: HobbiesGalleryFilterTab.videos,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterPill({
+    required Key key,
+    required String label,
+    required HobbiesGalleryFilterTab tab,
+  }) {
+    final bool selected = _selectedFilter == tab;
+    return ChoiceChip(
+      key: key,
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => setState(() => _selectedFilter = tab),
+      selectedColor: const Color(0xFF0F766E),
+      backgroundColor: const Color(0xFFF1F5F9),
+      labelStyle: TextStyle(
+        fontSize: 12.0,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+        color: selected ? Colors.white : HobbiesTheme.textDark,
+      ),
+    );
+  }
+
+  Widget _buildSelectionActionBar() {
+    final HobbiesGalleryItem item = _selectedItem!;
+    return SafeArea(
+      top: false,
+      child: Container(
+        key: const Key('hobbies_gallery_selection_bar'),
+        margin: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 12.0),
+        padding: const EdgeInsets.all(12.0),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18.0),
+          border: Border.all(color: const Color(0xFF10B981), width: 1.5),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 14.0,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: HobbiesTheme.textDark,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 18.0),
+                  onPressed: () => setState(() => _selectedItem = null),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: <Widget>[
+                if (widget.onSetCoverPressed != null)
+                  TextButton.icon(
+                    key: const Key('hobbies_gallery_action_cover'),
+                    onPressed: () => widget.onSetCoverPressed!(item),
+                    icon: const Icon(Icons.star_outline_rounded, size: 18.0),
+                    label: const Text('Cover'),
+                  ),
+                if (widget.onEditTitlePressed != null)
+                  TextButton.icon(
+                    key: const Key('hobbies_gallery_action_edit'),
+                    onPressed: () => widget.onEditTitlePressed!(item),
+                    icon: const Icon(Icons.edit_outlined, size: 18.0),
+                    label: const Text('Edit'),
+                  ),
+                if (widget.onDeleteItemPressed != null)
+                  TextButton.icon(
+                    key: const Key('hobbies_gallery_action_delete'),
+                    onPressed: () => widget.onDeleteItemPressed!(item),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18.0,
+                      color: HobbiesTheme.errorColor,
+                    ),
+                    label: const Text(
+                      'Delete',
+                      style: TextStyle(color: HobbiesTheme.errorColor),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -275,7 +492,7 @@ class HobbiesGalleryScreen extends StatelessWidget {
           const SizedBox(width: 10.0),
           Expanded(
             child: Text(
-              disclaimerText,
+              HobbiesGalleryScreen.disclaimerText,
               style: HobbiesTypography.caption.copyWith(
                 color: HobbiesTheme.textDark,
                 height: 1.35,
@@ -292,22 +509,28 @@ class HobbiesGalleryScreen extends StatelessWidget {
   Widget _buildMetricsAndUploadRow(BuildContext context) {
     // Fail-closed metric counts: Empty state strictly displays zero metrics even if
     // stale items are supplied. Denied, loading, and error states do not show metrics.
-    final int totalCount =
-        status == HobbiesGalleryStatus.populated ? items.length : 0;
-    final int visibleCount =
-        status == HobbiesGalleryStatus.populated ? items.length : 0;
+    final int totalCount = widget.status == HobbiesGalleryStatus.populated
+        ? widget.items.length
+        : 0;
+    final int visibleCount = widget.status == HobbiesGalleryStatus.populated
+        ? widget.items
+              .where(
+                (i) => i.visibility == HobbiesGalleryMediaVisibility.visible,
+              )
+              .length
+        : 0;
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool isCompact = constraints.maxWidth < 420;
 
         final Widget uploadButton = Tooltip(
-          message: uploadUnavailableNotice,
+          message: HobbiesGalleryScreen.uploadUnavailableNotice,
           child: SizedBox(
-            width: (isCompact || !showMetrics) ? double.infinity : null,
+            width: (isCompact || !widget.showMetrics) ? double.infinity : null,
             child: ElevatedButton.icon(
               key: const Key('gallery_upload_button'),
-              onPressed: canUpload ? onUploadPressed : null,
+              onPressed: widget.canUpload ? widget.onUploadPressed : null,
               icon: const Icon(Icons.cloud_upload_outlined, size: 18.0),
               label: const Text('Add Media'),
               style: ElevatedButton.styleFrom(
@@ -320,22 +543,16 @@ class HobbiesGalleryScreen extends StatelessWidget {
           ),
         );
 
-        if (!showMetrics) {
+        if (!widget.showMetrics) {
           return uploadButton;
         }
 
         final Widget metricsCard = Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 14.0,
-            vertical: 8.0,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0),
           decoration: BoxDecoration(
             color: HobbiesTheme.cardSurface,
             borderRadius: BorderRadius.circular(12.0),
-            border: Border.all(
-              color: const Color(0xFFD1FAE5),
-              width: 1.0,
-            ),
+            border: Border.all(color: const Color(0xFFD1FAE5), width: 1.0),
           ),
           child: Row(
             children: <Widget>[
@@ -417,9 +634,9 @@ class HobbiesGalleryScreen extends StatelessWidget {
     );
   }
 
-  /// Dispatches the appropriate sliver widgets based on the active [status].
+  /// Dispatches the appropriate sliver widgets based on the active [widget.status].
   List<Widget> _buildStatusSlivers(BuildContext context) {
-    switch (status) {
+    switch (widget.status) {
       case HobbiesGalleryStatus.loading:
         return <Widget>[
           const SliverFillRemaining(
@@ -433,7 +650,7 @@ class HobbiesGalleryScreen extends StatelessWidget {
           SliverFillRemaining(
             hasScrollBody: false,
             child: _GalleryEmptyState(
-              onAddMedia: canUpload ? onUploadPressed : null,
+              onAddMedia: widget.canUpload ? widget.onUploadPressed : null,
             ),
           ),
         ];
@@ -442,9 +659,7 @@ class HobbiesGalleryScreen extends StatelessWidget {
         return <Widget>[
           SliverFillRemaining(
             hasScrollBody: false,
-            child: _GalleryDeniedState(
-              message: deniedMessage,
-            ),
+            child: _GalleryDeniedState(message: widget.deniedMessage),
           ),
         ];
 
@@ -453,34 +668,41 @@ class HobbiesGalleryScreen extends StatelessWidget {
           SliverFillRemaining(
             hasScrollBody: false,
             child: _GalleryErrorState(
-              message: errorMessage,
-              onRetry: onRetry,
+              message: widget.errorMessage,
+              onRetry: widget.onRetry,
             ),
           ),
         ];
 
       case HobbiesGalleryStatus.populated:
+        final List<HobbiesGalleryItem> visibleList = _filteredItems;
         return <Widget>[
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent:
+                    220 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 2),
                 crossAxisSpacing: 12.0,
                 mainAxisSpacing: 12.0,
                 childAspectRatio: 0.85,
               ),
-              delegate: SliverChildBuilderDelegate(
-                (BuildContext context, int index) {
-                  final HobbiesGalleryItem item = items[index];
-                  return _GalleryGridCard(
-                    item: item,
-                    onTap:
-                        onItemTapped != null ? () => onItemTapped!(item) : null,
-                  );
-                },
-                childCount: items.length,
-              ),
+              delegate: SliverChildBuilderDelegate((
+                BuildContext context,
+                int index,
+              ) {
+                final HobbiesGalleryItem item = visibleList[index];
+                final bool isSelected = _selectedItem?.id == item.id;
+                return _GalleryGridCard(
+                  item: item,
+                  preview: widget.mediaPreviewBuilder?.call(context, item),
+                  isSelected: isSelected,
+                  onTap: () {
+                    setState(() => _selectedItem = item);
+                    widget.onItemTapped?.call(item);
+                  },
+                );
+              }, childCount: visibleList.length),
             ),
           ),
         ];
@@ -491,15 +713,20 @@ class HobbiesGalleryScreen extends StatelessWidget {
 /// Individual media card rendered inside the populated gallery grid.
 class _GalleryGridCard extends StatelessWidget {
   final HobbiesGalleryItem item;
+  final bool isSelected;
   final VoidCallback? onTap;
+  final Widget? preview;
 
   const _GalleryGridCard({
     required this.item,
+    this.isSelected = false,
     this.onTap,
+    this.preview,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bool isVideo = item.mediaType == HobbiesGalleryMediaType.video;
     return Semantics(
       label: 'Hobbies media item: ${item.title}',
       button: onTap != null,
@@ -515,8 +742,10 @@ class _GalleryGridCard extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14.0),
               border: Border.all(
-                color: const Color(0xFFE2E8F0),
-                width: 1.0,
+                color: isSelected
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFFE2E8F0),
+                width: isSelected ? 2.5 : 1.0,
               ),
             ),
             child: Column(
@@ -534,11 +763,18 @@ class _GalleryGridCard extends StatelessWidget {
                     ),
                     child: Stack(
                       children: <Widget>[
-                        Center(
-                          child: Icon(
-                            Icons.photo_outlined,
-                            size: 36.0,
-                            color: HobbiesColors.primary.withAlpha(180),
+                        Positioned.fill(
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(13.0),
+                            ),
+                            child:
+                                preview ??
+                                HobbiesGalleryMediaPreview(
+                                  mediaUrl: item.mediaUrl,
+                                  title: item.title,
+                                  isVideo: isVideo,
+                                ),
                           ),
                         ),
                         if (item.hobbyTag != null)
@@ -564,6 +800,43 @@ class _GalleryGridCard extends StatelessWidget {
                                   color: HobbiesTheme.textDark,
                                   fontSize: 10.0,
                                   fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (item.visibility !=
+                            HobbiesGalleryMediaVisibility.visible)
+                          Positioned(
+                            top: 8.0,
+                            right: 8.0,
+                            child: Icon(
+                              item.visibility ==
+                                      HobbiesGalleryMediaVisibility.privateOnly
+                                  ? Icons.lock_outline_rounded
+                                  : Icons.hourglass_top_rounded,
+                              size: 16.0,
+                              color: HobbiesTheme.textSecondary,
+                            ),
+                          ),
+                        if (isVideo && item.durationLabel != null)
+                          Positioned(
+                            bottom: 6.0,
+                            right: 8.0,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6.0,
+                                vertical: 2.0,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(6.0),
+                              ),
+                              child: Text(
+                                item.durationLabel!,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.0,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -626,8 +899,9 @@ class _GalleryLoadingState extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               const CircularProgressIndicator(
-                valueColor:
-                    AlwaysStoppedAnimation<Color>(HobbiesColors.primary),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  HobbiesColors.primary,
+                ),
               ),
               const SizedBox(height: 16.0),
               Text(
@@ -656,10 +930,7 @@ class _GalleryEmptyState extends StatelessWidget {
       label: 'Empty gallery: No hobby moments yet',
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 32.0,
-            vertical: 40.0,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 40.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -704,8 +975,10 @@ class _GalleryEmptyState extends StatelessWidget {
               ElevatedButton.icon(
                 key: const Key('gallery_empty_add_button'),
                 onPressed: onAddMedia,
-                icon:
-                    const Icon(Icons.add_photo_alternate_outlined, size: 18.0),
+                icon: const Icon(
+                  Icons.add_photo_alternate_outlined,
+                  size: 18.0,
+                ),
                 label: const Text('Add First Moment'),
               ),
             ],
@@ -728,10 +1001,7 @@ class _GalleryDeniedState extends StatelessWidget {
       label: 'Access Denied: Permission required to view gallery',
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 32.0,
-            vertical: 40.0,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 40.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -781,10 +1051,7 @@ class _GalleryErrorState extends StatelessWidget {
   final String? message;
   final VoidCallback? onRetry;
 
-  const _GalleryErrorState({
-    this.message,
-    this.onRetry,
-  });
+  const _GalleryErrorState({this.message, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -792,10 +1059,7 @@ class _GalleryErrorState extends StatelessWidget {
       label: 'Gallery error: Unable to load media',
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 32.0,
-            vertical: 40.0,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 40.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,

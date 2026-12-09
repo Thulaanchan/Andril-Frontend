@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/themes/social/social_theme.dart';
+import '../../../../app/themes/social/social_prototype_theme.dart';
+import 'social_relationship_prototype_scaffold.dart';
 
 /// Screen S56: Unmatch Confirmation Modal.
 ///
@@ -42,10 +43,12 @@ class SocialUnmatchConfirmationModal extends StatefulWidget {
   }
 
   @override
-  State<SocialUnmatchConfirmationModal> createState() => _SocialUnmatchConfirmationModalState();
+  State<SocialUnmatchConfirmationModal> createState() =>
+      _SocialUnmatchConfirmationModalState();
 }
 
-class _SocialUnmatchConfirmationModalState extends State<SocialUnmatchConfirmationModal> {
+class _SocialUnmatchConfirmationModalState
+    extends State<SocialUnmatchConfirmationModal> {
   bool _isSubmitting = false;
 
   void _handleConfirm() {
@@ -70,128 +73,161 @@ class _SocialUnmatchConfirmationModalState extends State<SocialUnmatchConfirmati
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AndrilSocialColors.canvasCream,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-        24,
-        16,
-        24,
-        MediaQuery.paddingOf(context).bottom + 24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Drag handle
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 24),
-              decoration: BoxDecoration(
-                color: AndrilSocialColors.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-
-          // Icon indicator
-          Center(
-            child: Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE63946).withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.link_off_rounded,
-                color: Color(0xFFE63946),
-                size: 32,
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          // Title
-          Text(
-            'Unmatch with ${widget.targetName}?',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: AndrilSocialColors.ink,
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Description
-          const Text(
-            'They will be removed from your connections, and you will no longer be able to message each other. This action cannot be undone.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              color: Color(0xFF6B7280),
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 28),
-
-          // Confirm Unmatch Button
-          ElevatedButton(
-            onPressed: _isSubmitting ? null : _handleConfirm,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFE63946),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              elevation: 0,
-            ),
-            child: _isSubmitting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text(
-                    'Unmatch',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: Theme(
+        data: SocialPrototypeTheme.lightTheme,
+        child: SocialPrototypeBackground(
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Unmatch Confirmation',
+                    style: SocialPrototypeTypography.displayTitle,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Unmatching will end match-based communication.',
+                    style: SocialPrototypeTypography.body,
+                  ),
+                  const SizedBox(height: 16),
+                  SocialRelationshipPrototypeCard(
+                    padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: const BoxDecoration(
+                            color: SocialPrototypeColors.peachAccent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.warning_amber_rounded,
+                            size: 34,
+                            color: Color(0xFFC74369),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Unmatch with ' + widget.targetName + '?',
+                          style: SocialPrototypeTypography.headline,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'They will be removed from your connections, and you will no longer be able to message each other. This action cannot be undone.',
+                          textAlign: TextAlign.center,
+                          style: SocialPrototypeTypography.body,
+                        ),
+                        const SizedBox(height: 24),
+                        const _ConfirmationPoint(
+                          label: 'Conversation access revoked',
+                        ),
+                        const SizedBox(height: 12),
+                        const _ConfirmationPoint(
+                          label: 'No new calls or messages',
+                        ),
+                      ],
                     ),
                   ),
-          ),
-          const SizedBox(height: 12),
-
-          // Cancel Button
-          TextButton(
-            onPressed: _isSubmitting ? null : _handleCancel,
-            style: TextButton.styleFrom(
-              foregroundColor: AndrilSocialColors.ink,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: SocialPrototypeDimens.buttonHeight,
+                    child: FilledButton(
+                      onPressed: _isSubmitting ? null : _handleConfirm,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFC74369),
+                      ),
+                      child: _isSubmitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text('Unmatch'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: SocialPrototypeDimens.buttonHeight,
+                    child: OutlinedButton(
+                      onPressed: _isSubmitting ? null : _handleCancel,
+                      child: const Text('Keep Connection'),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const SocialRelationshipPrototypeCard(
+                    padding: EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.verified_user_outlined,
+                          color: SocialPrototypeColors.primaryPurple,
+                          size: 28,
+                        ),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Server-side authorization',
+                                style: SocialPrototypeTypography.cardTitle,
+                              ),
+                              SizedBox(height: 3),
+                              Text(
+                                'No changes occur before your confirmation.',
+                                style: SocialPrototypeTypography.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            child: const Text(
-              'Keep Connection',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
           ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+class _ConfirmationPoint extends StatelessWidget {
+  final String label;
+
+  const _ConfirmationPoint({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Icon(
+          Icons.check_rounded,
+          size: 24,
+          color: SocialPrototypeColors.copperAccent,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            style: SocialPrototypeTypography.body.copyWith(
+              color: SocialPrototypeColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
