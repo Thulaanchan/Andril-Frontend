@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:andril_mobile/features/social/discovery/presentation/social_search_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/discovery/domain/social_candidate.dart';
@@ -73,6 +74,35 @@ void main() {
   setUp(() {
     fakeSession = FakeSessionController();
   });
+
+  for (final connected in [false, true]) {
+    testWidgets('search distinguishes unavailable and empty source ($connected)',
+        (tester) async {
+      final vm = SocialSearchViewModel(
+        sessionController: fakeSession,
+        accessEvidence: SocialAccessEvidence.authorized(userId: 'user-test-123'),
+      );
+      addTearDown(vm.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: SocialSearchScreen(
+          viewModel: vm,
+          candidates: connected ? const <SocialCandidate>[] : null,
+        ),
+      ));
+      await tester.enterText(find.byType(TextField), 'member');
+      await tester.pumpAndSettle();
+      expect(vm.status, connected
+          ? SocialSearchViewStatus.empty
+          : SocialSearchViewStatus.serviceUnavailable);
+      expect(find.text('No People Found'),
+          connected ? findsOneWidget : findsNothing);
+      if (!connected) {
+        expect(find.text('Social search service is currently unavailable.'),
+            findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   group('SocialSearchViewModel Security & Session Tests (Tasks 111-112)', () {
     test('initializes with initial status and empty results', () {
