@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/network/api_client/andril_api_client.dart';
 import 'social_discovery_scaffold.dart';
 import '../../../../app/router/routes/social/social_routes.dart';
 import '../../../../app/themes/social/social_prototype_theme.dart';
@@ -359,7 +360,7 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
             width: 60,
             height: 60,
             child: ElevatedButton(
-              onPressed: isBusy ? null : () => _vm.like(),
+              onPressed: isBusy ? null : () => _chooseLike(candidate),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AndrilSocialColors.royalPurple,
                 foregroundColor: Colors.white,
@@ -372,6 +373,48 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// Production-only per-like choice. Dismissing the dialog never sends a request.
+  Future<void> _chooseLike(SocialCandidate candidate) async {
+    final vm = _vm;
+    if (!vm.supportsDisclosure) {
+      await vm.like();
+      return;
+    }
+    final generation = vm.decisionGeneration;
+    final subject = vm.sessionController?.backendSession;
+    final disclose = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Like privately or disclose?'),
+        content: const Text(
+          AndrilApiClient.socialDisclosureNotice +
+          ' Choose whether to disclose this new like. Past likes remain private.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep private'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Disclose this like'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || disclose == null || !identical(vm, _vm) ||
+        subject == null || subject != vm.sessionController?.backendSession) return;
+    await vm.like(
+      disclose: disclose,
+      expectedCandidate: candidate.id,
+      expectedGeneration: generation,
     );
   }
 

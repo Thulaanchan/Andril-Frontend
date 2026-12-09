@@ -52,7 +52,7 @@ void main() {
 
       expect(router.routeInformationProvider.value.uri.path, '/learning/chat');
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Learning Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       final chatsList = tester
           .widget<AndrilChatsListScreen>(find.byType(AndrilChatsListScreen));
       expect(chatsList.moduleConfig.type, AndrilModuleType.learning);
@@ -138,7 +138,7 @@ void main() {
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
 
       // Chat -> Discover
-      await tester.tap(find.text('Discover'));
+      await tester.tap(find.text('Explore'));
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/discovery');
@@ -194,7 +194,7 @@ void main() {
 
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/access-denied');
-      expect(find.text('Access Restricted'), findsOneWidget);
+      expect(find.text('Learning setup required'), findsOneWidget);
       expect(find.byType(AndrilChatsListScreen), findsNothing);
     });
 
@@ -331,7 +331,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('chats_list_unavailable')), findsOneWidget);
-      expect(find.text('MOCK PREVIEW'), findsOneWidget);
+      expect(find.text('MOCK PREVIEW'), findsNothing);
       expect(find.text('Maya'), findsNothing);
     });
 

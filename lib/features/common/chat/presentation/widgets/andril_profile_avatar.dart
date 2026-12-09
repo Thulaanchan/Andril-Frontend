@@ -25,6 +25,10 @@ class AndrilProfileAvatar extends StatelessWidget {
   final double borderWidth;
   final String fallbackInitial;
 
+  /// Crop known transparent asset padding inside the circular frame.
+  /// Opt-in so other existing avatar presentations remain unchanged.
+  final bool fillFrame;
+
   const AndrilProfileAvatar({
     super.key,
     required this.avatarAsset,
@@ -34,6 +38,7 @@ class AndrilProfileAvatar extends StatelessWidget {
     this.backgroundColor,
     this.borderWidth = 2.0,
     this.fallbackInitial = '?',
+    this.fillFrame = false,
   });
 
   /// Approved border color per module.
@@ -90,24 +95,34 @@ class AndrilProfileAvatar extends StatelessWidget {
         border: Border.all(color: borderCol, width: borderWidth),
       ),
       child: ClipOval(
-        child: Image.asset(
-          resolved,
-          fit: BoxFit.cover,
-          width: size,
-          height: size,
-          errorBuilder: (context, error, stackTrace) {
-            if (resolved != avatarAsset) {
-              return Image.asset(
-                avatarAsset,
-                fit: BoxFit.cover,
-                width: size,
-                height: size,
-                errorBuilder: (ctx, err, st) =>
-                    _buildFallback(bgCol, borderCol),
-              );
-            }
-            return _buildFallback(bgCol, borderCol);
-          },
+        child: Transform.scale(
+          scale: !fillFrame
+              ? 1
+              : switch (avatarAsset) {
+                  'assets/profile/ava_avatar.webp' => 1.3,
+                  'assets/profile/aira_avatar.png' => 1.12,
+                  'assets/profile/nila_avatar.png' => 1.08,
+                  _ => 1.0,
+                },
+          child: Image.asset(
+            resolved,
+            fit: BoxFit.cover,
+            width: size,
+            height: size,
+            errorBuilder: (context, error, stackTrace) {
+              if (resolved != avatarAsset) {
+                return Image.asset(
+                  avatarAsset,
+                  fit: BoxFit.cover,
+                  width: size,
+                  height: size,
+                  errorBuilder: (ctx, err, st) =>
+                      _buildFallback(bgCol, borderCol),
+                );
+              }
+              return _buildFallback(bgCol, borderCol);
+            },
+          ),
         ),
       ),
     );

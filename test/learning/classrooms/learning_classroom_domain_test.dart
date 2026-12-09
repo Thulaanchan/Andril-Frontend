@@ -317,13 +317,12 @@ void main() {
     });
 
     test('defines valid endpoint templates', () {
-      expect(LearningGroupContract.creationEndpoint,
-          equals('/api/v1/learning/groups'));
+      expect(LearningGroupContract.creationEndpoint, equals('/api/v1/groups'));
       expect(LearningGroupContract.discoveryEndpoint,
-          equals('/api/v1/learning/groups'));
+          equals('/api/v1/groups/discover'));
       expect(
         LearningGroupContract.joinRequestEndpoint('cls_100'),
-        equals('/api/v1/learning/groups/cls_100/join-requests'),
+        equals('/api/v1/groups/cls_100/join-requests'),
       );
     });
   });

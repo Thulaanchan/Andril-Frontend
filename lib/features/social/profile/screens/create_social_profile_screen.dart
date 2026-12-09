@@ -19,11 +19,15 @@ class CreateSocialProfileScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onContinue;
 
+  /// Returns a path only after an authorized local picker selects a real photo.
+  final Future<String?> Function()? onSelectProfilePhoto;
+
   const CreateSocialProfileScreen({
     super.key,
     required this.viewModel,
     this.onBack,
     this.onContinue,
+    this.onSelectProfilePhoto,
   });
 
   @override
@@ -72,6 +76,14 @@ class _CreateSocialProfileScreenState extends State<CreateSocialProfileScreen> {
     }
   }
 
+  Future<void> _handleSelectProfilePhoto() async {
+    final select = widget.onSelectProfilePhoto;
+    if (select == null || widget.viewModel.isLoading) return;
+    final path = await select();
+    if (!mounted || path == null || path.trim().isEmpty) return;
+    widget.viewModel.updateProfilePhoto(path.trim());
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = widget.viewModel;
@@ -95,7 +107,8 @@ class _CreateSocialProfileScreenState extends State<CreateSocialProfileScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (vm.isConflict) _buildConflictBanner(vm.errorMessage),
+                        if (vm.isConflict)
+                          _buildConflictBanner(vm.errorMessage),
                         if (vm.isDenied) _buildDeniedBanner(vm.errorMessage),
                         if (vm.isError && !vm.isConflict && !vm.isDenied)
                           _buildErrorBanner(vm.errorMessage),
@@ -216,7 +229,8 @@ class _CreateSocialProfileScreenState extends State<CreateSocialProfileScreen> {
           const SizedBox(width: 10.0),
           Expanded(
             child: Text(
-              message ?? 'Adult eligibility required to create a Social profile.',
+              message ??
+                  'Adult eligibility required to create a Social profile.',
               style: const TextStyle(
                 fontSize: 13.0,
                 fontWeight: FontWeight.w600,
@@ -262,15 +276,16 @@ class _CreateSocialProfileScreenState extends State<CreateSocialProfileScreen> {
       child: Column(
         children: [
           Semantics(
-            label: 'Profile photo, private',
-            button: true,
+            label: widget.onSelectProfilePhoto == null
+                ? 'Profile photo selection unavailable'
+                : 'Select private profile photo',
+            button: widget.onSelectProfilePhoto != null,
             child: InkWell(
+              key: const Key('social_profile_photo_selector'),
               borderRadius: BorderRadius.circular(32.0),
-              onTap: () {
-                // Handoff to local photo selection
-                widget.viewModel
-                    .updateProfilePhoto('/local/placeholder/avatar.jpg');
-              },
+              onTap: widget.onSelectProfilePhoto == null
+                  ? null
+                  : _handleSelectProfilePhoto,
               child: Container(
                 width: 108.0,
                 height: 108.0,

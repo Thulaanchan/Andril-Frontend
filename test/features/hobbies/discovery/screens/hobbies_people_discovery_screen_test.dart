@@ -33,7 +33,8 @@ void main() {
       ),
     ];
 
-    testWidgets('renders screen title, search input, segment selector, and creators grid',
+    testWidgets(
+        'renders screen title, search input, segment selector, and creators grid',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -42,8 +43,10 @@ void main() {
       );
 
       expect(find.text('Discover People'), findsOneWidget);
-      expect(find.text('Find hobby people who share your interests'), findsOneWidget);
-      expect(find.byKey(const Key('hobbies_discovery_search_input')), findsOneWidget);
+      expect(find.text('Find hobby people who share your interests'),
+          findsOneWidget);
+      expect(find.byKey(const Key('hobbies_discovery_search_input')),
+          findsOneWidget);
       expect(find.text('People'), findsOneWidget);
       expect(find.text('Connections'), findsOneWidget);
       expect(find.text('Clubs & Circles'), findsOneWidget);
@@ -73,7 +76,8 @@ void main() {
       expect(find.text('Dilan Silva'), findsNothing);
 
       // Clear search
-      await tester.tap(find.byKey(const Key('hobbies_discovery_search_clear_button')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_discovery_search_clear_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('Arjun Perera'), findsOneWidget);
@@ -81,7 +85,8 @@ void main() {
       expect(find.text('Dilan Silva'), findsOneWidget);
     });
 
-    testWidgets('displays empty state when search finds no matches, and reset button clears',
+    testWidgets(
+        'displays empty state when search finds no matches, and reset button clears',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -95,15 +100,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('hobbies_discovery_empty_state')), findsOneWidget);
+      expect(find.byKey(const Key('hobbies_discovery_empty_state')),
+          findsOneWidget);
       expect(find.text('No Creators Found'), findsOneWidget);
 
       // Tap Reset All Filters button
-      await tester.tap(find.byKey(const Key('hobbies_discovery_clear_filters_btn')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_discovery_clear_filters_btn')));
       await tester.pumpAndSettle();
 
       expect(find.text('Arjun Perera'), findsOneWidget);
-      expect(find.byKey(const Key('hobbies_discovery_empty_state')), findsNothing);
+      expect(
+          find.byKey(const Key('hobbies_discovery_empty_state')), findsNothing);
     });
 
     testWidgets('renders loading skeleton when isLoading is true',
@@ -117,11 +125,13 @@ void main() {
         ),
       );
 
-      expect(find.byKey(const Key('hobbies_discovery_loading_skeleton')), findsOneWidget);
+      expect(find.byKey(const Key('hobbies_discovery_loading_skeleton')),
+          findsOneWidget);
       expect(find.text('Arjun Perera'), findsNothing);
     });
 
-    testWidgets('renders error banner and retry button when errorMessage is present',
+    testWidgets(
+        'renders error banner and retry button when errorMessage is present',
         (WidgetTester tester) async {
       bool retried = false;
 
@@ -161,7 +171,8 @@ void main() {
       expect(backPressed, isTrue);
     });
 
-    testWidgets('invokes onPersonTap and onConnectTap callbacks without fabricating pending state',
+    testWidgets(
+        'invokes onPersonTap and onConnectTap callbacks without fabricating pending state',
         (WidgetTester tester) async {
       String? tappedPersonId;
       String? connectedPersonId;
@@ -182,7 +193,8 @@ void main() {
       expect(tappedPersonId, equals('creator_01'));
 
       // Tap connect button
-      await tester.tap(find.byKey(const Key('hobbies_person_connect_btn_creator_01')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_person_connect_btn_creator_01')));
       await tester.pump();
       expect(connectedPersonId, equals('creator_01'));
       // D02 integrity: button tap alone does not fabricate pending or connected state
@@ -190,7 +202,8 @@ void main() {
       expect(find.text('Connect'), findsNWidgets(3));
     });
 
-    testWidgets('default screen without trusted data displays truthful integration-pending state without mock profiles',
+    testWidgets(
+        'default screen without trusted data displays truthful integration-pending state without mock profiles',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -199,15 +212,19 @@ void main() {
       );
 
       // D01 integrity: normal route without trusted data displays no mock profiles
-      expect(find.text('Discovery Integration Pending'), findsOneWidget);
-      expect(find.text('Authorized creator profiles are not currently available. Please check back later.'), findsOneWidget);
+      expect(find.text('People discovery unavailable'), findsOneWidget);
+      expect(
+          find.text(
+              'Authorized creator profiles are not currently available. Please check back later.'),
+          findsOneWidget);
       expect(find.text('Arjun Perera'), findsNothing);
       expect(find.text('Nivetha Raj'), findsNothing);
       expect(find.text('Dilan Silva'), findsNothing);
       expect(find.byKey(const Key('hobbies_discovery_grid')), findsNothing);
     });
 
-    testWidgets('withdrawing initialPeople removes displayed creator cards immediately',
+    testWidgets(
+        'withdrawing initialPeople removes displayed creator cards immediately',
         (WidgetTester tester) async {
       List<HobbiesDiscoveryPerson>? dynamicPeople = testPeople;
 
@@ -224,7 +241,8 @@ void main() {
                       child: const Text('Withdraw Data'),
                     ),
                     Expanded(
-                      child: HobbiesPeopleDiscoveryScreen(initialPeople: dynamicPeople),
+                      child: HobbiesPeopleDiscoveryScreen(
+                          initialPeople: dynamicPeople),
                     ),
                   ],
                 ),
@@ -242,10 +260,11 @@ void main() {
 
       // D01 integrity: when data source is withdrawn, creator cards cannot remain displayed
       expect(find.text('Arjun Perera'), findsNothing);
-      expect(find.text('Discovery Integration Pending'), findsOneWidget);
+      expect(find.text('People discovery unavailable'), findsOneWidget);
     });
 
-    testWidgets('renders cleanly without overflow across 320dp, 390dp, and 412dp viewports',
+    testWidgets(
+        'renders cleanly without overflow across 320dp, 390dp, and 412dp viewports',
         (WidgetTester tester) async {
       final viewports = [
         const Size(320, 568),
@@ -264,7 +283,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(tester.takeException(), isNull, reason: 'Failed at ${size.width}x${size.height}');
+        expect(tester.takeException(), isNull,
+            reason: 'Failed at ${size.width}x${size.height}');
         expect(find.text('Discover People'), findsOneWidget);
       }
 
@@ -272,7 +292,8 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    testWidgets('renders bottom navigation bar with Explore selected and invokes onTabSelected',
+    testWidgets(
+        'renders bottom navigation bar with Explore selected and invokes onTabSelected',
         (WidgetTester tester) async {
       HobbiesNavTab? selectedTab;
 

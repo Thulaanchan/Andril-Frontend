@@ -59,7 +59,7 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
               iconColor: HobbiesTheme.errorColor,
               title: 'Unable to Load Hobbies XP',
               message: errorMessage ??
-                  'Could not fetch server-authoritative Hobbies XP state.',
+                  'Your Hobbies XP could not be loaded. Please try again.',
               actionLabel: onRetry != null ? 'Retry' : null,
               onAction: onRetry,
             ),
@@ -69,7 +69,8 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
               key: ValueKey<String>('xp_unavailable'),
               icon: Icons.bolt_rounded,
               title: 'Hobbies XP Unavailable',
-              message: HobbiesXpPolicy.unavailableNotice,
+              message:
+                  'Your Hobbies XP and level are not available right now. Please check back later.',
             ),
         },
       ),
@@ -137,7 +138,7 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                '${data.xpNeededForNextLevel} XP to next level • Scope: ${data.moduleScope}',
+                '${data.xpNeededForNextLevel} XP to next level',
                 style: const TextStyle(
                   fontSize: 12.5,
                   color: HobbiesTheme.textSecondary,
@@ -152,7 +153,7 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               const Text(
-                'Hobbies Economy Isolation',
+                'About Hobbies XP',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -176,7 +177,7 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
                     key: const Key('hobbies_xp_history_button'),
                     onPressed: onViewHistoryTap,
                     icon: const Icon(Icons.history_rounded),
-                    label: const Text('View Server XP History'),
+                    label: const Text('View XP History'),
                   ),
                 ),
               ),

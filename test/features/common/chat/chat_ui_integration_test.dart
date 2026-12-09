@@ -19,7 +19,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Learning Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Maya'), findsOneWidget);
       expect(find.text('Nila'), findsNothing);
       expect(find.text('Aira'), findsNothing);
@@ -36,7 +36,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Hobbies Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Nila'), findsOneWidget);
       expect(find.text('Maya'), findsNothing);
       expect(find.text('Aira'), findsNothing);
@@ -53,7 +53,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Social Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.text('Aira'), findsOneWidget);
       expect(find.text('Ava'), findsOneWidget);
       expect(find.text('Maya'), findsNothing);
@@ -121,7 +121,7 @@ void main() {
       await tester.tap(find.byKey(const Key('back_button')));
       await tester.pumpAndSettle();
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Social Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
     });
 
     testWidgets(
@@ -148,7 +148,7 @@ void main() {
       await tester.tap(find.byKey(const Key('back_button')));
       await tester.pumpAndSettle();
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Social Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
     });
 
     testWidgets('Tapping Maya in Learning opens Maya with study messages',
@@ -228,8 +228,8 @@ void main() {
       // Profile click on Ava
       await tester.tap(find.byKey(const Key('ava_profile')));
       await tester.pumpAndSettle();
-      expect(find.text('Offline · Private Social identity (MOCK)'),
-          findsOneWidget);
+      expect(
+          find.text('Online · Private Social identity (MOCK)'), findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
 
@@ -280,6 +280,35 @@ void main() {
       expect(find.text('Report Aira'), findsOneWidget);
       await tester.tap(find.byKey(const Key('cancel_report_button')));
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('report dialog never confirms submission without service',
+        (tester) async {
+      await tester.pumpWidget(const AndrilM4DemoApp(
+        moduleConfig: AndrilModuleConfig.social,
+        startAtChatsList: true,
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('conversation_Aira')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('chat_more_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Report Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('submit_report_button')));
+      await tester.pumpAndSettle();
+      expect(
+          find.text('Please select a reason for reporting.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('report_reason_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Spam or scam').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('submit_report_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Report submission is currently unavailable.'),
+          findsOneWidget);
+      expect(find.byKey(const Key('report_user_dialog')), findsOneWidget);
+      expect(find.textContaining('Report submitted'), findsNothing);
     });
   });
 
@@ -356,9 +385,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('gift_picker_sheet')), findsOneWidget);
-      expect(find.text('Virtual Gifts'), findsOneWidget);
+      expect(find.text('Choose a Gift'), findsOneWidget);
       expect(find.byKey(const Key('gift_grid')), findsOneWidget);
-      expect(find.text('40 Coins'), findsOneWidget);
+      expect(find.text('40'), findsOneWidget);
 
       for (var i = 0; i < 10; i++) {
         expect(find.byKey(Key('gift_tile_$i')), findsOneWidget);
@@ -396,7 +425,7 @@ void main() {
 
       // Dialog dismissed, sheet still shows 40 coins
       expect(find.byKey(const Key('confirm_gift_dialog')), findsNothing);
-      expect(find.text('40 Coins'), findsOneWidget);
+      expect(find.text('40'), findsOneWidget);
       expect(find.byKey(const Key('sent_gift_4')), findsNothing);
     });
 
@@ -434,7 +463,7 @@ void main() {
       // Verify demo balance deducted from 40 to 39
       await tester.tap(find.byKey(const Key('open_gifts_button')));
       await tester.pumpAndSettle();
-      expect(find.text('39 Coins'), findsOneWidget);
+      expect(find.text('39'), findsOneWidget);
     });
 
     testWidgets(
@@ -468,7 +497,7 @@ void main() {
       expect(find.byKey(const Key('close_buy_coins')), findsOneWidget);
       expect(
           find.textContaining(
-              'Coin checkout is not connected in this Flutter frontend demo'),
+              'Real coin purchases, prices and wallet billing are not connected'),
           findsOneWidget);
 
       await tester.tap(find.byKey(const Key('close_buy_coins')));
@@ -514,6 +543,26 @@ void main() {
       await tester.pump();
 
       expect(find.text('😊'), findsWidgets);
+    });
+
+    testWidgets('Attachment menu matches prototype width and actions',
+        (tester) async {
+      await tester.pumpWidget(
+        const AndrilM4DemoApp(moduleConfig: AndrilModuleConfig.learning),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('attach_plus_button')));
+      await tester.pumpAndSettle();
+
+      final imageAction = find.byKey(const Key('pick_image_button'));
+      final fileAction = find.byKey(const Key('pick_file_button'));
+      expect(imageAction, findsOneWidget);
+      expect(fileAction, findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const Key('attachment_menu'))).width,
+        165,
+      );
     });
 
     testWidgets(
@@ -628,7 +677,7 @@ void main() {
         expect(find.bySemanticsLabel('Loading mock conversations'),
             findsOneWidget);
         expect(find.byKey(const Key('chats_list_view')), findsNothing);
-        expect(find.text('MOCK PREVIEW'), findsOneWidget);
+        expect(find.text('MOCK PREVIEW'), findsNothing);
       } finally {
         // Flutter checks test-owned handles before registered teardown callbacks.
         semantics.dispose();

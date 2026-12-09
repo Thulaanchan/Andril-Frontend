@@ -311,7 +311,7 @@ void main() {
           find.byKey(const Key('review_submit_pending_note')), findsOneWidget);
       expect(
         find.text(
-          'Proposed Review Layout: Profile activation is managed by M2 and requires backend authentication. This is an unpersisted draft review.',
+          'Review your Learning profile before continuing. Your changes are still a draft.',
         ),
         findsOneWidget,
       );

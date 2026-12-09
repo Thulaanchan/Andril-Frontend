@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../discovery/domain/social_candidate.dart';
 import '../domain/social_relationship.dart';
+import '../data/social_relationship_repository.dart';
 import 'social_relationship_viewmodel.dart';
 import '../../../../app/themes/social/social_prototype_theme.dart';
 import 'social_unmatch_confirmation.dart';
@@ -17,6 +18,7 @@ class SocialConnectionsScreen extends StatefulWidget {
   final SocialRelationshipViewModel viewModel;
   final ValueChanged<SocialCandidate>? onViewProfile;
   final ValueChanged<String>? onOpenChat;
+  final Future<void> Function(SocialRelationshipListEntry)? onPrepareConversation;
   final VoidCallback? onExplore;
   final VoidCallback? onOpenMatchHistory;
 
@@ -25,6 +27,7 @@ class SocialConnectionsScreen extends StatefulWidget {
     required this.viewModel,
     this.onViewProfile,
     this.onOpenChat,
+    this.onPrepareConversation,
     this.onExplore,
     this.onOpenMatchHistory,
   });
@@ -37,6 +40,7 @@ class SocialConnectionsScreen extends StatefulWidget {
 class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  bool _preparingConversation = false;
 
   @override
   void initState() {
@@ -47,7 +51,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
         _searchQuery = _searchController.text.trim().toLowerCase();
       });
     });
-    if (widget.viewModel.status == SocialRelationshipViewStatus.initial) {
+    if (widget.viewModel.usesMinimalLists ||
+        widget.viewModel.status == SocialRelationshipViewStatus.initial) {
       widget.viewModel.loadConnections();
     }
   }
@@ -100,9 +105,117 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
       ],
       body: Column(
         children: [
-          _buildCategoryFilterBar(theme, vm),
-          if (vm.connections.isNotEmpty) _buildSearchBar(theme),
-          Expanded(child: _buildBody(context, vm, filtered, theme)),
+          if (!vm.usesMinimalLists) _buildCategoryFilterBar(theme, vm),
+          if (vm.usesMinimalLists)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('All connections • newest matches first'),
+            ),
+          if (vm.usesMinimalLists
+              ? vm.minimalEntries(mutual: true).isNotEmpty
+              : vm.connections.isNotEmpty)
+            _buildSearchBar(theme),
+          Expanded(
+            child: vm.usesMinimalLists
+                ? _buildMinimalBody(context, vm, theme)
+                : _buildBody(context, vm, filtered, theme),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _prepareConversation(SocialRelationshipListEntry entry) async {
+    final vm = widget.viewModel;
+    if (_preparingConversation || vm.isLoading || !vm.hasMinimalListAccess ||
+        vm.isOperationInProgress(entry.profileId) || entry.matchId == null ||
+        !vm.minimalEntries(mutual: true).contains(entry) ||
+        widget.onPrepareConversation == null) return;
+    setState(() => _preparingConversation = true);
+    try {
+      await widget.onPrepareConversation!(entry);
+    } catch (_) {
+      if (mounted && vm.hasMinimalListAccess) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Conversation access could not be verified.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _preparingConversation = false);
+    }
+  }
+
+  Widget _buildMinimalBody(
+    BuildContext context,
+    SocialRelationshipViewModel vm,
+    ThemeData theme,
+  ) {
+    if (!vm.hasMinimalListAccess || vm.isAccessDenied) {
+      return _buildAccessDeniedState(theme, vm);
+    }
+    if (vm.isServiceUnavailable) return _buildServiceUnavailableState(theme, vm);
+    if (vm.status == SocialRelationshipViewStatus.error) {
+      return _buildErrorState(theme, vm);
+    }
+    if (vm.isLoading) return const Center(child: CircularProgressIndicator());
+    final entries = vm.minimalEntries(mutual: true);
+    final hasNext = vm.hasNextMinimalPage(mutual: true);
+    if (entries.isEmpty && !hasNext) return _buildEmptyState(theme);
+    final filtered = entries.where((entry) =>
+        entry.displayName.toLowerCase().contains(_searchQuery));
+    return RefreshIndicator(
+      onRefresh: () => vm.loadConnections(refresh: true),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text('Mutual matches',
+              style: SocialPrototypeTypography.sectionTitle),
+          const SizedBox(height: 8),
+          for (final entry in filtered)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SocialRelationshipPrototypeCard(
+                child: ListTile(
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(entry.displayName),
+                  subtitle: widget.onPrepareConversation == null
+                      ? const Text('Mutual match • messaging unavailable')
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Mutual match'),
+                            TextButton(
+                              key: Key('prepare_match_' + entry.profileId),
+                              onPressed: _preparingConversation ||
+                                  vm.isOperationInProgress(entry.profileId)
+                                  ? null : () => _prepareConversation(entry),
+                              child: const Text('Open conversation'),
+                            ),
+                          ],
+                        ),
+                  trailing: TextButton(
+                    onPressed: _preparingConversation || vm.isOperationInProgress(entry.profileId)
+                        ? null
+                        : () => SocialUnmatchConfirmationModal.show(
+                              context,
+                              targetName: entry.displayName,
+                              onConfirmUnmatch: () => vm.revokeConnection(
+                                targetProfileId: entry.profileId,
+                              ),
+                            ),
+                    child: const Text('Unmatch'),
+                  ),
+                ),
+              ),
+            ),
+          if (filtered.isEmpty && entries.isNotEmpty)
+            const Text('No connections match your search on this page.'),
+          if (hasNext)
+            OutlinedButton(
+              onPressed: () => vm.loadMinimalList(mutual: true, next: true),
+              child: const Text('Next page'),
+            ),
         ],
       ),
     );

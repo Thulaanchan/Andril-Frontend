@@ -1,6 +1,11 @@
+import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
+import 'package:andril_mobile/core/security/session/session_controller.dart';
+import 'package:flutter/foundation.dart';
+
 import '../../domain/contracts/chat_contract.dart';
 import '../../data/contracts/development_chat_transport.dart';
 import '../../data/repositories/development_contract_chat_repository.dart';
+import '../../data/repositories/http_development_chat_transport.dart';
 import '../../data/repositories/preview_chat_repository.dart';
 import '../lifecycle/module_chat_lifecycle.dart';
 import '../viewmodels/chat_viewmodel.dart';
@@ -32,6 +37,25 @@ class ChatDependencies {
                 lifecycle.moduleType == scope.module &&
                 lifecycle.moduleProfileId.toLowerCase() == scope.profileId));
   }
+
+  static ChatViewModel httpDevelopment({
+    required ModuleChatLifecycle lifecycle,
+    required ChatRequestScope scope,
+    required SessionController sessionController,
+    required AndrilApiClient apiClient,
+    required VoidCallback authorizeAccess,
+    String? groupId,
+  }) =>
+      developmentPreparation(
+        lifecycle: lifecycle,
+        scope: scope,
+        transport: HttpDevelopmentChatTransport(
+          api: apiClient,
+          session: sessionController,
+          authorizeAccess: authorizeAccess,
+          groupId: groupId,
+        ),
+      );
 
   static ChatViewModel preview(
           {required ModuleChatLifecycle lifecycle,

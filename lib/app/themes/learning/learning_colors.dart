@@ -22,6 +22,10 @@ abstract final class LearningColors {
   /// Subtitles, body copy, unselected navigation tabs, and metadata (#475569).
   static const Color secondaryText = Color(0xFF475569);
 
-  /// Decorative layered wave accent and transitional highlights (#A78BFA).
-  static const Color waveAccent = Color(0xFFA78BFA);
+  /// Decorative layered wave accent and transitional highlights (#9FBBF5).
+  static const Color waveAccent = Color(0xFF9FBBF5);
+
+  /// Soft and deeper blue layers for Learning-only decorative waves.
+  static const Color softWave = Color(0xFFDCE7FF);
+  static const Color deepWave = Color(0xFF9FBBF5);
 }

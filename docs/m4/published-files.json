@@ -1,0 +1,406 @@
+{
+  "baseline": "f5950c461f2d689406a7036e59bd1dbfc3d6eedd",
+  "prs": [
+    {
+      "number": 277,
+      "title": "fix(gifts): refine module-themed virtual gift UI and assets",
+      "merged": true,
+      "mergeSha": "2f5792d608e7eb6b13fd55c1e25d1167b5af7abe",
+      "files": [
+        "assets/gifts/01_teddy_bear.png",
+        "assets/gifts/02_love_note.png",
+        "assets/gifts/03_white_heart.png",
+        "assets/gifts/04_moon_lamp.png",
+        "assets/gifts/05_butterfly.png",
+        "assets/gifts/06_joy_lantern.png",
+        "assets/gifts/07_red_heart.png",
+        "assets/gifts/08_time_capsule.png",
+        "assets/gifts/09_red_rose.png",
+        "assets/gifts/10_proposal.png",
+        "assets/gifts/hobbies/adventure_ride.png",
+        "assets/gifts/hobbies/andril_stamp.png",
+        "assets/gifts/hobbies/art_palette.png",
+        "assets/gifts/hobbies/camp_vibes.png",
+        "assets/gifts/hobbies/explorer_compass.png",
+        "assets/gifts/hobbies/game_buddy.png",
+        "assets/gifts/hobbies/hobby_star.png",
+        "assets/gifts/hobbies/music_vibe.png",
+        "assets/gifts/hobbies/photo_snap.png",
+        "assets/gifts/hobbies/travel_frame.png",
+        "assets/gifts/learning/achievement_trophy.png",
+        "assets/gifts/learning/clap_cheer.png",
+        "assets/gifts/learning/graduation_cap.png",
+        "assets/gifts/learning/growth_ladder.png",
+        "assets/gifts/learning/learning_star.png",
+        "assets/gifts/learning/mentor_token.png",
+        "assets/gifts/learning/note_card.png",
+        "assets/gifts/learning/skill_star.png",
+        "assets/gifts/learning/study_buddy.png",
+        "assets/gifts/learning/study_lamp.png",
+        "assets/stickers/full_moon_sticker.png",
+        "lib/app/themes/common/chat_theme.dart",
+        "lib/features/common/virtual_gifts/domain/gift_catalogs.dart",
+        "lib/features/common/virtual_gifts/presentation/widgets/gift_picker_sheet.dart",
+        "test/features/common/virtual_gifts/gift_picker_visual_review_test.dart"
+      ]
+    },
+    {
+      "number": 278,
+      "title": "fix(calls): center outgoing audio call layout",
+      "merged": true,
+      "mergeSha": "dd3afcc27041564f093bdd2c70fa5b7e75806924",
+      "files": [
+        "lib/features/common/audio_calls/presentation/screens/outgoing_audio_call_screen.dart",
+        "test/features/common/audio_calls/presentation/screens/outgoing_audio_call_screen_test.dart"
+      ]
+    },
+    {
+      "number": 279,
+      "title": "fix(chat): refine avatar and group navigation primitives",
+      "merged": true,
+      "mergeSha": "d39dd20b419b7ef42acef38f163d9ab806b5b188",
+      "files": [
+        "lib/features/common/chat/domain/group_chat_models.dart",
+        "lib/features/common/chat/presentation/widgets/andril_profile_avatar.dart",
+        "lib/features/hobbies/presentation/widgets/hobbies_bottom_nav_bar.dart"
+      ]
+    },
+    {
+      "number": 280,
+      "title": "refactor(chat): share private chat presentation widgets",
+      "merged": true,
+      "mergeSha": "f2ed4bfd9f4bed3be628bfdd2fd24643ccc09ab9",
+      "files": [
+        "lib/features/common/chat/presentation/screens/andril_chat_screen.dart",
+        "lib/features/common/chat/presentation/widgets/chat_surface_widgets.dart"
+      ]
+    },
+    {
+      "number": 281,
+      "title": "fix(chat): refine module chat entry UI and regression coverage",
+      "merged": true,
+      "mergeSha": "db1a009fc414aebe10b451e26a2d9c13e7d76122",
+      "files": [
+        "lib/features/common/chat/presentation/screens/andril_chats_list_screen.dart",
+        "lib/features/shared/presentation/scaffolds/learning_scaffold.dart",
+        "test/app/learning_chat_router_integration_test.dart",
+        "test/app/learning_router_test.dart",
+        "test/features/common/chat/chat_entry_visual_test.dart",
+        "test/features/common/chat/chat_navigation_integration_test.dart",
+        "test/features/common/chat/chat_ui_integration_test.dart",
+        "test/features/common/chat/dating_chat_handoff_coordinator_test.dart",
+        "test/shared/learning_scaffold_test.dart",
+        "test/wave1/goldens/learning_profile_compact.png",
+        "test/wave1/goldens/learning_profile_large.png",
+        "test/wave1/goldens/learning_profile_standard.png"
+      ]
+    },
+    {
+      "number": 282,
+      "title": "fix(chat): connect Learning and Hobbies chat entry navigation",
+      "merged": true,
+      "mergeSha": "98dcb5b27a333aceef04f74663f12ff5c3e1ca90",
+      "files": [
+        "lib/app/router/hobbies_router.dart",
+        "lib/app/router/learning_router.dart",
+        "test/features/common/chat/chat_entry_navigation_test.dart"
+      ]
+    },
+    {
+      "number": 283,
+      "title": "fix(chat): connect scoped Dating navigation and notifications",
+      "merged": true,
+      "mergeSha": "80c7267c428bc3a45ff3008c7d24609a12b6dec5",
+      "files": [
+        "lib/app/router/routes/social/social_router.dart",
+        "lib/features/common/chat/presentation/navigation/dating_chat_navigation_adapter.dart",
+        "lib/features/common/chat/preview/dating_chat_preview_host.dart"
+      ]
+    },
+    {
+      "number": 284,
+      "title": "fix(chat): finalize group chat UI and guarded module navigation",
+      "merged": true,
+      "mergeSha": "89f735ae084f47c25c9390afa549e180bbc18f7b",
+      "files": [
+        "lib/features/common/chat/presentation/navigation/group_chat_navigation.dart",
+        "lib/features/common/chat/presentation/navigation/group_chat_route_factory.dart",
+        "lib/features/common/chat/presentation/screens/group_chat_screens.dart",
+        "test/features/common/chat/group_chat_navigation_test.dart",
+        "test/features/common/chat/group_chat_refinement_test.dart",
+        "test/features/common/chat/group_chat_screens_test.dart",
+        "test/features/common/chat/group_chat_visual_test.dart"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "assets/gifts/01_teddy_bear.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/02_love_note.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/03_white_heart.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/04_moon_lamp.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/05_butterfly.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/06_joy_lantern.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/07_red_heart.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/08_time_capsule.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/09_red_rose.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/10_proposal.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/hobbies/adventure_ride.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/hobbies/andril_stamp.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/hobbies/art_palette.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/hobbies/camp_vibes.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/hobbies/explorer_compass.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/hobbies/game_buddy.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/hobbies/hobby_star.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/hobbies/music_vibe.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/hobbies/photo_snap.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/hobbies/travel_frame.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/learning/achievement_trophy.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/learning/clap_cheer.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/learning/graduation_cap.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/learning/growth_ladder.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/learning/learning_star.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/learning/mentor_token.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/learning/note_card.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/learning/skill_star.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/learning/study_buddy.png",
+      "present": true
+    },
+    {
+      "path": "assets/gifts/learning/study_lamp.png",
+      "present": true
+    },
+    {
+      "path": "assets/stickers/full_moon_sticker.png",
+      "present": true
+    },
+    {
+      "path": "lib/app/themes/common/chat_theme.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/virtual_gifts/domain/gift_catalogs.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/virtual_gifts/presentation/widgets/gift_picker_sheet.dart",
+      "present": true
+    },
+    {
+      "path": "test/features/common/virtual_gifts/gift_picker_visual_review_test.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/audio_calls/presentation/screens/outgoing_audio_call_screen.dart",
+      "present": true
+    },
+    {
+      "path": "test/features/common/audio_calls/presentation/screens/outgoing_audio_call_screen_test.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/chat/domain/group_chat_models.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/chat/presentation/widgets/andril_profile_avatar.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/hobbies/presentation/widgets/hobbies_bottom_nav_bar.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/chat/presentation/screens/andril_chat_screen.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/chat/presentation/widgets/chat_surface_widgets.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/chat/presentation/screens/andril_chats_list_screen.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/shared/presentation/scaffolds/learning_scaffold.dart",
+      "present": true
+    },
+    {
+      "path": "test/app/learning_chat_router_integration_test.dart",
+      "present": true
+    },
+    {
+      "path": "test/app/learning_router_test.dart",
+      "present": true
+    },
+    {
+      "path": "test/features/common/chat/chat_entry_visual_test.dart",
+      "present": true
+    },
+    {
+      "path": "test/features/common/chat/chat_navigation_integration_test.dart",
+      "present": true
+    },
+    {
+      "path": "test/features/common/chat/chat_ui_integration_test.dart",
+      "present": true
+    },
+    {
+      "path": "test/features/common/chat/dating_chat_handoff_coordinator_test.dart",
+      "present": true
+    },
+    {
+      "path": "test/shared/learning_scaffold_test.dart",
+      "present": true
+    },
+    {
+      "path": "test/wave1/goldens/learning_profile_compact.png",
+      "present": true
+    },
+    {
+      "path": "test/wave1/goldens/learning_profile_large.png",
+      "present": true
+    },
+    {
+      "path": "test/wave1/goldens/learning_profile_standard.png",
+      "present": true
+    },
+    {
+      "path": "lib/app/router/hobbies_router.dart",
+      "present": true
+    },
+    {
+      "path": "lib/app/router/learning_router.dart",
+      "present": true
+    },
+    {
+      "path": "test/features/common/chat/chat_entry_navigation_test.dart",
+      "present": true
+    },
+    {
+      "path": "lib/app/router/routes/social/social_router.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/chat/presentation/navigation/dating_chat_navigation_adapter.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/chat/preview/dating_chat_preview_host.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/chat/presentation/navigation/group_chat_navigation.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/chat/presentation/navigation/group_chat_route_factory.dart",
+      "present": true
+    },
+    {
+      "path": "lib/features/common/chat/presentation/screens/group_chat_screens.dart",
+      "present": true
+    },
+    {
+      "path": "test/features/common/chat/group_chat_navigation_test.dart",
+      "present": true
+    },
+    {
+      "path": "test/features/common/chat/group_chat_refinement_test.dart",
+      "present": true
+    },
+    {
+      "path": "test/features/common/chat/group_chat_screens_test.dart",
+      "present": true
+    },
+    {
+      "path": "test/features/common/chat/group_chat_visual_test.dart",
+      "present": true
+    }
+  ]
+}

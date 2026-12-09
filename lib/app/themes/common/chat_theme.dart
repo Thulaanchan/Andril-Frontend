@@ -11,6 +11,8 @@ abstract class AndrilChatTheme {
   Color get ink;
   Color get border;
   Color get giftTile;
+  Color get giftHeaderColor;
+  LinearGradient get giftActionGradient;
   Color get incomingBubble;
   Color get outgoingBubble;
   Color get incomingText;
@@ -57,6 +59,14 @@ class LearningChatTheme extends AndrilChatTheme {
 
   @override
   Color get accent => const Color(0xFF006D77);
+
+  @override
+  Color get giftHeaderColor => const Color(0xFF006D77);
+
+  @override
+  LinearGradient get giftActionGradient => const LinearGradient(
+        colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+      );
 }
 
 /// Approved Hobbies Palette: Primary Green #16A34A, Background #ECFDF5.
@@ -98,6 +108,14 @@ class HobbiesChatTheme extends AndrilChatTheme {
 
   @override
   Color get accent => const Color(0xFF01999A);
+
+  @override
+  Color get giftHeaderColor => const Color(0xFF01999A);
+
+  @override
+  LinearGradient get giftActionGradient => const LinearGradient(
+        colors: [Color(0xFF16A34A), Color(0xFF15803D)],
+      );
 }
 
 /// Approved Social Palette: Royal Purple #330099, Copper #C47A44, Cream #FAF7F2.
@@ -140,4 +158,12 @@ class SocialChatTheme extends AndrilChatTheme {
 
   @override
   Color get accent => AndrilSocialColors.copper;
+
+  @override
+  Color get giftHeaderColor => const Color(0xFF330099);
+
+  @override
+  LinearGradient get giftActionGradient => const LinearGradient(
+        colors: [Color(0xFF5B1DC7), Color(0xFF330099)],
+      );
 }

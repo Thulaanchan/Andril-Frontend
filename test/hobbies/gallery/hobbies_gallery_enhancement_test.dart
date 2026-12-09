@@ -63,6 +63,37 @@ void main() {
       );
     });
 
+    testWidgets('Lightbox displays an authorized photo and zoom control',
+        (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: HobbiesPhotoLightboxScreen(
+          item: HobbiesGalleryItem(
+            id: 'signed-photo',
+            title: 'Authorized photo',
+            mediaUrl: 'https://example.com/signed-photo.jpg',
+          ),
+        ),
+      ));
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(find.byKey(const Key('hobbies_authorized_media_image')),
+          findsOneWidget);
+    });
+
+    testWidgets('Lightbox rejects a non-HTTPS media URL', (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: HobbiesPhotoLightboxScreen(
+          item: HobbiesGalleryItem(
+            id: 'unsafe-photo',
+            title: 'Unavailable photo',
+            mediaUrl: 'http://example.com/photo.jpg',
+          ),
+        ),
+      ));
+      expect(find.byKey(const Key('hobbies_authorized_media_image')),
+          findsNothing);
+      expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    });
+
     testWidgets('Two-step delete flow and Upload modal validate actions', (
       tester,
     ) async {

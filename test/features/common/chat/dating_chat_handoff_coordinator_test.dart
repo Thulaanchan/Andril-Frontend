@@ -11,7 +11,9 @@ import 'package:andril_mobile/features/social/discovery/domain/social_candidate.
 import 'package:andril_mobile/features/social/likes_matches/domain/social_relationship.dart';
 
 void main() {
-  group('DatingChatHandoffCoordinator — Required Checkpoint Tests (FE-03E-05-R01)', () {
+  group(
+      'DatingChatHandoffCoordinator — Required Checkpoint Tests (FE-03E-05-R01)',
+      () {
     // Standard mock candidate fixtures
     final candidateAira = SocialCandidate(
       id: 'soc_aira',
@@ -120,21 +122,27 @@ void main() {
     });
 
     // 5. Aira/Ava histories remain independent
-    test('5. Aira and Ava conversation drafts and states remain independent', () {
+    test('5. Aira and Ava conversation drafts and states remain independent',
+        () {
       final coordinator = DatingChatHandoffCoordinator();
 
-      coordinator.recordDraft('soc_aira', 'Hi Aira! Looking forward to meeting.');
+      coordinator.recordDraft(
+          'soc_aira', 'Hi Aira! Looking forward to meeting.');
       coordinator.recordDraft('soc_ava', 'Hello Ava, great photos!');
 
-      expect(coordinator.getDraft('soc_aira'), 'Hi Aira! Looking forward to meeting.');
+      expect(coordinator.getDraft('soc_aira'),
+          'Hi Aira! Looking forward to meeting.');
       expect(coordinator.getDraft('soc_ava'), 'Hello Ava, great photos!');
-      expect(coordinator.getDraft('soc_aira'), isNot(equals(coordinator.getDraft('soc_ava'))));
+      expect(coordinator.getDraft('soc_aira'),
+          isNot(equals(coordinator.getDraft('soc_ava'))));
     });
 
     // 6. Valid synthetic mutual-match handoff
-    test('6. Valid synthetic mutual-match handoff produces conversation intent', () {
+    test('6. Valid synthetic mutual-match handoff produces conversation intent',
+        () {
       final coordinator = DatingChatHandoffCoordinator();
-      final intent = coordinator.handleMutualMatchSendMessage(matchedAiraRelationship);
+      final intent =
+          coordinator.handleMutualMatchSendMessage(matchedAiraRelationship);
 
       expect(intent.isSuccess, isTrue);
       expect(intent.kind, DatingHandoffKind.conversationDetail);
@@ -156,7 +164,8 @@ void main() {
 
       expect(intent.isDenied, isTrue);
       expect(intent.denialStatus, ChatEntryStatus.unconfirmedMatchDenied);
-      expect(intent.denialReason, contains('authoritative, server-confirmed mutual match'));
+      expect(intent.denialReason,
+          contains('authoritative, server-confirmed mutual match'));
     });
 
     // 8. Blocked relationship denial
@@ -214,7 +223,8 @@ void main() {
     });
 
     // 12. Missing match evidence denial
-    test('12. Missing match evidence on matched state is denied fail-closed', () {
+    test('12. Missing match evidence on matched state is denied fail-closed',
+        () {
       final coordinator = DatingChatHandoffCoordinator();
       final missingEvidenceRel = SocialRelationship(
         id: 'rel_aira_no_evidence',
@@ -225,7 +235,8 @@ void main() {
         matchEvidence: null,
       );
 
-      final intent = coordinator.handleMutualMatchSendMessage(missingEvidenceRel);
+      final intent =
+          coordinator.handleMutualMatchSendMessage(missingEvidenceRel);
 
       expect(intent.isDenied, isTrue);
       expect(intent.denialStatus, ChatEntryStatus.unconfirmedMatchDenied);
@@ -233,7 +244,8 @@ void main() {
     });
 
     // 13. Unknown profile mapping denial
-    test('13. Unknown profile mapping is denied with unresolvedProfileMapping', () {
+    test('13. Unknown profile mapping is denied with unresolvedProfileMapping',
+        () {
       final coordinator = DatingChatHandoffCoordinator();
       final unknownRel = SocialRelationship(
         id: 'rel_unknown_99',
@@ -251,39 +263,48 @@ void main() {
 
       expect(intent.isDenied, isTrue);
       expect(intent.denialStatus, ChatEntryStatus.unresolvedProfileMapping);
-      expect(intent.denialReason, contains('does not have an active chat conversation'));
+      expect(intent.denialReason,
+          contains('does not have an active chat conversation'));
     });
 
     // 14. Connections callback requires relationship lookup
     test('14. Connections callback requires relationship lookup', () {
       // Without lookup function injected
       final coordinatorNoLookup = DatingChatHandoffCoordinator();
-      final intentNoLookup = coordinatorNoLookup.handleConnectionsOpenChat('soc_aira');
+      final intentNoLookup =
+          coordinatorNoLookup.handleConnectionsOpenChat('soc_aira');
 
       expect(intentNoLookup.isDenied, isTrue);
-      expect(intentNoLookup.denialReason, contains('Missing relationship lookup'));
+      expect(
+          intentNoLookup.denialReason, contains('Missing relationship lookup'));
 
       // With lookup function returning null
       final coordinatorWithLookup = DatingChatHandoffCoordinator(
         relationshipLookup: (id) => null,
       );
-      final intentNullRel = coordinatorWithLookup.handleConnectionsOpenChat('soc_aira');
+      final intentNullRel =
+          coordinatorWithLookup.handleConnectionsOpenChat('soc_aira');
 
       expect(intentNullRel.isDenied, isTrue);
-      expect(intentNullRel.denialReason, contains('No active relationship found'));
+      expect(
+          intentNullRel.denialReason, contains('No active relationship found'));
 
       // With successful lookup
       final coordinatorValid = DatingChatHandoffCoordinator(
-        relationshipLookup: (id) => id == 'soc_aira' ? matchedAiraRelationship : null,
+        relationshipLookup: (id) =>
+            id == 'soc_aira' ? matchedAiraRelationship : null,
       );
-      final intentValid = coordinatorValid.handleConnectionsOpenChat('soc_aira');
+      final intentValid =
+          coordinatorValid.handleConnectionsOpenChat('soc_aira');
 
       expect(intentValid.isSuccess, isTrue);
       expect(intentValid.conversationId, 'soc_aira');
     });
 
     // 15. Profile ID is never treated as conversation ID
-    test('15. Profile ID is resolved to conversation mapping and never used directly', () {
+    test(
+        '15. Profile ID is resolved to conversation mapping and never used directly',
+        () {
       final coordinator = DatingChatHandoffCoordinator(
         relationshipLookup: (id) {
           if (id == 'candidate_aira') {
@@ -309,7 +330,8 @@ void main() {
     });
 
     // 16. Learning ID is denied
-    test('16. Learning conversation ID is denied fail-closed in Dating Chat', () {
+    test('16. Learning conversation ID is denied fail-closed in Dating Chat',
+        () {
       final coordinator = DatingChatHandoffCoordinator();
 
       // Attempting to pass rawModule 'learning'
@@ -326,12 +348,15 @@ void main() {
         conversationId: 'lrn_maya',
       );
       expect(intentCrossModuleId.isDenied, isTrue);
-      expect(intentCrossModuleId.denialStatus, ChatEntryStatus.crossModuleDenied);
-      expect(intentCrossModuleId.denialReason, contains('belongs to module "learning"'));
+      expect(
+          intentCrossModuleId.denialStatus, ChatEntryStatus.crossModuleDenied);
+      expect(intentCrossModuleId.denialReason,
+          contains('belongs to module "learning"'));
     });
 
     // 17. Hobbies ID is denied
-    test('17. Hobbies conversation ID is denied fail-closed in Dating Chat', () {
+    test('17. Hobbies conversation ID is denied fail-closed in Dating Chat',
+        () {
       final coordinator = DatingChatHandoffCoordinator();
 
       // Attempting to pass rawModule 'hobbies'
@@ -348,15 +373,24 @@ void main() {
         conversationId: 'hob_nila',
       );
       expect(intentCrossModuleId.isDenied, isTrue);
-      expect(intentCrossModuleId.denialStatus, ChatEntryStatus.crossModuleDenied);
-      expect(intentCrossModuleId.denialReason, contains('belongs to module "hobbies"'));
+      expect(
+          intentCrossModuleId.denialStatus, ChatEntryStatus.crossModuleDenied);
+      expect(intentCrossModuleId.denialReason,
+          contains('belongs to module "hobbies"'));
     });
 
     // 18. Invalid conversation identifier is denied
-    test('18. Malformed or credential-leaking conversation identifiers are denied', () {
+    test(
+        '18. Malformed or credential-leaking conversation identifiers are denied',
+        () {
       final coordinator = DatingChatHandoffCoordinator();
 
-      for (final badId in ['', 'user@example.com', 'bearer token123', 'access_token']) {
+      for (final badId in [
+        '',
+        'user@example.com',
+        'bearer token123',
+        'access_token'
+      ]) {
         final intent = coordinator.handleConversationEntry(
           rawModule: 'social',
           conversationId: badId,
@@ -386,15 +420,18 @@ void main() {
 
       expect(intentSpoofed.isDenied, isTrue);
       expect(intentSpoofed.denialStatus, ChatEntryStatus.crossModuleDenied);
-      expect(intentSpoofed.denialReason, contains('does not belong to route module'));
+      expect(intentSpoofed.denialReason,
+          contains('does not belong to route module'));
     });
 
     // 20. Correct return navigation intent
-    test('20. Correct return navigation intent is resolved for all origins', () {
+    test('20. Correct return navigation intent is resolved for all origins',
+        () {
       final coordinator = DatingChatHandoffCoordinator();
 
       // 1. Return from Mutual Match
-      final matchIntent = coordinator.handleMutualMatchSendMessage(matchedAiraRelationship);
+      final matchIntent =
+          coordinator.handleMutualMatchSendMessage(matchedAiraRelationship);
       final backFromMatch = coordinator.resolveBackNavigation(matchIntent);
       expect(backFromMatch.targetReturnScreen, 'mutual_match');
       expect(backFromMatch.origin, DatingHandoffOrigin.mutualMatch);
@@ -421,12 +458,15 @@ void main() {
         conversationId: 'soc_aira',
         returnLocation: 'chat_list',
       );
-      final backFromDetailToList = coordinator.resolveBackNavigation(detailFromListIntent);
+      final backFromDetailToList =
+          coordinator.resolveBackNavigation(detailFromListIntent);
       expect(backFromDetailToList.targetReturnScreen, 'chat_list');
     });
 
     // 21. MoodTone remains Dating-only
-    test('21. MoodTone remains strictly enabled for Dating/Social and disabled for others', () {
+    test(
+        '21. MoodTone remains strictly enabled for Dating/Social and disabled for others',
+        () {
       expect(AndrilModuleConfig.social.supportsMoodTone, isTrue);
       expect(AndrilModuleConfig.social.allowsMoodTone, isTrue);
 
@@ -438,7 +478,9 @@ void main() {
     });
 
     // 22. Gifts remain MOCK-only
-    test('22. Virtual gifts catalog contains 10 items without live wallet dependency', () {
+    test(
+        '22. Virtual gifts catalog contains 10 items without live wallet dependency',
+        () {
       final socialConfig = AndrilModuleConfig.social;
       expect(socialConfig.giftCatalog.length, 10);
       for (final gift in socialConfig.giftCatalog) {
@@ -449,7 +491,9 @@ void main() {
     });
 
     // 23. No production API calls
-    test('23. Coordinator operates purely synchronously and in-memory without network calls', () {
+    test(
+        '23. Coordinator operates purely synchronously and in-memory without network calls',
+        () {
       final coordinator = DatingChatHandoffCoordinator(
         relationshipLookup: (id) => matchedAiraRelationship,
       );
@@ -458,7 +502,8 @@ void main() {
       final tabIntent = coordinator.handleHomeDestinationSelected(3);
       expect(tabIntent.isSuccess, isTrue);
 
-      final matchIntent = coordinator.handleMutualMatchSendMessage(matchedAiraRelationship);
+      final matchIntent =
+          coordinator.handleMutualMatchSendMessage(matchedAiraRelationship);
       expect(matchIntent.isSuccess, isTrue);
 
       final connIntent = coordinator.handleConnectionsOpenChat('soc_aira');
@@ -466,11 +511,14 @@ void main() {
     });
 
     // 24. Existing Chat cleanup behavior remains intact
-    test('24. clearPrivateState purges cached params, drafts, and increments clearCount', () {
+    test(
+        '24. clearPrivateState purges cached params, drafts, and increments clearCount',
+        () {
       final coordinator = DatingChatHandoffCoordinator();
 
       coordinator.recordDraft('soc_aira', 'Transient text');
-      coordinator.handleConversationEntry(rawModule: 'social', conversationId: 'soc_aira');
+      coordinator.handleConversationEntry(
+          rawModule: 'social', conversationId: 'soc_aira');
 
       expect(coordinator.hasActiveState, isTrue);
       expect(coordinator.getDraft('soc_aira'), 'Transient text');
@@ -484,7 +532,8 @@ void main() {
     });
 
     // 25. Responsive and accessibility verification with preview widget
-    testWidgets('25. DatingChatPreviewHost renders responsively across compact (320x568) and standard viewports',
+    testWidgets(
+        '25. DatingChatPreviewHost renders responsively across compact (320x568) and standard viewports',
         (WidgetTester tester) async {
       final coordinator = DatingChatHandoffCoordinator(
         relationshipLookup: (id) => matchedAiraRelationship,
@@ -514,7 +563,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Social Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
 
       // Navigate to detail in compact view
       final detailIntent = coordinator.handleConversationEntry(

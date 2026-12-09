@@ -1,6 +1,7 @@
 import 'package:andril_mobile/app/themes/social/social_theme.dart';
 import 'package:andril_mobile/features/social/interests_preferences/domain/social_preferences_model.dart';
 import 'package:flutter/material.dart';
+
 import '../../profile/screens/social_profile_prototype.dart';
 
 /// Screen S03: Social Interests & Preferences.
@@ -20,6 +21,10 @@ class SocialPreferencesScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final ValueChanged<SocialPreferencesModel>? onContinue;
   final Future<bool> Function(SocialPreferencesModel preferences)? onSave;
+  final String? initialErrorMessage;
+  final String? initialStatusMessage;
+  final bool interestsOnly;
+  final VoidCallback? onOpenMatchingPreferences;
 
   const SocialPreferencesScreen({
     super.key,
@@ -28,6 +33,10 @@ class SocialPreferencesScreen extends StatefulWidget {
     this.onBack,
     this.onContinue,
     this.onSave,
+    this.initialErrorMessage,
+    this.initialStatusMessage,
+    this.interestsOnly = false,
+    this.onOpenMatchingPreferences,
   });
 
   /// Default approved Social interests catalog items.
@@ -59,10 +68,14 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
   void initState() {
     super.initState();
     _preferences = widget.initialPreferences ?? SocialPreferencesModel();
+    _errorMessage = widget.initialErrorMessage;
   }
 
   List<SocialInterestItem> get _catalog =>
-      widget.interestCatalog ?? SocialPreferencesScreen.defaultSocialInterests;
+      widget.interestCatalog ??
+      (widget.interestsOnly
+          ? const <SocialInterestItem>[]
+          : SocialPreferencesScreen.defaultSocialInterests);
 
   void _toggleInterest(String id) {
     if (_isLoading) return;
@@ -99,9 +112,7 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
   void _updateDistance(double distance) {
     if (_isLoading) return;
     setState(() {
-      _preferences = _preferences.copyWith(
-        maxDistanceKm: distance.round(),
-      );
+      _preferences = _preferences.copyWith(maxDistanceKm: distance.round());
     });
   }
 
@@ -113,7 +124,7 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
   }
 
   Future<void> _handleContinue() async {
-    if (!_preferences.isValid || _isLoading) return;
+    if (!_canSubmit) return;
 
     if (widget.onSave != null) {
       setState(() {
@@ -132,7 +143,10 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
         } else {
           setState(() {
             _isLoading = false;
-            _errorMessage = 'Failed to save preferences. Please try again.';
+            _errorMessage =
+                widget.interestsOnly
+                    ? 'Interests could not be confirmed. Reload before trying again.'
+                    : 'Preferences could not be saved. This service is unavailable right now.';
           });
         }
       } catch (_) {
@@ -153,22 +167,41 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
     super.dispose();
   }
 
+  bool get _canSubmit => !_isLoading &&
+      (widget.interestsOnly
+          ? widget.interestCatalog != null &&
+              widget.interestCatalog!.isNotEmpty &&
+              widget.onSave != null
+          : _preferences.isValid);
+
   @override
   Widget build(BuildContext context) {
-    final canSubmit = _preferences.isValid && !_isLoading;
+    final canSubmit = _canSubmit;
 
     return SocialProfileSetupFrame(
-        preferences: true,
-        onBack: widget.onBack,
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 20.0,
-            vertical: 6.0,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_errorMessage != null) _buildErrorBanner(_errorMessage!),
+      preferences: true,
+      onBack: widget.onBack,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 6.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_errorMessage != null) _buildErrorBanner(_errorMessage!),
+            if (widget.initialStatusMessage != null)
+              Text(widget.initialStatusMessage!),
+            if (widget.interestsOnly) ...[
+              Text(
+                widget.onOpenMatchingPreferences == null
+                    ? 'Save Social interests only. Other preferences are not yet available here.'
+                    : 'Save interests and matching preferences separately.',
+              ),
+              if (widget.onOpenMatchingPreferences != null)
+                OutlinedButton(
+                  key: const Key('openMatchingPreferences'),
+                  onPressed: _isLoading ? null : widget.onOpenMatchingPreferences,
+                  child: const Text('Edit Matching Preferences'),
+                ),
+            ] else ...[
               _buildAgeSection(),
               const SizedBox(height: 24.0),
               _buildDistanceSection(),
@@ -179,13 +212,15 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
               const SizedBox(height: 24.0),
               _buildShowMeSection(),
               const SizedBox(height: 32.0),
-              _buildInterestsSection(),
-              const SizedBox(height: 24),
-              _buildContinueButton(canSubmit),
-              const SizedBox(height: 24.0),
             ],
-          ),
-        ));
+            _buildInterestsSection(),
+            const SizedBox(height: 24),
+            _buildContinueButton(canSubmit),
+            const SizedBox(height: 24.0),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildErrorBanner(String message) {
@@ -228,9 +263,9 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
           spacing: 8,
           runSpacing: 4,
           children: [
-            const Text(
-              'Social Interests *',
-              style: TextStyle(
+            Text(
+              widget.interestsOnly ? 'Social Interests' : 'Social Interests *',
+              style: const TextStyle(
                 fontSize: 15.0,
                 fontWeight: FontWeight.w800,
                 color: SocialPrototypeColors.s01Purple,
@@ -303,161 +338,252 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
     );
   }
 
-  Widget _buildAgeSection() =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Preferred Age Range',
+  Widget _buildAgeSection() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Preferred Age Range',
             style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: SocialPrototypeColors.s01Purple)),
-        const SizedBox(height: 3),
-        const Text('Set the age range for people you would like to discover.',
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: SocialPrototypeColors.s01Purple,
+            ),
+          ),
+          const SizedBox(height: 3),
+          const Text(
+            'Set the age range for people you would like to discover.',
             style: TextStyle(
-                fontSize: 13, color: SocialPrototypeColors.textSecondary)),
-        const SizedBox(height: 8),
-        SocialProfileSurface(
+              fontSize: 13,
+              color: SocialPrototypeColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SocialProfileSurface(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            child: Column(children: [
-              RangeSlider(
-                  values: RangeValues(_preferences.minAge.toDouble(),
-                      _preferences.maxAge.toDouble()),
+            child: Column(
+              children: [
+                RangeSlider(
+                  values: RangeValues(
+                    _preferences.minAge.toDouble(),
+                    _preferences.maxAge.toDouble(),
+                  ),
                   min: 18,
                   max: 99,
                   divisions: 81,
-                  onChanged: _isLoading ? null : _updateAgeRange),
-              const SizedBox(height: 4),
-              SizedBox(
+                  onChanged: _isLoading ? null : _updateAgeRange,
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
                   width: double.infinity,
                   child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Text('${_preferences.minAge} years',
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w700)),
-                        Text('${_preferences.maxAge} years',
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w700))
-                      ])),
-            ])),
-      ]);
-  Widget _buildDistanceSection() =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Maximum Distance',
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        '${_preferences.minAge} years',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        '${_preferences.maxAge} years',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+  Widget _buildDistanceSection() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Maximum Distance',
             style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: SocialPrototypeColors.s01Purple)),
-        const SizedBox(height: 3),
-        const Text('How far away should suggested people be?',
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: SocialPrototypeColors.s01Purple,
+            ),
+          ),
+          const SizedBox(height: 3),
+          const Text(
+            'How far away should suggested people be?',
             style: TextStyle(
-                fontSize: 13, color: SocialPrototypeColors.textSecondary)),
-        const SizedBox(height: 8),
-        SocialProfileSurface(
+              fontSize: 13,
+              color: SocialPrototypeColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SocialProfileSurface(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            child: Column(children: [
-              Slider(
+            child: Column(
+              children: [
+                Slider(
                   value: _preferences.maxDistanceKm.toDouble(),
                   min: 5,
                   max: 200,
                   divisions: 39,
-                  onChanged: _isLoading ? null : _updateDistance),
-              const SizedBox(height: 4),
-              SizedBox(
+                  onChanged: _isLoading ? null : _updateDistance,
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
                   width: double.infinity,
                   child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        const Text('0 km',
-                            style: TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w700)),
-                        Text('${_preferences.maxDistanceKm} km',
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w700))
-                      ]))
-            ])),
-      ]);
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      const Text(
+                        '0 km',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        '${_preferences.maxDistanceKm} km',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
 
-  Widget _buildRelationshipGoalsSection() =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Relationship Goals',
+  Widget _buildRelationshipGoalsSection() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Relationship Goals',
             style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: SocialPrototypeColors.s01Purple,
+            ),
+          ),
+          const SizedBox(height: 3),
+          const Text(
+            'Select what you are looking for on Andril Social.',
+            style: TextStyle(
+              fontSize: 13,
+              color: SocialPrototypeColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 10,
+            children: [
+              for (final goal
+                  in SocialPreferencesModel.defaultRelationshipGoals)
+                SocialProfileChoice(
+                  key: Key('goalChip_$goal'),
+                  label: goal,
+                  selected: _preferences.relationshipGoals.contains(goal),
+                  onTap: _isLoading ? null : () => _toggleGoal(goal),
+                ),
+            ],
+          ),
+        ],
+      );
+  Widget _buildLanguagesSection() => LayoutBuilder(
+        builder: (context, constraints) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Preferred Languages',
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: SocialPrototypeColors.s01Purple)),
-        const SizedBox(height: 3),
-        const Text('Select what you are looking for on Andril Social.',
-            style: TextStyle(
-                fontSize: 13, color: SocialPrototypeColors.textSecondary)),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 10, children: [
-          for (final goal in SocialPreferencesModel.defaultRelationshipGoals)
-            SocialProfileChoice(
-                key: Key('goalChip_$goal'),
-                label: goal,
-                selected: _preferences.relationshipGoals.contains(goal),
-                onTap: _isLoading ? null : () => _toggleGoal(goal))
-        ])
-      ]);
-  Widget _buildLanguagesSection() => LayoutBuilder(
-      builder: (context, constraints) =>
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Preferred Languages',
-                style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: SocialPrototypeColors.s01Purple)),
+                color: SocialPrototypeColors.s01Purple,
+              ),
+            ),
             const SizedBox(height: 3),
             const Text(
-                "Select the languages you're comfortable communicating in.",
-                style: TextStyle(
-                    fontSize: 13, color: SocialPrototypeColors.textSecondary)),
+              "Select the languages you're comfortable communicating in.",
+              style: TextStyle(
+                fontSize: 13,
+                color: SocialPrototypeColors.textSecondary,
+              ),
+            ),
             const SizedBox(height: 10),
-            Wrap(spacing: 12, runSpacing: 10, children: [
-              for (final language in SocialPreferencesModel.defaultLanguages)
-                SizedBox(
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                for (final language in SocialPreferencesModel.defaultLanguages)
+                  SizedBox(
                     width: (constraints.maxWidth - 12) / 2,
                     child: SocialProfileChoice(
-                        key: Key('langChip_$language'),
-                        label: language,
-                        selected: _preferences.languages.contains(language),
-                        onTap:
-                            _isLoading ? null : () => _toggleLanguage(language),
-                        expand: true))
-            ])
-          ]));
-  Widget _buildShowMeSection() =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Show Me',
+                      key: Key('langChip_$language'),
+                      label: language,
+                      selected: _preferences.languages.contains(language),
+                      onTap:
+                          _isLoading ? null : () => _toggleLanguage(language),
+                      expand: true,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+  Widget _buildShowMeSection() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Show Me',
             style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: SocialPrototypeColors.s01Purple)),
-        const SizedBox(height: 3),
-        const Text('Choose which profiles you want to see.',
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: SocialPrototypeColors.s01Purple,
+            ),
+          ),
+          const SizedBox(height: 3),
+          const Text(
+            'Choose which profiles you want to see.',
             style: TextStyle(
-                fontSize: 13, color: SocialPrototypeColors.textSecondary)),
-        const SizedBox(height: 10),
-        Row(children: [
-          for (final option in SocialPreferencesModel.defaultShowMeOptions)
-            Expanded(
-                child: Padding(
+              fontSize: 13,
+              color: SocialPrototypeColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final option in SocialPreferencesModel.defaultShowMeOptions)
+                Expanded(
+                  child: Padding(
                     padding: EdgeInsets.only(
-                        right: option ==
-                                SocialPreferencesModel.defaultShowMeOptions.last
-                            ? 0
-                            : 10),
+                      right: option ==
+                              SocialPreferencesModel.defaultShowMeOptions.last
+                          ? 0
+                          : 10,
+                    ),
                     child: SocialProfileChoice(
-                        key: Key('showMeChip_$option'),
-                        label: option,
-                        selected: _preferences.showMe == option,
-                        onTap: _isLoading ? null : () => _updateShowMe(option),
-                        expand: true)))
-        ])
-      ]);
+                      key: Key('showMeChip_$option'),
+                      label: option,
+                      selected: _preferences.showMe == option,
+                      onTap: _isLoading ? null : () => _updateShowMe(option),
+                      expand: true,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      );
 
   Widget _buildContinueButton(bool canSubmit) {
     return ElevatedButton(
@@ -483,12 +609,9 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
                 color: Colors.white,
               ),
             )
-          : const Text(
-              'Save & Continue',
-              style: TextStyle(
-                fontSize: 16.0,
-                fontWeight: FontWeight.w700,
-              ),
+          : Text(
+              widget.interestsOnly ? 'Save Interests' : 'Save & Continue',
+              style: const TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700),
             ),
     );
   }

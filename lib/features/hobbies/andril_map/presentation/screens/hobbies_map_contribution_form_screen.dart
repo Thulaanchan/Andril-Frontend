@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
+import '../../../../../app/themes/hobbies/hobbies_colors.dart';
 import '../../../../../app/themes/hobbies/hobbies_theme.dart';
 import '../../../presentation/widgets/andril_hobbies_scaffold.dart';
 import '../../domain/entities/hobbies_map_attraction.dart';
@@ -40,7 +43,9 @@ class HobbiesMapContributionFormScreen extends StatefulWidget {
   final int elapsedSeconds;
   final double? distanceMeters;
   final double? gpsAccuracyMeters;
-  final ValueChanged<HobbiesMapContributionDraft>? onSubmit;
+
+  /// Returns true only after the server has accepted the contribution for review.
+  final Future<bool> Function(HobbiesMapContributionDraft)? onSubmit;
   final VoidCallback? onRetake;
   final int? maxCaptionLength;
 
@@ -66,6 +71,8 @@ class _HobbiesMapContributionFormScreenState
   final TextEditingController _captionController = TextEditingController();
   String? _validationError;
   bool _hasSubmitted = false;
+  bool _submitting = false;
+  String? _submissionMessage;
 
   @override
   void dispose() {
@@ -90,7 +97,32 @@ class _HobbiesMapContributionFormScreenState
 
     setState(() {
       _validationError = null;
-      _hasSubmitted = true;
+      _submissionMessage = null;
+      _submitting = true;
+    });
+    bool accepted = false;
+    try {
+      accepted = await widget.onSubmit!(
+        HobbiesMapContributionDraft(
+          attractionId: widget.attraction.id,
+          photoRef: widget.capturedPhotoRef,
+          caption: _captionController.text.trim(),
+          elapsedSeconds: widget.elapsedSeconds,
+          distanceMeters:
+              widget.distanceMeters ?? widget.attraction.distanceMeters,
+          gpsAccuracyMeters: widget.gpsAccuracyMeters,
+        ),
+      );
+    } catch (_) {
+      accepted = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _submitting = false;
+      _hasSubmitted = accepted;
+      _submissionMessage = accepted
+          ? 'Contribution accepted for admin review. No Flight Points have been awarded.'
+          : 'Contribution could not be submitted. Please try again.';
     });
     try {
       widget.onSubmit!(HobbiesMapContributionDraft(
@@ -135,12 +167,25 @@ class _HobbiesMapContributionFormScreenState
               ),
               child: Stack(
                 children: <Widget>[
-                  const Center(
-                    child: Icon(
-                      Icons.photo_camera_rounded,
-                      size: 56.0,
-                      color: Colors.white54,
-                    ),
+                  Positioned.fill(
+                    child:
+                        widget.capturedPhotoRef.contains(Platform.pathSeparator)
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Image.file(
+                                  File(widget.capturedPhotoRef),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, error, stackTrace) =>
+                                      const Center(
+                                    child: Icon(Icons.broken_image_outlined,
+                                        size: 56, color: Colors.white54),
+                                  ),
+                                ),
+                              )
+                            : const Center(
+                                child: Icon(Icons.photo_camera_rounded,
+                                    size: 56, color: Colors.white54),
+                              ),
                   ),
                   if (widget.onRetake != null)
                     Positioned(
@@ -217,18 +262,33 @@ class _HobbiesMapContributionFormScreenState
                 ),
               ),
             ),
+            if (_submissionMessage != null) ...<Widget>[
+              const SizedBox(height: 10.0),
+              Text(
+                _submissionMessage!,
+                key: const Key('hobbies_map_form_submission_status'),
+                style: TextStyle(
+                  color: _hasSubmitted
+                      ? HobbiesColors.primary
+                      : HobbiesTheme.errorColor,
+                ),
+              ),
+            ],
             const SizedBox(height: 18.0),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
                 key: const Key('hobbies_map_form_submit_btn'),
-                onPressed: (widget.onSubmit == null || _hasSubmitted)
-                    ? null
-                    : _handleSubmit,
+                onPressed:
+                    (widget.onSubmit == null || _hasSubmitted || _submitting)
+                        ? null
+                        : _handleSubmit,
                 child: Text(
                   widget.onSubmit == null
-                      ? 'Submission Integration Pending'
-                      : 'Submit for Admin Review (+$expectedPoints FP on Approval)',
+                      ? 'Submission unavailable'
+                      : _submitting
+                          ? 'Submitting…'
+                          : 'Submit for Admin Review (+$expectedPoints FP on Approval)',
                 ),
               ),
             ),

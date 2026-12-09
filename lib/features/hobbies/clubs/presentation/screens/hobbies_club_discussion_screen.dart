@@ -122,7 +122,7 @@ class _HobbiesClubDiscussionScreenState
                       border: Border.all(color: const Color(0xFFF59E0B)),
                     ),
                     child: const Text(
-                      'Club discussions endpoint (/api/v1/groups) is gated on backend. Posting is disabled until M5 group service is active.',
+                      'Club discussions are unavailable right now. Posting is disabled until this service is ready.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: Color(0xFF78350F),

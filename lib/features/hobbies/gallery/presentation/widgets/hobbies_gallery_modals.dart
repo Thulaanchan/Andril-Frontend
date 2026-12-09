@@ -398,7 +398,7 @@ class _HobbiesUploadMediaModalState extends State<HobbiesUploadMediaModal> {
               key: const Key('hobbies_upload_submit_btn'),
               onPressed: isAvailable ? _submit : null,
               child: Text(
-                isAvailable ? 'Upload Media' : 'Upload Integration Pending',
+                isAvailable ? 'Upload Media' : 'Upload unavailable',
               ),
             ),
           ],

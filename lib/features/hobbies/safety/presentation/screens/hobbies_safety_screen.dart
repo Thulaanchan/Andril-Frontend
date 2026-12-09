@@ -31,7 +31,7 @@ class HobbiesSafetyScreen extends StatefulWidget {
   final HobbiesSafetyScreenState screenState;
   final List<HobbiesBlockedMember> blockedMembers;
   final HobbiesPrivacyIsolationSummary privacySummary;
-  final ValueChanged<HobbiesSafetyReportDraft>? onSubmitReport;
+  final Future<bool> Function(HobbiesSafetyReportDraft)? onSubmitReport;
   final ValueChanged<HobbiesBlockedMember>? onUnblockMember;
   final VoidCallback? onRetry;
   final String? errorMessage;
@@ -45,6 +45,7 @@ class _HobbiesSafetyScreenState extends State<HobbiesSafetyScreen> {
   final TextEditingController _detailsController = TextEditingController();
   HobbiesSafetyReportReason _reason = HobbiesSafetyReportReason.harassment;
   String? _statusMessage;
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -53,7 +54,8 @@ class _HobbiesSafetyScreenState extends State<HobbiesSafetyScreen> {
     super.dispose();
   }
 
-  void _submitReport() {
+  Future<void> _submitReport() async {
+    if (_submitting) return;
     final target = _targetController.text.trim();
     final details = _detailsController.text.trim();
     if (target.isEmpty || details.isEmpty) {
@@ -71,18 +73,27 @@ class _HobbiesSafetyScreenState extends State<HobbiesSafetyScreen> {
       return;
     }
 
-    widget.onSubmitReport!(
-      HobbiesSafetyReportDraft(
+    setState(() => _submitting = true);
+    bool submitted = false;
+    try {
+      submitted = await widget.onSubmitReport!(HobbiesSafetyReportDraft(
         targetMemberId: target,
         reason: _reason,
         details: details,
-      ),
-    );
-    _targetController.clear();
-    _detailsController.clear();
+      ));
+    } catch (_) {
+      submitted = false;
+    }
+    if (!mounted) return;
+    if (submitted) {
+      _targetController.clear();
+      _detailsController.clear();
+    }
     setState(() {
-      _statusMessage =
-          'Report submitted to moderation queue. Thank you for helping keep Hobbies safe.';
+      _submitting = false;
+      _statusMessage = submitted
+          ? 'Report submitted to moderation queue. Thank you for helping keep Hobbies safe.'
+          : 'Report could not be submitted. Please try again later.';
     });
   }
 
@@ -132,7 +143,7 @@ class _HobbiesSafetyScreenState extends State<HobbiesSafetyScreen> {
                       border: Border.all(color: const Color(0xFFF59E0B)),
                     ),
                     child: const Text(
-                      'Safety & Privacy backend endpoints are gated/unavailable in this environment. Reporting and unblock mutations require server connection.',
+                      'Reporting and unblock actions are unavailable right now. Please try again later.',
                       style:
                           TextStyle(fontSize: 12.5, color: Color(0xFF78350F)),
                     ),
@@ -239,7 +250,7 @@ class _HobbiesSafetyScreenState extends State<HobbiesSafetyScreen> {
                           width: double.infinity,
                           child: FilledButton(
                             key: const Key('hobbies_safety_submit_report'),
-                            onPressed: _submitReport,
+                            onPressed: _submitting ? null : _submitReport,
                             child: const Text('Submit Report'),
                           ),
                         ),

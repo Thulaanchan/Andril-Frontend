@@ -136,7 +136,7 @@ class _PortfolioEditorScreenState extends State<PortfolioEditorScreen> {
       _errorBannerMessage = null;
       _statusBannerMessage = widget.onSavePortfolio != null
           ? 'Portfolio "${updated.title}" saved.'
-          : 'Portfolio "${updated.title}" saved locally. Remote repository persistence contract pending.';
+          : 'Portfolio "${updated.title}" saved on this device. It will not appear elsewhere until syncing is available.';
     });
 
     widget.onSavePortfolio?.call(updated);

@@ -36,6 +36,7 @@ class AccountHandoffController extends ChangeNotifier {
     this._session,
     this._api, {
     this.loadExtendedModuleBindings = false,
+    this.synchronizeTrustedSession = false,
   })  : _accounts = AccountRepository(_api),
         _onboarding = OnboardingStatusRepository(_api),
         _admissions = ModuleAdmissionRepository(_api, _session),
@@ -46,6 +47,7 @@ class AccountHandoffController extends ChangeNotifier {
   }
 
   final bool loadExtendedModuleBindings;
+  final bool synchronizeTrustedSession;
 
   final SessionController _session;
   final AndrilApiClient _api;
@@ -245,6 +247,10 @@ class AccountHandoffController extends ChangeNotifier {
 
   Future<void> _load(BackendSession owner) async {
     try {
+      if (synchronizeTrustedSession) {
+        await _accounts.synchronizeSession(owner);
+        if (!_isCurrent(owner)) return;
+      }
       final account = await _accounts.loadOrInitialize(owner);
       if (!_isCurrent(owner)) return;
       final status = await _onboarding.read(owner);

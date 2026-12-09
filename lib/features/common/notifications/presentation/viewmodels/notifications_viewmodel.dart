@@ -59,7 +59,7 @@ class NotificationsViewModel extends ChangeNotifier {
   NotificationsState _state = const NotificationsUnavailable();
   int _scopeEpoch = 0;
   int _listRequest = 0;
-  final Map<String, int> _detailRequests = {};
+  int _detailRequest = 0;
   final Map<String, Future<void>> _readRequests = {};
   bool _disposed = false;
 
@@ -79,7 +79,7 @@ class NotificationsViewModel extends ChangeNotifier {
     _context = next;
     _scopeEpoch++;
     _listRequest++;
-    _detailRequests.clear();
+    _detailRequest++;
     _readRequests.clear();
     _state = const NotificationsUnavailable();
     _notify();
@@ -122,13 +122,12 @@ class NotificationsViewModel extends ChangeNotifier {
       return;
     }
     final epoch = _scopeEpoch;
-    final request = (_detailRequests[notificationId] ?? 0) + 1;
-    _detailRequests[notificationId] = request;
+    final request = ++_detailRequest;
     try {
       final selected = await _repository.getNotification(
           context: context, notificationId: notificationId);
       if (!_current(context, epoch) ||
-          _detailRequests[notificationId] != request) return;
+          _detailRequest != request) return;
       final currentItems = _state is NotificationsContent
           ? (_state as NotificationsContent).items
           : const <Notification>[];
@@ -139,7 +138,7 @@ class NotificationsViewModel extends ChangeNotifier {
       _notify();
     } catch (error) {
       if (!_current(context, epoch) ||
-          _detailRequests[notificationId] != request) return;
+          _detailRequest != request) return;
       _applyFailure(error);
     }
   }
@@ -238,7 +237,7 @@ class NotificationsViewModel extends ChangeNotifier {
   void _clearForSession() {
     _scopeEpoch++;
     _listRequest++;
-    _detailRequests.clear();
+    _detailRequest++;
     _readRequests.clear();
     _state = const NotificationsUnavailable();
     _notify();
@@ -247,7 +246,7 @@ class NotificationsViewModel extends ChangeNotifier {
   void _clearTo(NotificationsState state) {
     _scopeEpoch++;
     _listRequest++;
-    _detailRequests.clear();
+    _detailRequest++;
     _readRequests.clear();
     _state = state;
     _notify();
@@ -265,7 +264,7 @@ class NotificationsViewModel extends ChangeNotifier {
     _session.removeListener(_onSessionChanged);
     _unregisterClearer?.call();
     _unregisterClearer = null;
-    _detailRequests.clear();
+    _detailRequest++;
     _readRequests.clear();
     super.dispose();
   }

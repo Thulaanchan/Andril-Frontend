@@ -270,7 +270,7 @@ void main() {
       expect(titles, contains('Partner Discovery'));
       expect(titles, contains('Connections'));
       expect(titles, contains('Skill Exchange'));
-      expect(titles, contains('Classrooms Hub'));
+      expect(titles, contains('Classrooms'));
       expect(titles, contains('Edit Profile'));
       expect(titles, contains('AI Study Planner'));
 
@@ -279,7 +279,7 @@ void main() {
           actions.firstWhere((a) => a.id == 'action_ai_study_planner');
       expect(aiAction.isAvailable, isFalse);
       expect(aiAction.unavailableReason,
-          'AI planning engine pending backend deployment');
+          'AI Study Planner is unavailable right now');
     });
 
     testWidgets('6. Error state renders message and retry button reloads data',

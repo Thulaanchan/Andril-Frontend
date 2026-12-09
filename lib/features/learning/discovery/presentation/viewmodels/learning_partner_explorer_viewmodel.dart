@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../../../core/security/session/session_controller.dart';
@@ -44,6 +46,7 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   final ILearningDiscoveryRepository repository;
   final SessionController? sessionController;
   final bool isLearningActivated;
+  final bool remoteSearch;
   final Set<String> _blockedProfileIds;
 
   VoidCallback? _unregisterSessionClearer;
@@ -56,16 +59,18 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   LearningPartnerCandidate? _selectedCandidateForProfile;
 
   int _requestEpoch = 0;
+  Timer? _searchDebounce;
   bool _disposed = false;
 
-  /// Notice displayed when running under disconnected / pending backend contract.
+  /// Notice displayed when discovery is unavailable.
   static const String disconnectedNotice =
-      'Remote discovery backend contract pending in OpenAPI v1. Operating in local presentation mode.';
+      'Learning people discovery is unavailable right now.';
 
   LearningPartnerExplorerViewModel({
     required this.repository,
     this.sessionController,
     this.isLearningActivated = false,
+    this.remoteSearch = false,
     Iterable<String>? blockedProfileIds,
     List<LearningPartnerCandidate>? initialCandidates,
   }) : _blockedProfileIds = blockedProfileIds == null
@@ -106,7 +111,9 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
     final session = sessionController;
     if (session == null) return false;
     if (session.phase != SessionPhase.signedIn) return false;
-    return isLearningActivated;
+    return remoteSearch
+        ? session.isModuleHomeAuthorized('learning')
+        : isLearningActivated;
   }
 
   /// Initializes discovery with authoritative security and session verification.
@@ -131,7 +138,7 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
 
     // If pre-supplied initial candidates are already provided (e.g. In tests or seeded state),
     // apply filtering directly without remote repository call.
-    if (_allCandidates.isNotEmpty) {
+    if (_allCandidates.isNotEmpty && !remoteSearch) {
       _applyFiltersAndNotify();
       return;
     }
@@ -176,6 +183,10 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   void setSearchQuery(String query) {
     if (_disposed) return;
     _filters = _filters.copyWith(searchQuery: query);
+    if (remoteSearch) {
+      _refreshRemoteSearch();
+      return;
+    }
     _applyFiltersAndNotify();
   }
 
@@ -183,6 +194,10 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   void applyFilters(LearningPartnerFilters newFilters) {
     if (_disposed) return;
     _filters = newFilters;
+    if (remoteSearch) {
+      _refreshRemoteSearch();
+      return;
+    }
     _applyFiltersAndNotify();
   }
 
@@ -190,6 +205,10 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   void removeFilter({required String category, required String value}) {
     if (_disposed) return;
     _filters = _filters.removeFilter(category: category, value: value);
+    if (remoteSearch) {
+      _refreshRemoteSearch();
+      return;
+    }
     _applyFiltersAndNotify();
   }
 
@@ -197,7 +216,28 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   void resetFilters() {
     if (_disposed) return;
     _filters = _filters.clear();
+    if (remoteSearch) {
+      _refreshRemoteSearch();
+      return;
+    }
     _applyFiltersAndNotify();
+  }
+
+  void _refreshRemoteSearch() {
+    _searchDebounce?.cancel();
+    ++_requestEpoch;
+    _allCandidates = const [];
+    _filteredCandidates = const [];
+    if (_filters.searchQuery.trim().isEmpty) {
+      _status = LearningPartnerExplorerStatus.unavailableService;
+      _errorMessage = 'Enter a search term to use Learning people discovery.';
+      notifyListeners();
+      return;
+    }
+    _searchDebounce =
+        Timer(const Duration(milliseconds: 350), () => initialize(force: true));
+    _status = LearningPartnerExplorerStatus.loading;
+    notifyListeners();
   }
 
   /// Changes the sorting option.
@@ -244,7 +284,7 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
 
     final result = _allCandidates.where((candidate) {
       // 1. Text Search matching across displayName, skills, and goals
-      if (hasQuery) {
+      if (hasQuery && !remoteSearch) {
         final nameMatch = candidate.displayName.toLowerCase().contains(query);
         final shareMatch =
             candidate.skillsToShare.any((s) => s.toLowerCase().contains(query));
@@ -326,6 +366,7 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   }
 
   void _onSessionCleared() {
+    _searchDebounce?.cancel();
     _requestEpoch++;
     _allCandidates = const [];
     _filteredCandidates = const [];
@@ -345,6 +386,7 @@ class LearningPartnerExplorerViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _searchDebounce?.cancel();
     _unregisterSessionClearer?.call();
     sessionController?.removeListener(_onSessionStateChanged);
     super.dispose();

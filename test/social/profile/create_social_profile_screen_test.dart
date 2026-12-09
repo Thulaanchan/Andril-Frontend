@@ -36,12 +36,14 @@ Widget createTestWidget({
   required SocialProfileViewModel viewModel,
   VoidCallback? onBack,
   VoidCallback? onContinue,
+  Future<String?> Function()? onSelectProfilePhoto,
 }) {
   return MaterialApp(
     home: CreateSocialProfileScreen(
       viewModel: viewModel,
       onBack: onBack,
       onContinue: onContinue,
+      onSelectProfilePhoto: onSelectProfilePhoto,
     ),
   );
 }
@@ -69,6 +71,28 @@ void main() {
   }
 
   group('CreateSocialProfileScreen Widget Tests (M5-FE-S02-UI-02)', () {
+    testWidgets('photo slot never fabricates a selected path', (tester) async {
+      setViewport(tester);
+      await tester.pumpWidget(createTestWidget(viewModel: viewModel));
+      await tester.tap(find.byKey(const Key('social_profile_photo_selector')));
+      expect(viewModel.draft.profilePhotoPath, isNull);
+
+      await tester.pumpWidget(createTestWidget(
+        viewModel: viewModel,
+        onSelectProfilePhoto: () async => null,
+      ));
+      await tester.tap(find.byKey(const Key('social_profile_photo_selector')));
+      await tester.pump();
+      expect(viewModel.draft.profilePhotoPath, isNull);
+
+      await tester.pumpWidget(createTestWidget(
+        viewModel: viewModel,
+        onSelectProfilePhoto: () async => '/local/real-selection.jpg',
+      ));
+      await tester.tap(find.byKey(const Key('social_profile_photo_selector')));
+      await tester.pump();
+      expect(viewModel.draft.profilePhotoPath, '/local/real-selection.jpg');
+    });
     testWidgets('renders all initial S02 components without overflow',
         (tester) async {
       setViewport(tester);
@@ -268,20 +292,22 @@ void main() {
       expect(viewModel.isError, isTrue);
     });
 
-    testWidgets('tapping photo placeholder updates photo state',
-        (tester) async {
+    testWidgets('authorized picker updates photo state', (tester) async {
       setViewport(tester);
-      await tester.pumpWidget(createTestWidget(viewModel: viewModel));
+      await tester.pumpWidget(createTestWidget(
+        viewModel: viewModel,
+        onSelectProfilePhoto: () async => '/local/selected-photo.jpg',
+      ));
 
       expect(viewModel.draft.profilePhotoPath, isNull);
 
-      final photoFinder = find.bySemanticsLabel('Profile photo, private');
+      final photoFinder = find.bySemanticsLabel('Select private profile photo');
       expect(photoFinder, findsOneWidget);
 
       await tester.tap(photoFinder);
       await tester.pump();
 
-      expect(viewModel.draft.profilePhotoPath, isNotNull);
+      expect(viewModel.draft.profilePhotoPath, '/local/selected-photo.jpg');
       expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
     });
   });

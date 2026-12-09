@@ -1,14 +1,15 @@
+// Isolated legacy presentation fixture. Never imported by application source.
 import 'package:flutter/material.dart';
 
 import 'package:andril_mobile/app/themes/learning/learning_colors.dart';
 import 'package:andril_mobile/features/shared/presentation/widgets/error_retry_card.dart';
-import '../../domain/entities/classroom_join_request.dart';
-import '../../domain/entities/learning_classroom.dart';
-import '../widgets/classroom_card.dart';
-import '../widgets/classroom_filter_bar.dart';
-import '../widgets/create_classroom_dialog.dart';
-import '../widgets/host_classroom_requests_dialog.dart';
-import '../widgets/request_to_join_dialog.dart';
+import 'package:andril_mobile/features/learning/classrooms/domain/entities/classroom_join_request.dart';
+import 'package:andril_mobile/features/learning/classrooms/domain/entities/learning_classroom.dart';
+import 'package:andril_mobile/features/learning/classrooms/presentation/widgets/classroom_card.dart';
+import 'package:andril_mobile/features/learning/classrooms/presentation/widgets/classroom_filter_bar.dart';
+import 'package:andril_mobile/features/learning/classrooms/presentation/widgets/create_classroom_dialog.dart';
+import 'package:andril_mobile/features/learning/classrooms/presentation/widgets/host_classroom_requests_dialog.dart';
+import 'package:andril_mobile/features/learning/classrooms/presentation/widgets/request_to_join_dialog.dart';
 
 /// Presentation screen for Learning Classrooms Hub & Discovery (CF-06 / CF-07, BRD v2.4-R1, pages 7 and 15).
 ///

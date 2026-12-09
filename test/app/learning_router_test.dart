@@ -76,8 +76,8 @@ void main() {
         expect(nav.selectedIndex, 2);
         expect(nav.destinations.length, 5);
         final destination = nav.destinations[2] as NavigationDestination;
-        expect(destination.label, 'Discover');
-        expect(destination.tooltip, 'Discover');
+        expect(destination.label, 'Explore');
+        expect(destination.tooltip, 'Explore');
         expect(
             find.byKey(const ValueKey('btn_refresh_explorer')), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -203,9 +203,9 @@ void main() {
 
       final testCases = [
         ('/learning/home', 'Learning Home'),
-        ('/learning/classrooms', 'Learning Classrooms'),
+        ('/learning/classrooms', 'Classrooms are unavailable right now'),
         ('/learning/discovery', 'Learning Partner Explorer'),
-        ('/learning/chat', 'Learning Chats'),
+        ('/learning/chat', 'Chats'),
         ('/learning/profile', 'Learning Profile'),
       ];
 
@@ -272,7 +272,7 @@ void main() {
           '/learning/access-denied');
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/access-denied');
-      expect(find.text('Access Restricted'), findsOneWidget);
+      expect(find.text('Learning setup required'), findsOneWidget);
       expect(find.text('Learning Home'), findsNothing);
     });
 
@@ -295,7 +295,7 @@ void main() {
       expect(
           router.routeInformationProvider.value.uri.path, '/learning/welcome');
       expect(find.byType(LearningWelcomeScreen), findsOneWidget);
-      expect(find.text('Learning Classrooms'), findsNothing);
+      expect(find.text('Classrooms are unavailable right now'), findsNothing);
     });
 
     testWidgets('6. Correct route selection and tab identity', (tester) async {
@@ -318,17 +318,18 @@ void main() {
       expect(find.text('Learning Home'), findsOneWidget);
 
       // Tap on Classrooms tab
-      await tester.tap(find.text('Classrooms'));
+      await tester.tap(find.descendant(
+          of: find.byType(NavigationBar), matching: find.text('Classroom')));
       await tester.pumpAndSettle();
 
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/classrooms');
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/classrooms');
-      expect(find.text('Learning Classrooms'), findsOneWidget);
+      expect(find.text('Classrooms are unavailable right now'), findsOneWidget);
 
       // Tap on Discover tab
-      await tester.tap(find.text('Discover'));
+      await tester.tap(find.text('Explore'));
       await tester.pumpAndSettle();
 
       expect(router.routeInformationProvider.value.uri.path,
@@ -353,7 +354,8 @@ void main() {
       await tester.pumpWidget(_buildRouterApp(router));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Classrooms'));
+      await tester.tap(find.descendant(
+          of: find.byType(NavigationBar), matching: find.text('Classroom')));
       await tester.pumpAndSettle();
 
       // Trigger back navigation
@@ -402,7 +404,7 @@ void main() {
       expect(find.text('Maya'), findsNothing);
       expect(router.routeInformationProvider.value.uri.path, '/learning/chat');
       expect(find.byType(AndrilChatsListScreen), findsOneWidget);
-      expect(find.text('Learning Chats'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
       expect(find.byKey(const Key('chats_list_unavailable')), findsOneWidget);
       expect(find.text('Maya'), findsNothing);
       final chatsList = tester
@@ -467,9 +469,9 @@ void main() {
           isLearningActivated: false,
         );
         final protectedBranches = [
-          ('/learning/classrooms', 'Learning Classrooms'),
+          ('/learning/classrooms', 'Classrooms are unavailable right now'),
           ('/learning/discovery', 'Learning Partner Explorer'),
-          ('/learning/chat', 'Learning Chats'),
+          ('/learning/chat', 'Chats'),
           ('/learning/profile', 'Learning Profile'),
         ];
 
@@ -577,7 +579,7 @@ void main() {
             '/learning/access-denied');
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(find.text('Access Restricted'), findsOneWidget);
+        expect(find.text('Learning setup required'), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
 
@@ -589,9 +591,9 @@ void main() {
           isLearningActivated: false,
         );
         final protectedBranches = [
-          ('/learning/classrooms', 'Learning Classrooms'),
+          ('/learning/classrooms', 'Classrooms are unavailable right now'),
           ('/learning/discovery', 'Learning Partner Explorer'),
-          ('/learning/chat', 'Learning Chats'),
+          ('/learning/chat', 'Chats'),
           ('/learning/profile', 'Learning Profile'),
         ];
 
@@ -608,7 +610,7 @@ void main() {
               '/learning/access-denied');
           expect(router.routeInformationProvider.value.uri.path,
               '/learning/access-denied');
-          expect(find.text('Access Restricted'), findsOneWidget);
+          expect(find.text('Learning setup required'), findsOneWidget);
           expect(find.text(title), findsNothing);
         }
       });
@@ -645,7 +647,7 @@ void main() {
             '/learning/access-denied');
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(find.text('Access Restricted'), findsOneWidget);
+        expect(find.text('Learning setup required'), findsOneWidget);
         expect(find.text('Learning Home'), findsNothing);
       });
 
@@ -671,7 +673,7 @@ void main() {
             '/learning/access-denied');
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(find.text('Access Restricted'), findsOneWidget);
+        expect(find.text('Learning setup required'), findsOneWidget);
         expect(find.text('Learning Partner Explorer'), findsNothing);
       });
     });
@@ -724,7 +726,7 @@ void main() {
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
-        expect(find.text('Learning Classrooms'), findsNothing);
+        expect(find.text('Classrooms are unavailable right now'), findsNothing);
       });
 
       testWidgets(
@@ -816,9 +818,9 @@ void main() {
         );
         final branches = [
           ('/learning/home', 'Learning Home'),
-          ('/learning/classrooms', 'Learning Classrooms'),
+          ('/learning/classrooms', 'Classrooms are unavailable right now'),
           ('/learning/discovery', 'Learning Partner Explorer'),
-          ('/learning/chat', 'Learning Chats'),
+          ('/learning/chat', 'Chats'),
           ('/learning/profile', 'Learning Profile'),
         ];
 
@@ -864,15 +866,20 @@ void main() {
         expect(find.text('Learning Home'), findsOneWidget);
 
         final tabs = [
-          ('Classrooms', '/learning/classrooms', 'Learning Classrooms'),
-          ('Discover', '/learning/discovery', 'Learning Partner Explorer'),
-          ('Chat', '/learning/chat', 'Learning Chats'),
+          (
+            'Classroom',
+            '/learning/classrooms',
+            'Classrooms are unavailable right now'
+          ),
+          ('Explore', '/learning/discovery', 'Learning Partner Explorer'),
+          ('Chat', '/learning/chat', 'Chats'),
           ('Profile', '/learning/profile', 'Learning Profile'),
           ('Home', '/learning/home', 'Learning Home'),
         ];
 
         for (final (tabLabel, expectedPath, expectedTitle) in tabs) {
-          await tester.tap(find.text(tabLabel));
+          await tester.tap(find.descendant(
+              of: find.byType(NavigationBar), matching: find.text(tabLabel)));
           await tester.pumpAndSettle();
           expect(router.routeInformationProvider.value.uri.path, expectedPath);
           expect(find.text(expectedTitle), findsOneWidget);
@@ -926,7 +933,7 @@ void main() {
             '/learning/access-denied');
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(find.text('Access Restricted'), findsOneWidget);
+        expect(find.text('Learning setup required'), findsOneWidget);
         expect(find.text('Learning Profile'), findsNothing);
       });
 
@@ -953,7 +960,7 @@ void main() {
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
-        expect(find.text('Learning Chats'), findsNothing);
+        expect(find.text('Chats'), findsNothing);
       });
     });
 
@@ -1079,7 +1086,7 @@ void main() {
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
-        expect(find.text('Learning Classrooms'), findsNothing);
+        expect(find.text('Classrooms are unavailable right now'), findsNothing);
       });
 
       testWidgets(
@@ -1119,8 +1126,8 @@ void main() {
             '/learning/access-denied');
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
-        expect(find.text('Access Restricted'), findsOneWidget);
-        expect(find.text('Learning Classrooms'), findsNothing);
+        expect(find.text('Learning setup required'), findsOneWidget);
+        expect(find.text('Classrooms are unavailable right now'), findsNothing);
       });
 
       testWidgets(

@@ -178,8 +178,8 @@ class _LearningPartnerExplorerScreenState
                 ],
               ),
             ),
-          // Disconnected mode notice banner
-          _buildDisconnectedNoticeBanner(),
+          // Show the disconnected notice only for the legacy local boundary.
+          if (!widget.viewModel.remoteSearch) _buildDisconnectedNoticeBanner(),
 
           // Search Bar & Filter trigger button
           _buildSearchAndFilterHeader(),
@@ -204,7 +204,7 @@ class _LearningPartnerExplorerScreenState
     );
   }
 
-  /// Prominent banner explaining disconnected / pending OpenAPI contract.
+  /// Prominent banner explaining the disconnected state.
   Widget _buildDisconnectedNoticeBanner() {
     return Container(
       key: const ValueKey('banner_disconnected_notice'),

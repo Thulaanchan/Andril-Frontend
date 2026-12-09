@@ -2,6 +2,13 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/api_client/andril_api_client.dart';
 import '../../../../core/security/session/session_controller.dart';
+import '../../../../features/common/groups/data/repositories/hobbies_shared_groups_repository.dart';
+import '../../../../features/hobbies/andril_map/data/repositories/http_hobbies_map_flight_points_repository.dart';
+import '../../../../features/hobbies/connections/data/repositories/http_hobbies_community_repository.dart';
+import '../../../../features/hobbies/gallery/data/datasources/http_hobbies_gallery_data_source.dart';
+import '../../../../features/hobbies/gallery/data/repositories/hobbies_gallery_repository_impl.dart';
+import '../../../../features/hobbies/gallery/domain/usecases/get_hobbies_gallery_media_usecase.dart';
+import '../../../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../../../features/hobbies/profile/domain/entities/hobbies_profile.dart';
 import '../../../../features/hobbies/andril_map/domain/entities/hobbies_map_attraction.dart';
 import '../../../../features/hobbies/gallery/data/datasources/hobbies_gallery_api_data_source.dart';
@@ -111,6 +118,52 @@ class HobbiesDependenciesScope {
           : hobbiesProfileBinding.displayName,
       interests: const <String>[],
       isDiscoverable: hobbiesProfileBinding.visibility == 'public',
+    );
+  }
+
+  HobbiesGalleryViewModel createGalleryViewModel() {
+    if (_isDisposed) {
+      throw StateError('HobbiesDependenciesScope has been disposed.');
+    }
+    final dataSource = HttpHobbiesGalleryDataSource(
+      sessionController: _sessionController,
+      apiClient: _apiClient,
+    );
+    final repository = HobbiesGalleryRepositoryImpl(dataSource);
+    return HobbiesGalleryViewModel(GetHobbiesGalleryMediaUseCase(repository));
+  }
+
+  HttpHobbiesCommunityRepository createCommunityRepository() {
+    if (_isDisposed) {
+      throw StateError('HobbiesDependenciesScope has been disposed.');
+    }
+    return HttpHobbiesCommunityRepository(
+      sessionController: _sessionController,
+      apiClient: _apiClient,
+    );
+  }
+
+  HttpHobbiesMapFlightPointsRepository createMapFlightPointsRepository() {
+    if (_isDisposed) {
+      throw StateError('HobbiesDependenciesScope has been disposed.');
+    }
+    return HttpHobbiesMapFlightPointsRepository(
+      sessionController: _sessionController,
+      apiClient: _apiClient,
+    );
+  }
+
+  HobbiesSharedGroupsRepository createSharedGroupsRepository() {
+    if (_isDisposed) {
+      throw StateError('HobbiesDependenciesScope has been disposed.');
+    }
+    return HobbiesSharedGroupsRepository(
+      api: _apiClient,
+      session: _sessionController,
+      isAuthorized: () =>
+          !_isDisposed &&
+          _sessionController.activeModule == 'hobbies' &&
+          _sessionController.isModuleHomeAuthorized('hobbies'),
     );
   }
 

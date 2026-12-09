@@ -201,10 +201,10 @@ void main() {
     test(
         'maintains isolated decorative default colors without foreign module dependencies',
         () {
-      expect(TealWavePainter.defaultStartColor, const Color(0xFF01999A));
-      expect(TealWavePainter.defaultEndColor, const Color(0xFF006D77));
-      expect(TealWavePainter.defaultLightWaveStart, const Color(0xFFBDF5F2));
-      expect(TealWavePainter.defaultLightWaveEnd, const Color(0xFFD9FBF5));
+      expect(TealWavePainter.defaultStartColor, HobbiesColors.primary);
+      expect(TealWavePainter.defaultEndColor, const Color(0xFF16803D));
+      expect(TealWavePainter.defaultLightWaveStart, const Color(0xFFD2F2E0));
+      expect(TealWavePainter.defaultLightWaveEnd, const Color(0xFF9AD7B3));
     });
   });
 }

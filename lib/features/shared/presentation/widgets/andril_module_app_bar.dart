@@ -35,6 +35,9 @@ class AndrilModuleAppBar extends StatelessWidget
   /// If null, the notification icon is not rendered.
   final VoidCallback? onNotificationTap;
 
+  /// Opens account Settings from an authorized module shell.
+  final VoidCallback? onSettingsTap;
+
   /// Optional leading widget (e.g. a back button when navigated).
   final Widget? leading;
 
@@ -58,6 +61,7 @@ class AndrilModuleAppBar extends StatelessWidget
     this.logoAssetPath = 'assets/branding/andril_black_logo.png',
     this.onSearchTap,
     this.onNotificationTap,
+    this.onSettingsTap,
     this.leading,
     this.automaticallyImplyLeading = true,
     this.elevation = 0.0,
@@ -103,6 +107,18 @@ class AndrilModuleAppBar extends StatelessWidget
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             splashRadius: 24,
           ),
+        ),
+      );
+    }
+
+    if (onSettingsTap != null) {
+      actionWidgets.add(
+        IconButton(
+          key: const Key('learning_settings_button'),
+          icon: const Icon(Icons.settings_outlined),
+          tooltip: 'Settings',
+          onPressed: onSettingsTap,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         ),
       );
     }

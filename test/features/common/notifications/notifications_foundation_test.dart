@@ -75,6 +75,7 @@ class _Source extends FakeSessionSource implements BackendSessionSource {
 class _FakeRepository implements NotificationRepository {
   Completer<List<Notification>>? pendingList;
   Completer<Notification>? pendingDetail;
+  final Map<String, Completer<Notification>> pendingDetails = {};
   Object? listError;
   final Map<String, Notification> entries = <String, Notification>{};
   final Map<(String, String), Notification> scopedEntries =
@@ -99,6 +100,9 @@ class _FakeRepository implements NotificationRepository {
       {required NotificationRequestContext context,
       required String notificationId}) async {
     detailCalls++;
+    if (pendingDetails[notificationId] case final pending?) {
+      return pending.future;
+    }
     if (pendingDetail != null) return pendingDetail!.future;
     return scopedEntries[(context.moduleProfileId, notificationId)] ??
         entries[notificationId]!;
@@ -342,6 +346,32 @@ void main() {
   });
 
   group('NotificationsViewModel', () {
+    test('a late detail response cannot replace the newest selection', () async {
+      final h = await _setup();
+      addTearDown(() => _dispose(h));
+      const secondId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+      final repository = _FakeRepository()
+        ..pendingDetails[_id] = Completer<Notification>()
+        ..pendingDetails[secondId] = Completer<Notification>();
+      final vm = NotificationsViewModel(
+          sessionController: h.session,
+          repository: repository,
+          context: h.context);
+      addTearDown(vm.dispose);
+      final first = vm.openNotification(_id);
+      final second = vm.openNotification(secondId);
+      final secondNotification = NotificationDto.fromJson({
+        ..._json(title: 'Second'),
+        'id': secondId,
+      }).value;
+      repository.pendingDetails[secondId]!.complete(secondNotification);
+      await second;
+      repository.pendingDetails[_id]!.complete(_entity(title: 'First'));
+      await first;
+      expect((vm.state as NotificationsContent).selected?.id, secondId);
+      expect((vm.state as NotificationsContent).selected?.title, 'Second');
+    });
+
     test('rejects stale list response after logout and clears private content',
         () async {
       final h = await _setup();
@@ -476,6 +506,31 @@ void main() {
   });
 
   group('Notification screens', () {
+    testWidgets('detail route rejects a different module before fetching',
+        (tester) async {
+      final h = await _setup();
+      addTearDown(() => _dispose(h));
+      final repository = _FakeRepository()..entries[_id] = _entity();
+      final vm = NotificationsViewModel(
+        sessionController: h.session,
+        repository: repository,
+        context: h.context,
+      );
+      addTearDown(vm.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: NotificationDetailScreen(
+          viewModel: vm,
+          notificationId: _id,
+          module: NotificationModule.hobbies,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(repository.detailCalls, 0);
+      expect(find.text('This notification is unavailable.'), findsOneWidget);
+      expect(
+          tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
+          isNull);
+    });
     testWidgets(
         'invalidated same-ID detail route renders neither scope and a new route displays its own scope',
         (tester) async {

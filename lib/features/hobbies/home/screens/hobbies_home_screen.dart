@@ -60,6 +60,7 @@ class HobbiesHomeScreen extends StatelessWidget {
 
   /// Callback invoked when the user activates the notification bell.
   final VoidCallback? onNotificationTap;
+  final VoidCallback? onSettingsTap;
 
   /// Current user Flight Points balance (displayed in Hero Banner Slide 2).
   final int? flightPoints;
@@ -137,6 +138,7 @@ class HobbiesHomeScreen extends StatelessWidget {
     this.onRetry,
     this.unreadNotificationsCount,
     this.onNotificationTap,
+    this.onSettingsTap,
     this.flightPoints,
     this.onExploreTap,
     this.onMapTap,
@@ -288,9 +290,7 @@ class HobbiesHomeScreen extends StatelessWidget {
                 const SizedBox(height: 18.0),
 
                 // 6. Dedicated Gallery Entry Card
-                HobbiesGalleryEntryCard(
-                  onGalleryTap: onGalleryTap,
-                ),
+                HobbiesGalleryEntryCard(onGalleryTap: onGalleryTap),
                 const SizedBox(height: 24.0),
               ],
             ),
@@ -333,8 +333,10 @@ class HobbiesHomeScreen extends StatelessWidget {
                   onTap: onExploreTap,
                   borderRadius: BorderRadius.circular(12.0),
                   child: const Padding(
-                    padding:
-                        EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 8.0,
+                      vertical: 8.0,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
@@ -373,6 +375,7 @@ class HobbiesHomeScreen extends StatelessWidget {
         child: Column(
           children: <Widget>[
             HobbiesAppHeader(
+              onSettingsTap: onSettingsTap,
               onNotificationTap: onNotificationTap,
               unreadNotificationsCount: null,
             ),
@@ -387,8 +390,9 @@ class HobbiesHomeScreen extends StatelessWidget {
               ),
               child: const Center(
                 child: CircularProgressIndicator(
-                  valueColor:
-                      AlwaysStoppedAnimation<Color>(HobbiesColors.primary),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    HobbiesColors.primary,
+                  ),
                 ),
               ),
             ),
@@ -484,10 +488,7 @@ class HobbiesHomeScreen extends StatelessWidget {
               SizedBox(height: 6.0),
               Text(
                 'Community discovery and Hobbies access are currently restricted for your account.',
-                style: TextStyle(
-                  fontSize: 12.0,
-                  color: Color(0xFF475569),
-                ),
+                style: TextStyle(fontSize: 12.0, color: Color(0xFF475569)),
                 textAlign: TextAlign.center,
               ),
             ],

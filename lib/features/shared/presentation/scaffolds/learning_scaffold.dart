@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/themes/learning/learning_colors.dart';
+import '../../../../shared_core/settings/navigation/settings_navigation.dart';
 import '../widgets/andril_module_app_bar.dart';
 
 /// Top-level responsive scaffold and navigation shell for the ANDRIL Learning module.
@@ -24,6 +25,7 @@ class LearningScaffold extends StatelessWidget {
 
   /// Optional top app bar. Defaults to [AndrilModuleAppBar].
   final PreferredSizeWidget? appBar;
+  final bool roundedNavigation;
 
   /// Creates a [LearningScaffold].
   const LearningScaffold({
@@ -32,7 +34,8 @@ class LearningScaffold extends StatelessWidget {
     this.child,
     this.currentIndex = 0,
     this.onDestinationSelected,
-    this.appBar = const AndrilModuleAppBar(),
+    this.appBar,
+    this.roundedNavigation = false,
   });
 
   /// The five approved Learning module navigation destinations in strict order.
@@ -46,14 +49,14 @@ class LearningScaffold extends StatelessWidget {
     NavigationDestination(
       icon: Icon(Icons.school_outlined),
       selectedIcon: Icon(Icons.school),
-      label: 'Classrooms',
-      tooltip: 'Classrooms',
+      label: 'Classroom',
+      tooltip: 'Classroom',
     ),
     NavigationDestination(
       icon: Icon(Icons.explore_outlined),
       selectedIcon: Icon(Icons.explore),
-      label: 'Discover',
-      tooltip: 'Discover',
+      label: 'Explore',
+      tooltip: 'Explore',
     ),
     NavigationDestination(
       icon: Icon(Icons.chat_bubble_outline),
@@ -83,20 +86,67 @@ class LearningScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final int activeIndex = navigationShell?.currentIndex ?? currentIndex;
+    final navigation = NavigationBar(
+      selectedIndex: activeIndex,
+      onDestinationSelected: _handleDestinationSelected,
+      destinations: !roundedNavigation && MediaQuery.sizeOf(context).width < 360
+          ? [
+              destinations.first,
+              const NavigationDestination(
+                icon: Icon(Icons.school_outlined),
+                selectedIcon: Icon(Icons.school),
+                label: 'Class',
+                tooltip: 'Classroom',
+              ),
+              ...destinations.skip(2),
+            ]
+          : destinations,
+    );
 
     return Scaffold(
       backgroundColor: LearningColors.background,
-      appBar: appBar,
+      appBar: appBar ??
+          AndrilModuleAppBar(
+            onSettingsTap: () => SettingsNavigation.open(context),
+          ),
       body: SafeArea(
         top: false,
         bottom: false,
         child: navigationShell ?? child ?? const SizedBox.shrink(),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: activeIndex,
-        onDestinationSelected: _handleDestinationSelected,
-        destinations: destinations,
-      ),
+      bottomNavigationBar: roundedNavigation
+          ? SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                child: ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: NavigationBarTheme(
+                      data: NavigationBarThemeData(
+                        backgroundColor: LearningColors.cardSurface,
+                        indicatorColor:
+                            LearningColors.primary.withValues(alpha: 0.12),
+                        iconTheme: WidgetStateProperty.resolveWith((states) =>
+                            IconThemeData(
+                                color: states.contains(WidgetState.selected)
+                                    ? LearningColors.primary
+                                    : LearningColors.secondaryText)),
+                        labelTextStyle: WidgetStateProperty.resolveWith(
+                            (states) => TextStyle(
+                                fontSize: 10,
+                                fontWeight:
+                                    states.contains(WidgetState.selected)
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                color: states.contains(WidgetState.selected)
+                                    ? LearningColors.primary
+                                    : LearningColors.secondaryText)),
+                      ),
+                      child: navigation,
+                    )),
+              ))
+          : navigation,
+
     );
   }
 }

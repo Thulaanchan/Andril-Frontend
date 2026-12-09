@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../presentation/screens/hobbies_gallery_screen.dart';
+import '../screens/hobbies_photo_lightbox_screen.dart';
 import '../viewmodels/hobbies_gallery_viewmodel.dart';
 
 /// Reactive presentation binding connecting [HobbiesGalleryScreen] to [HobbiesGalleryViewModel].
@@ -56,6 +57,36 @@ class HobbiesGalleryBinding extends StatefulWidget {
 }
 
 class _HobbiesGalleryBindingState extends State<HobbiesGalleryBinding> {
+  void _openItem(HobbiesGalleryItem item) {
+    if (widget.onItemTapped != null) {
+      widget.onItemTapped!(item);
+      return;
+    }
+    if (widget.viewModel.isRevoked ||
+        !widget.viewModel.items.any((candidate) => candidate.id == item.id)) {
+      return;
+    }
+    final viewModel = widget.viewModel;
+    Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      builder: (_) => ListenableBuilder(
+        listenable: viewModel,
+        builder: (context, child) {
+          HobbiesGalleryItem? current;
+          for (final candidate in viewModel.items) {
+            if (candidate.id == item.id) {
+              current = candidate;
+              break;
+            }
+          }
+          return HobbiesPhotoLightboxScreen(
+            item: current,
+            isAccessDenied: viewModel.isRevoked,
+          );
+        },
+      ),
+    ));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -96,7 +127,7 @@ class _HobbiesGalleryBindingState extends State<HobbiesGalleryBinding> {
               widget.viewModel.isRevoked ? null : () => widget.viewModel.load(),
           isUploadEnabled: widget.isUploadEnabled,
           onUploadPressed: widget.onUploadPressed,
-          onItemTapped: widget.onItemTapped,
+          onItemTapped: _openItem,
         );
       },
     );

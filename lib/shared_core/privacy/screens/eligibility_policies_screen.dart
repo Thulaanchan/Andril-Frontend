@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/themes/shared_core/colors/m2_colors.dart';
 import '../../../../app/themes/shared_core/components/m2_background_scaffold.dart';
 import '../../../../app/themes/shared_core/components/m2_onboarding_scroll.dart';
@@ -312,27 +313,51 @@ class _EligibilityPoliciesScreenState extends State<EligibilityPoliciesScreen> {
                 ),
               ),
               const SizedBox(height: 16.0),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.lock_outline_rounded,
-                    size: 16.0,
-                    color: M2Colors.primaryTeal,
-                  ),
-                  const SizedBox(width: 6.0),
-                  Expanded(
-                    child: Text(
-                      document.url,
-                      style: const TextStyle(
-                        fontSize: 13.0,
-                        color: M2Colors.primaryTeal,
-                        fontWeight: FontWeight.w600,
-                        decoration: TextDecoration.underline,
+              InkWell(
+                key: const Key('policy_document_open_url'),
+                onTap: document.hasValidHttpsUrl
+                    ? () async {
+                        bool opened = false;
+                        try {
+                          opened = await launchUrl(
+                            Uri.parse(document.url),
+                            mode: LaunchMode.externalApplication,
+                          );
+                        } catch (_) {
+                          opened = false;
+                        }
+                        if (!opened && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content: Text(
+                              'This policy link could not be opened. Please try again.',
+                            )),
+                          );
+                        }
+                      }
+                    : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.open_in_new_rounded,
+                          size: 18, color: M2Colors.primaryTeal),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          document.url,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: M2Colors.primaryTeal,
+                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.underline,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
               const SizedBox(height: 16.0),
               Container(

@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../../../../app/themes/hobbies/hobbies_colors.dart';
 import '../../domain/entities/hobbies_map_attraction.dart';
@@ -27,6 +29,14 @@ class HobbiesMapCameraCaptureScreen extends StatefulWidget {
   final LivePhotoCapturedCallback? onPhotoCaptured;
   final FutureOr<String> Function()? liveCaptureProvider;
 
+  /// Enables device camera capture. The injected provider remains for fixtures.
+  final bool useDeviceCamera;
+  final void Function(
+      {required String capturedPath,
+      required int elapsedSeconds,
+      required double distanceMeters,
+      required double gpsAccuracyMeters})? onVerifiedPhotoCaptured;
+
   const HobbiesMapCameraCaptureScreen({
     super.key,
     required this.attraction,
@@ -35,6 +45,8 @@ class HobbiesMapCameraCaptureScreen extends StatefulWidget {
     this.isCameraPermissionGranted = false,
     this.onPhotoCaptured,
     this.liveCaptureProvider,
+    this.useDeviceCamera = false,
+    this.onVerifiedPhotoCaptured,
   });
 
   @override
@@ -46,6 +58,7 @@ class _HobbiesMapCameraCaptureScreenState
     extends State<HobbiesMapCameraCaptureScreen> {
   int _remainingSeconds = HobbiesMapContributionPolicy.maxCaptureWindowSeconds;
   Timer? _timer;
+  final Stopwatch _sessionClock = Stopwatch();
   bool _expiredDialogShown = false;
   final Stopwatch _sessionClock = Stopwatch();
   bool _capturing = false;
@@ -56,7 +69,11 @@ class _HobbiesMapCameraCaptureScreenState
   @override
   void initState() {
     super.initState();
-    _startSession();
+    if (widget.useDeviceCamera) {
+      _initializeDeviceCamera();
+    } else if (_captureAvailable) {
+      _startSession();
+    }
   }
 
   @override
@@ -66,8 +83,59 @@ class _HobbiesMapCameraCaptureScreenState
     super.dispose();
   }
 
+  Future<void> _initializeDeviceCamera() async {
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty)
+        throw CameraException('noCamera', 'No camera available');
+      final camera = cameras.firstWhere(
+        (item) => item.lensDirection == CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
+      final controller =
+          CameraController(camera, ResolutionPreset.high, enableAudio: false);
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _cameraController = controller;
+        _cameraError = null;
+      });
+      _startSession();
+    } catch (_) {
+      if (mounted)
+        setState(
+            () => _cameraError = 'Camera unavailable or permission denied.');
+    }
+  }
+
+  Future<Position?> _freshPosition() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) return null;
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.best,
+          timeLimit: Duration(seconds: 12),
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   void _startSession() {
     _timer?.cancel();
+    _sessionClock
+      ..reset()
+      ..start();
     _expiredDialogShown = false;
     _sessionGeneration++;
     _sessionClock.reset();
@@ -123,6 +191,7 @@ class _HobbiesMapCameraCaptureScreenState
           HobbiesMapContributionPolicy.maxCaptureWindowSeconds;
 
   String get _formattedTimer {
+    if (!_captureAvailable) return '--:--';
     final int mins = _remainingSeconds ~/ 60;
     final int secs = _remainingSeconds % 60;
     return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
@@ -135,11 +204,36 @@ class _HobbiesMapCameraCaptureScreenState
       return;
     }
 
+    if (_capturing) return;
+    setState(() => _capturing = true);
+    final Position? position =
+        widget.useDeviceCamera ? await _freshPosition() : null;
+    if (!mounted) return;
+    if (widget.useDeviceCamera && position == null) {
+      setState(() => _capturing = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+            'A fresh location fix is required. Enable precise location and retry.'),
+      ));
+      return;
+    }
+    final double? distance = widget.useDeviceCamera && position != null
+        ? HobbiesMapContributionPolicy.distanceMetersBetween(
+            lat1: position.latitude,
+            lng1: position.longitude,
+            lat2: widget.attraction.latitude,
+            lng2: widget.attraction.longitude,
+          )
+        : widget.distanceMeters ?? widget.attraction.distanceMeters;
+    final double? accuracy =
+        widget.useDeviceCamera ? position?.accuracy : widget.gpsAccuracyMeters;
     final HobbiesMapEligibilityResult eligibility =
         HobbiesMapContributionPolicy.evaluateEligibility(
-      distanceMeters: widget.distanceMeters ?? widget.attraction.distanceMeters,
-      accuracyMeters: widget.gpsAccuracyMeters,
-      isCameraPermissionGranted: widget.isCameraPermissionGranted,
+      distanceMeters: distance,
+      accuracyMeters: accuracy,
+      isCameraPermissionGranted: widget.useDeviceCamera
+          ? _cameraController?.value.isInitialized == true
+          : widget.isCameraPermissionGranted,
     );
 
     if (!eligibility.isEligible) {
@@ -152,20 +246,19 @@ class _HobbiesMapCameraCaptureScreenState
         showDialog<void>(
           context: context,
           builder: (_) => HobbiesMapGpsAccuracyDialog(
-            currentAccuracyMeters: widget.gpsAccuracyMeters ?? 50.0,
+            currentAccuracyMeters: accuracy ?? 50.0,
           ),
         );
       } else if (!eligibility.isProximityValid) {
         showDialog<void>(
           context: context,
           builder: (_) => HobbiesMapOutsideProximityDialog(
-            distanceMeters: widget.distanceMeters ??
-                widget.attraction.distanceMeters ??
-                250,
+            distanceMeters: distance ?? 250,
             attractionName: widget.attraction.name,
           ),
         );
       }
+      setState(() => _capturing = false);
       return;
     }
 
@@ -218,18 +311,21 @@ class _HobbiesMapCameraCaptureScreenState
       body: SafeArea(
         child: Stack(
           children: <Widget>[
-            // Viewfinder surface placeholder
+            // The live camera preview is never substituted with gallery media.
             Positioned.fill(
-              child: Container(
-                color: const Color(0xFF0F172A),
-                child: const Center(
-                  child: Icon(
-                    Icons.camera_alt_outlined,
-                    size: 72.0,
-                    color: Colors.white24,
-                  ),
-                ),
-              ),
+              child: widget.useDeviceCamera &&
+                      _cameraController?.value.isInitialized == true
+                  ? CameraPreview(_cameraController!)
+                  : Container(
+                      color: const Color(0xFF0F172A),
+                      child: Center(
+                        child: Text(
+                          _cameraError ?? 'Starting camera…',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                      ),
+                    ),
             ),
 
             // Top bar: close, 120s timer pill, rules button
@@ -316,7 +412,9 @@ class _HobbiesMapCameraCaptureScreenState
                       border: Border.all(color: Colors.white24),
                     ),
                     child: Text(
-                      '${widget.attraction.name} • Live Camera Only (Gallery Disabled) • 120s Window',
+                      _captureAvailable
+                          ? '${widget.attraction.name} • Live Camera Only (Gallery Disabled) • 120s Window'
+                          : 'Live camera capture is currently unavailable.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
@@ -346,7 +444,7 @@ class _HobbiesMapCameraCaptureScreenState
                       height: 72.0,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: _isSessionExpired
+                        color: !_captureAvailable || _isSessionExpired
                             ? Colors.grey.shade700
                             : HobbiesColors.primary,
                         border: Border.all(color: Colors.white, width: 4.0),

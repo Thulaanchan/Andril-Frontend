@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:andril_mobile/app/dependencies/registrations/social/social_dependencies.dart';
 import 'package:andril_mobile/app/router/routes/social/social_router.dart';
+import 'package:andril_mobile/app/router/routes/social/social_routes.dart';
+import 'package:andril_mobile/features/social/home/widgets/social_prototype_navigation.dart';
+import '../../../notifications/domain/notification_request_context.dart';
+import '../../../notifications/presentation/screens/notifications_unavailable_screen.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/features/social/discovery/domain/social_candidate.dart';
 import 'package:andril_mobile/features/social/likes_matches/domain/social_relationship.dart';
@@ -31,6 +35,7 @@ class DatingChatNavigationAdapter {
   bool _presenting = false;
   VoidCallback? _unregister;
   ModuleChatLifecycle? _lifecycle;
+  WidgetBuilder? _notificationPageBuilder;
 
   /// Creates a [DatingChatNavigationAdapter].
   ///
@@ -99,17 +104,22 @@ class DatingChatNavigationAdapter {
     _unregister?.call();
     _unregister = null;
     _invalidated = true;
+    _notificationPageBuilder = null;
     coordinator.clearPrivateState();
   }
 
   /// Each handler is bound inside its destination's route context.
   /// No application entrypoint or production composition is changed.
-  SocialRouter createPreviewRouter() => SocialRouter(
-        scope: scope,
-        chatDestinationHandlerBuilder: createHomeDestinationHandler,
-        mutualMatchHandlerBuilder: createMutualMatchHandler,
-        connectionsChatHandlerBuilder: createConnectionsChatHandler,
-      );
+  SocialRouter createPreviewRouter() {
+    final router = SocialRouter(
+      scope: scope,
+      chatDestinationHandlerBuilder: createHomeDestinationHandler,
+      mutualMatchHandlerBuilder: createMutualMatchHandler,
+      connectionsChatHandlerBuilder: createConnectionsChatHandler,
+    );
+    _notificationPageBuilder = router.buildNotificationInbox;
+    return router;
+  }
 
   bool _canOpen(BuildContext context) =>
       context.mounted &&
@@ -285,6 +295,32 @@ class DatingChatNavigationAdapter {
             accessChanges: _session,
             relationshipLookup: _lookup,
             lifecycle: _lifecycle,
+            onNotificationsTap: () {
+              if (!ctx.mounted ||
+                  !hasPreviewAccess ||
+                  !(ModalRoute.of(ctx)?.isCurrent ?? false)) return;
+              Navigator.of(ctx).push<void>(MaterialPageRoute<void>(
+                  builder: (context) =>
+                      _notificationPageBuilder?.call(context) ??
+                      const NotificationsUnavailableScreen(
+                          module: NotificationModule.social)));
+            },
+            bottomNavigationBar: SocialPrototypeNavigation(
+                currentIndex: 3,
+                onTap: (index) {
+                  if (index == 3 ||
+                      !ctx.mounted ||
+                      !hasPreviewAccess ||
+                      !(ModalRoute.of(ctx)?.isCurrent ?? false)) return;
+                  final route = switch (index) {
+                    0 => SocialRoutes.home,
+                    1 => SocialRoutes.zones,
+                    2 => SocialRoutes.discovery,
+                    4 => SocialRoutes.myProfile,
+                    _ => null
+                  };
+                  if (route != null) Navigator.of(ctx).pushNamed(route);
+                }),
           ),
         ),
       );

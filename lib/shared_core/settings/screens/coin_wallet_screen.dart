@@ -4,6 +4,7 @@ import '../../../app/themes/shared_core/colors/m2_colors.dart';
 import '../../../app/themes/shared_core/components/m2_buttons.dart';
 import '../../../app/themes/shared_core/spacing/m2_spacing.dart';
 import '../../../app/themes/shared_core/typography/m2_typography.dart';
+import '../../../core/network/api_client/andril_api_client.dart';
 import '../../../core/security/session/session_controller.dart';
 import '../../language_selection/domain/models/app_language.dart';
 import '../localization/settings_localizations.dart';
@@ -34,11 +35,13 @@ class CoinWalletScreen extends StatefulWidget {
   const CoinWalletScreen({
     super.key,
     required this.session,
+    this.apiClient,
     this.language,
     this.initialBalance,
   });
 
   final SessionController? session;
+  final AndrilApiClient? apiClient;
   final AppLanguage? language;
   final int? initialBalance;
 
@@ -48,24 +51,49 @@ class CoinWalletScreen extends StatefulWidget {
 
 class _CoinWalletScreenState extends State<CoinWalletScreen> {
   SettingsAccessController? _access;
-  late int _balance;
+  int? _balance;
   int _selectedPackageIndex = 1; // Default to 100 Coins
   bool _isProcessing = false;
 
   static const List<_CoinPackage> _packages = [
     _CoinPackage(coins: 50, price: 'LKR 500'),
     _CoinPackage(coins: 100, price: 'LKR 950', discount: '5% OFF'),
-    _CoinPackage(coins: 250, price: 'LKR 2,250', badge: 'POPULAR', discount: '10% OFF'),
-    _CoinPackage(coins: 500, price: 'LKR 4,000', badge: 'BEST VALUE', discount: '20% OFF'),
+    _CoinPackage(
+        coins: 250, price: 'LKR 2,250', badge: 'POPULAR', discount: '10% OFF'),
+    _CoinPackage(
+        coins: 500,
+        price: 'LKR 4,000',
+        badge: 'BEST VALUE',
+        discount: '20% OFF'),
   ];
 
   @override
   void initState() {
     super.initState();
-    _balance = widget.initialBalance ?? 250;
+    // The only balance input is an explicitly supplied presentation fixture.
+    // Production routing supplies none until an authoritative wallet is wired.
+    _balance = widget.initialBalance;
     final session = widget.session;
     if (session != null) {
       _access = SettingsAccessController(session)..addListener(_changed);
+      _loadWalletReadState();
+    }
+  }
+
+  Future<void> _loadWalletReadState() async {
+    final api = widget.apiClient;
+    final backendSession = widget.session?.backendSession;
+    if (api == null || backendSession == null) return;
+    try {
+      final wallet = await api.getEconomyWallet(backendSession);
+      await api.getEconomyWalletHistory(backendSession);
+      if (!mounted || widget.session?.backendSession != backendSession) return;
+      final rawCoins = wallet['coins'] ?? wallet['balance'];
+      if (rawCoins is int) {
+        setState(() => _balance = rawCoins);
+      }
+    } catch (_) {
+      // Fail closed: retain unavailable state when wallet read is not active.
     }
   }
 
@@ -111,7 +139,8 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
         builder: (ctx, setDialogState) {
           return AlertDialog(
             backgroundColor: SettingsStyle.surface(ctx),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: Text(
               strings.transferToUser,
               style: TextStyle(
@@ -161,7 +190,8 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
                   final amount = int.tryParse(amountController.text.trim());
 
                   setDialogState(() {
-                    userError = recipient.isEmpty ? strings.recipientRequired : null;
+                    userError =
+                        recipient.isEmpty ? strings.recipientRequired : null;
                     amountError = (amount == null || amount <= 0)
                         ? strings.enterValidCoinAmount
                         : null;
@@ -246,7 +276,8 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF0F766E).withValues(alpha: 0.25),
+                                color: const Color(0xFF0F766E)
+                                    .withValues(alpha: 0.25),
                                 blurRadius: 12,
                                 offset: const Offset(0, 4),
                               ),
@@ -282,7 +313,7 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
                                 runSpacing: 4,
                                 children: [
                                   Text(
-                                    '$_balance',
+                                    _balance?.toString() ?? 'Unavailable',
                                     key: const ValueKey('wallet-balance-text'),
                                     style: const TextStyle(
                                       fontSize: 36,
@@ -308,20 +339,26 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
                                       key: const ValueKey('top-up-coins-btn'),
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: Colors.white,
-                                        foregroundColor: const Color(0xFF0F766E),
+                                        foregroundColor:
+                                            const Color(0xFF0F766E),
                                         elevation: 0,
-                                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 12, horizontal: 8),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(10),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
                                         ),
                                       ),
-                                      onPressed: () => _handleBuyCoins(strings),
+                                      onPressed: _balance == null
+                                          ? null
+                                          : () => _handleBuyCoins(strings),
                                       child: FittedBox(
                                         fit: BoxFit.scaleDown,
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            const Icon(Icons.add_rounded, size: 18),
+                                            const Icon(Icons.add_rounded,
+                                                size: 18),
                                             const SizedBox(width: 4),
                                             Text(strings.topUpCoins),
                                           ],
@@ -335,19 +372,25 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
                                       key: const ValueKey('transfer-coins-btn'),
                                       style: OutlinedButton.styleFrom(
                                         foregroundColor: Colors.white,
-                                        side: const BorderSide(color: Colors.white70),
-                                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                                        side: const BorderSide(
+                                            color: Colors.white70),
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 12, horizontal: 8),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(10),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
                                         ),
                                       ),
-                                      onPressed: () => _showTransferDialog(strings),
+                                      onPressed: _balance == null
+                                          ? null
+                                          : () => _showTransferDialog(strings),
                                       child: FittedBox(
                                         fit: BoxFit.scaleDown,
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            const Icon(Icons.send_rounded, size: 16),
+                                            const Icon(Icons.send_rounded,
+                                                size: 16),
                                             const SizedBox(width: 4),
                                             Text(strings.transferCoins),
                                           ],
@@ -362,41 +405,54 @@ class _CoinWalletScreenState extends State<CoinWalletScreen> {
                         ),
                         const SizedBox(height: M2Spacing.xl),
 
-                        // Packages Section
-                        Text(
-                          strings.coinPackages,
-                          style: M2Typography.cardTitle.copyWith(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.bold,
-                            color: SettingsStyle.text(context),
+                        if (_balance == null)
+                          const SettingsInfoBanner(
+                            icon: Icons.info_outline,
+                            message:
+                                'Verified wallet balance, coin packages and transfers are unavailable.',
                           ),
-                        ),
-                        const SizedBox(height: M2Spacing.sm),
 
-                        ...List.generate(_packages.length, (index) {
-                          final pkg = _packages[index];
-                          final isSelected = _selectedPackageIndex == index;
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _PackageCard(
-                              key: ValueKey('coin-package-${pkg.coins}'),
-                              package: pkg,
-                              isSelected: isSelected,
-                              coinsLabel: strings.coinsUnit,
-                              onTap: () => setState(() => _selectedPackageIndex = index),
+                        // Explicit fixture presentations only; never shown by
+                        // the production route without an authoritative input.
+                        if (_balance != null) ...[
+                          // Packages Section
+                          Text(
+                            strings.coinPackages,
+                            style: M2Typography.cardTitle.copyWith(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.bold,
+                              color: SettingsStyle.text(context),
                             ),
-                          );
-                        }),
-                        const SizedBox(height: M2Spacing.md),
+                          ),
+                          const SizedBox(height: M2Spacing.sm),
 
-                        // Buy Button
-                        M2PrimaryButton(
-                          key: const ValueKey('buy-coins-button'),
-                          text: '${strings.buyCoins} (${_packages[_selectedPackageIndex].price})',
-                          isLoading: _isProcessing,
-                          onPressed: () => _handleBuyCoins(strings),
-                        ),
-                        const SizedBox(height: M2Spacing.md),
+                          ...List.generate(_packages.length, (index) {
+                            final pkg = _packages[index];
+                            final isSelected = _selectedPackageIndex == index;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _PackageCard(
+                                key: ValueKey('coin-package-${pkg.coins}'),
+                                package: pkg,
+                                isSelected: isSelected,
+                                coinsLabel: strings.coinsUnit,
+                                onTap: () => setState(
+                                    () => _selectedPackageIndex = index),
+                              ),
+                            );
+                          }),
+                          const SizedBox(height: M2Spacing.md),
+
+                          // Buy Button
+                          M2PrimaryButton(
+                            key: const ValueKey('buy-coins-button'),
+                            text:
+                                '${strings.buyCoins} (${_packages[_selectedPackageIndex].price})',
+                            isLoading: _isProcessing,
+                            onPressed: () => _handleBuyCoins(strings),
+                          ),
+                          const SizedBox(height: M2Spacing.md),
+                        ],
 
                         // Wallet Safety Banner
                         SettingsInfoBanner(
@@ -488,7 +544,8 @@ class _PackageCard extends StatelessWidget {
                   ),
                   if (package.discount != null)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: const Color(0xFFDCFCE7),
                         borderRadius: BorderRadius.circular(4),

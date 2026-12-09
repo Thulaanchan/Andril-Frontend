@@ -36,6 +36,8 @@ class HobbiesAppHeader extends StatelessWidget {
   /// When null, renders a non-interactive button with explicit disabled semantics.
   final VoidCallback? onNotificationTap;
 
+  final VoidCallback? onSettingsTap;
+
   /// Whether to render dark foreground elements (for light canvas surfaces)
   /// or light/white foreground elements (for the teal wave header background).
   ///
@@ -52,6 +54,7 @@ class HobbiesAppHeader extends StatelessWidget {
     this.modulePill = 'Hobbies',
     this.unreadNotificationsCount,
     this.onNotificationTap,
+    this.onSettingsTap,
     this.useDarkForeground = false,
     this.padding = const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
   });
@@ -211,6 +214,15 @@ class HobbiesAppHeader extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8.0),
+
+            if (onSettingsTap != null)
+              IconButton(
+                key: const Key('hobbies_settings_button'),
+                icon: Icon(Icons.settings_outlined, color: titleColor),
+                tooltip: 'Settings',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: onSettingsTap,
+              ),
 
             // Notification Bell Action with Optional Bounded Badge
             Stack(

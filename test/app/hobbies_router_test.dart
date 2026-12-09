@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:andril_mobile/app/router/hobbies_router.dart';
-import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
 import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club.dart';
 import 'package:andril_mobile/features/hobbies/clubs/domain/entities/hobbies_club_creation_policy.dart';
@@ -531,11 +530,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // Welcome screen renders
-      expect(find.text('Welcome to Hobbies'), findsOneWidget);
+      expect(find.text('Explore your passions'), findsOneWidget);
       expect(find.byKey(const Key('hobbies_welcome_continue_button')),
           findsOneWidget);
 
       // Tap enter
+      await tester.ensureVisible(
+          find.byKey(const Key('hobbies_welcome_continue_button')));
+      await tester.pumpAndSettle();
       await tester
           .tap(find.byKey(const Key('hobbies_welcome_continue_button')));
       await tester.pumpAndSettle();
@@ -564,7 +566,7 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path,
           HobbiesRoutes.welcome);
       expect(find.text('Learning Home'), findsNothing);
-      expect(find.text('Welcome to Hobbies'), findsOneWidget);
+      expect(find.text('Explore your passions'), findsOneWidget);
     });
 
     // -------------------------------------------------------------------------
@@ -588,7 +590,7 @@ void main() {
       // Protected home route redirects to welcome under production default policy
       expect(router.routeInformationProvider.value.uri.path,
           HobbiesRoutes.welcome);
-      expect(find.text('Welcome to Hobbies'), findsOneWidget);
+      expect(find.text('Explore your passions'), findsOneWidget);
       expect(find.text('Hobbies Home'), findsNothing);
     });
 
@@ -623,8 +625,8 @@ void main() {
       expect(foreground, isNotNull);
 
       // Verify exact theme token adherence
-      expect(background, equals(HobbiesColors.primary));
-      expect(foreground, equals(HobbiesTheme.textDark));
+      expect(background, equals(const Color(0xFF087D3D)));
+      expect(foreground, equals(Colors.white));
 
       // Calculate contrast ratio using Flutter Color.computeLuminance()
       final double l1 = background!.computeLuminance();
@@ -678,7 +680,7 @@ void main() {
           HobbiesRoutes.welcome);
       expect(find.byType(HobbiesGalleryBinding), findsNothing);
       expect(find.text('Ceramic Glazing Workshop'), findsNothing);
-      expect(find.text('Welcome to Hobbies'), findsOneWidget);
+      expect(find.text('Explore your passions'), findsOneWidget);
       // Route unmount must dispose the route-owned ViewModel
       expect(createdViewModel!.isDisposed, isTrue);
     });
@@ -724,7 +726,7 @@ void main() {
           HobbiesRoutes.accessDenied);
       expect(find.byType(HobbiesGalleryBinding), findsNothing);
       expect(find.text('Ceramic Glazing Workshop'), findsNothing);
-      expect(find.text('Hobbies Profile Inactive'), findsOneWidget);
+      expect(find.text('Hobbies setup required'), findsOneWidget);
       expect(createdViewModel!.isDisposed, isTrue);
     });
 
@@ -771,7 +773,7 @@ void main() {
       // Must complete without exceptions and never leak or render media
       expect(tester.takeException(), isNull);
       expect(find.text('Ceramic Glazing Workshop'), findsNothing);
-      expect(find.text('Welcome to Hobbies'), findsOneWidget);
+      expect(find.text('Explore your passions'), findsOneWidget);
     });
 
     // -------------------------------------------------------------------------
@@ -903,7 +905,7 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path,
           HobbiesRoutes.welcome);
       expect(find.byType(HobbiesHomeScreen), findsNothing);
-      expect(find.text('Welcome to Hobbies'), findsOneWidget);
+      expect(find.text('Explore your passions'), findsOneWidget);
     });
 
     // -------------------------------------------------------------------------
@@ -935,7 +937,7 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path,
           HobbiesRoutes.accessDenied);
       expect(find.byType(HobbiesHomeScreen), findsNothing);
-      expect(find.text('Hobbies Profile Inactive'), findsOneWidget);
+      expect(find.text('Hobbies setup required'), findsOneWidget);
     });
 
     // -------------------------------------------------------------------------
@@ -963,7 +965,7 @@ void main() {
       await tester.tap(notificationBtn);
       await tester.pumpAndSettle();
 
-      expect(find.text('Notifications Feed Disconnected'), findsOneWidget);
+      expect(find.text('Notifications unavailable'), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);

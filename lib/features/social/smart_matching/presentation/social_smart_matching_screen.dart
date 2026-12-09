@@ -42,6 +42,7 @@ class SocialSmartMatchingScreen extends StatelessWidget {
   final VoidCallback? onExplore;
   final VoidCallback? onRetry;
   final VoidCallback? onBack;
+  final VoidCallback? onOpenOwnPersonality;
 
   const SocialSmartMatchingScreen({
     super.key,
@@ -52,6 +53,7 @@ class SocialSmartMatchingScreen extends StatelessWidget {
     this.onExplore,
     this.onRetry,
     this.onBack,
+    this.onOpenOwnPersonality,
   });
 
   @override
@@ -80,7 +82,20 @@ class SocialSmartMatchingScreen extends StatelessWidget {
           ),
         ),
         body: SafeArea(
-          child: _buildContent(context, theme),
+          child: Column(
+            children: [
+              if (onOpenOwnPersonality != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: OutlinedButton(
+                    key: const Key('open_own_personality_settings'),
+                    onPressed: onOpenOwnPersonality,
+                    child: const Text('Your personality matching settings'),
+                  ),
+                ),
+              Expanded(child: _buildContent(context, theme)),
+            ],
+          ),
         ),
       ),
     );

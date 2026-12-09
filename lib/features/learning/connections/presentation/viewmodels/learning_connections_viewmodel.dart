@@ -74,7 +74,7 @@ class LearningConnectionsViewModel extends ChangeNotifier {
 
   /// Notice displayed when running under disconnected / pending backend contract.
   static const String disconnectedNotice =
-      'Remote connections backend contract pending in OpenAPI v1. Operating in local presentation mode.';
+      'Learning connections are unavailable right now. Please try again later.';
 
   LearningConnectionsViewModel({
     required this.repository,

@@ -98,7 +98,7 @@ class _HobbiesNotificationsScreenState
               iconColor: HobbiesTheme.errorColor,
               title: 'Unable to Load Notifications',
               message: widget.errorMessage ??
-                  'Failed to load /api/v1/notifications/hobbies.',
+                  'Your notifications could not be loaded. Please try again.',
               actionLabel: widget.onRetry != null ? 'Retry' : null,
               onAction: widget.onRetry,
             ),
@@ -106,9 +106,9 @@ class _HobbiesNotificationsScreenState
             const HobbiesStatusNoticeCard(
               key: ValueKey<String>('notif_unavailable'),
               icon: Icons.notifications_off_outlined,
-              title: 'Notifications Feed Disconnected',
+              title: 'Notifications unavailable',
               message:
-                  'Connect the authenticated /api/v1/notifications/hobbies client to receive and mark Hobbies notifications.',
+                  'Your Hobbies notifications are not available right now. Please check back later.',
             ),
           HobbiesNotificationsScreenState.ready => Column(
               key: const ValueKey<String>('notif_ready'),
@@ -157,15 +157,21 @@ class _HobbiesNotificationsScreenState
                                   ? const Color(0xFFE2E8F0)
                                   : const Color(0xFFA7F3D0),
                               padding: const EdgeInsets.all(14),
-                              onTap: () {
-                                if (!item.isRead && widget.onMarkRead != null) {
-                                  widget.onMarkRead!(item);
-                                }
-                                if (item.targetRoute != null &&
-                                    widget.onOpenRoute != null) {
-                                  widget.onOpenRoute!(item.targetRoute!);
-                                }
-                              },
+                              onTap: (!item.isRead &&
+                                          widget.onMarkRead != null) ||
+                                      (item.targetRoute != null &&
+                                          widget.onOpenRoute != null)
+                                  ? () {
+                                      if (!item.isRead &&
+                                          widget.onMarkRead != null) {
+                                        widget.onMarkRead!(item);
+                                      }
+                                      if (item.targetRoute != null &&
+                                          widget.onOpenRoute != null) {
+                                        widget.onOpenRoute!(item.targetRoute!);
+                                      }
+                                    }
+                                  : null,
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[

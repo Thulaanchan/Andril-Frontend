@@ -577,12 +577,12 @@ class _HobbiesClubsDiscoveryScreenState
             width: 56.0,
             height: 56.0,
             decoration: const BoxDecoration(
-              color: Color(0xFFE6FAF4),
+              color: Color(0xFFD2F2E0),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.sync_problem_rounded,
-              color: Color(0xFF0F766E),
+              color: Color(0xFF16803D),
               size: 28.0,
             ),
           ),
@@ -620,18 +620,18 @@ class _HobbiesClubsDiscoveryScreenState
             width: 64.0,
             height: 64.0,
             decoration: const BoxDecoration(
-              color: Color(0xFFE6FAF4),
+              color: Color(0xFFD2F2E0),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.groups_outlined,
-              color: Color(0xFF0F766E),
+              color: Color(0xFF16803D),
               size: 32.0,
             ),
           ),
           const SizedBox(height: 16.0),
           const Text(
-            'Clubs Integration Pending',
+            'Clubs are unavailable',
             style: TextStyle(
               fontSize: 17.0,
               fontWeight: FontWeight.w700,
@@ -640,7 +640,7 @@ class _HobbiesClubsDiscoveryScreenState
           ),
           const SizedBox(height: 6.0),
           const Text(
-            'Hobbies club lifecycle and shared group backend services are pending deployment. Please check back later.',
+            'Discover and join Hobbies Clubs when this service is ready. Please check back later.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.0,

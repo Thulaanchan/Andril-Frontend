@@ -32,6 +32,99 @@ void main() {
     });
   }
 
+  testWidgets('A01 interests-only save allows an explicit clear without combined preferences',
+      (tester) async {
+    setViewport(tester);
+    Set<String>? saved;
+    await tester.pumpWidget(MaterialApp(
+      home: SocialPreferencesScreen(
+        interestsOnly: true,
+        interestCatalog: const [SocialInterestItem(id: 'music', label: 'Music')],
+        initialPreferences: SocialPreferencesModel(selectedInterests: ['music']),
+        onSave: (draft) async {
+          saved = draft.selectedInterests;
+          return true;
+        },
+      ),
+    ));
+    expect(find.text('Preferred Age Range'), findsNothing);
+    expect(find.text('Save & Continue'), findsNothing);
+    await tester.tap(find.byKey(const Key('interestChip_music')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('continueButton')));
+    await tester.pumpAndSettle();
+    expect(saved, isEmpty);
+  });
+
+  testWidgets('A01 without catalogue does not show default interests or enable saving',
+      (tester) async {
+    setViewport(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: SocialPreferencesScreen(
+        interestsOnly: true,
+        onSave: (_) async => true,
+      ),
+    ));
+    expect(find.text('Music & Concerts'), findsNothing);
+    expect(find.text('No interests available currently.'), findsOneWidget);
+    final button = tester.widget<ElevatedButton>(
+      find.byKey(const Key('continueButton')),
+    );
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets('A02 opens matching preferences without submitting interests',
+      (tester) async {
+    setViewport(tester);
+    var opens = 0;
+    var saves = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: SocialPreferencesScreen(
+        interestsOnly: true,
+        interestCatalog: const [SocialInterestItem(id: 'music', label: 'Music')],
+        onOpenMatchingPreferences: () => opens++,
+        onSave: (_) async {
+          saves++;
+          return true;
+        },
+      ),
+    ));
+    await tester.tap(find.byKey(const Key('interestChip_music')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('openMatchingPreferences')));
+    await tester.pump();
+    expect(opens, 1);
+    expect(saves, 0);
+    final chip = tester.widget<FilterChip>(
+      find.byKey(const Key('interestChip_music')),
+    );
+    expect(chip.selected, isTrue);
+  });
+
+  testWidgets('A02 cannot open matching preferences during interest save',
+      (tester) async {
+    setViewport(tester);
+    final pending = Completer<bool>();
+    var opens = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: SocialPreferencesScreen(
+        interestsOnly: true,
+        interestCatalog: const [SocialInterestItem(id: 'music', label: 'Music')],
+        onOpenMatchingPreferences: () => opens++,
+        onSave: (_) => pending.future,
+      ),
+    ));
+    await tester.tap(find.byKey(const Key('continueButton')));
+    await tester.pump();
+    final button = tester.widget<OutlinedButton>(
+      find.byKey(const Key('openMatchingPreferences')),
+    );
+    expect(button.onPressed, isNull);
+    expect(opens, 0);
+    pending.complete(true);
+    await tester.pumpAndSettle();
+  });
+
   group('SocialPreferencesModel Unit & Immutability Tests (M5-FE-S03-SEC-03)',
       () {
     test('default preferences model enforces valid defaults', () {
@@ -319,7 +412,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Failed to save preferences. Please try again.'),
+        find.text(
+            'Preferences could not be saved. This service is unavailable right now.'),
         findsOneWidget,
       );
     });
