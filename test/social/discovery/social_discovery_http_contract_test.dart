@@ -107,7 +107,7 @@ void main() {
     reply = (options) async {
       expect(options.method, 'PATCH');
       expect(options.uri.path, '/api/v1/social/matching/preferences');
-      final body = options.data as Map;
+      final body = jsonDecode(options.data as String) as Map;
       expect(body.containsKey('discoverable'), false);
       expect(body.containsKey('minDistanceKm'), false);
       expect(body['languages'], isEmpty);
@@ -133,7 +133,7 @@ void main() {
     reply = (options) async {
       expect(options.method, 'PATCH');
       expect(options.uri.path, '/api/v1/social/matching/preferences/languages');
-      expect(options.data, {'languages': ['English']});
+      expect(jsonDecode(options.data as String), {'languages': ['English']});
       return ResponseBody.fromString('', 204);
     };
     await api.updateSocialDiscoveryLanguages(owner, languages: ['English'], authorizeAccess: () {});
