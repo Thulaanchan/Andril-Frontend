@@ -407,6 +407,13 @@ class SocialRouter {
                     builder: (_) => VerifiedSocialTextChatScreen(
                       api: api, owner: owner, ownProfileId: profile,
                       peerProfileId: entry.profileId, conversationId: id,
+                      onBuyCoins: () {
+                        if (!context.mounted || !current()) return;
+                        final route = SettingsRoutes.onGenerateRoute(
+                          const RouteSettings(name: SettingsRoutes.coinWallet),
+                          session: session, apiClient: api);
+                        if (route != null) Navigator.of(context).push(route);
+                      },
                       authorizationChanges: Listenable.merge([
                         session, scope.notificationAuthorizationChanges,
                       ]), isAuthorized: current,

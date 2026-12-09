@@ -3728,6 +3728,83 @@ class AndrilApiClient {
     );
   }
 
+  /// Active server catalogue. Category/icon keys never authorize a purchase.
+  Future<List<Map<String, Object?>>> getVirtualGiftCatalog(
+      BackendSession session,
+      {required NotificationModuleWireValue module,
+      required VoidCallback authorizeAccess}) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    final sent = await _send('GET', '/api/v1/economy/gifts/catalog', session,
+        headers: const {'Cache-Control': 'no-store'}, authorize: authorize);
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: true);
+    if (raw is! List) throw const HandoffFailure(HandoffIssue.invalidResponse);
+    final ids = <String>{};
+    final result = <Map<String, Object?>>[];
+    for (final item in raw) {
+      if (item is! Map<String, dynamic> ||
+          item['giftId'] is! String ||
+          (item['giftId'] as String).isEmpty ||
+          !ids.add(item['giftId'] as String) ||
+          item['name'] is! String ||
+          item['description'] is! String ||
+          item['coinCost'] is! int ||
+          (item['coinCost'] as int) < 1 ||
+          item['category'] is! String ||
+          item['iconKey'] is! String ||
+          item['isActive'] is! bool) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+      result.add(Map<String, Object?>.unmodifiable(item));
+    }
+    return List.unmodifiable(result);
+  }
+
+  /// Phase04 settlement. Price is resolved by the backend; amount is never sent.
+  /// The caller retains requestKey for explicit same-content reconciliation/retry.
+  Future<Map<String, Object?>> sendVirtualGift(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String recipientProfile,
+    required String product,
+    required String requestKey,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(recipientProfile);
+    _validateNotificationId(requestKey);
+    if (product.trim().isEmpty || product != product.trim()) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent =
+        await _send('POST', '/api/v1/economy/modules/' + module.value + '/gifts', session,
+            body: {
+              'recipientProfile': recipientProfile,
+              'requestKey': requestKey,
+              'product': product
+            },
+            headers: const {'Cache-Control': 'no-store'},
+            authorize: authorize);
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['id'] is! String ||
+        raw['module'] != module.value ||
+        raw['kind'] != 'Gift' ||
+        raw['coins'] is! int ||
+        (raw['coins'] as int) < 1 ||
+        raw['acceptedAt'] is! String ||
+        DateTime.tryParse(raw['acceptedAt'] as String)?.isUtc != true) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    _validateNotificationId(raw['id'] as String);
+    return Map.unmodifiable(raw);
+  }
+
   /// Reads the caller's coin wallet balance (`GET /api/v1/economy/wallet`).
   Future<Map<String, Object?>> getEconomyWallet(BackendSession session) async {
     return _sendAndInterpret(
