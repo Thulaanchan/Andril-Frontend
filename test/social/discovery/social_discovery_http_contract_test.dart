@@ -1,3 +1,5 @@
+import 'package:andril_mobile/features/social/interests_preferences/presentation/social_discovery_languages_host.dart';
+import 'package:andril_mobile/features/social/discovery/presentation/social_discovery_filters_screen.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -72,6 +74,21 @@ void main() {
   late Future<ResponseBody> Function(RequestOptions) reply;
   late bool allowed;
   late int calls;
+
+  testWidgets('live Filters initialize hidden visibility and minimum distance from owner readback', (tester) async {
+    reply = (_) async => _json(200, {'discoverable': false, 'showMe': 'All', 'minAge': 24, 'maxAge': 55,
+      'minDistanceKm': 12, 'maxDistanceKm': 80, 'languages': ['Tamil'],
+      'connectionGoals': ['Friendship'], 'revision': 3});
+    await tester.pumpWidget(MaterialApp(home: SocialDiscoveryLanguagesHost(api: api, session: session,
+      filters: true, authorize: () { if (!allowed) throw const HandoffFailure(HandoffIssue.forbidden); })));
+    await tester.pumpAndSettle();
+    final filters = tester.widget<SocialDiscoveryFiltersScreen>(find.byType(SocialDiscoveryFiltersScreen));
+    expect(filters.initialDiscoverable, false);
+    expect(filters.initialMinimumDistance, 12);
+    expect(filters.initialFilters!.languages, ['Tamil']);
+    expect(calls, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   test('discovery draft update never submits visibility or minimum distance', () async {
     reply = (options) async {

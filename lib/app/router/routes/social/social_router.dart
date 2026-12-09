@@ -8,7 +8,6 @@ import '../../../themes/social/social_theme.dart';
 
 import '../../../../features/social/discovery/domain/social_candidate.dart';
 import '../../../../features/social/likes_matches/domain/authorization/social_access_boundary.dart';
-import '../../../../features/social/discovery/presentation/social_discovery_filters_screen.dart';
 import '../../../../features/social/discovery/presentation/social_location_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_viewmodel.dart';
@@ -339,7 +338,12 @@ class SocialRouter {
           builder: (context) {
             final vm = scope.createDiscoveryViewModel();
             final owner = vm.sessionController?.backendSession;
-            return SocialDiscoveryFiltersScreen(
+            final api = scope.notificationApiClient;
+            final session = scope.sessionController;
+            if (api == null || session == null) return const SocialAccessDeniedScreen(message: 'Saved discovery preferences are unavailable.');
+            return SocialDiscoveryLanguagesHost(api: api, session: session, filters: true,
+              authorizationChanges: scope.notificationAuthorizationChanges,
+              authorize: () { if (scope.isDisposed || !scope.isSocialAuthorized) throw const HandoffFailure(HandoffIssue.forbidden); },
               onOpenLocation: scope.notificationApiClient == null ? null : () {
                 if (scope.isDisposed || !scope.isSocialAuthorized) return;
                 final repository = scope.createSocialLocationRepository();
@@ -354,11 +358,7 @@ class SocialRouter {
                   ),
                 ));
               },
-              initialFilters: vm.activeFilters,
-              initialMinimumDistance: vm.committedMinimumDistance,
-              initialDiscoverable: vm.committedDiscoverable,
-              onCancel: () => Navigator.of(context).maybePop(),
-              onSave: (draft, minimum, visible) async {
+              onSaveFilters: (draft, minimum, visible) async {
                 if (scope.isDisposed || !scope.isSocialAuthorized || owner == null ||
                     owner != vm.sessionController?.backendSession) return false;
                 return vm.saveMatchingFilters(draft, minimum, visible);
@@ -458,6 +458,7 @@ class SocialRouter {
       SocialRoutes.discoveryLanguages => scope.notificationApiClient == null || scope.sessionController == null
           ? const SocialAccessDeniedScreen(message: 'Discovery preferences are unavailable.')
           : SocialDiscoveryLanguagesHost(api: scope.notificationApiClient!, session: scope.sessionController!,
+              authorizationChanges: scope.notificationAuthorizationChanges,
               authorize: () { if (!scope.isSocialAuthorized) throw const HandoffFailure(HandoffIssue.forbidden); }),
       SocialRoutes.zones => Builder(
           builder: (context) {

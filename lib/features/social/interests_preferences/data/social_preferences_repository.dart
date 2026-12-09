@@ -414,7 +414,8 @@ class SocialPreferencesRepository implements ISocialPreferencesRepository {
           languages: languages,
           connectionGoals: goals,
           authorizeAccess: () {
-            if (_sessionController.phase != SessionPhase.signedIn ||
+            if ((_boundSubject != null && _extractSubject(_sessionController) != _boundSubject) ||
+                _sessionController.phase != SessionPhase.signedIn ||
                 _sessionController.backendSession != session ||
                 _sessionController.activeModule != 'social' ||
                 !_sessionController.isModuleHomeAuthorized('social')) {
