@@ -13,6 +13,8 @@ import '../../../presentation/screens/hobbies_gallery_screen.dart';
 import '../screens/hobbies_photo_lightbox_screen.dart';
 import '../viewmodels/hobbies_gallery_viewmodel.dart';
 import 'hobbies_gallery_binding.dart';
+import 'hobbies_private_thumbnail.dart';
+import '../screens/hobbies_gallery_camera_screen.dart';
 
 /// Owns Gallery state and composes only authenticated owner operations.
 class HobbiesGalleryOwnerRouteEntry extends StatefulWidget {
@@ -26,6 +28,7 @@ class HobbiesGalleryOwnerRouteEntry extends StatefulWidget {
 class _OwnerState extends State<HobbiesGalleryOwnerRouteEntry> {
   late final HttpHobbiesGalleryDataSource _source;
   late final HobbiesGalleryViewModel _model;
+  late final Listenable _thumbnailChanges;
 
   @override
   void initState() {
@@ -34,6 +37,7 @@ class _OwnerState extends State<HobbiesGalleryOwnerRouteEntry> {
     _model = HobbiesGalleryViewModel(
       GetHobbiesGalleryMediaUseCase(HobbiesGalleryRepositoryImpl(_source)),
     );
+    _thumbnailChanges = Listenable.merge([_source.changes, _model]);
     _source.changes.addListener(_checkAccess);
   }
 
@@ -69,6 +73,16 @@ class _OwnerState extends State<HobbiesGalleryOwnerRouteEntry> {
     viewModel: _model,
     isUploadEnabled: _source.isCurrent && !_model.isRevoked,
     onUploadPressed: _upload,
+    mediaPreviewBuilder: (context, item) => HobbiesPrivateThumbnail(
+      key: ValueKey(item.id),
+      mediaId: item.id,
+      readGrant: _source.getAccessGrant,
+      changes: _thumbnailChanges,
+      isAuthorized: () =>
+          _source.isCurrent &&
+          !_model.isRevoked &&
+          _model.items.any((current) => current.id == item.id),
+    ),
     onItemTapped: (item) => Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) =>
@@ -84,9 +98,11 @@ class HobbiesGalleryUploadDialog extends StatefulWidget {
     super.key,
     required this.source,
     this.pickPhoto,
+    this.takePhoto,
   });
   final HttpHobbiesGalleryDataSource source;
   final Future<Uint8List?> Function()? pickPhoto;
+  final Future<Uint8List?> Function()? takePhoto;
 
   @override
   State<HobbiesGalleryUploadDialog> createState() => _UploadState();
@@ -130,14 +146,23 @@ class _UploadState extends State<HobbiesGalleryUploadDialog> {
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  Future<void> _choose() async {
+  Future<void> _choose({bool camera = false}) async {
+    if (_busy || !widget.source.isCurrent) return;
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
       Uint8List? bytes;
-      if (widget.pickPhoto != null) {
+      if (camera) {
+        bytes = widget.takePhoto != null
+            ? await widget.takePhoto!()
+            : await Navigator.of(context).push<Uint8List>(
+                MaterialPageRoute(
+                  builder: (_) => const HobbiesGalleryCameraScreen(),
+                ),
+              );
+      } else if (widget.pickPhoto != null) {
         bytes = await widget.pickPhoto!();
       } else {
         final result = await FilePicker.pickFile(
@@ -207,30 +232,32 @@ class _UploadState extends State<HobbiesGalleryUploadDialog> {
     canPop: !_busy,
     child: AlertDialog(
       title: const Text('Upload a photo'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!widget.source.isCurrent)
-            const Text('Photo access denied.')
-          else ...[
-            const Text('Choose a JPEG photo for your Hobbies gallery.'),
-            if (_bytes != null) ...[
-              const Text('Photo selected'),
-              const SizedBox(height: 8),
-              Image.memory(
-                _bytes!,
-                height: 160,
-                width: 240,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) =>
-                    const Text('Preview unavailable. Choose a JPEG photo.'),
-              ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!widget.source.isCurrent)
+              const Text('Photo access denied.')
+            else ...[
+              const Text('Choose a JPEG photo for your Hobbies gallery.'),
+              if (_bytes != null) ...[
+                const Text('Photo selected'),
+                const SizedBox(height: 8),
+                Image.memory(
+                  _bytes!,
+                  height: 160,
+                  width: 240,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) =>
+                      const Text('Preview unavailable. Choose a JPEG photo.'),
+                ),
+              ],
+              if (_busy) LinearProgressIndicator(value: _progress),
+              if (_busy) const Text('Waiting for confirmation…'),
+              if (_message != null) Text(_message!),
             ],
-            if (_busy) LinearProgressIndicator(value: _progress),
-            if (_busy) const Text('Waiting for confirmation…'),
-            if (_message != null) Text(_message!),
           ],
-        ],
+        ),
       ),
       actions: [
         TextButton(
@@ -239,8 +266,12 @@ class _UploadState extends State<HobbiesGalleryUploadDialog> {
         ),
         if (widget.source.isCurrent) ...[
           TextButton(
-            onPressed: _busy ? null : _choose,
+            onPressed: _busy ? null : () => _choose(),
             child: const Text('Choose photo'),
+          ),
+          TextButton(
+            onPressed: _busy ? null : () => _choose(camera: true),
+            child: const Text('Take a photo'),
           ),
           FilledButton(
             onPressed: _busy || _bytes == null ? null : _upload,

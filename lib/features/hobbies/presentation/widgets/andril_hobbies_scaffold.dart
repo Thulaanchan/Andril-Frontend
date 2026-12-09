@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../app/themes/hobbies/hobbies_theme.dart';
 import '../../../../app/themes/hobbies/hobbies_typography.dart';
@@ -16,8 +17,8 @@ import '../../../../app/themes/hobbies/painters/teal_wave_painter.dart';
 ///   Hobbies Material 3 colorScheme, textTheme, and accessible button themes.
 /// - The decorative wave is wrapped in [IgnorePointer] and [ExcludeSemantics] so it
 ///   never intercepts touches or interferes with screen readers.
-/// - Does not implement application routing, bottom navigation bars, or cross-module
-///   navigation shortcuts.
+/// - Supports contextual back within Hobbies; it does not create cross-module
+///   navigation shortcuts or grant route access.
 class AndrilHobbiesScaffold extends StatelessWidget {
   /// The primary content widget to display within the scaffold.
   final Widget body;
@@ -36,6 +37,9 @@ class AndrilHobbiesScaffold extends StatelessWidget {
 
   /// Optional bottom navigation bar displayed at the bottom of the scaffold.
   final Widget? bottomNavigationBar;
+  final VoidCallback? onBack;
+  final Key? backButtonKey;
+  final Key? headerKey;
 
   /// Creates an [AndrilHobbiesScaffold].
   const AndrilHobbiesScaffold({
@@ -46,7 +50,49 @@ class AndrilHobbiesScaffold extends StatelessWidget {
     this.actions,
     this.waveHeight = TealWavePainter.defaultWaveHeight,
     this.bottomNavigationBar,
+    this.onBack,
+    this.backButtonKey,
+    this.headerKey,
   });
+
+  Widget? _backButton(BuildContext context) {
+    final navigator = Navigator.of(context);
+    final router = GoRouter.maybeOf(context);
+    final path = router?.routeInformationProvider.value.uri.path;
+    final isRoot =
+        path == null ||
+        const {
+          '/hobbies/home',
+          '/hobbies/welcome',
+          '/hobbies/inactive',
+          '/hobbies/access-denied',
+        }.contains(path);
+    if (onBack == null && !navigator.canPop() && isRoot) return null;
+    return BackButton(
+      key: backButtonKey,
+      onPressed:
+          onBack ??
+          () {
+            if (navigator.canPop()) {
+              navigator.maybePop();
+            } else if (router != null) {
+              var parent = '/hobbies/home';
+              if (path == '/hobbies/flight-points/history')
+                parent = '/hobbies/flight-points';
+              if (path == '/hobbies/xp/history') parent = '/hobbies/xp';
+              if (path != null &&
+                  RegExp(
+                    r'^/hobbies/clubs/[^/]+/(manage|reports|discussions)$',
+                  ).hasMatch(path)) {
+                parent = path.substring(0, path.lastIndexOf('/'));
+              }
+              if (path != null && path.startsWith('/hobbies/map/places/'))
+                parent = '/hobbies/map';
+              router.go(parent);
+            }
+          },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,15 +109,48 @@ class AndrilHobbiesScaffold extends StatelessWidget {
             bottomNavigationBar: bottomNavigationBar,
             appBar: hasAppBar
                 ? AppBar(
-                    title: title != null
-                        ? Text(
-                            title!,
-                            style: theme.appBarTheme.titleTextStyle ??
-                                HobbiesTypography.screenTitle.copyWith(
+                    leading: _backButton(themedContext),
+                    title: LayoutBuilder(
+                      builder: (context, constraints) => Semantics(
+                        label: 'Andril Hobbies',
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Image.asset(
+                                'assets/branding/andril_black_logo.png',
+                                width: 28,
+                                height: 28,
+                                excludeFromSemantics: true,
+                              ),
+                              const SizedBox(width: 8),
+                              const Text(
+                                'Andril',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
                                   color: HobbiesTheme.textDark,
                                 ),
-                          )
-                        : null,
+                              ),
+                              if (constraints.maxWidth >= 170) ...[
+                                const SizedBox(width: 20),
+                                const Text(
+                                  'HOBBIES',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    letterSpacing: 1,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF087C55),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                     actions: actions,
                     backgroundColor: theme.appBarTheme.backgroundColor,
                     elevation: 0,
@@ -92,11 +171,12 @@ class AndrilHobbiesScaffold extends StatelessWidget {
                         // Preserve the decorative geometry on the soft mint
                         // prototype canvas without a saturated teal block.
                         child: Opacity(
-                            opacity: 0.08,
-                            child: CustomPaint(
-                              painter: TealWavePainter(waveHeight: waveHeight),
-                              child: const SizedBox.expand(),
-                            )),
+                          opacity: 0.08,
+                          child: CustomPaint(
+                            painter: TealWavePainter(waveHeight: waveHeight),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -104,7 +184,40 @@ class AndrilHobbiesScaffold extends StatelessWidget {
                 // Main screen content area using built-in Scaffold & SafeArea geometry
                 SafeArea(
                   top: !hasAppBar,
-                  child: body,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (title != null)
+                        Padding(
+                          key: headerKey,
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title!,
+                                style: HobbiesTypography.screenTitle.copyWith(
+                                  fontSize: 27,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.12,
+                                  color: HobbiesTheme.textDark,
+                                ),
+                              ),
+                              const SizedBox(height: 9),
+                              Container(
+                                width: 34,
+                                height: 3,
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Expanded(child: body),
+                    ],
+                  ),
                 ),
               ],
             ),

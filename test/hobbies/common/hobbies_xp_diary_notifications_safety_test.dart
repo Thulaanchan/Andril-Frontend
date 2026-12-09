@@ -35,47 +35,57 @@ void main() {
       expect(find.text('Progress rules pending'), findsOneWidget);
     });
 
-    testWidgets('XP overview rejects missing and foreign-module profiles',
-        (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: HobbiesXpOverviewScreen(screenState: HobbiesXpScreenState.ready),
-      ));
+    testWidgets('XP overview rejects missing and foreign-module profiles', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: HobbiesXpOverviewScreen(
+            screenState: HobbiesXpScreenState.ready,
+          ),
+        ),
+      );
       expect(find.text('Hobbies XP Unavailable'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.pumpWidget(const MaterialApp(
-        home: HobbiesXpOverviewScreen(
-          screenState: HobbiesXpScreenState.ready,
-          profile: HobbiesXpProfile(
-            currentXp: 80,
-            currentLevel: 2,
-            levelTitle: 'Other module',
-            currentLevelBaseXp: 50,
-            nextLevelXp: 100,
-            moduleScope: 'learning',
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: HobbiesXpOverviewScreen(
+            screenState: HobbiesXpScreenState.ready,
+            profile: HobbiesXpProfile(
+              currentXp: 80,
+              currentLevel: 2,
+              levelTitle: 'Other module',
+              currentLevelBaseXp: 50,
+              nextLevelXp: 100,
+              moduleScope: 'learning',
+            ),
           ),
         ),
-      ));
+      );
       expect(find.text('Hobbies XP Unavailable'), findsOneWidget);
       expect(find.text('80 XP'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('XP history displays deductions without a leading plus',
-        (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: HobbiesXpHistoryScreen(
-          isAvailable: true,
-          transactions: [
-            HobbiesXpTransaction(
-              id: 'review-deduction',
-              xpDelta: -5,
-              description: 'Adjustment',
-              recordedAt: DateTime(2026, 12, 1),
-            ),
-          ],
+    testWidgets('XP history displays deductions without a leading plus', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HobbiesXpHistoryScreen(
+            isAvailable: true,
+            transactions: [
+              HobbiesXpTransaction(
+                id: 'review-deduction',
+                xpDelta: -5,
+                description: 'Adjustment',
+                recordedAt: DateTime(2026, 12, 1),
+              ),
+            ],
+          ),
         ),
-      ));
+      );
       expect(find.text('-5 XP'), findsOneWidget);
       expect(find.text('+-5 XP'), findsNothing);
     });
@@ -174,27 +184,38 @@ void main() {
     );
 
     testWidgets('failed safety report retains the draft', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: HobbiesSafetyScreen(
-          screenState: HobbiesSafetyScreenState.ready,
-          onSubmitReport: (_) async => false,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HobbiesSafetyScreen(
+            screenState: HobbiesSafetyScreenState.ready,
+            onSubmitReport: (_) async => false,
+          ),
         ),
-      ));
+      );
       await tester.enterText(
-          find.byKey(const Key('hobbies_safety_target_field')), 'member_1');
+        find.byKey(const Key('hobbies_safety_target_field')),
+        'member_1',
+      );
       await tester.enterText(
-          find.byKey(const Key('hobbies_safety_details_field')), 'Incident');
-      await tester
-          .ensureVisible(find.byKey(const Key('hobbies_safety_submit_report')));
+        find.byKey(const Key('hobbies_safety_details_field')),
+        'Incident',
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('hobbies_safety_submit_report')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hobbies_safety_submit_report')));
       await tester.pumpAndSettle();
       expect(
-          find.text('Report could not be submitted. Please try again later.'),
-          findsOneWidget);
+        find.text('Report could not be submitted. Please try again later.'),
+        findsOneWidget,
+      );
       expect(find.text('member_1'), findsOneWidget);
       expect(find.text('Incident'), findsOneWidget);
-      expect(find.textContaining('Report submitted to moderation queue'),
-          findsNothing);
+      expect(
+        find.textContaining('Report submitted to moderation queue'),
+        findsNothing,
+      );
     });
 
     testWidgets(

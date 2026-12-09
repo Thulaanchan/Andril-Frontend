@@ -106,114 +106,124 @@ class _HobbiesAiAssistantSheetState extends State<HobbiesAiAssistantSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final tierLabel =
-        widget.isPremium ? 'Premium • 500 char max' : 'Free • 500 char max';
+    final tierLabel = widget.isPremium
+        ? 'Premium • 500 char max'
+        : 'Free • 500 char max';
 
     return SafeArea(
-        child: SingleChildScrollView(
-            child: Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.of(context).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Icon(
-                Icons.auto_awesome_rounded,
-                color: HobbiesColors.primary,
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  const Icon(
+                    Icons.auto_awesome_rounded,
+                    color: HobbiesColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Hobbies AI Assistant',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    tierLabel,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Hobbies AI Assistant',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              if (!widget.isAvailable)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Hobbies AI is currently unavailable. Please try again later.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: HobbiesTheme.textSecondary,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              if (_messages.isNotEmpty)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 200),
+                  child: ListView.builder(
+                    reverse: true,
+                    shrinkWrap: true,
+                    itemCount: _messages.length,
+                    itemBuilder: (context, index) {
+                      final (isUser, text) =
+                          _messages[_messages.length - 1 - index];
+                      return Align(
+                        alignment: isUser
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: isUser
+                                ? HobbiesColors.primary
+                                : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            text,
+                            style: TextStyle(
+                              color: isUser
+                                  ? Colors.white
+                                  : HobbiesTheme.textDark,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: HobbiesTheme.errorColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              TextField(
+                key: const Key('hobbies_ai_prompt_field'),
+                controller: _controller,
+                maxLength: HobbiesAiAssistantSheet.maxPromptCharacters,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText:
+                      'Ask about clubs, map places, or hobby ideas (500 max)',
                 ),
               ),
-              Chip(label: Text(tierLabel)),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                key: const Key('hobbies_ai_send_button'),
+                onPressed: _sending ? null : _send,
+                icon: const Icon(Icons.send_rounded),
+                label: Text(_sending ? 'Sending...' : 'Send Prompt'),
+              ),
             ],
           ),
-          if (!widget.isAvailable)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                'Hobbies AI is currently unavailable. Please try again later.',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: HobbiesTheme.textSecondary,
-                ),
-              ),
-            ),
-          const SizedBox(height: 10),
-          if (_messages.isNotEmpty)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 200),
-              child: ListView.builder(
-                reverse: true,
-                shrinkWrap: true,
-                itemCount: _messages.length,
-                itemBuilder: (context, index) {
-                  final (isUser, text) =
-                      _messages[_messages.length - 1 - index];
-                  return Align(
-                    alignment:
-                        isUser ? Alignment.centerRight : Alignment.centerLeft,
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: isUser
-                            ? HobbiesColors.primary
-                            : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        text,
-                        style: TextStyle(
-                          color: isUser ? Colors.white : HobbiesTheme.textDark,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                _error!,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: HobbiesTheme.errorColor,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          TextField(
-            key: const Key('hobbies_ai_prompt_field'),
-            controller: _controller,
-            maxLength: HobbiesAiAssistantSheet.maxPromptCharacters,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText:
-                  'Ask about clubs, map places, or hobby ideas (500 max)',
-            ),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            key: const Key('hobbies_ai_send_button'),
-            onPressed: _sending ? null : _send,
-            icon: const Icon(Icons.send_rounded),
-            label: Text(_sending ? 'Sending...' : 'Send Prompt'),
-          ),
-        ],
+        ),
       ),
-    )));
+    );
   }
 }

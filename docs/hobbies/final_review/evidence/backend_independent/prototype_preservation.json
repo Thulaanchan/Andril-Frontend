@@ -1,0 +1,89 @@
+{
+  "files": [
+    {
+      "relative_path": "app.js",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\01_Explore_Hobbies.webp",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\02_Andril_Map.webp",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\arjun.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\club.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\dilan.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\food.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\garden.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\guitar.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\hero.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\landscape.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\mountain.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\nivetha.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\official_logo.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\painting.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\sport.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\tharushi.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "assets\\waterfall.jpg",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "index.html",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "screens.js",
+      "matches_baseline": true
+    },
+    {
+      "relative_path": "style.css",
+      "matches_baseline": true
+    }
+  ],
+  "all_original_hashes_match": true
+}

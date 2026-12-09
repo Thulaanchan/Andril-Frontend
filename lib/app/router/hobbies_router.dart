@@ -50,6 +50,7 @@ import '../../features/hobbies/diary/domain/entities/hobbies_diary_entry.dart';
 import '../../features/hobbies/diary/presentation/screens/hobbies_diary_screen.dart';
 import '../../features/hobbies/discovery/domain/entities/hobbies_discovery_person.dart';
 import '../../features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
+import '../../features/hobbies/discovery/presentation/screens/hobbies_recommendation_preferences_screen.dart';
 import '../../features/hobbies/discovery/presentation/screens/hobbies_visitor_profile_screen.dart';
 import '../../features/hobbies/discovery/presentation/widgets/hobbies_people_discovery_route_entry.dart';
 import '../../features/hobbies/flight_points/domain/entities/hobbies_flight_point_transaction.dart';
@@ -125,6 +126,8 @@ abstract final class HobbiesRoutes {
   static const String safety = '/hobbies/safety';
   static const String preferences = '/hobbies/preferences';
   static const String integrations = '/hobbies/integrations';
+  static const String recommendationPreferences =
+      '/hobbies/recommendations/preferences';
   static const String peopleDiscovery = '/hobbies/people';
   static const String visitorProfile = '/hobbies/people/:memberId';
   static const String chat = '/hobbies/chat';
@@ -295,6 +298,10 @@ GoRouter createHobbiesRouter({
             HobbiesHomeScreen(
               useReferenceArtwork: true,
               onSettingsTap: () => SettingsNavigation.open(context),
+              onSafetyTap: () => context.push(HobbiesRoutes.safety),
+              onIntegrationsTap: () => context.push(HobbiesRoutes.integrations),
+              onRecommendationPreferencesTap: () =>
+                  context.push(HobbiesRoutes.recommendationPreferences),
               onNotificationTap:
                   notificationRoutes != null || notificationsResolver != null
                   ? () => context.push(HobbiesRoutes.notifications)
@@ -331,6 +338,7 @@ GoRouter createHobbiesRouter({
                 ),
                 onBackTap: () => context.go(HobbiesRoutes.home),
                 onConnectionsTap: () => context.go(HobbiesRoutes.connections),
+                onClubsTap: () => context.push(HobbiesRoutes.clubs),
                 onTabSelected: (HobbiesNavTab tab) =>
                     _handleHobbiesNavTabSelected(
                       context,
@@ -341,8 +349,11 @@ GoRouter createHobbiesRouter({
                 availableNavTabs: navTabs,
               )
             : HobbiesPeopleDiscoveryScreen(
+                supportsLocationFilter: false,
+                supportsVerificationFilter: false,
                 onBackTap: () => context.go(HobbiesRoutes.home),
                 onConnectionsTap: () => context.go(HobbiesRoutes.connections),
+                onClubsTap: () => context.push(HobbiesRoutes.clubs),
                 onTabSelected: (HobbiesNavTab tab) =>
                     _handleHobbiesNavTabSelected(
                       context,
@@ -900,6 +911,8 @@ GoRouter createHobbiesRouter({
                 if (mapAttractionsLoader != null) {
                   return HobbiesMapBinding(
                     loadAttractions: mapAttractionsLoader,
+                    onBackTap: () =>
+                        ctx.canPop() ? ctx.pop() : ctx.go(HobbiesRoutes.home),
                     onAttractionTap: (place) => ctx.push(
                       HobbiesRoutes.mapPlaceDetailsLocation(place.id),
                     ),
@@ -916,7 +929,8 @@ GoRouter createHobbiesRouter({
                     ),
                     onSubmissionsTap: () =>
                         ctx.push(HobbiesRoutes.mapSubmissions),
-                    onBackTap: () => ctx.pop(),
+                    onBackTap: () =>
+                        ctx.canPop() ? ctx.pop() : ctx.go(HobbiesRoutes.home),
                   );
                 }
                 final List<HobbiesMapAttraction>? attractions =
@@ -973,6 +987,8 @@ GoRouter createHobbiesRouter({
                     : mapAttractionByIdResolver?.call(placeId);
                 return HobbiesMapPlaceDetailsScreen(
                   attraction: place,
+                  onBackTap: () =>
+                      ctx.canPop() ? ctx.pop() : ctx.go(HobbiesRoutes.map),
                   useDeviceCaptureFlow:
                       place != null && mapContributionSubmit != null,
                   onStartLiveCapture:
@@ -1233,7 +1249,9 @@ GoRouter createHobbiesRouter({
             _guardedHobbiesRoute(
               refreshListenable: effectiveRefresh,
               accessPolicy: accessPolicy,
-              builder: (_) => const HobbiesSafetyScreen(),
+              builder: (ctx) => HobbiesSafetyScreen(
+                onReviewPrivacy: () => SettingsNavigation.open(ctx),
+              ),
             ),
       ),
       GoRoute(
@@ -1257,8 +1275,25 @@ GoRouter createHobbiesRouter({
             _guardedHobbiesRoute(
               refreshListenable: effectiveRefresh,
               accessPolicy: accessPolicy,
-              builder: (_) => const HobbiesSharedIntegrationsScreen(),
+              builder: (ctx) => HobbiesSharedIntegrationsScreen(
+                onContextPreferencesTap: () =>
+                    ctx.push(HobbiesRoutes.recommendationPreferences),
+                onReviewPrivacy: () => SettingsNavigation.open(ctx),
+                onOpenSettings: () => SettingsNavigation.open(ctx),
+              ),
             ),
+      ),
+      GoRoute(
+        path: HobbiesRoutes.recommendationPreferences,
+        name: 'hobbies-recommendation-preferences',
+        builder: (context, state) => _guardedHobbiesRoute(
+          refreshListenable: effectiveRefresh,
+          accessPolicy: accessPolicy,
+          builder: (ctx) => HobbiesRecommendationPreferencesScreen(
+            onReviewPrivacy: () => SettingsNavigation.open(ctx),
+            onBack: () => ctx.canPop() ? ctx.pop() : ctx.go(HobbiesRoutes.home),
+          ),
+        ),
       ),
       GoRoute(
         path: HobbiesRoutes.clubDiscussion,

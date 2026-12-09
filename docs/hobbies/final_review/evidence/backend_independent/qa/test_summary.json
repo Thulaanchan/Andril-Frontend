@@ -1,0 +1,1540 @@
+{
+  "passed": 3805,
+  "failed": 0,
+  "skipped": 1,
+  "completed": true,
+  "by_file": {
+    "app/hobbies_colors_test.dart": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/andril_hobbies_scaffold_test.dart": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/andril_app_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/andril_app_router_test.dart": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/hobbies_gallery_screen_test.dart": {
+      "passed": 26,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/hobbies_theme_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/hobbies_router_m3_routes_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/hobbies_router_test.dart": {
+      "passed": 77,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/hobbies_typography_test.dart": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/hobbies_wave_painter_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/learning_theme_test.dart": {
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/learning_chat_router_integration_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/learning_router_test.dart": {
+      "passed": 40,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/router/learning_hobbies_verified_chat_route_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/router/social_group_chat_route_test.dart": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "app/themes/shared_core/components/m2_onboarding_scroll_test.dart": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "common/ai_chat/learning_ai_chat_test.dart": {
+      "passed": 35,
+      "failed": 0,
+      "skipped": 0
+    },
+    "common/ai_chat/learning_ai_visual_review_test.dart": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "common/communication_m4_http_contract_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "common/diary/learning_diary_integration_test.dart": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "common/diary/private_diary_test.dart": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "core/andril_core_foundation_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "core/network/andril_api_client_account_lifecycle_privacy_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "core/network/andril_api_client_learning_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "dev_preview_gallery_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/audio_calls/presentation/screens/call_experience_screens_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/audio_calls/presentation/screens/incoming_audio_call_screen_test.dart": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/audio_calls/presentation/screens/outgoing_audio_call_screen_test.dart": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/chat_entry_handoff_test.dart": {
+      "passed": 25,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/audio_calls/presentation/screens/verified_call_screen_test.dart": {
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/chat_navigation_integration_test.dart": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/chat_entry_navigation_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/chat_entry_visual_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/chat_ui_integration_test.dart": {
+      "passed": 44,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/dating_chat_handoff_coordinator_test.dart": {
+      "passed": 25,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/group_chat_navigation_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/group_chat_refinement_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/group_chat_screens_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/group_chat_visual_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/http_conversation_screen_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/module_foundation_test.dart": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/signalr_chat_hub_client_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/verified_group_text_chat_screen_test.dart": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/live_streaming/live_streaming_screens_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/m4_guarded_screens_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/chat/verified_social_text_chat_signalr_test.dart": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/notifications/notifications_foundation_test.dart": {
+      "passed": 32,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/notifications/notification_module_entry_points_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/notifications/notification_preferences_screen_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/notifications/notification_presentation_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/virtual_gifts/gift_picker_visual_review_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/common/virtual_gifts/verified_gift_picker_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/andril_map/hobbies_map_browse_route_entry_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/clubs/group_contracts/hobbies_club_group_contract_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/clubs/domain/entities/hobbies_club_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/clubs/domain/entities/hobbies_club_creation_and_request_test.dart": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/andril_map/http_hobbies_map_flight_points_repository_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/clubs/hobbies_clubs_discovery_route_entry_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/clubs/presentation/screens/hobbies_clubs_discovery_screen_test.dart": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/clubs/presentation/screens/hobbies_club_create_screen_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/clubs/presentation/screens/hobbies_club_details_screen_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/clubs/presentation/screens/hobbies_club_management_screen_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/clubs/presentation/widgets/hobbies_club_capacity_bar_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/clubs/presentation/widgets/hobbies_club_card_test.dart": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/connections/http_hobbies_community_repository_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/connections/hobbies_connections_route_entry_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/discovery/domain/entities/hobbies_discovery_filter_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/discovery/domain/entities/hobbies_discovery_person_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/connections/presentation/screens/hobbies_connections_screen_test.dart": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/discovery/hobbies_people_discovery_route_entry_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/discovery/presentation/widgets/hobbies_discovery_person_card_test.dart": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/discovery/presentation/widgets/hobbies_discovery_filter_sheet_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/discovery/presentation/widgets/hobbies_discovery_search_bar_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/gallery/data/datasources/http_hobbies_gallery_data_source_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/discovery/screens/hobbies_people_discovery_screen_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/flight_points/hobbies_flight_points_route_entry_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/gallery/data/repositories/hobbies_gallery_repository_impl_test.dart": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/gallery/domain/entities/hobbies_media_test.dart": {
+      "passed": 31,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/gallery/domain/repositories/hobbies_gallery_repository_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/gallery/domain/usecases/get_hobbies_gallery_media_usecase_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel_test.dart": {
+      "passed": 26,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding_test.dart": {
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/home/screens/hobbies_home_screen_test.dart": {
+      "passed": 27,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/home/widgets/hobbies_app_header_test.dart": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/home/widgets/hobbies_flight_points_preview_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/home/widgets/hobbies_gallery_entry_card_test.dart": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/home/widgets/hobbies_hero_banner_test.dart": {
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/home/widgets/hobbies_quick_actions_grid_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/home/widgets/hobbies_recommended_people_test.dart": {
+      "passed": 25,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/home/widgets/hobbies_xp_card_test.dart": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/interests_goals/hobbies_preferences_route_entry_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/profile/domain/entities/hobbies_profile_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/presentation/widgets/hobbies_bottom_nav_bar_test.dart": {
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/profile/viewmodels/hobbies_profile_viewmodel_test.dart": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/andril_map/hobbies_contribution_regression_test.dart": {
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0
+    },
+    "features/hobbies/profile/screens/hobbies_profile_screen_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/andril_map/hobbies_map_binding_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/andril_map/hobbies_map_policy_and_screens_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/common/hobbies_brd_reconciliation_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/common/hobbies_ui_responsive_motion_and_contracts_test.dart": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/common/hobbies_ai_recovery_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/common/hobbies_xp_diary_notifications_safety_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/discovery/hobbies_visitor_and_connection_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/flight_points/hobbies_flight_points_test.dart": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/gallery/hobbies_gallery_api_integration_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/gallery/hobbies_gallery_enhancement_test.dart": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/independent/hobbies_inventory_responsive_test.dart": {
+      "passed": 36,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/independent/hobbies_independent_readiness_test.dart": {
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/independent/hobbies_quick_actions_readability_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/interests_goals/hobbies_preferences_test.dart": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hobbies/onboarding/hobbies_welcome_screen_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/circles/learning_circles_repository_test.dart": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/circles/learning_circles_viewmodel_test.dart": {
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/circles/learning_circle_domain_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/circles/learning_circles_screen_test.dart": {
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/classrooms/learning_classrooms_runtime_test.dart": {
+      "passed": 34,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/classrooms/learning_classrooms_hub_screen_test.dart": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/classrooms/learning_classroom_domain_test.dart": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/classrooms_circles_integration_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/connections/learning_connections_repository_test.dart": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/connections/learning_connections_viewmodel_test.dart": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/connections/learning_connections_screen_test.dart": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/connections/learning_connection_request_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/connections/learning_connection_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/cv_maker/cv_pdf_export_service_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/cv_maker/cv_editor_screen_test.dart": {
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/cv_maker/cv_pdf_export_widget_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/cv_maker/cv_pdf_generator_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/discovery/learning_discovery_repository_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/discovery/learning_partner_candidate_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/cv_maker/cv_template_selection_preview_test.dart": {
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/discovery/learning_partner_explorer_viewmodel_test.dart": {
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/discovery/learning_partner_explorer_screen_test.dart": {
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/discovery/learning_partner_filters_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/discovery/learning_people_http_contract_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/discovery_connections_integration_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/documents/learning_document_integration_test.dart": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/growth_mentorship/learning_growth_domain_test.dart": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/growth_mentorship/learning_growth_repository_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/growth_mentorship/learning_growth_viewmodel_test.dart": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/growth_mentorship/learning_mentorship_test.dart": {
+      "passed": 21,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/growth_mentorship/learning_topic_gap_test.dart": {
+      "passed": 25,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/growth_mentorship/my_growth_dashboard_screen_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/growth_mentorship_integration_test.dart": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/home/learning_home_action_grid_test.dart": {
+      "passed": 54,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/home/learning_home_activation_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/home/learning_home_header_test.dart": {
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/home/learning_home_screen_test.dart": {
+      "passed": 43,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/learning_activities_http_contract_test.dart": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/home/learning_progress_card_test.dart": {
+      "passed": 35,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/learning_contract_boundaries_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/learning_skill_exchange_http_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/learning_navigation_security_e2e_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/pacts/learning_pacts_repository_test.dart": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/pacts/learning_pacts_viewmodel_test.dart": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/pacts/learning_pact_domain_test.dart": {
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/pacts/learning_pacts_screen_test.dart": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/portfolio_maker/learning_cv_import_api_adapter_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/portfolio_maker/portfolio_cv_import_service_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/portfolio_maker/portfolio_cv_import_widget_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/portfolio_maker/portfolio_pdf_export_service_test.dart": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/portfolio_maker/portfolio_editor_screen_test.dart": {
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/portfolio_maker/portfolio_pdf_generator_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/portfolio_maker/portfolio_pdf_export_widget_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_admission_preferences_test.dart": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/portfolio_maker/portfolio_template_selection_preview_test.dart": {
+      "passed": 31,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_onboarding_goals_test.dart": {
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_onboarding_flow_test.dart": {
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_onboarding_review_test.dart": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_onboarding_screen_test.dart": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_onboarding_steps_test.dart": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_onboarding_viewmodel_test.dart": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_preferences_draft_widget_test.dart": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_preferences_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_profile_api_repository_test.dart": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_profile_domain_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_profile_dto_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_setup_api_repository_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_profile_route_notice_test.dart": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_setup_read_controller_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_profile_screen_test.dart": {
+      "passed": 29,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_welcome_viewmodel_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/learning_welcome_screen_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/skill_exchange/skill_exchange_domain_test.dart": {
+      "passed": 21,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/profile/welcome_components_test.dart": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/skill_exchange/skill_exchange_hub_screen_test.dart": {
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/skill_exchange_pacts_integration_test.dart": {
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0
+    },
+    "learning/xp/learning_xp_screen_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared/andril_module_app_bar_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared/error_retry_card_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/account/account_repository_privacy_lifecycle_test.dart": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared/learning_scaffold_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/account_handoff_test.dart": {
+      "passed": 59,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/app_config_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/auth_security_policy_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/email_auth_test.dart": {
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/google_auth_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/auth_navigation_flow_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/interactive_sdk_races_test.dart": {
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/login_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/offline_auth_form_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/offline_logout_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/password_recovery_test.dart": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/password_reset_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/password_security_test.dart": {
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/registration_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/secure_storage_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/session_controller_test.dart": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/supabase_bootstrap_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/supabase_config_connectivity_test.dart": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1
+    },
+    "shared_core/authentication/supabase_onboarding_auth_repository_test.dart": {
+      "passed": 52,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/supabase_session_source_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/verification_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/language_selection/language_selection_comprehensive_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/module_activation/social_consent_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/authentication/visual_auth_review_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/module_activation/starter_module_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/module_activation/starter_module_selection_test.dart": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/module_profile_setup/module_welcome_screens_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/module_profile_setup/module_profile_screens_test.dart": {
+      "passed": 21,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/module_profile_setup/profile_boundaries_test.dart": {
+      "passed": 37,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/module_profile_setup/profile_functionality_test.dart": {
+      "passed": 26,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/module_profile_setup/profile_location_selector_accessibility_test.dart": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/module_profile_setup/profile_photo_processing_test.dart": {
+      "passed": 35,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/andril_app_onboarding_integration_test.dart": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/language_selection_test.dart": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/onboarding_localization_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/onboarding_flow_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/onboarding_resume_comprehensive_test.dart": {
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/part1_runtime_integration_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/part2_three_module_runtime_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/part3_lifecycle_and_logout_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/splash_screen_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/visual_render_review_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/visual_final_review_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/welcome_screen_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/privacy/age_eligibility_test.dart": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/onboarding/ten_screens_flow_integration_test.dart": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/privacy/dob_gender_validation_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/privacy/eligibility_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/privacy/policy_acceptance_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/privacy/policy_document_display_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/settings/account_management_screens_test.dart": {
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/settings/delete_account_http_test.dart": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/settings/economy_read_api_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/settings/language_preference_http_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/settings/privacy_settings_http_test.dart": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/settings/settings_foundation_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/discovery/social_candidate_test.dart": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/settings/settings_screen_test.dart": {
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0
+    },
+    "shared_core/settings/wallet_lifecycle_screens_test.dart": {
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/discovery/social_discovery_http_contract_test.dart": {
+      "passed": 58,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/discovery/social_discovery_interactions_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/discovery/social_discovery_viewmodel_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/discovery/social_discovery_screens_test.dart": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/discovery/social_discovery_states_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/discovery/social_relationship_http_contract_test.dart": {
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/discovery/social_member_photo_screens_test.dart": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/discovery/social_prototype_discovery_test.dart": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/home/social_home_viewmodel_test.dart": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/discovery/social_search_viewmodel_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/home/social_home_screen_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/home/social_navigation_coordinator_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/interests_preferences/social_preferences_http_contract_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/interests_preferences/social_preferences_repository_test.dart": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/home/social_prototype_navigation_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/interests_preferences/social_preferences_viewmodel_test.dart": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/likes_matches/social_access_boundary_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/interests_preferences/social_preferences_screen_test.dart": {
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/likes_matches/social_match_communication_boundary_test.dart": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/likes_matches/social_relationship_interactions_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/likes_matches/social_relationship_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/likes_matches/social_relationship_screens_test.dart": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/likes_matches/social_relationship_viewmodel_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/personality/personality_questionnaire_repository_test.dart": {
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/personality/personality_questionnaire_viewmodel_test.dart": {
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/personality/personality_questionnaire_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/profile/social_profile_draft_test.dart": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/personality/personality_screens_test.dart": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/personality/social_personality_preferences_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/profile/create_social_profile_screen_test.dart": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/profile/social_profile_management_repository_test.dart": {
+      "passed": 31,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/profile/social_profile_management_viewmodel_test.dart": {
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/profile/social_profile_management_screens_test.dart": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/profile/social_profile_viewmodel_test.dart": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/safety/social_safety_http_contract_and_widget_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/profile/social_profile_prototype_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/social_dependencies_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/social_journey_integration_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/social_navigation_integration_test.dart": {
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/social_screen_coverage_test.dart": {
+      "passed": 32,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/social_security_integration_test.dart": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/zones/social_zones_viewmodel_test.dart": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/zones/social_zone_interactions_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/zones/social_zone_management_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/zones/social_zone_management_viewmodel_test.dart": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/zones/social_zone_management_screens_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/zones/social_zone_repository_test.dart": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/zones/social_zone_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "social/zones/social_zone_screens_test.dart": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "wave1/frontend_completion_test.dart": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "wave1/module_shell_settings_navigation_test.dart": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "ui_review/review_screens_goldens_test.dart": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "skipped_tests": [
+    {
+      "id": 3566,
+      "name": "AppConfig and SupabaseBootstrap initialize genuine Supabase SDK with secure storage",
+      "suiteID": 3540,
+      "groupIDs": [
+        3565
+      ],
+      "metadata": {
+        "skip": true,
+        "skipReason": "Requires --dart-define-from-file=dart_defines.local.json"
+      },
+      "line": 28,
+      "column": 3,
+      "url": "file:///C:/Users/UT011505/Desktop/FE/Andril-Frontend/test/shared_core/authentication/supabase_config_connectivity_test.dart"
+    }
+  ]
+}

@@ -18,12 +18,16 @@ class HobbiesDiscoveryFilterSheet extends StatefulWidget {
 
   /// Available coarse city locations.
   final List<String> availableCities;
+  final bool supportsLocation;
+  final bool supportsVerification;
 
   /// Creates a [HobbiesDiscoveryFilterSheet].
   const HobbiesDiscoveryFilterSheet({
     super.key,
     required this.initialFilter,
     required this.onApply,
+    this.supportsLocation = true,
+    this.supportsVerification = true,
     this.availableTags = const <String>[
       'Photography',
       'Hiking',
@@ -51,6 +55,9 @@ class HobbiesDiscoveryFilterSheet extends StatefulWidget {
     BuildContext context, {
     required HobbiesDiscoveryFilter initialFilter,
     required ValueChanged<HobbiesDiscoveryFilter> onApply,
+    bool supportsLocation = true,
+    bool supportsVerification = true,
+    List<String>? availableTags,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -59,6 +66,22 @@ class HobbiesDiscoveryFilterSheet extends StatefulWidget {
       builder: (BuildContext ctx) => HobbiesDiscoveryFilterSheet(
         initialFilter: initialFilter,
         onApply: onApply,
+        supportsLocation: supportsLocation,
+        supportsVerification: supportsVerification,
+        availableTags:
+            availableTags ??
+            const [
+              'Photography',
+              'Hiking',
+              'Cycling',
+              'Pottery',
+              'Cooking',
+              'Gaming',
+              'Reading',
+              'Painting',
+              'Gardening',
+              'Chess',
+            ],
       ),
     );
   }
@@ -103,9 +126,9 @@ class _HobbiesDiscoveryFilterSheetState
   void _apply() {
     final updated = widget.initialFilter.copyWith(
       selectedTags: _selectedTags,
-      selectedCity: _selectedCity,
-      clearCity: _selectedCity == null,
-      onlyVerified: _onlyVerified,
+      selectedCity: widget.supportsLocation ? _selectedCity : null,
+      clearCity: !widget.supportsLocation || _selectedCity == null,
+      onlyVerified: widget.supportsVerification && _onlyVerified,
     );
     widget.onApply(updated);
     Navigator.of(context).pop();
@@ -146,12 +169,14 @@ class _HobbiesDiscoveryFilterSheetState
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Filter Creators',
-                  style: TextStyle(
-                    fontSize: 18.0,
-                    fontWeight: FontWeight.w800,
-                    color: HobbiesTheme.textDark,
+                const Expanded(
+                  child: Text(
+                    'Filter Creators',
+                    style: TextStyle(
+                      fontSize: 18.0,
+                      fontWeight: FontWeight.w800,
+                      color: HobbiesTheme.textDark,
+                    ),
                   ),
                 ),
                 TextButton(
@@ -191,10 +216,10 @@ class _HobbiesDiscoveryFilterSheetState
                   selected: isSelected,
                   onSelected: (_) => _toggleTag(tag),
                   selectedColor: HobbiesColors.primary,
-                  checkmarkColor: Colors.white,
+                  checkmarkColor: HobbiesTheme.textDark,
                   backgroundColor: const Color(0xFFF1F5F9),
                   labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : HobbiesTheme.textDark,
+                    color: HobbiesTheme.textDark,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     fontSize: 12.5,
                   ),
@@ -211,72 +236,86 @@ class _HobbiesDiscoveryFilterSheetState
             ),
             const SizedBox(height: 18.0),
 
-            // Section 2: Coarse City Location
-            const Text(
-              'Location (City)',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: HobbiesTheme.textDark,
+            if (widget.supportsLocation) ...[
+              // Section 2: Coarse City Location
+              const Text(
+                'Location (City)',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: HobbiesTheme.textDark,
+                ),
               ),
-            ),
-            const SizedBox(height: 8.0),
-            Wrap(
-              spacing: 8.0,
-              runSpacing: 8.0,
-              children: widget.availableCities.map((String city) {
-                final bool isSelected = _selectedCity == city;
-                return ChoiceChip(
-                  key: Key('hobbies_city_chip_$city'),
-                  label: Text(city),
-                  selected: isSelected,
-                  onSelected: (bool selected) {
-                    setState(() {
-                      _selectedCity = selected ? city : null;
-                    });
-                  },
-                  selectedColor: const Color(0xFF0F766E),
-                  backgroundColor: const Color(0xFFF1F5F9),
-                  labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : HobbiesTheme.textDark,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    fontSize: 12.5,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20.0),
-                    side: BorderSide(
-                      color: isSelected
-                          ? const Color(0xFF0F766E)
-                          : const Color(0xFFE2E8F0),
+              const SizedBox(height: 8.0),
+              Wrap(
+                spacing: 8.0,
+                runSpacing: 8.0,
+                children: widget.availableCities.map((String city) {
+                  final bool isSelected = _selectedCity == city;
+                  return ChoiceChip(
+                    key: Key('hobbies_city_chip_$city'),
+                    label: Text(city),
+                    selected: isSelected,
+                    onSelected: (bool selected) {
+                      setState(() {
+                        _selectedCity = selected ? city : null;
+                      });
+                    },
+                    selectedColor: const Color(0xFF0F766E),
+                    backgroundColor: const Color(0xFFF1F5F9),
+                    labelStyle: TextStyle(
+                      color: isSelected ? Colors.white : HobbiesTheme.textDark,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      fontSize: 12.5,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20.0),
+                      side: BorderSide(
+                        color: isSelected
+                            ? const Color(0xFF0F766E)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 18.0),
+            ],
+            if (widget.supportsVerification) ...[
+              // Section 3: Verified Accounts Toggle
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Verified Creators Only',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: HobbiesTheme.textDark,
+                      ),
                     ),
                   ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 18.0),
-
-            // Section 3: Verified Accounts Toggle
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Verified Creators Only',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: HobbiesTheme.textDark,
+                  Switch.adaptive(
+                    key: const Key('hobbies_filter_verified_switch'),
+                    value: _onlyVerified,
+                    activeTrackColor: HobbiesColors.primary,
+                    onChanged: (bool value) =>
+                        setState(() => _onlyVerified = value),
                   ),
+                ],
+              ),
+              const SizedBox(height: 24.0),
+            ],
+            if (!widget.supportsLocation || !widget.supportsVerification)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Text(
+                  'Only available interest filters are shown. Language, location and verification filters are unavailable here.',
                 ),
-                Switch.adaptive(
-                  key: const Key('hobbies_filter_verified_switch'),
-                  value: _onlyVerified,
-                  activeTrackColor: HobbiesColors.primary,
-                  onChanged: (bool value) => setState(() => _onlyVerified = value),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24.0),
-
+              ),
             // Apply Button
             SizedBox(
               width: double.infinity,
@@ -286,7 +325,7 @@ class _HobbiesDiscoveryFilterSheetState
                 onPressed: _apply,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: HobbiesColors.primary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: HobbiesTheme.textDark,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12.0),
                   ),
@@ -294,10 +333,7 @@ class _HobbiesDiscoveryFilterSheetState
                 ),
                 child: const Text(
                   'Apply Filters',
-                  style: TextStyle(
-                    fontSize: 15.0,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontSize: 15.0, fontWeight: FontWeight.w700),
                 ),
               ),
             ),

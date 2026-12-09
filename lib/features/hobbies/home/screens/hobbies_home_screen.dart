@@ -61,6 +61,9 @@ class HobbiesHomeScreen extends StatelessWidget {
   /// Callback invoked when the user activates the notification bell.
   final VoidCallback? onNotificationTap;
   final VoidCallback? onSettingsTap;
+  final VoidCallback? onSafetyTap;
+  final VoidCallback? onIntegrationsTap;
+  final VoidCallback? onRecommendationPreferencesTap;
 
   /// Current user Flight Points balance (displayed in Hero Banner Slide 2).
   final int? flightPoints;
@@ -139,6 +142,9 @@ class HobbiesHomeScreen extends StatelessWidget {
     this.unreadNotificationsCount,
     this.onNotificationTap,
     this.onSettingsTap,
+    this.onSafetyTap,
+    this.onIntegrationsTap,
+    this.onRecommendationPreferencesTap,
     this.flightPoints,
     this.onExploreTap,
     this.onMapTap,
@@ -298,6 +304,37 @@ class HobbiesHomeScreen extends StatelessWidget {
 
                 // 6. Dedicated Gallery Entry Card
                 HobbiesGalleryEntryCard(onGalleryTap: onGalleryTap),
+                const SizedBox(height: 16),
+                if (onSafetyTap != null ||
+                    onIntegrationsTap != null ||
+                    onRecommendationPreferencesTap != null)
+                  Card(
+                    child: Column(
+                      children: [
+                        if (onSafetyTap != null)
+                          ListTile(
+                            leading: const Icon(Icons.shield_outlined),
+                            title: const Text('Safety & privacy'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: onSafetyTap,
+                          ),
+                        if (onIntegrationsTap != null)
+                          ListTile(
+                            leading: const Icon(Icons.auto_awesome_outlined),
+                            title: const Text('AI & Hobbies tools'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: onIntegrationsTap,
+                          ),
+                        if (onRecommendationPreferencesTap != null)
+                          ListTile(
+                            leading: const Icon(Icons.tune),
+                            title: const Text('Recommendations preferences'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: onRecommendationPreferencesTap,
+                          ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 24.0),
               ],
             ),

@@ -154,26 +154,23 @@ class _HobbiesQuickActionCard extends StatelessWidget {
         ? const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: <Color>[
-              HobbiesTheme.cardSurface,
-              Color(0xFFF0FDF4),
-            ],
+            colors: <Color>[HobbiesTheme.cardSurface, Color(0xFFF0FDF4)],
           )
         : const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: <Color>[
-              HobbiesTheme.cardSurface,
-              Color(0xFFF8FAFC),
-            ],
+            colors: <Color>[HobbiesTheme.cardSurface, Color(0xFFF8FAFC)],
           );
 
-    final Color borderColor =
-        isEnabled ? const Color(0xFFD1FAE5) : const Color(0xFFE2E8F0);
-    final Color iconBgColor =
-        isEnabled ? const Color(0xFFE0F7FA) : const Color(0xFFF1F5F9);
-    final Color iconColor =
-        isEnabled ? const Color(0xFF0891B2) : const Color(0xFF94A3B8);
+    final Color borderColor = isEnabled
+        ? const Color(0xFFD1FAE5)
+        : const Color(0xFFE2E8F0);
+    final Color iconBgColor = isEnabled
+        ? const Color(0xFFE0F7FA)
+        : const Color(0xFFF1F5F9);
+    final Color iconColor = isEnabled
+        ? const Color(0xFF0891B2)
+        : const Color(0xFF94A3B8);
 
     // Text contrast is strictly preserved at full opacity (>= 4.5:1 WCAG AA)
     // even when disabled, satisfying the explicit accessibility requirement.
@@ -194,18 +191,16 @@ class _HobbiesQuickActionCard extends StatelessWidget {
       container: true,
       button: true,
       enabled: isEnabled,
-      label:
-          isEnabled ? '$title, $subtitle' : '$title, $subtitle (Unavailable)',
+      label: isEnabled
+          ? '$title, $subtitle'
+          : '$title, $subtitle (Unavailable)',
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(16.0),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: 68.0,
-              minWidth: 48.0,
-            ),
+            constraints: const BoxConstraints(minHeight: 68.0, minWidth: 48.0),
             child: Ink(
               padding: const EdgeInsets.symmetric(
                 horizontal: 10.0,
@@ -226,6 +221,7 @@ class _HobbiesQuickActionCard extends StatelessWidget {
                     : null,
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   // Circular Icon Container
                   Container(
@@ -235,11 +231,7 @@ class _HobbiesQuickActionCard extends StatelessWidget {
                       color: iconBgColor,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      icon,
-                      size: 18.0,
-                      color: iconColor,
-                    ),
+                    child: Icon(icon, size: 18.0, color: iconColor),
                   ),
                   const SizedBox(width: 8.0),
                   // Labels
@@ -254,12 +246,7 @@ class _HobbiesQuickActionCard extends StatelessWidget {
                           spacing: 4.0,
                           runSpacing: 2.0,
                           children: <Widget>[
-                            Text(
-                              title,
-                              style: titleStyle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            Text(title, style: titleStyle),
                             if (!isEnabled)
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -286,12 +273,7 @@ class _HobbiesQuickActionCard extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 2.0),
-                        Text(
-                          subtitle,
-                          style: subtitleStyle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        Text(subtitle, style: subtitleStyle),
                       ],
                     ),
                   ),

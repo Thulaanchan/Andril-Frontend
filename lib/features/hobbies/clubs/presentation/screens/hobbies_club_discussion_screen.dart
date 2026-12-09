@@ -72,38 +72,40 @@ class _HobbiesClubDiscussionScreenState
       title: widget.clubName,
       body: !widget.isMemberAuthorized
           ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(
-                          Icons.lock_outline_rounded,
-                          size: 40,
-                          color: HobbiesTheme.errorColor,
-                        ),
-                        SizedBox(height: 12),
-                        Text(
-                          'Members-Only Discussions',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: HobbiesTheme.textDark,
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            size: 40,
+                            color: HobbiesTheme.errorColor,
                           ),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'Join and receive club approval before viewing or posting in club discussions.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: HobbiesTheme.textSecondary,
+                          SizedBox(height: 12),
+                          Text(
+                            'Members-Only Discussions',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: HobbiesTheme.textDark,
+                            ),
                           ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                          SizedBox(height: 8),
+                          Text(
+                            'Join and receive club approval before viewing or posting in club discussions.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: HobbiesTheme.textSecondary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -167,7 +169,8 @@ class _HobbiesClubDiscussionScreenState
                       Expanded(
                         child: TextField(
                           controller: _postController,
-                          enabled: widget.isBackendAvailable &&
+                          enabled:
+                              widget.isBackendAvailable &&
                               widget.onPublishPost != null,
                           decoration: const InputDecoration(
                             hintText: 'Share an update with club members...',
@@ -176,7 +179,8 @@ class _HobbiesClubDiscussionScreenState
                       ),
                       const SizedBox(width: 8),
                       FilledButton(
-                        onPressed: widget.isBackendAvailable &&
+                        onPressed:
+                            widget.isBackendAvailable &&
                                 widget.onPublishPost != null
                             ? _submit
                             : null,

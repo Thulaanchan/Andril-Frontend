@@ -1,0 +1,938 @@
+{
+  "date": "2026-12-09",
+  "baseline": "8bd85bc2788be9c6ee8a76e1375fe24833a3c597",
+  "environment": "Pixel 7 Pro Android emulator; isolated fixtures; no live API/account",
+  "logical_viewport": [
+    390,
+    844
+  ],
+  "captures": [
+    {
+      "path": "before/hobbies_achievements_synthetic_ready.png",
+      "sha256": "75ffe95a68a719d6aea1201961dc15e4398d995d6e612906441f05351997fbf9",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_ai_unavailable.png",
+      "sha256": "ea284209f60f07ceedc666d7eeeee493732098fbb4797d026258bb0d1fbb5ddf",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_club_create_screen.png",
+      "sha256": "48f2317d510a44babb7611ee9ca17f597345b2a41d09e4d8e4eef00d0d0b7e73",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_club_details_screen.png",
+      "sha256": "479bbd16cfc76ec5af60886d7180f79302de59873dd304864aa02f89d7ae4179",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_club_discussion_screen.png",
+      "sha256": "71065ad3bfed4d097f176500afdd8c1c25ac22bc54b4241f44550bf8c171cd0e",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_club_management_screen.png",
+      "sha256": "9f25d267ae4c71a5b3ee080a5979697aec13f4b5ab713150be87c774976a0586",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_club_reports_screen.png",
+      "sha256": "bef99b5b2464607bd019aa307bf2295d6125f9db1b7add3ef6e0269b2dc8e3bc",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_clubs_discovery_screen.png",
+      "sha256": "4e866ce58d778f78f2efe8ee777f8e0e39cffdfab492f21bb775e62341de088f",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_connections_screen.png",
+      "sha256": "cc86b7ce41b492d8996c3777bf89b558c3214297a9dd5d7b107c3ba0a6211612",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_diary_screen.png",
+      "sha256": "6d47c84e071cd511a52159bf7deb03b506d05dc5bba096f15145a7b28ef2b96e",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_discovery_filter_sheet.png",
+      "sha256": "48d7004f0ba91d0a978967fb6dacec718b8d146a6e6b076e114d567639ac76ef",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_flight_points_history_screen.png",
+      "sha256": "cbb7211ced96b1058012ccbe35d8389502a42d87c931efb9c0eb8002ed8116ee",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_flight_points_overview_screen.png",
+      "sha256": "555d3d573d8c08e61f44c62bafb047262759f439da206633b911215286dd0072",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_gallery_populated.png",
+      "sha256": "7e36d8128af8d6e3b0a721f38d5627d39d03540d1783061dc8ecb408eba1c52b",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_gallery_screen.png",
+      "sha256": "6bed231747d709923b8972330348e39e0817a152e359d955eda928e137b8b9f3",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_home_screen.png",
+      "sha256": "7fbea99a74b390cc8d7e3dcea8707612064aa3990f2a7d035759ec90ec135e9c",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_map_approved_photos.png",
+      "sha256": "4a46da71df7ff73f1c78c177d49fa36099c5ab4bdc1481cc19472b62247d4268",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_map_browse_screen.png",
+      "sha256": "dd91e0b63d200aaab5f769a0a8518a30fdf933c7afbdab9325b40addba007814",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_map_camera_capture_screen.png",
+      "sha256": "8b0dc174941441137a3d9b3c6885819ac54248c335318cefc0af756bfdb36bce",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_map_config_unavailable.png",
+      "sha256": "a731f18271d24836622436bd0efa457c02a9ad8c25bf5919c9c28107e4ea5a08",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_map_contribution_form_screen.png",
+      "sha256": "162bfdcb6b6af20f6d17beee96d7c22d8c369ddcc46a534e900ce008b4f9e996",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_map_place_details_screen.png",
+      "sha256": "a062927e04367f020004e3779635fc2e50715644b73f19b566434191ac235788",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_map_under_review_screen.png",
+      "sha256": "fca59dd274459b21c663e42a2c9e0e7a349b71afd22f7ff516a4b5d1a4a3601f",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_module_inactive_screen.png",
+      "sha256": "a413f122358de552ab21398f6a3cdf291aefbabb1c976cfa4be38aaa471b1d4c",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_my_map_submissions_screen.png",
+      "sha256": "7e6d6ef58569f0a2a62de7d1a49f7f59401f17bd784801eeab0d4999b209bd0b",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_notifications_screen.png",
+      "sha256": "01c8cc9ab3f2f31062d791dfc46f24ce298b6e2adbb99debb5d19fe3a6b38986",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_people_discovery_screen.png",
+      "sha256": "c11f84aadfa67034f6b8f4172fd5bfbbead47faf5dcfd6599ea1bbf78dbec777",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_photo_lightbox_screen.png",
+      "sha256": "0d7bf47a9b90c9ef16909f2d9acb1b0f0c4491854d9af0545a4b5abc99d84152",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_preferences_screen.png",
+      "sha256": "bb2192d18dbf7663a9aa37ee8aa2ec1be557a0aa54f863501c9ab26839b07c12",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_profile_screen.png",
+      "sha256": "72f7f1aee67f521c417a9366f8e5d17129d5c138984edc3e51d197d37b609f78",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_safety_screen.png",
+      "sha256": "a251b269c0470693b4ee6e7b7971a3aa057dece4f095609483e4f4012e842d50",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_shared_integrations_screen.png",
+      "sha256": "9218847977544362e1284ac4969f66d7fec8944336b82362b24e498d319f0117",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_visitor_profile_screen.png",
+      "sha256": "8ecf9bff3be4476d3a50785c983b8a8e070f27738f897619cc7e97aac3b4263a",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_welcome_screen.png",
+      "sha256": "c28cd81ae075c81e0dc89e51820ee0ad65c520f926e1b3d70be803b93ecbba38",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_xp_history_screen.png",
+      "sha256": "f1ba5feaac3e04c4ce9c7223579a6638333d96de1f64dc08adc3487237bead91",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "before/hobbies_xp_overview_screen.png",
+      "sha256": "43eb89a96417036e5e535ffb167ad6c160a31f679beb1681a1659aa56fa8c0b7",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_achievements_synthetic_ready.png",
+      "sha256": "42a79fd0fd0b8b04c4935292f9046aaf2d7693cb9efd588da125b312b8d33d95",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_ai_unavailable.png",
+      "sha256": "c82c658b2833f94759c7b678f06008efa006d54bed9a8979a850c25a6e2161e8",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_club_create_screen.png",
+      "sha256": "302f0d37b127178ffd615cb393f4433011c662b75ed0285c610e96f4ffe65a08",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_club_details_screen.png",
+      "sha256": "479bbd16cfc76ec5af60886d7180f79302de59873dd304864aa02f89d7ae4179",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_club_discussion_screen.png",
+      "sha256": "2e524aadcbcb381342366342c4e6d77e5fd2cc871980026ba78a89ed07e3e729",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_club_management_screen.png",
+      "sha256": "9f25d267ae4c71a5b3ee080a5979697aec13f4b5ab713150be87c774976a0586",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_club_reports_screen.png",
+      "sha256": "b39ad5eef39010afeb51fe87d8ede0df6a21c7aeed4bae5babe91ffad54fab0f",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_clubs_discovery_screen.png",
+      "sha256": "1d0e3918327aa3d45d280983badd804ee8aeff02c0465eb300175fc1f618eb73",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_clubs_ready_synthetic.png",
+      "sha256": "1b18a060e291247a9845e78809afbb8ac5565c5c3651e794e73066ca11fd6100",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_connections_ready_synthetic.png",
+      "sha256": "fd2531b9498465797f07c05c5dd24a10d191bef6f26bb4378fbf7b99e6a2e51f",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_connections_screen.png",
+      "sha256": "8e6f7fe56d2834df451171fa9e9ff36aee5a8bc9000ee664722fd48cd303ffe2",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_diary_screen.png",
+      "sha256": "b4af3c0a847a7ee2b2c80680031597985e108c4cde69b1a47a1d7d4a5b933e7f",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_discovery_contract_supported.png",
+      "sha256": "bd5c07658691e8ffa01d5d7ab8cdf16520d94876ec67af01ba9cae75543bfd97",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_discovery_empty.png",
+      "sha256": "29a8d57c21cb79095822a797b22a87f84fcf9fbec9eacefcf1556d90f4cf47a5",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_discovery_error.png",
+      "sha256": "d8adcbfb5df34fa140e455ae95951e163d3979f3d7037320bfefd3bdae56d738",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_discovery_filter_sheet.png",
+      "sha256": "793c7422fca0c4c2978604c261f0c2b8ae04422180cba0bafe539c07d55bedc4",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_discovery_loading.png",
+      "sha256": "5e3b66f39f406301c9366f0589715588e7d7c91424b954635d2610ab2c46c294",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_flight_points_history_screen.png",
+      "sha256": "e4c445939ae3652255c241056751748641d38efc0bffa3d23a4b5048f196ca46",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_flight_points_overview_screen.png",
+      "sha256": "bfaf12ba443b7cbdaaac86e56f1e60e538131ea01500f5b759d0b4bd2210873f",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_gallery_populated.png",
+      "sha256": "4f54a51e9647260eaaca50880c41f37eea5b744a1790c57f2d5a83e204ced49e",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_gallery_screen.png",
+      "sha256": "334fb6d36259219740682bee62d652184462d112eb766977c36c6f4f6343a88c",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_home_accessDenied.png",
+      "sha256": "0e6e29cb1e0d29ddd18d412de1384f85f9a5465ac75d21ab9e3785a9731ed9a3",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_home_error.png",
+      "sha256": "24580dcd97022a91cafab65268f26a4380ae037d6e360d1478d9efdca57634bf",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_home_loading.png",
+      "sha256": "e8e8df5f93dcd16107dea4541af154d697b635d2b7da1ca1d78fbf45769cc3bb",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_home_screen.png",
+      "sha256": "bd6f1ee72444d999b6041326964f94360e8046b655f77c60c4673649f1a00fc3",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_home_tools.png",
+      "sha256": "965053f4d51541030320a5b2366d2ed648ce7a63dbb32832dd310fc94ed857d0",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_map_approved_photos.png",
+      "sha256": "c78196d5bc0644d3258eb654568c66d86244ad1807a6fc4a11eb89ff149a690c",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_map_browse_screen.png",
+      "sha256": "884c4baebe2396897bc3102cb292e179eff5c5f7adbe42c3037af36506d3eb19",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_map_camera_capture_screen.png",
+      "sha256": "8b0dc174941441137a3d9b3c6885819ac54248c335318cefc0af756bfdb36bce",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_map_config_unavailable.png",
+      "sha256": "4831dc04075525572577be1f59ea770cf4f9f9faec78c4745c0774a6b9364db7",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_map_contribution_form_screen.png",
+      "sha256": "cb5ee4804299dd784695bc7a7232082de7ef3a193d2313d37f787e03db4b4b7b",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_map_place_details_screen.png",
+      "sha256": "286e7d90fab56dfcf39e1e5ace47fe4ba807977fd60ccf63aba26b300f3fc5c2",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_map_under_review_screen.png",
+      "sha256": "9dda97fcce593125ab6760662fbd94ef2ed5cb0820b31cd21d7b5b8d2a4e3290",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_module_inactive_screen.png",
+      "sha256": "7aafdcc374bc820c1b926a43e6853351d1f93e5dac9da2c7cc56f3a0ace4c87b",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_my_map_submissions_screen.png",
+      "sha256": "5ab102b46d2e43f7c6ccbc387323c557fcee136ccc98e12b09e50a76546b7d56",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_notifications_screen.png",
+      "sha256": "96e4dd427cb8efee9f69d94b392051633b7b6d2adcc3562918ad5fdb51653a0f",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_people_discovery_screen.png",
+      "sha256": "29a8d57c21cb79095822a797b22a87f84fcf9fbec9eacefcf1556d90f4cf47a5",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_photo_lightbox_screen.png",
+      "sha256": "0d7bf47a9b90c9ef16909f2d9acb1b0f0c4491854d9af0545a4b5abc99d84152",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_preferences_conflict_synthetic.png",
+      "sha256": "4e9b8979f47fb2ab72d865d7ee74d2d2d8e3ee0ae8129f83aa186ac156243ec8",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_preferences_contract_readonly.png",
+      "sha256": "62a3ccad6a4ccbeed2c0159ac9757b6206ee0c5fdc32b668371a003fd760813f",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_preferences_retry_synthetic.png",
+      "sha256": "0dc441d69e05c51305c626e80481e8855a63a7a102fc7aa06906e0262fd0bfbb",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_preferences_saving_synthetic.png",
+      "sha256": "371af6ad60eb951cca1c3f31b7c3791874f9512478cb14b55bfa75b2df0c713e",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_preferences_screen.png",
+      "sha256": "f4bd70c944404f29e9bd2202fde42dfdd3d7ac4d2ffa834835b5dd1af4b19861",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_profile_ready_synthetic.png",
+      "sha256": "7aa50afad5e7caa8d92f4116d8daa69da092bcbf1677f6f6a700e14724d24440",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_profile_screen.png",
+      "sha256": "5ceb453b62a0c8588a4320afdefba116a85a0ac60896f9f9f651311b8b2a2741",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_recommendation_preferences_screen.png",
+      "sha256": "e6944ed9617a5b98bb2ee45686f2e1fd4a15d11ba222086f64e6fce9a00b0da6",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_safety_screen.png",
+      "sha256": "890929257be0dcd9764c4d1ac4f22473539f9f0cc266d2cb3e2a54090f746105",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_shared_integrations_screen.png",
+      "sha256": "b2a625c6bc6bd07f5c2d9bb87053f475d4375500ad222c99983404de9ce581f6",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_visitor_profile_screen.png",
+      "sha256": "c4781fce56f085911a1cecee773d5f61d458fea400cd49660ef1cc325bd06aeb",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_welcome_screen.png",
+      "sha256": "c28cd81ae075c81e0dc89e51820ee0ad65c520f926e1b3d70be803b93ecbba38",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_xp_history_screen.png",
+      "sha256": "5add0aefbc6309255d50a23f3e664049cbf8322e6db2162e65bf40e517dfd056",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after/hobbies_xp_overview_screen.png",
+      "sha256": "aca6ea4325012afe389488c96b5bddf8fff871222ff6adced68cbfaf621309e2",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_camera_denied_large_text.png",
+      "sha256": "875a5658c96e22fe1fa2461511ceb162f6e0eef6f6e7c558b9a1c8fa1bf4f42e",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_camera_permission_denied.png",
+      "sha256": "258db96eff01d4c8b5809da01976d5ed190f6b848a429c764819d8a778374fbb",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_cover_confirmed_synthetic.png",
+      "sha256": "fc45dbbf9383d13162ad857df44abef20cb3bc415eda1dccfb46f525b89663d5",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_delete_confirmed_empty_synthetic.png",
+      "sha256": "06ed34e7e05ac803bba1e95f8bd29b4bd61e774d0c7597a8c44ffe0f6edb57a8",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_delete_step_one_synthetic.png",
+      "sha256": "7f190b994dda2a19d32de0ec22778e8e123ba71ce10d14d5b381ccd1d6389fda",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_delete_step_two_synthetic.png",
+      "sha256": "5f46dbafb2d23c3df90ae0ca6e7954984a445733d22390a4c510f03e0ced616b",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_edit_title_synthetic.png",
+      "sha256": "fc2625c52a79379d422a6608a5f2d275d9c6d9695857658aefa16d82a7f8a58a",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_native_camera_ready.png",
+      "sha256": "c661cf110a76a5f5c78771bc56f98c8ab863189fdd75e196533dfa9a9eb14848",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_native_fresh_jpeg.png",
+      "sha256": "143082a27340f0b80541490a81ba854c0ba5d5727d4e176ba050ce86254a3fa7",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_owner_private_thumbnails_synthetic.png",
+      "sha256": "57ddfda0e8d55793e0bd3c2da58ba6b5b07326413df4743fc8e97d018023b895",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_private_photo_synthetic.png",
+      "sha256": "84ffafe7e8c69f6b9f43751992ad87272850cc67c83d1ccfb3043ecd4f5dabb3",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_upload_authority_denied_synthetic.png",
+      "sha256": "d8441c95944e987050f86a9b090676390e1c24999be410503a91efaefb0bcd29",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_upload_choices_synthetic.png",
+      "sha256": "f5f81c9cda3aa22d91d61ac7e10d77ab809b977cff32fa72803798e1ec484861",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_upload_preview_synthetic.png",
+      "sha256": "1de23d11d027c9dc225f6f25f26ea36c681fd653e078dd9b78a740ed213082ae",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    },
+    {
+      "path": "after_states/gallery_upload_retry_synthetic.png",
+      "sha256": "a344b0a3b2d5ac1983d6d50195e35671d219d7e31dcef63cc28e058ec9479b8c",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "fixture": true
+    }
+  ]
+}

@@ -12,10 +12,12 @@ class HobbiesPreferencesRouteEntry extends StatefulWidget {
     super.key,
     required this.repositoryBuilder,
     required this.onBack,
+    this.catalogue = HobbiesPreferencesPolicy.provisionalSeedCatalogue,
   });
 
   final HttpHobbiesCommunityRepository Function()? repositoryBuilder;
   final VoidCallback onBack;
+  final HobbiesPreferencesCatalogue catalogue;
 
   @override
   State<HobbiesPreferencesRouteEntry> createState() =>
@@ -28,6 +30,10 @@ class _HobbiesPreferencesRouteEntryState
       HobbiesPreferencesScreenState.unavailable;
   HobbiesPreferences _preferences = const HobbiesPreferences();
   int _activeRequestId = 0;
+  bool _saving = false;
+  bool _conflict = false;
+  String? _saveMessage;
+  String? _unmappedActivityStyle;
 
   @override
   void initState() {
@@ -54,6 +60,11 @@ class _HobbiesPreferencesRouteEntryState
       if (!mounted || requestId != _activeRequestId) return;
       setState(() {
         _preferences = _mapSnapshot(snapshot);
+        _unmappedActivityStyle = _preferences.activityPreferences.isEmpty
+            ? snapshot.activityStyle
+            : null;
+        _conflict = false;
+        _saveMessage = null;
         _screenState = HobbiesPreferencesScreenState.ready;
       });
     } on HandoffFailure catch (e) {
@@ -73,36 +84,95 @@ class _HobbiesPreferencesRouteEntryState
 
   Future<void> _save(HobbiesPreferences next) async {
     final builder = widget.repositoryBuilder;
-    if (builder == null) return;
+    if (builder == null ||
+        _saving ||
+        _conflict ||
+        !widget.catalogue.isAcceptedForProduction)
+      return;
+    if (next.activityPreferences.length > 1 ||
+        next.selectedGoalIds.isNotEmpty ||
+        next.experienceLevelsByInterest.isNotEmpty ||
+        next.availabilityPreferences.isNotEmpty) {
+      setState(
+        () => _saveMessage =
+            'These additional choices cannot be saved here yet. Your saved preferences have not changed.',
+      );
+      return;
+    }
     final requestId = ++_activeRequestId;
+    setState(() {
+      _saving = true;
+      _saveMessage = null;
+    });
     try {
       final activityStyle = next.activityPreferences.isEmpty
-          ? null
-          : next.activityPreferences.first.wireName;
+          ? _unmappedActivityStyle
+          : next.activityPreferences.single.wireName;
       final saved = await builder().savePreferences(
         interests: next.selectedInterestIds,
         activityStyle: activityStyle,
-        isDiscoverableForConnections: true,
-        expectedRevision: _preferences.revision > 0 ? _preferences.revision : null,
+        // Editing interests is not a privacy opt-in.
+        isDiscoverableForConnections: _preferences.isDiscoverableForConnections,
+        expectedRevision: _preferences.revision > 0
+            ? _preferences.revision
+            : null,
       );
       if (!mounted || requestId != _activeRequestId) return;
       setState(() {
         _preferences = _mapSnapshot(saved);
+        _unmappedActivityStyle = _preferences.activityPreferences.isEmpty
+            ? saved.activityStyle
+            : null;
         _screenState = HobbiesPreferencesScreenState.ready;
+        _saveMessage = 'Preferences saved.';
       });
-    } on HandoffFailure catch (e) {
+    } on HandoffFailure catch (failure) {
       if (!mounted || requestId != _activeRequestId) return;
       setState(() {
-        _screenState = _isDenied(e.issue)
-            ? HobbiesPreferencesScreenState.accessDenied
-            : HobbiesPreferencesScreenState.error;
+        if (_isDenied(failure.issue) ||
+            failure.issue == HandoffIssue.sessionChanged) {
+          _preferences = const HobbiesPreferences();
+          _screenState = HobbiesPreferencesScreenState.accessDenied;
+        } else {
+          _conflict = failure.issue == HandoffIssue.conflict;
+          _saveMessage = _conflict
+              ? 'Your saved preferences changed. Reload them before saving again.'
+              : 'Saving could not be confirmed. Your choices are still here; you can retry.';
+        }
       });
     } catch (_) {
-      if (!mounted || requestId != _activeRequestId) return;
-      setState(() {
-        _screenState = HobbiesPreferencesScreenState.error;
-      });
+      if (mounted && requestId == _activeRequestId)
+        setState(
+          () => _saveMessage =
+              'Saving could not be confirmed. Your choices are still here; you can retry.',
+        );
+    } finally {
+      if (mounted && requestId == _activeRequestId)
+        setState(() => _saving = false);
     }
+  }
+
+  Future<void> _reloadSaved() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reload saved preferences?'),
+        content: const Text(
+          'This discards your unsaved choices and loads the current saved preferences.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Reload'),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) await _load();
   }
 
   static bool _isDenied(HandoffIssue issue) =>
@@ -121,6 +191,7 @@ class _HobbiesPreferencesRouteEntryState
     }
     return HobbiesPreferences(
       revision: snapshot.revision,
+      isDiscoverableForConnections: snapshot.isDiscoverableForConnections,
       hasCompletedSetup: snapshot.revision > 0,
       selectedInterestIds: snapshot.interests,
       activityPreferences: activities,
@@ -132,6 +203,12 @@ class _HobbiesPreferencesRouteEntryState
     return HobbiesPreferencesScreen(
       screenState: _screenState,
       initialPreferences: _preferences,
+      catalogue: widget.catalogue,
+      contractFieldsOnly: true,
+      isSaving: _saving,
+      saveMessage: _saveMessage,
+      saveBlocked: _conflict,
+      onReloadSaved: _conflict ? _reloadSaved : null,
       onSavePreferences: widget.repositoryBuilder == null ? null : _save,
       onRetry: _load,
       onBack: widget.onBack,
