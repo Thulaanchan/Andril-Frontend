@@ -251,6 +251,17 @@ class SocialRelationshipViewModel extends ChangeNotifier {
 
       if (result.isSuccess && result.data != null) {
         final opData = result.data!;
+        if (repository case SocialRelationshipRepository(http: _?)) {
+          if (!opData.success) {
+            _mapFailure(null, 'This Social action was unavailable.');
+            return false;
+          }
+          await loadConnections(refresh: true);
+          if (_disposed || !isAuthorized) return false;
+          final match = _connections.where((item) => item.id == opData.matchId).firstOrNull;
+          if (opData.matchCreated && match != null) onMatchConfirmed?.call(match);
+          return true;
+        }
         // Remove from received likes list upon decision
         _receivedLikes = List.unmodifiable(
           _receivedLikes.where((r) => r.targetProfileId != targetProfileId),
@@ -303,12 +314,15 @@ class SocialRelationshipViewModel extends ChangeNotifier {
 
       if (_disposed || currentSeq != _operationSeq) return false;
 
-      if (result.isSuccess) {
+      if (result.isSuccess && result.data?.success == true) {
         _connections = List.unmodifiable(
           _connections.where((c) => c.targetProfileId != targetProfileId),
         );
         if (_connections.isEmpty) {
           _status = SocialRelationshipViewStatus.empty;
+        }
+        if (repository case SocialRelationshipRepository(http: final _?)) {
+          await loadConnections(category: _selectedCategory, refresh: true);
         }
         return true;
       } else {

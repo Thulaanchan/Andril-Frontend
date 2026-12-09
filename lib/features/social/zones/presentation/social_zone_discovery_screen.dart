@@ -147,7 +147,7 @@ class SocialZoneDiscoveryScreen extends StatelessWidget {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         Text(
-                                          '${zone.category} • ${zone.memberCount} members',
+                                          zone.showsMemberCount ? '${zone.category} • ${zone.memberCount} members' : 'Social Zone',
                                           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                                         ),
                                       ],

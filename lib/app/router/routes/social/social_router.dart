@@ -1,6 +1,11 @@
+import '../../../../features/social/zones/group_contracts/live_social_zone_repository.dart';
+import '../../../../features/social/zones/presentation/live_social_zone_screens.dart';
+import '../../../../features/social/interests_preferences/presentation/live_social_preferences_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../features/social/discovery/domain/social_candidate.dart';
+import '../../../../features/social/discovery/presentation/live_social_member_profile.dart';
+import '../../../../features/social/likes_matches/data/social_relationship_repository.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_filters_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_viewmodel.dart';
@@ -172,6 +177,11 @@ class SocialRouter {
               ? args
               : scope.createDiscoveryViewModel(),
         ),
+      SocialRoutes.memberProfile when args is SocialCandidate && scope.socialApi != null =>
+        LiveSocialMemberProfile(candidate: args,
+          repository: SocialRelationshipRepository(isBackendActivated: true, http: scope.socialApi),
+          onChanged: scope.createDiscoveryViewModel().refresh,
+        ),
       SocialRoutes.memberProfile => args is SocialCandidate
           ? SocialMemberProfileScreen(candidate: args)
           : SocialDiscoveryScreen(
@@ -206,23 +216,40 @@ class SocialRouter {
               ? args
               : scope.createSearchViewModel(),
         ),
-      SocialRoutes.connections => SocialConnectionsScreen(
+      SocialRoutes.connections => Builder(builder: (context) => SocialConnectionsScreen(
           viewModel: args is SocialRelationshipViewModel
               ? args
               : scope.createRelationshipViewModel(),
           onOpenChat: onChatHandoff,
-        ),
+          onOpenSentLikes: scope.socialApi == null ? null : () =>
+            Navigator.of(context).pushNamed(SocialRoutes.sentLikes),
+          onRevoked: scope.socialApi == null ? null : scope.createDiscoveryViewModel().refresh,
+          onViewProfile: scope.socialApi == null ? null : (candidate) async {
+            await Navigator.of(context).pushNamed(SocialRoutes.memberProfile, arguments: candidate);
+            if (context.mounted) {
+              final model = args is SocialRelationshipViewModel ? args : scope.createRelationshipViewModel();
+              await model.loadConnections(refresh: true);
+            }
+          },
+        )),
       SocialRoutes.likes || SocialRoutes.receivedLikes =>
         SocialReceivedLikesScreen(
           viewModel: args is SocialRelationshipViewModel
               ? args
               : scope.createRelationshipViewModel(),
         ),
-      SocialRoutes.sentLikes => SocialSentLikesScreen(
+      SocialRoutes.sentLikes => Builder(builder: (context) => SocialSentLikesScreen(
           viewModel: args is SocialRelationshipViewModel
               ? args
               : scope.createRelationshipViewModel(),
-        ),
+          onViewProfile: scope.socialApi == null ? null : (candidate) async {
+            await Navigator.of(context).pushNamed(SocialRoutes.memberProfile, arguments: candidate);
+            if (context.mounted) {
+              final model = args is SocialRelationshipViewModel ? args : scope.createRelationshipViewModel();
+              await model.loadSentLikes(refresh: true);
+            }
+          },
+        )),
       SocialRoutes.mutualMatch => args is SocialRelationship
           ? SocialMutualMatchScreen(
               relationship: args,
@@ -238,6 +265,7 @@ class SocialRouter {
       SocialRoutes.unmatched => SocialUnmatchedScreen(
           targetName: args is String ? args : 'Member',
         ),
+      SocialRoutes.preferences when scope.socialApi != null => LiveSocialPreferencesScreen(api: scope.socialApi!),
       SocialRoutes.preferences => SocialPreferencesScreen(
           initialPreferences: args is SocialPreferencesModel ? args : null,
         ),
@@ -249,6 +277,12 @@ class SocialRouter {
       SocialRoutes.zoneDiscovery => SocialZoneDiscoveryScreen(
           viewModel: scope.zonesViewModel,
         ),
+      SocialRoutes.zoneDetails when args is SocialZone &&
+          scope.zoneRepository is LiveSocialZoneRepository => LiveSocialZoneDetails(
+            zoneId: args.id,
+            repository: scope.zoneRepository as LiveSocialZoneRepository,
+            viewModel: scope.zonesViewModel,
+          ),
       SocialRoutes.zoneDetails => args is SocialZone
           ? SocialZoneDetailsScreen(
               zone: args,
@@ -273,6 +307,11 @@ class SocialRouter {
               viewModel: scope.zoneManagementViewModel,
             )
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
+      SocialRoutes.createZone when scope.zoneRepository is LiveSocialZoneRepository =>
+        Builder(builder: (context) => LiveSocialZoneEditor(
+          repository: scope.zoneRepository as LiveSocialZoneRepository,
+          onCreated: (zone) => Navigator.of(context).pushReplacementNamed(SocialRoutes.zoneDetails, arguments: zone),
+        )),
       SocialRoutes.createZone => SocialCreateZoneScreen(
           viewModel: scope.zoneManagementViewModel,
         ),

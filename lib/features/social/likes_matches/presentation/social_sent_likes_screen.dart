@@ -30,7 +30,7 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
   void initState() {
     super.initState();
     widget.viewModel.addListener(_onViewModelChanged);
-    if (widget.viewModel.status == SocialRelationshipViewStatus.initial) {
+    if (widget.onViewProfile != null || widget.viewModel.status == SocialRelationshipViewStatus.initial) {
       widget.viewModel.loadSentLikes();
     }
   }
@@ -88,7 +88,8 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',
-            onPressed: vm.isLoading ? null : () => vm.loadSentLikes(refresh: true),
+            onPressed:
+                vm.isLoading ? null : () => vm.loadSentLikes(refresh: true),
           ),
         ],
       ),
@@ -164,7 +165,7 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
           children: [
             Flexible(
               child: Text(
-                '${candidate.displayName}, ${candidate.age}',
+                '${candidate.displayLabel}',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -279,7 +280,8 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
     );
   }
 
-  Widget _buildAccessDeniedState(ThemeData theme, SocialRelationshipViewModel vm) {
+  Widget _buildAccessDeniedState(
+      ThemeData theme, SocialRelationshipViewModel vm) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -291,7 +293,8 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
             Text('Access Restricted', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
-              vm.errorMessage ?? 'Adult eligibility verification and Social opt-in are required.',
+              vm.errorMessage ??
+                  'Adult eligibility verification and Social opt-in are required.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -315,12 +318,14 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.cloud_off_outlined, size: 56, color: theme.colorScheme.secondary),
+            Icon(Icons.cloud_off_outlined,
+                size: 56, color: theme.colorScheme.secondary),
             const SizedBox(height: 16),
             Text('Service Preparing', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
-              vm.errorMessage ?? 'Sent likes service is currently preparing and unavailable.',
+              vm.errorMessage ??
+                  'Sent likes service is currently preparing and unavailable.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -345,7 +350,8 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
             const SizedBox(height: 16),
             Text('Something Went Wrong', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(vm.errorMessage ?? 'An unexpected error occurred.', textAlign: TextAlign.center),
+            Text(vm.errorMessage ?? 'An unexpected error occurred.',
+                textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => vm.loadSentLikes(refresh: true),

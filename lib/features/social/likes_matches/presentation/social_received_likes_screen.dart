@@ -90,7 +90,8 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',
-            onPressed: vm.isLoading ? null : () => vm.loadReceivedLikes(refresh: true),
+            onPressed:
+                vm.isLoading ? null : () => vm.loadReceivedLikes(refresh: true),
           ),
         ],
       ),
@@ -169,7 +170,9 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
                         ? NetworkImage(candidate.primaryPhotoUrl!)
                         : null,
                     child: candidate.primaryPhotoUrl == null
-                        ? Icon(Icons.person, size: 28, color: theme.colorScheme.onPrimaryContainer)
+                        ? Icon(Icons.person,
+                            size: 28,
+                            color: theme.colorScheme.onPrimaryContainer)
                         : null,
                   ),
                   const SizedBox(width: 12),
@@ -181,7 +184,7 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
                           children: [
                             Flexible(
                               child: Text(
-                                '${candidate.displayName}, ${candidate.age}',
+                                '${candidate.displayLabel}',
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -206,7 +209,8 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                        if (candidate.biography != null && candidate.biography!.isNotEmpty) ...[
+                        if (candidate.biography != null &&
+                            candidate.biography!.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Text(
                             candidate.biography!,
@@ -306,7 +310,8 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
     );
   }
 
-  Widget _buildAccessDeniedState(ThemeData theme, SocialRelationshipViewModel vm) {
+  Widget _buildAccessDeniedState(
+      ThemeData theme, SocialRelationshipViewModel vm) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -317,11 +322,13 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
             const SizedBox(height: 16),
             Text(
               'Access Restricted',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
-              vm.errorMessage ?? 'Adult eligibility verification and Social opt-in are required.',
+              vm.errorMessage ??
+                  'Adult eligibility verification and Social opt-in are required.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -348,15 +355,18 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.cloud_off_outlined, size: 56, color: theme.colorScheme.secondary),
+            Icon(Icons.cloud_off_outlined,
+                size: 56, color: theme.colorScheme.secondary),
             const SizedBox(height: 16),
             Text(
               'Service Preparing',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
-              vm.errorMessage ?? 'The relationship service is currently preparing and unavailable.',
+              vm.errorMessage ??
+                  'The relationship service is currently preparing and unavailable.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -384,7 +394,8 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
             const SizedBox(height: 16),
             Text(
               'Something Went Wrong',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(

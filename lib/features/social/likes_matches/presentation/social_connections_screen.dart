@@ -16,6 +16,8 @@ class SocialConnectionsScreen extends StatefulWidget {
   final ValueChanged<String>? onOpenChat;
   final VoidCallback? onExplore;
   final VoidCallback? onOpenMatchHistory;
+  final VoidCallback? onOpenSentLikes;
+  final Future<void> Function()? onRevoked;
 
   const SocialConnectionsScreen({
     super.key,
@@ -24,10 +26,13 @@ class SocialConnectionsScreen extends StatefulWidget {
     this.onOpenChat,
     this.onExplore,
     this.onOpenMatchHistory,
+    this.onOpenSentLikes,
+    this.onRevoked,
   });
 
   @override
-  State<SocialConnectionsScreen> createState() => _SocialConnectionsScreenState();
+  State<SocialConnectionsScreen> createState() =>
+      _SocialConnectionsScreenState();
 }
 
 class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
@@ -43,7 +48,7 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
         _searchQuery = _searchController.text.trim().toLowerCase();
       });
     });
-    if (widget.viewModel.status == SocialRelationshipViewStatus.initial) {
+    if (widget.onOpenSentLikes != null || widget.viewModel.status == SocialRelationshipViewStatus.initial) {
       widget.viewModel.loadConnections();
     }
   }
@@ -91,7 +96,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',
-            onPressed: vm.isLoading ? null : () => vm.loadConnections(refresh: true),
+            onPressed:
+                vm.isLoading ? null : () => vm.loadConnections(refresh: true),
           ),
         ],
       ),
@@ -109,7 +115,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
     );
   }
 
-  Widget _buildCategoryFilterBar(ThemeData theme, SocialRelationshipViewModel vm) {
+  Widget _buildCategoryFilterBar(
+      ThemeData theme, SocialRelationshipViewModel vm) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -143,7 +150,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
         decoration: InputDecoration(
           hintText: 'Search connections...',
           prefixIcon: const Icon(Icons.search),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           isDense: true,
         ),
@@ -224,7 +232,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
                   ? NetworkImage(candidate.primaryPhotoUrl!)
                   : null,
               child: candidate.primaryPhotoUrl == null
-                  ? Icon(Icons.person, color: theme.colorScheme.onPrimaryContainer)
+                  ? Icon(Icons.person,
+                      color: theme.colorScheme.onPrimaryContainer)
                   : null,
             ),
             Positioned(
@@ -236,7 +245,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
                 decoration: BoxDecoration(
                   color: Colors.green,
                   shape: BoxShape.circle,
-                  border: Border.all(color: theme.colorScheme.surface, width: 2),
+                  border:
+                      Border.all(color: theme.colorScheme.surface, width: 2),
                 ),
               ),
             ),
@@ -246,7 +256,7 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
           children: [
             Flexible(
               child: Text(
-                '${candidate.displayName}, ${candidate.age}',
+                '${candidate.displayLabel}',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -271,7 +281,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
             if (widget.onOpenChat != null && rel.canCommunicate)
               IconButton(
                 key: Key('chat_button_${rel.targetProfileId}'),
-                icon: Icon(Icons.chat_bubble_outline, color: theme.colorScheme.primary),
+                icon: Icon(Icons.chat_bubble_outline,
+                    color: theme.colorScheme.primary),
                 tooltip: 'Chat',
                 onPressed: () => widget.onOpenChat?.call(rel.targetProfileId),
               ),
@@ -324,13 +335,19 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () {
               Navigator.of(dialogContext).pop();
-              vm.revokeConnection(targetProfileId: rel.targetProfileId);
+              _revoke(vm, rel.targetProfileId);
             },
             child: const Text('Unmatch'),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _revoke(SocialRelationshipViewModel vm, String id) async {
+    if (await vm.revokeConnection(targetProfileId: id) && mounted) {
+      await widget.onRevoked?.call();
+    }
   }
 
   Widget _buildEmptyState(ThemeData theme) {
@@ -374,7 +391,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
     );
   }
 
-  Widget _buildAccessDeniedState(ThemeData theme, SocialRelationshipViewModel vm) {
+  Widget _buildAccessDeniedState(
+      ThemeData theme, SocialRelationshipViewModel vm) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -386,7 +404,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
             Text('Access Restricted', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
-              vm.errorMessage ?? 'Adult eligibility verification and Social opt-in are required.',
+              vm.errorMessage ??
+                  'Adult eligibility verification and Social opt-in are required.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -410,12 +429,14 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.cloud_off_outlined, size: 56, color: theme.colorScheme.secondary),
+            Icon(Icons.cloud_off_outlined,
+                size: 56, color: theme.colorScheme.secondary),
             const SizedBox(height: 16),
             Text('Service Preparing', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
-              vm.errorMessage ?? 'Connections service is currently preparing and unavailable.',
+              vm.errorMessage ??
+                  'Connections service is currently preparing and unavailable.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -440,7 +461,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
             const SizedBox(height: 16),
             Text('Something Went Wrong', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(vm.errorMessage ?? 'An unexpected error occurred.', textAlign: TextAlign.center),
+            Text(vm.errorMessage ?? 'An unexpected error occurred.',
+                textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => vm.loadConnections(refresh: true),

@@ -16,6 +16,9 @@ import 'package:flutter/material.dart';
 class SocialPreferencesScreen extends StatefulWidget {
   final SocialPreferencesModel? initialPreferences;
   final List<SocialInterestItem>? interestCatalog;
+  final List<String>? relationshipGoals;
+  final bool allowEmptyInterests;
+  final Widget? discoveryControl;
   final VoidCallback? onBack;
   final ValueChanged<SocialPreferencesModel>? onContinue;
   final Future<bool> Function(SocialPreferencesModel preferences)? onSave;
@@ -24,6 +27,9 @@ class SocialPreferencesScreen extends StatefulWidget {
     super.key,
     this.initialPreferences,
     this.interestCatalog,
+    this.relationshipGoals,
+    this.allowEmptyInterests = false,
+    this.discoveryControl,
     this.onBack,
     this.onContinue,
     this.onSave,
@@ -60,6 +66,8 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
     _preferences =
         widget.initialPreferences ?? SocialPreferencesModel();
   }
+
+  bool get _canSubmit => _preferences.hasValidBounds && (widget.allowEmptyInterests || _preferences.selectedInterests.isNotEmpty);
 
   List<SocialInterestItem> get _catalog =>
       widget.interestCatalog ?? SocialPreferencesScreen.defaultSocialInterests;
@@ -113,7 +121,7 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
   }
 
   Future<void> _handleContinue() async {
-    if (!_preferences.isValid || _isLoading) return;
+    if (!_canSubmit || _isLoading) return;
 
     if (widget.onSave != null) {
       setState(() {
@@ -155,7 +163,7 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canSubmit = _preferences.isValid && !_isLoading;
+    final canSubmit = _canSubmit && !_isLoading;
 
     return Scaffold(
       backgroundColor: AndrilSocialColors.cream,
@@ -188,6 +196,7 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
                         _buildLanguagesSection(),
                         const SizedBox(height: 24.0),
                         _buildShowMeSection(),
+                        if (widget.discoveryControl case final control?) control,
                         const SizedBox(height: 32.0),
                         _buildContinueButton(canSubmit),
                         const SizedBox(height: 24.0),
@@ -463,7 +472,7 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
         Wrap(
           spacing: 8.0,
           runSpacing: 8.0,
-          children: SocialPreferencesModel.defaultRelationshipGoals.map((goal) {
+          children: (widget.relationshipGoals ?? SocialPreferencesModel.defaultRelationshipGoals).map((goal) {
             final isSelected = _preferences.relationshipGoals.contains(goal);
             return FilterChip(
               key: Key('goalChip_$goal'),

@@ -89,8 +89,10 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
                           },
                         )
                       : null,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 ),
               ),
             ),
@@ -162,8 +164,9 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
         title: Row(
           children: [
             Text(
-              '${candidate.displayName}, ${candidate.age}',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              '${candidate.displayLabel}',
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             if (candidate.isVerified) ...[
               const SizedBox(width: 4),
@@ -205,16 +208,19 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.search, size: 56, color: theme.colorScheme.primary.withAlpha(128)),
+          Icon(Icons.search,
+              size: 56, color: theme.colorScheme.primary.withAlpha(128)),
           const SizedBox(height: 16),
           Text(
             'Search Social Members',
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
           Text(
             'Enter a name, interest, or keyword to find people.',
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -228,11 +234,13 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.person_search_outlined, size: 64, color: theme.colorScheme.outline),
+            Icon(Icons.person_search_outlined,
+                size: 64, color: theme.colorScheme.outline),
             const SizedBox(height: 16),
             Text(
               'No People Found',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
@@ -260,7 +268,8 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
             Text('Access Restricted', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
-              vm.errorMessage ?? 'Adult eligibility verification and Social opt-in are required.',
+              vm.errorMessage ??
+                  'Adult eligibility verification and Social opt-in are required.',
               textAlign: TextAlign.center,
             ),
           ],
@@ -280,7 +289,8 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
             const SizedBox(height: 16),
             Text('Search Error', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(vm.errorMessage ?? 'An error occurred during search.', textAlign: TextAlign.center),
+            Text(vm.errorMessage ?? 'An error occurred during search.',
+                textAlign: TextAlign.center),
           ],
         ),
       ),

@@ -1,3 +1,5 @@
+import 'package:geolocator/geolocator.dart';
+import '../data/social_discovery_repository.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/themes/social/social_theme.dart';
@@ -84,11 +86,72 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
                 ? widget.onOpenFilters
                 : _vm.triggerOpenFilters,
           ),
+          bottomNavigationBar: switch (_vm.repository) {
+            SocialDiscoveryRepository repository when repository.http != null => SafeArea(
+              child: TextButton.icon(onPressed: () => _manageLocation(repository),
+                icon: const Icon(Icons.location_on_outlined), label: const Text('Explore location')),
+            ),
+            _ => null,
+          },
           body: SafeArea(
             child: _buildBody(),
           ),
         );
       },
+    );
+  }
+
+  Future<void> _manageLocation(SocialDiscoveryRepository repository) async {
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Explore location'),
+        content: const Text(
+          'Share your current location while using Social to find eligible '
+          'profiles nearby. The server stores an approximate location.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Withdraw')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Share current location')),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    var message = 'Location could not be updated.';
+    try {
+      if (choice) {
+        if (!await Geolocator.isLocationServiceEnabled()) {
+          throw StateError('Location unavailable');
+        }
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission != LocationPermission.whileInUse && permission != LocationPermission.always) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Location permission was denied.')),
+          );
+          return;
+        }
+        final position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(timeLimit: Duration(seconds: 15)),
+        );
+        if (!mounted) return;
+        final result = await repository.updateLocation(position.latitude, position.longitude, consent: true);
+        if (!result.isSuccess) throw StateError('Location unavailable');
+        message = 'Location updated.';
+      } else {
+        final result = await repository.withdrawLocation();
+        if (!result.isSuccess) throw StateError('Location unavailable');
+        message = 'Location withdrawn.';
+      }
+      if (mounted) await _vm.refresh();
+    } catch (_) {
+      // Avoid exposing private coordinates in any error state.
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
     );
   }
 
@@ -149,7 +212,7 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
     final photoUrl = candidate.primaryPhotoUrl;
 
     return Semantics(
-      label: '${candidate.displayName}, ${candidate.age} years old',
+      label: '${candidate.displayLabel}',
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
@@ -177,7 +240,8 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
                     Image.network(
                       photoUrl,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _buildAvatarFallback(candidate),
+                      errorBuilder: (_, __, ___) =>
+                          _buildAvatarFallback(candidate),
                     )
                   else
                     _buildAvatarFallback(candidate),
@@ -208,7 +272,7 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
                       children: [
                         Flexible(
                           child: Text(
-                            '${candidate.displayName}, ${candidate.age}',
+                            '${candidate.displayLabel}',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 24,
@@ -419,7 +483,8 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
             child: OutlinedButton(
               onPressed: isBusy ? null : () => _vm.triggerOpenFilters(),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AndrilSocialColors.copper, width: 1.5),
+                side: const BorderSide(
+                    color: AndrilSocialColors.copper, width: 1.5),
                 shape: const CircleBorder(),
                 padding: EdgeInsets.zero,
                 foregroundColor: AndrilSocialColors.copper,
@@ -453,9 +518,10 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
   }
 
   Widget _buildEmptyView() {
-    final type = _vm.candidates.isNotEmpty && _vm.currentIndex >= _vm.candidates.length
-        ? SocialDiscoveryEmptyType.endOfDeck
-        : SocialDiscoveryEmptyType.noCandidates;
+    final type =
+        _vm.candidates.isNotEmpty && _vm.currentIndex >= _vm.candidates.length
+            ? SocialDiscoveryEmptyType.endOfDeck
+            : SocialDiscoveryEmptyType.noCandidates;
 
     return SocialDiscoveryEmptyState(
       type: type,
@@ -490,7 +556,8 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
               _vm.errorMessage ??
                   'Social discovery service is currently preparing and unavailable.',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: AndrilSocialColors.ink),
+              style:
+                  const TextStyle(fontSize: 14, color: AndrilSocialColors.ink),
             ),
             const SizedBox(height: 20),
             ElevatedButton(
@@ -569,7 +636,8 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
             Text(
               _vm.errorMessage ?? 'An error occurred while loading candidates.',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: AndrilSocialColors.ink),
+              style:
+                  const TextStyle(fontSize: 14, color: AndrilSocialColors.ink),
             ),
             const SizedBox(height: 20),
             ElevatedButton(

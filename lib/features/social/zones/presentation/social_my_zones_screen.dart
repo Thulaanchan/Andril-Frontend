@@ -121,7 +121,7 @@ class SocialMyZonesScreen extends StatelessWidget {
               child: Icon(Icons.groups, color: theme.colorScheme.primary),
             ),
             title: Text(zone.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text('${zone.category} • ${zone.memberCount} members'),
+            subtitle: Text(zone.showsMemberCount ? '${zone.category} • ${zone.memberCount} members' : 'Social Zone'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               viewModel.selectZone(zone);

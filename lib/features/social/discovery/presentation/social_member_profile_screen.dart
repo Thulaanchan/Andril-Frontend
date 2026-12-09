@@ -22,6 +22,7 @@ class SocialMemberProfileScreen extends StatefulWidget {
   final bool isBookmarked;
   final VoidCallback? onReport;
   final VoidCallback? onBlock;
+  final String? actionMessage;
   final ValueChanged<int>? onPhotoTap;
   final VoidCallback? onOpenGallery;
 
@@ -35,6 +36,7 @@ class SocialMemberProfileScreen extends StatefulWidget {
     this.isBookmarked = false,
     this.onReport,
     this.onBlock,
+    this.actionMessage,
     this.onPhotoTap,
     this.onOpenGallery,
   });
@@ -79,7 +81,8 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                           color: Colors.white,
                         ),
                         tooltip: 'Back',
-                        onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
+                        onPressed: widget.onBack ??
+                            () => Navigator.of(context).maybePop(),
                       ),
                     ),
                   ),
@@ -107,7 +110,8 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                               value: 'report',
                               child: Row(
                                 children: [
-                                  Icon(Icons.flag_outlined, size: 20, color: Color(0xFFE63946)),
+                                  Icon(Icons.flag_outlined,
+                                      size: 20, color: Color(0xFFE63946)),
                                   SizedBox(width: 10),
                                   Text('Report Profile'),
                                 ],
@@ -117,7 +121,8 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                               value: 'block',
                               child: Row(
                                 children: [
-                                  Icon(Icons.block_rounded, size: 20, color: AndrilSocialColors.ink),
+                                  Icon(Icons.block_rounded,
+                                      size: 20, color: AndrilSocialColors.ink),
                                   SizedBox(width: 10),
                                   Text('Block Member'),
                                 ],
@@ -152,7 +157,8 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                                 child: Image.network(
                                   photos[index],
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => _buildAvatarFallback(),
+                                  errorBuilder: (_, __, ___) =>
+                                      _buildAvatarFallback(),
                                 ),
                               );
                             },
@@ -205,7 +211,8 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                             child: GestureDetector(
                               onTap: () => widget.onOpenGallery?.call(),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: Colors.black54,
                                   borderRadius: BorderRadius.circular(12),
@@ -213,11 +220,15 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.photo_library_outlined, size: 14, color: Colors.white),
+                                    const Icon(Icons.photo_library_outlined,
+                                        size: 14, color: Colors.white),
                                     const SizedBox(width: 4),
                                     Text(
                                       '${photos.length}',
-                                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600),
                                     ),
                                   ],
                                 ),
@@ -236,7 +247,8 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                                 final isActive = index == _activePhotoIndex;
                                 return AnimatedContainer(
                                   duration: const Duration(milliseconds: 200),
-                                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                                  margin:
+                                      const EdgeInsets.symmetric(horizontal: 3),
                                   width: isActive ? 16 : 6,
                                   height: 6,
                                   decoration: BoxDecoration(
@@ -265,7 +277,7 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                           children: [
                             Flexible(
                               child: Text(
-                                '${_candidate.displayName}, ${_candidate.age}',
+                                '${_candidate.displayLabel}',
                                 style: const TextStyle(
                                   fontSize: 26,
                                   fontWeight: FontWeight.bold,
@@ -299,7 +311,8 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                             if (_candidate.approximateDistanceKm != null)
                               _buildPill(
                                 icon: Icons.near_me_outlined,
-                                label: '${_candidate.approximateDistanceKm} km away',
+                                label:
+                                    '${_candidate.approximateDistanceKm} km away',
                               ),
                           ],
                         ),
@@ -340,7 +353,8 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
-                            children: _candidate.sharedConnectionGoals.map((goal) {
+                            children:
+                                _candidate.sharedConnectionGoals.map((goal) {
                               return Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
@@ -350,7 +364,8 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                                   color: AndrilSocialColors.faintPurple,
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: AndrilSocialColors.royalPurple.withValues(alpha: 0.25),
+                                    color: AndrilSocialColors.royalPurple
+                                        .withValues(alpha: 0.25),
                                     width: 1,
                                   ),
                                 ),
@@ -464,13 +479,22 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                 ),
               ],
             ),
+            if (widget.actionMessage case final message?)
+              Positioned(
+                left: 20, right: 20, bottom: 92,
+                child: Material(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(padding: const EdgeInsets.all(12), child: Text(message)),
+                ),
+              ),
             // Bottom Sticky Action Bar
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.95),
                   boxShadow: [
@@ -494,7 +518,8 @@ class _SocialMemberProfileScreenState extends State<SocialMemberProfileScreen> {
                         child: OutlinedButton(
                           onPressed: widget.onPass,
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFFE63946), width: 2),
+                            side: const BorderSide(
+                                color: Color(0xFFE63946), width: 2),
                             shape: const CircleBorder(),
                             padding: EdgeInsets.zero,
                             foregroundColor: const Color(0xFFE63946),

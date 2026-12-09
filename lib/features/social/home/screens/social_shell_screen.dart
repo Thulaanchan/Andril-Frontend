@@ -284,14 +284,21 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
           // 1: Zones (Communities)
           SocialZonesScreen(
             viewModel: widget.scope.zonesViewModel,
+            onCreateZone: widget.scope.socialApi == null ? null : () =>
+              Navigator.of(context).pushNamed(SocialRoutes.createZone),
+            onZoneSelected: widget.scope.socialApi == null ? null : (zone) =>
+              Navigator.of(context).pushNamed(SocialRoutes.zoneDetails, arguments: zone),
           ),
 
           // 2: Explore (Candidate Discovery)
           SocialDiscoveryScreen(
             viewModel: widget.scope.createDiscoveryViewModel(),
             onBack: () => _onDestinationSelected(0),
-            onOpenFilters: () =>
-                Navigator.of(context).pushNamed(SocialRoutes.discoveryFilters),
+            onViewProfileDetails: widget.scope.socialApi == null ? null : (candidate) =>
+              Navigator.of(context).pushNamed(SocialRoutes.memberProfile, arguments: candidate),
+            onOpenFilters: () => Navigator.of(context).pushNamed(
+              widget.scope.socialApi == null ? SocialRoutes.discoveryFilters : SocialRoutes.preferences,
+            ),
           ),
 
           // 3 in stack (4 in bar): Profile

@@ -20,8 +20,36 @@ enum SocialEndpoint {
   activeQuestionnaire('GET', '/api/v1/social/questionnaires/active'),
   profile('GET', '/api/v1/account/profiles/social'),
   updateProfile('PUT', '/api/v1/account/profiles/social'),
-  submitQuestionnaireResponse('POST', '/api/v1/social/questionnaires/responses'),
-  myQuestionnaireResponse('GET', '/api/v1/social/questionnaires/responses/me');
+  submitQuestionnaireResponse(
+      'POST', '/api/v1/social/questionnaires/responses'),
+  myQuestionnaireResponse('GET', '/api/v1/social/questionnaires/responses/me'),
+  explore('GET', '/api/v1/social/explore'),
+  location('PUT', '/api/v1/social/location'),
+  withdrawLocation('DELETE', '/api/v1/social/location'),
+  interest('POST', '/api/v1/social/relationships/interest'),
+  status('GET', '/api/v1/social/relationships/{id}/status'),
+  sentLikes('GET', '/api/v1/social/relationships/sent-likes'),
+  connections('GET', '/api/v1/social/relationships/mutual-connections'),
+  revoke('POST', '/api/v1/social/relationships/{id}/revoke'),
+  block('PUT', '/api/v1/social/safety/blocks/{id}'),
+  unblock('DELETE', '/api/v1/social/safety/blocks/{id}'),
+  interestsCatalogue('GET', '/api/v1/social/matching/interests/catalogue'),
+  interests('GET', '/api/v1/social/matching/interests/me'),
+  saveInterests('PUT', '/api/v1/social/matching/interests/me'),
+  matchingPreferences('PUT', '/api/v1/social/matching/preferences'),
+  personality('GET', '/api/v1/social/matching/personality/me'),
+  partnerPreferences('PUT', '/api/v1/social/matching/personality/preferences'),
+  confirmPersonality('PUT', '/api/v1/social/matching/personality/confirmation'),
+  zoneDiscovery('GET', '/api/v1/groups/discover'),
+  zoneDetails('GET', '/api/v1/groups/{id}'),
+  zoneCreate('POST', '/api/v1/groups'),
+  zoneConfiguration('PUT', '/api/v1/groups/{id}/configuration'),
+  zoneParticipation('GET', '/api/v1/groups/{id}/participation/me'),
+  zoneJoin('POST', '/api/v1/groups/{id}/join-requests'),
+  zoneCancel('POST', '/api/v1/groups/{id}/join-requests/cancel'),
+  zoneAdmissions('GET', '/api/v1/groups/{id}/admissions'),
+  zoneDecide('POST', '/api/v1/groups/{id}/admissions'),
+  zoneLeave('POST', '/api/v1/groups/{id}/leave');
 
   const SocialEndpoint(this.method, this.path);
   final String method;
@@ -124,10 +152,49 @@ class AndrilApiClient {
           isMeEndpoint: endpoint == AccountEndpoint.me);
 
   Future<Map<String, Object?>> requestSocial(
-          SocialEndpoint endpoint, BackendSession session,
-          {Object? body}) =>
-      _sendAndInterpret(endpoint.method, endpoint.path, session,
-          isMeEndpoint: false, body: body);
+    SocialEndpoint endpoint,
+    BackendSession session, {
+    Object? body,
+    String? id,
+    Map<String, String>? query,
+  }) =>
+      _sendAndInterpret(endpoint.method, _socialPath(endpoint, id), session,
+          isMeEndpoint: false, body: body, query: query);
+
+  Future<List<Object?>> requestSocialList(
+    SocialEndpoint endpoint,
+    BackendSession session, {
+    String? id,
+    Map<String, String>? query,
+  }) async {
+    final response = await _response(
+        endpoint.method, _socialPath(endpoint, id), session,
+        query: query);
+    if (response.statusCode == 200 &&
+        _mediaType(response) == 'application/json') {
+      try {
+        final value = jsonDecode(response.data ?? '');
+        if (value is List<Object?>) return value;
+      } on FormatException {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+    }
+    _interpret(endpoint.path, response, isMeEndpoint: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
+  static String _socialPath(SocialEndpoint endpoint, String? id) {
+    if (!endpoint.path.contains('{id}')) {
+      if (id != null) throw const HandoffFailure(HandoffIssue.badRequest);
+      return endpoint.path;
+    }
+    if (id == null ||
+        !RegExp(r'^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')
+            .hasMatch(id)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    return endpoint.path.replaceFirst('{id}', id);
+  }
 
   Future<Map<String, Object?>> requestLearning(
           LearningEndpoint endpoint, BackendSession session,
@@ -147,12 +214,25 @@ class AndrilApiClient {
   }
 
   Future<Map<String, Object?>> _sendAndInterpret(
+          String method, String path, BackendSession session,
+          {required bool isMeEndpoint,
+          Object? body,
+          Map<String, String>? headers,
+          Map<String, String>? query}) async =>
+      _interpret(
+        path,
+        await _response(method, path, session,
+            body: body, headers: headers, query: query),
+        isMeEndpoint: isMeEndpoint,
+      );
+
+  Future<Response<String>> _response(
       String method, String path, BackendSession session,
-      {required bool isMeEndpoint,
-      Object? body,
-      Map<String, String>? headers}) async {
-    final initial =
-        await _send(method, path, session, body: body, headers: headers);
+      {Object? body,
+      Map<String, String>? headers,
+      Map<String, String>? query}) async {
+    final initial = await _send(method, path, session,
+        body: body, headers: headers, query: query);
     final dispatched = initial.credential;
     var response = initial.response;
     // Automatic replay is limited to reads. An uncertain initialize can be
@@ -164,12 +244,12 @@ class AndrilApiClient {
       }
       final replacement = _credential(session);
       if (replacement.accessToken != dispatched.accessToken) {
-        response =
-            (await _send(method, path, session, body: body, headers: headers))
-                .response;
+        response = (await _send(method, path, session,
+                body: body, headers: headers, query: query))
+            .response;
       }
     }
-    return _interpret(path, response, isMeEndpoint: isMeEndpoint);
+    return response;
   }
 
   Future<void> _refreshOnce(
@@ -190,7 +270,9 @@ class AndrilApiClient {
 
   Future<({Response<String> response, BackendCredential credential})> _send(
       String method, String path, BackendSession session,
-      {Object? body, Map<String, String>? headers}) async {
+      {Object? body,
+      Map<String, String>? headers,
+      Map<String, String>? query}) async {
     _credential(session);
     final dispatch = _Dispatch(session);
     Response<String> response;
@@ -205,7 +287,7 @@ class AndrilApiClient {
         requestHeaders['Content-Type'] = 'application/json';
       }
       response = await _dio.requestUri<String>(
-        _origin.replace(path: path),
+        _origin.replace(path: path, queryParameters: query),
         data: data,
         options: Options(
           method: method,
@@ -228,12 +310,11 @@ class AndrilApiClient {
   Map<String, Object?> _interpret(String path, Response<String> response,
       {required bool isMeEndpoint}) {
     final status = response.statusCode;
-    final contentTypes = response.headers['content-type'];
-    final mediaType = contentTypes?.length == 1
-        ? contentTypes!.single.split(';').first.trim().toLowerCase()
-        : null;
+    final mediaType = _mediaType(response);
     final json = _object(response.data);
-    if (status == 200 && mediaType == 'application/json' && json != null) {
+    if ((status == 200 || status == 201) &&
+        mediaType == 'application/json' &&
+        json != null) {
       return json;
     }
     if (status == 204) {
@@ -245,7 +326,8 @@ class AndrilApiClient {
       case 400:
         throw HandoffFailure(HandoffIssue.badRequest, statusCode: status);
       case 401:
-        throw HandoffFailure(HandoffIssue.reauthenticationRequired, statusCode: status);
+        throw HandoffFailure(HandoffIssue.reauthenticationRequired,
+            statusCode: status);
       case 403:
         throw HandoffFailure(
             problem && json?['title'] == 'Email confirmation required'
@@ -256,7 +338,8 @@ class AndrilApiClient {
         if (isMeEndpoint &&
             problem &&
             json?['title'] == 'Account not initialized') {
-          throw HandoffFailure(HandoffIssue.accountNotInitialized, statusCode: status);
+          throw HandoffFailure(HandoffIssue.accountNotInitialized,
+              statusCode: status);
         }
         throw HandoffFailure(HandoffIssue.unavailable, statusCode: status);
       case 409:
@@ -275,6 +358,13 @@ class AndrilApiClient {
       default:
         throw HandoffFailure(HandoffIssue.unavailable, statusCode: status);
     }
+  }
+
+  static String? _mediaType(Response<String> response) {
+    final contentTypes = response.headers['content-type'];
+    return contentTypes?.length == 1
+        ? contentTypes!.single.split(';').first.trim().toLowerCase()
+        : null;
   }
 
   static Map<String, Object?>? _object(String? body) {

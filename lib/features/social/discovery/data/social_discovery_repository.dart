@@ -1,3 +1,5 @@
+import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
+import '../../social_http.dart';
 import 'package:flutter/foundation.dart';
 import '../domain/social_candidate.dart';
 
@@ -115,9 +117,11 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
   /// Whether backend discovery endpoints have been formally authorized for live network traffic.
   /// Defaults to false (dormant safe boundary).
   final bool isBackendActivated;
+  final SocialHttp? http;
 
   const SocialDiscoveryRepository({
     this.isBackendActivated = false,
+    this.http,
   });
 
   @override
@@ -135,17 +139,50 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
     // Dormant endpoint guard: do not invoke dormant production endpoints without authorization.
     if (!isBackendActivated) {
       return const DiscoveryResult.failure(
-        errorMessage: 'Social discovery service is currently preparing and unavailable.',
+        errorMessage:
+            'Social discovery service is currently preparing and unavailable.',
         failureType: DiscoveryFailureType.serviceUnavailable,
       );
     }
 
-    // When backend activation is authorized, HTTP request via AndrilApiClient executes here.
-    return const DiscoveryResult.failure(
-      errorMessage: 'Social discovery service is currently unavailable.',
-      failureType: DiscoveryFailureType.serviceUnavailable,
-    );
+    return socialDiscoveryRequest(http, (api) async {
+      final rows = await api.list(SocialEndpoint.explore, query: {
+        'rotationOffset': '$rotationOffset',
+        'limit': '$limit',
+      });
+      return List.unmodifiable(rows
+          .map((row) => SocialCandidate.fromJson(row as Map<String, Object?>)));
+    });
   }
+
+  Future<DiscoveryResult<void>> updateLocation(
+      double latitude, double longitude,
+      {required bool consent}) {
+    if (!consent ||
+        !latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180) {
+      return Future.value(const DiscoveryResult.failure(
+        errorMessage: 'A valid consented location is required.',
+        failureType: DiscoveryFailureType.badRequest,
+      ));
+    }
+    return socialDiscoveryRequest(http, (api) async {
+      await api.object(SocialEndpoint.location, body: {
+        'latitude': latitude,
+        'longitude': longitude,
+        'consent': true,
+      });
+    });
+  }
+
+  Future<DiscoveryResult<void>> withdrawLocation() =>
+      socialDiscoveryRequest(http, (api) async {
+        await api.object(SocialEndpoint.withdrawLocation);
+      });
 
   @override
   Future<DiscoveryResult<SocialInterestResult>> recordInterest({
@@ -162,14 +199,66 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
     // Dormant endpoint guard.
     if (!isBackendActivated) {
       return const DiscoveryResult.failure(
-        errorMessage: 'Social relationship service is currently preparing and unavailable.',
+        errorMessage:
+            'Social relationship service is currently preparing and unavailable.',
         failureType: DiscoveryFailureType.serviceUnavailable,
       );
     }
 
+    return socialDiscoveryRequest(http, (api) async {
+      final json = await api.object(SocialEndpoint.interest, body: {
+        'targetProfileId': targetProfileId,
+        'isPositive': isPositive,
+      });
+      final result = SocialInterestResult.fromJson(json);
+      if (!result.success) throw const HandoffFailure(HandoffIssue.conflict);
+      return result;
+    });
+  }
+}
+
+Future<DiscoveryResult<T>> socialDiscoveryRequest<T>(
+    SocialHttp? api, Future<T> Function(SocialHttp) action) async {
+  if (api == null) {
     return const DiscoveryResult.failure(
-      errorMessage: 'Social relationship service is currently unavailable.',
+      errorMessage: 'Social service is currently unavailable.',
       failureType: DiscoveryFailureType.serviceUnavailable,
+    );
+  }
+  try {
+    return DiscoveryResult.success(await action(api));
+  } on HandoffFailure catch (error) {
+    final type = switch (error.statusCode) {
+      400 => DiscoveryFailureType.badRequest,
+      401 || 403 => DiscoveryFailureType.unauthorized,
+      404 || 503 => DiscoveryFailureType.serviceUnavailable,
+      _ => switch (error.issue) {
+          HandoffIssue.reauthenticationRequired ||
+          HandoffIssue.verificationRequired ||
+          HandoffIssue.forbidden =>
+            DiscoveryFailureType.unauthorized,
+          HandoffIssue.badRequest => DiscoveryFailureType.badRequest,
+          HandoffIssue.unavailable => DiscoveryFailureType.networkError,
+          _ => DiscoveryFailureType.unknown,
+        },
+    };
+    return DiscoveryResult.failure(
+      errorMessage: switch (type) {
+        DiscoveryFailureType.unauthorized => 'Social access is unavailable.',
+        DiscoveryFailureType.badRequest => 'The request is invalid.',
+        _ => 'Social service is currently unavailable.',
+      },
+      failureType: type,
+    );
+  } on FormatException {
+    return const DiscoveryResult.failure(
+      errorMessage: 'Social service returned an invalid response.',
+      failureType: DiscoveryFailureType.unknown,
+    );
+  } on TypeError {
+    return const DiscoveryResult.failure(
+      errorMessage: 'Social service returned an invalid response.',
+      failureType: DiscoveryFailureType.unknown,
     );
   }
 }

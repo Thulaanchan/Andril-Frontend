@@ -296,7 +296,7 @@ class _SocialZonesScreenState extends State<SocialZonesScreen> {
                                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                               ),
                               Text(
-                                '${zone.category} • ${zone.memberCount} members',
+                                zone.showsMemberCount ? '${zone.category} • ${zone.memberCount} members' : 'Social Zone',
                                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                               ),
                             ],

@@ -7,6 +7,8 @@ import '../core/security/session/session_controller.dart';
 import '../shared_core/account/account_handoff_controller.dart';
 import '../shared_core/onboarding/presentation/screens/onboarding_flow_coordinator.dart';
 import 'bootstrap/scaffold_home.dart';
+import 'bootstrap/social_module_entry.dart';
+import '../shared_core/onboarding/domain/onboarding_status_repository.dart';
 import 'dependencies/supabase_bootstrap.dart';
 import 'themes/learning/learning_theme.dart';
 
@@ -108,7 +110,7 @@ class _AndrilAppState extends State<AndrilApp> {
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF364B66)),
           useMaterial3: true,
         ),
-        home: widget.unauthenticatedHome,
+        home: _SocialAccountHome(fallback: widget.unauthenticatedHome),
         builder: _gate,
       );
     } else {
@@ -127,6 +129,25 @@ class _AndrilAppState extends State<AndrilApp> {
         child: app,
       ),
     );
+  }
+}
+
+class _SocialAccountHome extends StatelessWidget {
+  const _SocialAccountHome({required this.fallback});
+  final Widget fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<SessionController?>();
+    final owner = session?.backendSession;
+    final status = context.watch<AccountHandoffController?>()?.status;
+    if (session == null ||
+        owner == null ||
+        status?.setupEvidence != SetupEvidence.completeEntryUnavailable) {
+      return fallback;
+    }
+    return SocialModuleEntry(
+        key: ValueKey(owner), controller: session, owner: owner);
   }
 }
 

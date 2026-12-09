@@ -199,11 +199,10 @@ class SocialPreferencesModel {
   }
 
   /// Validates that preferences meet minimal client-side boundaries.
-  bool get isValid =>
-      minAge >= 18 &&
-      maxAge >= minAge &&
-      maxDistanceKm > 0 &&
-      selectedInterests.isNotEmpty;
+  bool get hasValidBounds =>
+      minAge >= 18 && maxAge >= minAge && maxDistanceKm > 0;
+
+  bool get isValid => hasValidBounds && selectedInterests.isNotEmpty;
 
   static int _hashUnorderedSet(Set<Object?> elements) {
     var hash = 0;

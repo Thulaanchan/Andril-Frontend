@@ -19,7 +19,7 @@ class SocialCandidate {
   final String displayName;
 
   /// Verified age of the candidate (adult 18+).
-  final int age;
+  final int? age;
 
   /// Approximate geographic distance in kilometers (optional, coarse distance only).
   final int? approximateDistanceKm;
@@ -49,7 +49,7 @@ class SocialCandidate {
   SocialCandidate({
     required this.id,
     required this.displayName,
-    required this.age,
+    required int age,
     this.approximateDistanceKm,
     Iterable<String>? sharedLanguages,
     Iterable<String>? sharedConnectionGoals,
@@ -58,8 +58,10 @@ class SocialCandidate {
     Iterable<String>? photoUrls,
     this.locationName,
     this.isVerified = false,
-  })  : assert(id.trim().isNotEmpty, 'Candidate ID cannot be empty'),
-        assert(displayName.trim().isNotEmpty, 'Candidate displayName cannot be empty'),
+  })  : age = age,
+        assert(id.trim().isNotEmpty, 'Candidate ID cannot be empty'),
+        assert(displayName.trim().isNotEmpty,
+            'Candidate displayName cannot be empty'),
         assert(age >= 18, 'Candidate must be an adult aged 18 or older'),
         _sharedLanguages = sharedLanguages == null
             ? const <String>[]
@@ -73,6 +75,21 @@ class SocialCandidate {
         _photoUrls = photoUrls == null
             ? const <String>[]
             : List<String>.unmodifiable(List<String>.of(photoUrls));
+
+  SocialCandidate.relationshipPeer({
+    required this.id,
+    required this.displayName,
+  })  : age = null,
+        approximateDistanceKm = null,
+        biography = null,
+        locationName = null,
+        isVerified = false,
+        _sharedLanguages = const [],
+        _sharedConnectionGoals = const [],
+        _interests = const {},
+        _photoUrls = const [];
+
+  String get displayLabel => age == null ? displayName : '$displayName, $age';
 
   /// Unmodifiable view of shared languages.
   List<String> get sharedLanguages => _sharedLanguages;
@@ -98,25 +115,29 @@ class SocialCandidate {
     // 1. Required identifier validation
     final rawId = json['candidateProfileId'] ?? json['id'];
     if (rawId == null || rawId is! String || rawId.trim().isEmpty) {
-      throw const FormatException('Missing or invalid required candidate identifier.');
+      throw const FormatException(
+          'Missing or invalid required candidate identifier.');
     }
     final candidateId = rawId.trim();
 
     // 2. Required display name validation (do not default to 'Explorer')
     final rawName = json['displayName'];
     if (rawName == null || rawName is! String || rawName.trim().isEmpty) {
-      throw const FormatException('Missing or invalid required candidate display name.');
+      throw const FormatException(
+          'Missing or invalid required candidate display name.');
     }
     final name = rawName.trim();
 
     // 3. Required age validation (do not default to 18; must be adult 18+)
     final rawAge = json['age'];
     if (rawAge == null || rawAge is! num) {
-      throw const FormatException('Missing or invalid candidate age: must be a number.');
+      throw const FormatException(
+          'Missing or invalid candidate age: must be a number.');
     }
     final candidateAge = rawAge.toInt();
     if (candidateAge < 18) {
-      throw const FormatException('Invalid candidate age: must be an adult 18 or older.');
+      throw const FormatException(
+          'Invalid candidate age: must be an adult 18 or older.');
     }
 
     // 4. Optional distance validation
@@ -140,18 +161,14 @@ class SocialCandidate {
 
     final bio = (json['biography'] ?? json['bio'])?.toString();
 
-    final interestItems = (json['interests'] as List<dynamic>?)
-            ?.whereType<String>()
-            .toSet() ??
-        const <String>{};
+    final interestItems =
+        (json['interests'] as List<dynamic>?)?.whereType<String>().toSet() ??
+            const <String>{};
 
-    final photos = (json['photoUrls'] as List<dynamic>?)
-            ?.whereType<String>()
-            .toList() ??
-        (json['photos'] as List<dynamic>?)
-            ?.whereType<String>()
-            .toList() ??
-        const <String>[];
+    final photos =
+        (json['photoUrls'] as List<dynamic>?)?.whereType<String>().toList() ??
+            (json['photos'] as List<dynamic>?)?.whereType<String>().toList() ??
+            const <String>[];
 
     final loc = (json['locationName'] ?? json['location'])?.toString();
     final verified = json['isVerified'] == true;
@@ -176,7 +193,7 @@ class SocialCandidate {
     return {
       'candidateProfileId': id,
       'displayName': displayName,
-      'age': age,
+      if (age != null) 'age': age,
       if (approximateDistanceKm != null)
         'approximateDistanceKm': approximateDistanceKm,
       'sharedLanguages': _sharedLanguages,
@@ -203,15 +220,18 @@ class SocialCandidate {
     String? locationName,
     bool? isVerified,
   }) {
+    if (age == null && this.age == null) {
+      return SocialCandidate.relationshipPeer(
+          id: id ?? this.id, displayName: displayName ?? this.displayName);
+    }
     return SocialCandidate(
       id: id ?? this.id,
       displayName: displayName ?? this.displayName,
-      age: age ?? this.age,
+      age: age ?? this.age!,
       approximateDistanceKm:
           approximateDistanceKm ?? this.approximateDistanceKm,
       sharedLanguages: sharedLanguages ?? _sharedLanguages,
-      sharedConnectionGoals:
-          sharedConnectionGoals ?? _sharedConnectionGoals,
+      sharedConnectionGoals: sharedConnectionGoals ?? _sharedConnectionGoals,
       biography: biography ?? this.biography,
       interests: interests ?? _interests,
       photoUrls: photoUrls ?? _photoUrls,

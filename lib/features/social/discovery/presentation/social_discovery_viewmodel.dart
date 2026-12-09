@@ -79,7 +79,10 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
   })  : accessBoundary = accessBoundary ?? const SocialAccessBoundary(),
         _candidates = initialCandidates != null
             ? List.unmodifiable(initialCandidates.where(
-                (c) => c.age >= 18 && c.id.trim().isNotEmpty && c.displayName.trim().isNotEmpty,
+                (c) =>
+                    (c.age ?? 0) >= 18 &&
+                    c.id.trim().isNotEmpty &&
+                    c.displayName.trim().isNotEmpty,
               ))
             : const [] {
     final session = sessionController;
@@ -109,8 +112,9 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
           : null;
 
   /// Number of remaining candidates in the active queue.
-  int get remainingCount =>
-      _candidates.length > _currentIndex ? _candidates.length - _currentIndex : 0;
+  int get remainingCount => _candidates.length > _currentIndex
+      ? _candidates.length - _currentIndex
+      : 0;
 
   /// Whether additional candidates remain in the loaded queue.
   bool get hasMoreCandidates => _currentIndex < _candidates.length;
@@ -163,7 +167,8 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
 
     if (!isAuthorized) {
       _status = SocialDiscoveryStatus.accessDenied;
-      _errorMessage = 'Access to Social Discovery requires signed-in module authorization.';
+      _errorMessage =
+          'Access to Social Discovery requires signed-in module authorization.';
       notifyListeners();
       return;
     }
@@ -198,7 +203,8 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
         _errorMessage = result.errorMessage;
         if (result.failureType == DiscoveryFailureType.unauthorized) {
           _status = SocialDiscoveryStatus.accessDenied;
-        } else if (result.failureType == DiscoveryFailureType.serviceUnavailable) {
+        } else if (result.failureType ==
+            DiscoveryFailureType.serviceUnavailable) {
           _status = SocialDiscoveryStatus.unavailableService;
         } else {
           _status = SocialDiscoveryStatus.error;
@@ -236,7 +242,8 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
     return _recordDecision(isPositive: true);
   }
 
-  Future<SocialInterestResult?> _recordDecision({required bool isPositive}) async {
+  Future<SocialInterestResult?> _recordDecision(
+      {required bool isPositive}) async {
     if (_disposed || !isAuthorized || _isActionInProgress) return null;
     final candidate = currentCandidate;
     if (candidate == null) return null;
@@ -358,5 +365,6 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
   }
 
   @override
-  String toString() => 'SocialDiscoveryViewModel(status: ${_status.name}, remaining: $remainingCount)';
+  String toString() =>
+      'SocialDiscoveryViewModel(status: ${_status.name}, remaining: $remainingCount)';
 }

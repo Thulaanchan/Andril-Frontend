@@ -256,7 +256,8 @@ class SocialSavedProfilesScreen extends StatelessWidget {
             Text(
               errorMessage ?? 'An error occurred.',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: AndrilSocialColors.ink),
+              style:
+                  const TextStyle(fontSize: 14, color: AndrilSocialColors.ink),
             ),
           ],
         ),
@@ -281,7 +282,7 @@ class _SavedProfileCard extends StatelessWidget {
     final photoUrl = candidate.primaryPhotoUrl;
 
     return Semantics(
-      label: '${candidate.displayName}, ${candidate.age}',
+      label: '${candidate.displayLabel}',
       child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -337,7 +338,7 @@ class _SavedProfileCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            '${candidate.displayName}, ${candidate.age}',
+                            '${candidate.displayLabel}',
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,

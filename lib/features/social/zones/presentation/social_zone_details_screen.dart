@@ -132,7 +132,7 @@ class SocialZoneDetailsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${zone.category} • ${zone.memberCount} members',
+                    zone.showsMemberCount ? '${zone.category} • ${zone.memberCount} members' : 'Social Zone',
                     style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ],

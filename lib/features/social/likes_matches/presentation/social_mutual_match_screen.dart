@@ -39,11 +39,13 @@ class SocialMutualMatchScreen extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.lock_outline, size: 56, color: theme.colorScheme.error),
+                Icon(Icons.lock_outline,
+                    size: 56, color: theme.colorScheme.error),
                 const SizedBox(height: 16),
                 Text(
                   'Unconfirmed Match',
-                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                  style: theme.textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -55,7 +57,8 @@ class SocialMutualMatchScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton(
-                  onPressed: onKeepExploring ?? () => Navigator.of(context).maybePop(),
+                  onPressed:
+                      onKeepExploring ?? () => Navigator.of(context).maybePop(),
                   child: const Text('Back to Discovery'),
                 ),
               ],
@@ -74,7 +77,8 @@ class SocialMutualMatchScreen extends StatelessWidget {
             return SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight - 64),
+                constraints:
+                    BoxConstraints(minHeight: constraints.maxHeight - 64),
                 child: IntrinsicHeight(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -84,7 +88,8 @@ class SocialMutualMatchScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer.withAlpha(128),
+                          color:
+                              theme.colorScheme.primaryContainer.withAlpha(128),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
@@ -115,7 +120,7 @@ class SocialMutualMatchScreen extends StatelessWidget {
                       _buildPairAvatars(theme, candidate.primaryPhotoUrl),
                       const SizedBox(height: 24),
                       Text(
-                        '${candidate.displayName}, ${candidate.age}',
+                        '${candidate.displayLabel}',
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -138,7 +143,9 @@ class SocialMutualMatchScreen extends StatelessWidget {
                           children: candidate.sharedConnectionGoals.map((goal) {
                             return Chip(
                               label: Text(goal),
-                              backgroundColor: theme.colorScheme.surfaceContainerHighest.withAlpha(128),
+                              backgroundColor: theme
+                                  .colorScheme.surfaceContainerHighest
+                                  .withAlpha(128),
                             );
                           }).toList(),
                         ),
@@ -154,14 +161,17 @@ class SocialMutualMatchScreen extends StatelessWidget {
                           icon: const Icon(Icons.chat_bubble_outline),
                           label: const Text('Send Message'),
                           onPressed: () {
-                            if (communicationBoundary != null && communicationEvidence != null) {
-                              final isAllowed = communicationBoundary!.canInitiateCommunication(
+                            if (communicationBoundary != null &&
+                                communicationEvidence != null) {
+                              final isAllowed = communicationBoundary!
+                                  .canInitiateCommunication(
                                 communicationEvidence,
                               );
                               if (!isAllowed) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Communication is not authorized for this match.'),
+                                    content: Text(
+                                        'Communication is not authorized for this match.'),
                                   ),
                                 );
                                 return;
@@ -177,7 +187,8 @@ class SocialMutualMatchScreen extends StatelessWidget {
                         height: 50,
                         child: OutlinedButton(
                           key: const Key('keep_exploring_button'),
-                          onPressed: onKeepExploring ?? () => Navigator.of(context).maybePop(),
+                          onPressed: onKeepExploring ??
+                              () => Navigator.of(context).maybePop(),
                           child: const Text('Keep Exploring'),
                         ),
                       ),
@@ -219,8 +230,12 @@ class SocialMutualMatchScreen extends StatelessWidget {
               backgroundColor: theme.colorScheme.primaryContainer,
               child: CircleAvatar(
                 radius: 42,
-                backgroundImage: candidatePhotoUrl != null ? NetworkImage(candidatePhotoUrl) : null,
-                child: candidatePhotoUrl == null ? const Icon(Icons.person, size: 42) : null,
+                backgroundImage: candidatePhotoUrl != null
+                    ? NetworkImage(candidatePhotoUrl)
+                    : null,
+                child: candidatePhotoUrl == null
+                    ? const Icon(Icons.person, size: 42)
+                    : null,
               ),
             ),
           ),
