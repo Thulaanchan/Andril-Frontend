@@ -22,6 +22,7 @@ import '../../features/hobbies/activation/presentation/screens/hobbies_module_in
 import '../../features/hobbies/onboarding/presentation/screens/hobbies_welcome_screen.dart';
 import '../../features/hobbies/andril_map/domain/entities/hobbies_map_attraction.dart';
 import '../../features/hobbies/andril_map/domain/entities/hobbies_map_contribution.dart';
+import '../../features/hobbies/andril_map/data/repositories/http_hobbies_map_flight_points_repository.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_browse_screen.dart';
 import '../../features/hobbies/andril_map/presentation/widgets/hobbies_map_browse_route_entry.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_camera_capture_screen.dart';
@@ -288,9 +289,10 @@ GoRouter createHobbiesRouter({
               notificationRoutes != null || notificationsResolver != null
                   ? () => context.push(HobbiesRoutes.notifications)
                   : null,
-          onMapTap: mapRepositoryBuilder != null || mapAttractionsResolver != null
-              ? () => context.push(HobbiesRoutes.map)
-              : null,
+          onMapTap:
+              mapRepositoryBuilder != null || mapAttractionsResolver != null
+                  ? () => context.push(HobbiesRoutes.map)
+                  : null,
           onXpTap: xpProfileResolver != null
               ? () => context.push(HobbiesRoutes.xp)
               : null,
@@ -424,11 +426,13 @@ GoRouter createHobbiesRouter({
             return HobbiesClubsDiscoveryRouteEntry(
               repositoryBuilder: clubsRepositoryBuilder,
               onBackTap: () => context.go(HobbiesRoutes.home),
-              onCreateClubTap:
-                  canCreate ? () => context.push(HobbiesRoutes.clubCreate) : null,
+              onCreateClubTap: canCreate
+                  ? () => context.push(HobbiesRoutes.clubCreate)
+                  : null,
               onClubTap: (String clubId) =>
                   context.push(HobbiesRoutes.clubDetailsLocation(clubId)),
-              onTabSelected: (HobbiesNavTab tab) => _handleHobbiesNavTabSelected(
+              onTabSelected: (HobbiesNavTab tab) =>
+                  _handleHobbiesNavTabSelected(
                 context,
                 tab,
                 currentTab: HobbiesNavTab.clubs,
@@ -643,7 +647,8 @@ GoRouter createHobbiesRouter({
             builder: (BuildContext ctx) {
               // Security Invariant: Arbitrary `state.extra` is strictly ignored.
               // Only the trusted injected resolver may supply club details.
-              if (clubsRepositoryBuilder != null && clubDetailsResolver == null) {
+              if (clubsRepositoryBuilder != null &&
+                  clubDetailsResolver == null) {
                 return HobbiesClubDetailsRouteEntry(
                   clubId: clubId,
                   repositoryBuilder: clubsRepositoryBuilder,
