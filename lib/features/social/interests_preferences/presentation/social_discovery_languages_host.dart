@@ -53,7 +53,7 @@ class _LanguagesHostState extends State<SocialDiscoveryLanguagesHost> {
       if (snapshot.connectionState != ConnectionState.done) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
-      if (snapshot.hasError || snapshot.data == null) {
+      if (snapshot.hasError || (snapshot.data == null && !widget.filters)) {
         return Scaffold(appBar: AppBar(title: const Text('Discovery Languages')),
           body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Text('Saved matching preferences are unavailable. Configure matching preferences before editing languages.'),
@@ -61,15 +61,15 @@ class _LanguagesHostState extends State<SocialDiscoveryLanguagesHost> {
           ])));
       }
       if (widget.filters) {
-        final saved = snapshot.data!;
-        final initial = SocialPreferencesModel(minAge: saved['minAge'] as int,
+        final saved = snapshot.data;
+        final initial = saved == null ? const SocialPreferencesModel.empty() : SocialPreferencesModel(minAge: saved['minAge'] as int,
           maxAge: saved['maxAge'] as int, maxDistanceKm: saved['maxDistanceKm'] as int,
           showMe: saved['showMe'] == 'All' ? 'Everyone' : saved['showMe'] as String,
           languages: (saved['languages'] as List).cast<String>(),
           relationshipGoals: (saved['connectionGoals'] as List).cast<String>());
         return SocialDiscoveryFiltersScreen(initialFilters: initial,
-          initialMinimumDistance: saved['minDistanceKm'] as int,
-          initialDiscoverable: saved['discoverable'] as bool,
+          initialMinimumDistance: saved?['minDistanceKm'] as int? ?? 0,
+          initialDiscoverable: saved?['discoverable'] as bool?,
           onOpenLocation: widget.onOpenLocation,
           onSave: (draft, minimum, visible) async {
             _authorize();

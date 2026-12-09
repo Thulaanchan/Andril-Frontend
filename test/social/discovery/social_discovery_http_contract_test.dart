@@ -75,6 +75,19 @@ void main() {
   late bool allowed;
   late int calls;
 
+  testWidgets('first-time Filters require explicit visibility instead of enabling discovery', (tester) async {
+    reply = (_) async => _json(404, {});
+    await tester.pumpWidget(MaterialApp(home: SocialDiscoveryLanguagesHost(api: api, session: session,
+      filters: true, authorize: () {})));
+    await tester.pumpAndSettle();
+    final filters = tester.widget<SocialDiscoveryFiltersScreen>(find.byType(SocialDiscoveryFiltersScreen));
+    expect(filters.initialDiscoverable, isNull);
+    expect(filters.initialMinimumDistance, 0);
+    final apply = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Apply Filters'));
+    expect(apply.onPressed, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('live Filters initialize hidden visibility and minimum distance from owner readback', (tester) async {
     reply = (_) async => _json(200, {'discoverable': false, 'showMe': 'All', 'minAge': 24, 'maxAge': 55,
       'minDistanceKm': 12, 'maxDistanceKm': 80, 'languages': ['Tamil'],
