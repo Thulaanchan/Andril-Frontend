@@ -12,13 +12,15 @@ import 'social_search_viewmodel.dart';
 /// - Responsive layout supporting 320dp, 400dp, and 800dp viewports.
 class SocialSearchScreen extends StatefulWidget {
   final SocialSearchViewModel viewModel;
-  final List<SocialCandidate> candidates;
+  /// Null means no authorized search source is connected; an empty list is a
+  /// supplied source with no candidates.
+  final List<SocialCandidate>? candidates;
   final ValueChanged<SocialCandidate>? onViewProfile;
 
   const SocialSearchScreen({
     super.key,
     required this.viewModel,
-    this.candidates = const [],
+    this.candidates,
     this.onViewProfile,
   });
 
@@ -124,7 +126,7 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
       return _buildAccessDeniedState(theme, vm);
     }
 
-    if (vm.isError) {
+    if (vm.isError || vm.status == SocialSearchViewStatus.serviceUnavailable) {
       return _buildErrorState(theme, vm);
     }
 
