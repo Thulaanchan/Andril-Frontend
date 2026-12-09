@@ -11,10 +11,6 @@ import '../../../../features/hobbies/gallery/domain/usecases/get_hobbies_gallery
 import '../../../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../../../features/hobbies/profile/domain/entities/hobbies_profile.dart';
 import '../../../../features/hobbies/andril_map/domain/entities/hobbies_map_attraction.dart';
-import '../../../../features/hobbies/gallery/data/datasources/hobbies_gallery_api_data_source.dart';
-import '../../../../features/hobbies/gallery/data/repositories/hobbies_gallery_repository_impl.dart';
-import '../../../../features/hobbies/gallery/domain/usecases/get_hobbies_gallery_media_usecase.dart';
-import '../../../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../../../shared_core/account/data/module_profile_binding.dart';
 
 /// Scoped dependency container for the Hobbies module.
@@ -24,13 +20,14 @@ class HobbiesDependenciesScope {
     required SessionController sessionController,
     required AndrilApiClient apiClient,
     required this.hobbiesProfileBinding,
-  })  : _sessionController = sessionController,
-        _apiClient = apiClient {
+  }) : _sessionController = sessionController,
+       _apiClient = apiClient {
     if (hobbiesProfileBinding.module != 'hobbies') {
       throw ArgumentError('Expected hobbies profile binding.');
     }
-    _unregisterSessionClearer =
-        _sessionController.registerPrivateStateClearer(dispose);
+    _unregisterSessionClearer = _sessionController.registerPrivateStateClearer(
+      dispose,
+    );
   }
 
   final SessionController _sessionController;
@@ -56,54 +53,47 @@ class HobbiesDependenciesScope {
   Future<List<HobbiesMapAttraction>> loadAttractions() async {
     if (_isDisposed) throw const HandoffFailure(HandoffIssue.sessionChanged);
     _attractions = const [];
-    final response =
-        await _apiClient.readHobbiesAttractions(hobbiesProfileBinding.owner);
+    final response = await _apiClient.readHobbiesAttractions(
+      hobbiesProfileBinding.owner,
+    );
     if (_isDisposed || !hobbiesProfileBinding.isCurrent(_sessionController)) {
       throw const HandoffFailure(HandoffIssue.sessionChanged);
     }
-    final parsed = response.map((raw) {
-      if (raw is! Map<String, Object?> ||
-          raw['attractionId'] is! String ||
-          raw['name'] is! String ||
-          (raw['name'] as String).trim().isEmpty ||
-          raw['latitude'] is! num ||
-          raw['longitude'] is! num) {
-        throw const HandoffFailure(HandoffIssue.invalidResponse);
-      }
-      final lat = (raw['latitude'] as num).toDouble();
-      final lng = (raw['longitude'] as num).toDouble();
-      final id = raw['attractionId'] as String;
-      if (!lat.isFinite ||
-          !lng.isFinite ||
-          lat.abs() > 90 ||
-          lng.abs() > 180 ||
-          !RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
-              .hasMatch(id) ||
-          id == '00000000-0000-0000-0000-000000000000') {
-        throw const HandoffFailure(HandoffIssue.invalidResponse);
-      }
-      return HobbiesMapAttraction(
-          id: id,
-          name: raw['name'] as String,
-          category: 'Place',
-          description: '',
-          latitude: lat,
-          longitude: lng);
-    }).toList(growable: false);
+    final parsed = response
+        .map((raw) {
+          if (raw is! Map<String, Object?> ||
+              raw['attractionId'] is! String ||
+              raw['name'] is! String ||
+              (raw['name'] as String).trim().isEmpty ||
+              raw['latitude'] is! num ||
+              raw['longitude'] is! num) {
+            throw const HandoffFailure(HandoffIssue.invalidResponse);
+          }
+          final lat = (raw['latitude'] as num).toDouble();
+          final lng = (raw['longitude'] as num).toDouble();
+          final id = raw['attractionId'] as String;
+          if (!lat.isFinite ||
+              !lng.isFinite ||
+              lat.abs() > 90 ||
+              lng.abs() > 180 ||
+              !RegExp(
+                r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+              ).hasMatch(id) ||
+              id == '00000000-0000-0000-0000-000000000000') {
+            throw const HandoffFailure(HandoffIssue.invalidResponse);
+          }
+          return HobbiesMapAttraction(
+            id: id,
+            name: raw['name'] as String,
+            category: 'Place',
+            description: '',
+            latitude: lat,
+            longitude: lng,
+          );
+        })
+        .toList(growable: false);
     _attractions = List.unmodifiable(parsed);
     return _attractions;
-  }
-
-  HobbiesGalleryViewModel createGalleryViewModel() {
-    if (_isDisposed) {
-      throw StateError('HobbiesDependenciesScope has been disposed.');
-    }
-    return HobbiesGalleryViewModel(GetHobbiesGalleryMediaUseCase(
-      HobbiesGalleryRepositoryImpl(HobbiesGalleryApiDataSource(
-        _apiClient,
-        hobbiesProfileBinding.owner,
-      )),
-    ));
   }
 
   HobbiesProfile get hobbiesProfile {

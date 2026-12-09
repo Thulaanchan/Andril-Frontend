@@ -80,8 +80,8 @@ class _HobbiesMapContributionFormScreenState
     super.dispose();
   }
 
-  void _handleSubmit() {
-    if (_hasSubmitted || widget.onSubmit == null) return;
+  Future<void> _handleSubmit() async {
+    if (_submitting || _hasSubmitted || widget.onSubmit == null) return;
     final String? error = HobbiesMapContributionPolicy.validateSubmission(
       elapsedSeconds: widget.elapsedSeconds,
       accuracyMeters: widget.gpsAccuracyMeters,
@@ -101,6 +101,7 @@ class _HobbiesMapContributionFormScreenState
       _submitting = true;
     });
     bool accepted = false;
+    bool submissionFailed = false;
     try {
       accepted = await widget.onSubmit!(
         HobbiesMapContributionDraft(
@@ -114,34 +115,21 @@ class _HobbiesMapContributionFormScreenState
         ),
       );
     } catch (_) {
-      accepted = false;
+      submissionFailed = true;
     }
     if (!mounted) return;
     setState(() {
       _submitting = false;
       _hasSubmitted = accepted;
-      _submissionMessage = accepted
+      _validationError = submissionFailed
+          ? 'Unable to submit your contribution. Please try again.'
+          : null;
+      _submissionMessage = submissionFailed
+          ? null
+          : accepted
           ? 'Contribution accepted for admin review. No Flight Points have been awarded.'
           : 'Contribution could not be submitted. Please try again.';
     });
-    try {
-      widget.onSubmit!(HobbiesMapContributionDraft(
-        attractionId: widget.attraction.id,
-        photoRef: widget.capturedPhotoRef,
-        caption: _captionController.text.trim(),
-        elapsedSeconds: widget.elapsedSeconds,
-        distanceMeters:
-            widget.distanceMeters ?? widget.attraction.distanceMeters,
-        gpsAccuracyMeters: widget.gpsAccuracyMeters,
-      ));
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _hasSubmitted = false;
-        _validationError =
-            'Unable to submit your contribution. Please try again.';
-      });
-    }
   }
 
   @override
@@ -170,22 +158,28 @@ class _HobbiesMapContributionFormScreenState
                   Positioned.fill(
                     child:
                         widget.capturedPhotoRef.contains(Platform.pathSeparator)
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: Image.file(
-                                  File(widget.capturedPhotoRef),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, error, stackTrace) =>
-                                      const Center(
-                                    child: Icon(Icons.broken_image_outlined,
-                                        size: 56, color: Colors.white54),
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.file(
+                              File(widget.capturedPhotoRef),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, error, stackTrace) =>
+                                  const Center(
+                                    child: Icon(
+                                      Icons.broken_image_outlined,
+                                      size: 56,
+                                      color: Colors.white54,
+                                    ),
                                   ),
-                                ),
-                              )
-                            : const Center(
-                                child: Icon(Icons.photo_camera_rounded,
-                                    size: 56, color: Colors.white54),
-                              ),
+                            ),
+                          )
+                        : const Center(
+                            child: Icon(
+                              Icons.photo_camera_rounded,
+                              size: 56,
+                              color: Colors.white54,
+                            ),
+                          ),
                   ),
                   if (widget.onRetake != null)
                     Positioned(
@@ -281,14 +275,14 @@ class _HobbiesMapContributionFormScreenState
                 key: const Key('hobbies_map_form_submit_btn'),
                 onPressed:
                     (widget.onSubmit == null || _hasSubmitted || _submitting)
-                        ? null
-                        : _handleSubmit,
+                    ? null
+                    : _handleSubmit,
                 child: Text(
                   widget.onSubmit == null
                       ? 'Submission unavailable'
                       : _submitting
-                          ? 'Submitting…'
-                          : 'Submit for Admin Review (+$expectedPoints FP on Approval)',
+                      ? 'Submitting…'
+                      : 'Submit for Admin Review (+$expectedPoints FP on Approval)',
                 ),
               ),
             ),

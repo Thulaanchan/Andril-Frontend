@@ -10,10 +10,11 @@ import '../../domain/policies/hobbies_map_contribution_policy.dart';
 import '../widgets/hobbies_map_dialogs.dart';
 
 /// Callback signature invoked when a fresh live photo is captured within the 120s window.
-typedef LivePhotoCapturedCallback = void Function({
-  required String capturedTokenOrPath,
-  required int elapsedSeconds,
-});
+typedef LivePhotoCapturedCallback =
+    void Function({
+      required String capturedTokenOrPath,
+      required int elapsedSeconds,
+    });
 
 /// Andril Map Live In-App Camera Capture Screen (HOB-03 / H30 / LOC-03).
 ///
@@ -31,11 +32,13 @@ class HobbiesMapCameraCaptureScreen extends StatefulWidget {
 
   /// Enables device camera capture. The injected provider remains for fixtures.
   final bool useDeviceCamera;
-  final void Function(
-      {required String capturedPath,
-      required int elapsedSeconds,
-      required double distanceMeters,
-      required double gpsAccuracyMeters})? onVerifiedPhotoCaptured;
+  final void Function({
+    required String capturedPath,
+    required int elapsedSeconds,
+    required double distanceMeters,
+    required double gpsAccuracyMeters,
+  })?
+  onVerifiedPhotoCaptured;
 
   const HobbiesMapCameraCaptureScreen({
     super.key,
@@ -60,11 +63,20 @@ class _HobbiesMapCameraCaptureScreenState
   Timer? _timer;
   final Stopwatch _sessionClock = Stopwatch();
   bool _expiredDialogShown = false;
-  final Stopwatch _sessionClock = Stopwatch();
+  CameraController? _cameraController;
+  String? _cameraError;
   bool _capturing = false;
   bool _hasCaptured = false;
   int _sessionGeneration = 0;
   String? _captureError;
+
+  bool get _captureAvailable =>
+      !_hasCaptured &&
+      (widget.useDeviceCamera
+          ? widget.onVerifiedPhotoCaptured != null &&
+                _cameraController?.value.isInitialized == true
+          : widget.liveCaptureProvider != null &&
+                widget.onPhotoCaptured != null);
 
   @override
   void initState() {
@@ -80,6 +92,8 @@ class _HobbiesMapCameraCaptureScreenState
   void dispose() {
     _timer?.cancel();
     _sessionClock.stop();
+    _sessionGeneration++;
+    _cameraController?.dispose();
     super.dispose();
   }
 
@@ -92,8 +106,11 @@ class _HobbiesMapCameraCaptureScreenState
         (item) => item.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
-      final controller =
-          CameraController(camera, ResolutionPreset.high, enableAudio: false);
+      final controller = CameraController(
+        camera,
+        ResolutionPreset.high,
+        enableAudio: false,
+      );
       await controller.initialize();
       if (!mounted) {
         await controller.dispose();
@@ -107,7 +124,8 @@ class _HobbiesMapCameraCaptureScreenState
     } catch (_) {
       if (mounted)
         setState(
-            () => _cameraError = 'Camera unavailable or permission denied.');
+          () => _cameraError = 'Camera unavailable or permission denied.',
+        );
     }
   }
 
@@ -119,7 +137,8 @@ class _HobbiesMapCameraCaptureScreenState
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) return null;
+          permission == LocationPermission.deniedForever)
+        return null;
       return await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.best,
@@ -138,8 +157,6 @@ class _HobbiesMapCameraCaptureScreenState
       ..start();
     _expiredDialogShown = false;
     _sessionGeneration++;
-    _sessionClock.reset();
-    _sessionClock.start();
     setState(() {
       _remainingSeconds = HobbiesMapContributionPolicy.maxCaptureWindowSeconds;
       _capturing = false;
@@ -155,9 +172,11 @@ class _HobbiesMapCameraCaptureScreenState
         setState(() {
           final wallRemaining =
               HobbiesMapContributionPolicy.maxCaptureWindowSeconds -
-                  _sessionClock.elapsed.inSeconds;
-          _remainingSeconds =
-              (_remainingSeconds - 1).clamp(0, wallRemaining.clamp(0, 120));
+              _sessionClock.elapsed.inSeconds;
+          _remainingSeconds = (_remainingSeconds - 1).clamp(
+            0,
+            wallRemaining.clamp(0, 120),
+          );
         });
         if (_isSessionExpired) {
           t.cancel();
@@ -204,17 +223,20 @@ class _HobbiesMapCameraCaptureScreenState
       return;
     }
 
-    if (_capturing) return;
     setState(() => _capturing = true);
-    final Position? position =
-        widget.useDeviceCamera ? await _freshPosition() : null;
+    final Position? position = widget.useDeviceCamera
+        ? await _freshPosition()
+        : null;
     if (!mounted) return;
     if (widget.useDeviceCamera && position == null) {
       setState(() => _capturing = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text(
-            'A fresh location fix is required. Enable precise location and retry.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'A fresh location fix is required. Enable precise location and retry.',
+          ),
+        ),
+      );
       return;
     }
     final double? distance = widget.useDeviceCamera && position != null
@@ -225,16 +247,17 @@ class _HobbiesMapCameraCaptureScreenState
             lng2: widget.attraction.longitude,
           )
         : widget.distanceMeters ?? widget.attraction.distanceMeters;
-    final double? accuracy =
-        widget.useDeviceCamera ? position?.accuracy : widget.gpsAccuracyMeters;
+    final double? accuracy = widget.useDeviceCamera
+        ? position?.accuracy
+        : widget.gpsAccuracyMeters;
     final HobbiesMapEligibilityResult eligibility =
         HobbiesMapContributionPolicy.evaluateEligibility(
-      distanceMeters: distance,
-      accuracyMeters: accuracy,
-      isCameraPermissionGranted: widget.useDeviceCamera
-          ? _cameraController?.value.isInitialized == true
-          : widget.isCameraPermissionGranted,
-    );
+          distanceMeters: distance,
+          accuracyMeters: accuracy,
+          isCameraPermissionGranted: widget.useDeviceCamera
+              ? _cameraController?.value.isInitialized == true
+              : widget.isCameraPermissionGranted,
+        );
 
     if (!eligibility.isEligible) {
       if (!eligibility.isCameraPermissionGranted) {
@@ -263,9 +286,12 @@ class _HobbiesMapCameraCaptureScreenState
     }
 
     final provider = widget.liveCaptureProvider;
-    if (provider == null || widget.onPhotoCaptured == null) {
-      setState(() => _captureError =
-          'Camera capture is currently unavailable. Please try again later.');
+    if (!_captureAvailable || _isSessionExpired) {
+      setState(() => _capturing = false);
+      setState(
+        () => _captureError =
+            'Camera capture is currently unavailable. Please try again later.',
+      );
       return;
     }
     final generation = _sessionGeneration;
@@ -274,7 +300,9 @@ class _HobbiesMapCameraCaptureScreenState
       _captureError = null;
     });
     try {
-      final captured = await provider();
+      final captured = widget.useDeviceCamera
+          ? (await _cameraController!.takePicture()).path.trim()
+          : (await provider!()).trim();
       if (!mounted || generation != _sessionGeneration) return;
       if (_isSessionExpired) {
         _showExpiredDialog();
@@ -285,18 +313,31 @@ class _HobbiesMapCameraCaptureScreenState
       }
       final timerElapsed =
           HobbiesMapContributionPolicy.maxCaptureWindowSeconds -
-              _remainingSeconds;
+          _remainingSeconds;
       final elapsed = _sessionClock.elapsed.inSeconds > timerElapsed
           ? _sessionClock.elapsed.inSeconds
           : timerElapsed;
       _hasCaptured = true;
       _timer?.cancel();
-      widget.onPhotoCaptured!(
-          capturedTokenOrPath: captured, elapsedSeconds: elapsed);
+      if (widget.useDeviceCamera) {
+        widget.onVerifiedPhotoCaptured!(
+          capturedPath: captured,
+          elapsedSeconds: elapsed,
+          distanceMeters: distance!,
+          gpsAccuracyMeters: accuracy!,
+        );
+      } else {
+        widget.onPhotoCaptured!(
+          capturedTokenOrPath: captured,
+          elapsedSeconds: elapsed,
+        );
+      }
     } catch (_) {
       if (!mounted || generation != _sessionGeneration) return;
-      setState(() => _captureError =
-          'Unable to capture a photo. Please retry within this session.');
+      setState(
+        () => _captureError =
+            'Unable to capture a photo. Please retry within this session.',
+      );
     } finally {
       if (mounted && generation == _sessionGeneration) {
         setState(() => _capturing = false);
@@ -313,7 +354,8 @@ class _HobbiesMapCameraCaptureScreenState
           children: <Widget>[
             // The live camera preview is never substituted with gallery media.
             Positioned.fill(
-              child: widget.useDeviceCamera &&
+              child:
+                  widget.useDeviceCamera &&
                       _cameraController?.value.isInitialized == true
                   ? CameraPreview(_cameraController!)
                   : Container(
@@ -436,7 +478,11 @@ class _HobbiesMapCameraCaptureScreenState
                   const SizedBox(height: 18.0),
                   GestureDetector(
                     key: const Key('hobbies_map_camera_shutter_btn'),
-                    onTap: (_isSessionExpired || _capturing || _hasCaptured)
+                    onTap:
+                        (!_captureAvailable ||
+                            _isSessionExpired ||
+                            _capturing ||
+                            _hasCaptured)
                         ? null
                         : _handleShutterTap,
                     child: Container(
