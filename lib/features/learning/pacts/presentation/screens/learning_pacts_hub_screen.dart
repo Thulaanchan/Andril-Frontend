@@ -21,11 +21,15 @@ import 'propose_pact_flow_screen.dart';
 class LearningPactsHubScreen extends StatefulWidget {
   final LearningPactsViewModel viewModel;
   final PreferredSizeWidget? appBar;
+  final VoidCallback? onPropose;
+  final ValueChanged<String>? onOpenProgress;
 
   const LearningPactsHubScreen({
     super.key,
     required this.viewModel,
     this.appBar,
+    this.onPropose,
+    this.onOpenProgress,
   });
 
   @override
@@ -102,6 +106,10 @@ class _LearningPactsHubScreenState extends State<LearningPactsHubScreen>
   }
 
   void _openProposeFlow() {
+    if (widget.onPropose case final open?) {
+      open();
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ProposePactFlowScreen(viewModel: widget.viewModel),
@@ -110,6 +118,10 @@ class _LearningPactsHubScreenState extends State<LearningPactsHubScreen>
   }
 
   void _openPactProgress(String pactId) {
+    if (widget.onOpenProgress case final open?) {
+      open(pactId);
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => LearningPactProgressScreen(
