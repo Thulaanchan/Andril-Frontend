@@ -6,6 +6,7 @@ import '../../../../../core/network/api_client/andril_api_client.dart';
 import '../../../../../core/security/session/session_controller.dart';
 import '../viewmodels/notifications_viewmodel.dart';
 import 'notification_inbox_screen.dart';
+import 'notification_preferences_screen.dart';
 
 /// Route binding for a module's trusted profile resolver and active session.
 /// The profile ID is used only to isolate local screen state; API identity
@@ -85,6 +86,20 @@ class _NotificationsInboxRouteState extends State<_NotificationsInboxRoute> {
     return NotificationInboxScreen(
       viewModel: _viewModel,
       module: widget.module,
+      onOpenPreferences: () {
+        final captured = _context();
+        if (captured == null) return;
+        Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => NotificationPreferencesScreen(
+                  session: widget.factory.sessionController,
+                  repository: NotificationsHttpRepository(
+                      sessionController: widget.factory.sessionController,
+                      apiClient: widget.factory.apiClient),
+                  requestContext: captured,
+                  isScopeCurrent: () => mounted && _context() == captured,
+                  scopeChanges: widget.factory.profileChanges,
+                )));
+      },
     );
   }
 

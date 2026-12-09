@@ -1,6 +1,6 @@
 # Verified audio/video calls — source integration and acceptance boundaries
 
-Frontend baseline: Develop c0dda48. Verified backend source: Develop 206a7c257f82d9eba1d253c819c3f15881b3ece8, src/Andril.API/Extensions/CommunicationChatRuntimeExtensions.cs. This independent correction does not change PR #350 or the gift PR.
+Frontend base synchronized to Develop 95417c5 (including the team-merged #350 and #353); initial implementation started at c0dda48. Verified backend source: Develop 206a7c257f82d9eba1d253c819c3f15881b3ece8, src/Andril.API/Extensions/CommunicationChatRuntimeExtensions.cs. This independent correction does not change PR #350 or the gift PR.
 
 ## Implemented frontend correction
 

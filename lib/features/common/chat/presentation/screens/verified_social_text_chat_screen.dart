@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../../audio_calls/presentation/screens/verified_call_screen.dart';
+import '../../../virtual_gifts/presentation/screens/verified_gift_picker.dart';
 
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -12,6 +13,7 @@ import '../../domain/module_config.dart';
 /// Scoped HTTP text-only conversation surface. Never uses preview chat state,
 /// invented read receipts, or unapproved attachment/call/MoodTone transport.
 class VerifiedSocialTextChatScreen extends StatefulWidget {
+  final VoidCallback? onBuyCoins;
   final AndrilApiClient api;
   final BackendSession owner;
   final String ownProfileId, peerProfileId, conversationId;
@@ -22,7 +24,7 @@ class VerifiedSocialTextChatScreen extends StatefulWidget {
     super.key, required this.api, required this.owner,
     required this.ownProfileId, required this.peerProfileId,
     required this.conversationId, required this.authorizationChanges,
-    required this.isAuthorized, this.realtimeClientBuilder,
+    required this.isAuthorized, this.realtimeClientBuilder, this.onBuyCoins,
   });
 
   @override
@@ -222,6 +224,14 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
         body: const Center(child: Text('Conversation access unavailable.')));
     return Scaffold(
       appBar: AppBar(title: const Text('Private conversation'), actions: [
+        IconButton(tooltip:'Virtual gifts', icon:const Icon(Icons.card_giftcard),
+          onPressed: !_current || _busy ? null : () => showModalBottomSheet<void>(
+            context:context,isScrollControlled:true,builder:(_)=>VerifiedGiftPicker(
+              api:widget.api,owner:widget.owner,module:AndrilModuleConfig.social,
+              recipientProfile:widget.peerProfileId,changes:widget.authorizationChanges,
+              isAuthorized:()=>mounted&&_current,
+              onBuyCoins:(){Navigator.of(context).pop();widget.onBuyCoins?.call();},
+            ))),
         IconButton(onPressed: _busy ? null : _load,
             tooltip: 'Refresh recent messages', icon: const Icon(Icons.refresh)),
       ]),
