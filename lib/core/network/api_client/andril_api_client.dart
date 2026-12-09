@@ -250,6 +250,11 @@ class HandoffFailure implements Exception {
   String toString() => 'HandoffFailure(' + issue.name + ')';
 }
 
+/// Exact Phase04 ProblemDetails rejection; other 409 outcomes remain ambiguous.
+class InsufficientGiftBalanceFailure extends HandoffFailure {
+  const InsufficientGiftBalanceFailure() : super(HandoffIssue.conflict, statusCode:409);
+}
+
 class AndrilApiClient {
   AndrilApiClient(AppConfig config, this._session, {HttpClientAdapter? adapter})
       : _origin = _validateOrigin(config.apiBaseUrl),
@@ -3790,6 +3795,13 @@ class AndrilApiClient {
             headers: const {'Cache-Control': 'no-store'},
             authorize: authorize);
     authorize();
+    final media = sent.response.headers['content-type'];
+    final problem = _object(sent.response.data);
+    if(sent.response.statusCode == 409 && media?.length == 1 &&
+       media!.single.split(';').first.trim().toLowerCase() == 'application/problem+json' &&
+       problem?['status'] == 409 && problem?['title'] == 'Insufficient coin balance') {
+      throw const InsufficientGiftBalanceFailure();
+    }
     final raw = _interpretNotificationJson(sent.response, expectList: false);
     if (raw is! Map<String, Object?> ||
         raw['id'] is! String ||
