@@ -61,7 +61,7 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
   bool _connectingMedia = false, _mediaControlBusy = false;
   Map<String, Object?>? _snapshot;
   bool _busy = true, _denied = false;
-  String? _error;
+  String? _error, _permissionMessage;
   int _epoch = 0;
   Timer? _poll;
   bool get _current {
@@ -138,12 +138,12 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
   }
 
   bool _accept(int e) => mounted && e == _epoch && _current;
-  Future<bool> _permissions() async {
+  Future<bool> _permissions({bool requestBluetooth = false}) async {
     if (widget.requestPermissions != null)
       return widget.requestPermissions!(widget.video);
     if (!await Permission.microphone.request().isGranted) return false;
     // Nearby-device denial does not grant or block microphone/camera authority.
-    if (defaultTargetPlatform == TargetPlatform.android)
+    if (requestBluetooth && defaultTargetPlatform == TargetPlatform.android)
       await Permission.bluetoothConnect.request();
     return !widget.video || await Permission.camera.request().isGranted;
   }
@@ -152,17 +152,19 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
     final e = _epoch;
     try {
       _authorize();
-      if (!await _permissions()) {
+      if (widget.callId == null &&
+          !await _permissions(requestBluetooth: true)) {
         if (_accept(e))
           setState(() {
             _busy = false;
-            _error = widget.video
+            _permissionMessage = widget.video
                 ? 'Microphone and camera permissions are required.'
                 : 'Microphone permission is required.';
           });
         return;
       }
       if (!_accept(e)) return;
+      if (_permissionMessage != null) setState(() => _permissionMessage = null);
       if (widget.callId == null) {
         final result = await widget.api.initiateCall(
           widget.owner,
@@ -250,6 +252,20 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
     final e = _epoch;
     setState(() => _busy = true);
     try {
+      if (action == CallAction.accept &&
+          !await _permissions(requestBluetooth: true)) {
+        if (_accept(e))
+          setState(() {
+            _busy = false;
+            _permissionMessage = widget.video
+                ? 'Microphone and camera permissions are required.'
+                : 'Microphone permission is required.';
+          });
+        return;
+      }
+      if (!_accept(e)) return;
+      if (action == CallAction.accept)
+        setState(() => _permissionMessage = null);
       if (action != CallAction.accept) await _media.close();
       final result = await widget.api.transitionCall(
         widget.owner,
@@ -282,6 +298,17 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
     _connectingMedia = true;
     final e = _epoch;
     try {
+      if (!await _permissions()) {
+        if (_accept(e))
+          setState(
+            () => _permissionMessage = widget.video
+                ? 'Microphone and camera permissions are required.'
+                : 'Microphone permission is required.',
+          );
+        return;
+      }
+      if (!_accept(e)) return;
+      if (_permissionMessage != null) setState(() => _permissionMessage = null);
       final raw = await widget.api.getCallParticipantToken(
         widget.owner,
         module: _wire,
@@ -494,6 +521,24 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
                           child: const Text('Reconnect media'),
                         ),
                     ],
+                    if (_permissionMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          _permissionMessage!,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    if (_permissionMessage != null && _snapshot == null)
+                      OutlinedButton(
+                        onPressed: _busy
+                            ? null
+                            : () {
+                                setState(() => _busy = true);
+                                _start();
+                              },
+                        child: const Text('Retry permissions'),
+                      ),
                     if (_error != null)
                       Padding(
                         padding: const EdgeInsets.all(12),
