@@ -307,22 +307,7 @@ class SocialPreferencesRepository implements ISocialPreferencesRepository {
       );
     }
 
-    // Try synchronizing language if API client is configured
-    if (_dio != null) {
-      final langResult = await getAccountLanguage();
-      if (langResult.isSuccess && langResult.data != null) {
-        final langName = switch (langResult.data!) {
-          'ta' => 'Tamil',
-          'si' => 'Sinhala',
-          _ => 'English',
-        };
-        if (!_cachedPreferences.languages.contains(langName)) {
-          _cachedPreferences = _cachedPreferences.copyWith(
-            languages: {..._cachedPreferences.languages, langName},
-          );
-        }
-      }
-    }
+    // Discovery languages are independent of the account UI language.
 
     return SocialPreferencesResult.success(_cachedPreferences);
   }
@@ -430,17 +415,6 @@ class SocialPreferencesRepository implements ISocialPreferencesRepository {
           },
         );
       }
-    }
-
-    // Synchronize language with account preference if available
-    if (_dio != null && preferences.languages.isNotEmpty) {
-      final primaryLang = preferences.languages.first.toLowerCase();
-      final code = switch (primaryLang) {
-        'tamil' => 'ta',
-        'sinhala' => 'si',
-        _ => 'en',
-      };
-      await updateAccountLanguage(code);
     }
 
     _cachedPreferences = preferences;
