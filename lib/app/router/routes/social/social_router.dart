@@ -1,3 +1,4 @@
+import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_host.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/feedback/andril_access_denied_view.dart';
@@ -29,7 +30,6 @@ import '../../../../features/social/safety/presentation/social_safety_report_hos
 import '../../../../features/common/chat/domain/contracts/chat_contract.dart';
 import '../../../../features/common/chat/domain/module_config.dart';
 import '../../../themes/social/social_prototype_theme.dart';
-import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_screen.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_screen.dart';
 import '../../../../features/social/interests_preferences/presentation/social_interest_selections_editor.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_viewmodel.dart';
@@ -454,7 +454,10 @@ class SocialRouter {
           targetName: args is String ? args : 'Member',
         ),
       SocialRoutes.preferences => _buildPreferencesScreen(),
-      SocialRoutes.discoveryLanguages => const SocialDiscoveryLanguagesScreen(),
+      SocialRoutes.discoveryLanguages => scope.notificationApiClient == null || scope.sessionController == null
+          ? const SocialAccessDeniedScreen(message: 'Discovery preferences are unavailable.')
+          : SocialDiscoveryLanguagesHost(api: scope.notificationApiClient!, session: scope.sessionController!,
+              authorize: () { if (!scope.isSocialAuthorized) throw const HandoffFailure(HandoffIssue.forbidden); }),
       SocialRoutes.zones => Builder(
           builder: (context) {
             final repository = scope.createZoneReadRepository();

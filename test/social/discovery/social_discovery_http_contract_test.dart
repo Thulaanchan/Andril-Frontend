@@ -73,6 +73,30 @@ void main() {
   late bool allowed;
   late int calls;
 
+  test('matching readback retains hidden visibility and languages update sends only languages', () async {
+    final owner = session.backendSession!;
+    reply = (options) async {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/social/matching/preferences');
+      return _json(200, {'discoverable': false, 'showMe': 'All', 'minAge': 24, 'maxAge': 55,
+        'minDistanceKm': 12, 'maxDistanceKm': 80, 'languages': ['Tamil'],
+        'connectionGoals': ['Friendship'], 'revision': 3});
+    };
+    final saved = await api.readSocialMatchingPreferences(owner, authorizeAccess: () {});
+    expect(saved!['discoverable'], false);
+    expect(saved['minDistanceKm'], 12);
+    reply = (options) async {
+      expect(options.method, 'PATCH');
+      expect(options.uri.path, '/api/v1/social/matching/preferences/languages');
+      expect(options.data, {'languages': ['English']});
+      return ResponseBody.fromString('', 204);
+    };
+    await api.updateSocialDiscoveryLanguages(owner, languages: ['English'], authorizeAccess: () {});
+    final before = calls;
+    await expectLater(api.updateSocialDiscoveryLanguages(owner, languages: [], authorizeAccess: () {}), throwsA(isA<HandoffFailure>()));
+    expect(calls, before);
+  });
+
   setUp(() async {
     allowed = true;
     calls = 0;

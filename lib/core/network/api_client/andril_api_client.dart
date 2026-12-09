@@ -673,6 +673,50 @@ class AndrilApiClient {
 
   /// Full replacement of caller-owned matching preferences; no GET contract.
   /// Never replay writes after authentication failure.
+  Future<Map<String, Object?>?> readSocialMatchingPreferences(
+    BackendSession session, {required VoidCallback authorizeAccess}) async {
+    void authorize() => _authorizeSocialSafety(session, authorizeAccess);
+    authorize();
+    final sent = await _send('GET', '/api/v1/social/matching/preferences', session,
+        headers: const {'Cache-Control': 'no-store'}, authorize: authorize);
+    authorize();
+    if (sent.response.statusCode == 404) return null;
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    const fields = {'discoverable', 'showMe', 'minAge', 'maxAge',
+      'minDistanceKm', 'maxDistanceKm', 'languages', 'connectionGoals', 'revision'};
+    if (raw is! Map<String, Object?> || raw.keys.toSet().difference(fields).isNotEmpty ||
+        !fields.every(raw.containsKey) || raw['discoverable'] is! bool ||
+        !const {'All', 'Men', 'Women'}.contains(raw['showMe']) ||
+        !['minAge', 'maxAge', 'minDistanceKm', 'maxDistanceKm', 'revision'].every((key) => raw[key] is int) ||
+        (raw['minAge'] as int) < 18 || (raw['maxAge'] as int) > 99 ||
+        (raw['maxAge'] as int) < (raw['minAge'] as int) ||
+        (raw['minDistanceKm'] as int) < 0 || (raw['maxDistanceKm'] as int) > 999 ||
+        (raw['maxDistanceKm'] as int) < (raw['minDistanceKm'] as int) ||
+        (raw['revision'] as int) <= 0 ||
+        !['languages', 'connectionGoals'].every((key) => raw[key] is List &&
+            (raw[key] as List).every((value) => value is String && value.trim().isNotEmpty))) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  Future<void> updateSocialDiscoveryLanguages(BackendSession session, {
+    required List<String> languages, required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeSocialSafety(session, authorizeAccess);
+    authorize();
+    if (languages.isEmpty || languages.any((value) => value.trim().isEmpty)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send('PATCH', '/api/v1/social/matching/preferences/languages', session,
+        body: {'languages': List<String>.of(languages)},
+        headers: const {'Cache-Control': 'no-store'}, authorize: authorize);
+    authorize();
+    if (sent.response.statusCode == 204 && (sent.response.data == null || sent.response.data!.isEmpty)) return;
+    _interpretNotificationJson(sent.response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
   Future<void> saveSocialMatchingPreferences(
     BackendSession session, {
     required bool discoverable,
