@@ -760,11 +760,25 @@ class SocialRouter {
                   },
           ),
         ),
-      SocialRoutes.myProfile => args is SocialProfileManagementViewModel
-          ? SocialMyProfileScreen(viewModel: args)
-          : SocialMyProfileScreen(
-              viewModel: scope.createProfileManagementViewModel(),
-            ),
+      SocialRoutes.myProfile => Builder(
+          builder: (context) {
+            final vm = args is SocialProfileManagementViewModel
+                ? args
+                : scope.createProfileManagementViewModel();
+            return SocialMyProfileScreen(
+              viewModel: vm,
+              onEditProfile: () => Navigator.of(context).pushNamed(
+                SocialRoutes.editProfile,
+                arguments: vm,
+              ),
+              onTakePersonalityQuiz: () => Navigator.of(context)
+                  .pushNamed(SocialRoutes.personalityIntro),
+              onSettings: () => SettingsNavigation.open(context),
+              onDiscoveryPreferences: () => Navigator.of(context)
+                  .pushNamed(SocialRoutes.preferences),
+            );
+          },
+        ),
       SocialRoutes.editProfile => args is SocialProfileManagementViewModel
           ? SocialEditProfileScreen(viewModel: args)
           : SocialEditProfileScreen(
