@@ -98,6 +98,9 @@ class HobbiesBottomNavBar extends StatelessWidget {
   /// Reselecting [currentTab] or tapping an unavailable tab will NOT invoke this callback.
   final ValueChanged<HobbiesNavTab>? onTabSelected;
 
+  /// Optional UI handoff for an already selected tab; default behavior is unchanged.
+  final ValueChanged<HobbiesNavTab>? onTabReselected;
+
   /// Set of tabs that are currently enabled and interactive.
   ///
   /// Defaults to `{HobbiesNavTab.home}` representing the verified baseline where Home
@@ -126,6 +129,7 @@ class HobbiesBottomNavBar extends StatelessWidget {
     super.key = rootKey,
     this.currentTab = HobbiesNavTab.home,
     this.onTabSelected,
+    this.onTabReselected,
     this.availableTabs = const <HobbiesNavTab>{HobbiesNavTab.home},
   });
 
@@ -169,6 +173,8 @@ class HobbiesBottomNavBar extends StatelessWidget {
                   onTap: () {
                     if (tab != currentTab && availableTabs.contains(tab)) {
                       onTabSelected?.call(tab);
+                    } else if (availableTabs.contains(tab)) {
+                      onTabReselected?.call(tab);
                     }
                   },
                 ),

@@ -27,6 +27,7 @@ import '../../../../features/learning/profile/data/repositories/learning_profile
 import '../../../../features/learning/profile/data/repositories/learning_setup_api_repository.dart';
 import '../../../../features/learning/profile/domain/repositories/profile_repository.dart';
 import '../../../../features/learning/profile/viewmodels/learning_onboarding_viewmodel.dart';
+import '../../../../features/learning/skill_exchange/data/repositories/learning_skill_exchange_repository.dart';
 import '../../../router/learning_router.dart';
 
 /// Scoped dependency container managing lifecycle and instances of Learning module services.
@@ -80,6 +81,8 @@ class LearningDependenciesScope {
     _unregisterSessionClearer =
         _sessionController?.registerPrivateStateClearer(dispose);
   }
+
+  AndrilApiClient? get apiClient => _isDisposed ? null : _apiClient;
 
   static AndrilApiClient? _createApiClient(
     AppConfig? config,
@@ -223,7 +226,12 @@ class LearningDependenciesScope {
       );
     }
     return _circlesViewModel ??= LearningCirclesViewModel(
-      repository: const LearningCirclesRepository(),
+      repository: LearningCirclesRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        profileBinding: learningProfileBinding,
+      ),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
       currentProfileId: currentLearningProfileId ?? '',
@@ -239,7 +247,12 @@ class LearningDependenciesScope {
       );
     }
     return _pactsViewModel ??= LearningPactsViewModel(
-      repository: const LearningPactsRepository(),
+      repository: LearningPactsRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        profileBinding: learningProfileBinding,
+      ),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
       currentProfileId: currentLearningProfileId ?? '',
@@ -256,7 +269,12 @@ class LearningDependenciesScope {
       );
     }
     return _growthViewModel ??= LearningGrowthViewModel(
-      repository: const LearningGrowthRepository(),
+      repository: LearningGrowthRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        profileBinding: learningProfileBinding,
+      ),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
       currentProfileId: currentLearningProfileId ?? '',
@@ -273,7 +291,12 @@ class LearningDependenciesScope {
       );
     }
     return _mentorshipViewModel ??= LearningMentorshipViewModel(
-      repository: const LearningGrowthRepository(),
+      repository: LearningGrowthRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        profileBinding: learningProfileBinding,
+      ),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
       currentProfileId: currentLearningProfileId ?? '',
@@ -290,7 +313,12 @@ class LearningDependenciesScope {
       );
     }
     return _connectionsViewModel ??= LearningConnectionsViewModel(
-      repository: const LearningConnectionsRepository(),
+      repository: LearningConnectionsRepository(
+        isBackendActivated: _apiClient != null && _sessionController != null,
+        api: _apiClient,
+        sessionController: _sessionController,
+        profileBinding: learningProfileBinding,
+      ),
       sessionController: _sessionController,
       isLearningActivated: _sessionController?.moduleHomeAuthorized ?? false,
     );
@@ -319,6 +347,20 @@ class LearningDependenciesScope {
   LearningOnboardingViewModel get onboardingViewModel {
     if (_isDisposed) return LearningOnboardingViewModel();
     return _onboardingViewModel ??= LearningOnboardingViewModel();
+  }
+
+  /// Creates a scoped [LearningSkillExchangeRepository] backed by
+  /// `/api/learning/activities/SkillExchange`.
+  LearningSkillExchangeRepository createSkillExchangeRepository() {
+    if (_isDisposed) {
+      return const LearningSkillExchangeRepository();
+    }
+    return LearningSkillExchangeRepository(
+      isBackendActivated: _apiClient != null,
+      api: _apiClient,
+      sessionController: _sessionController,
+      profileBinding: learningProfileBinding,
+    );
   }
 
   /// Disposes all owned resources and clears private in-memory state.

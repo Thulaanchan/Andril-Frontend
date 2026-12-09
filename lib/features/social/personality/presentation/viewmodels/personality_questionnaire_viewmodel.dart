@@ -211,7 +211,7 @@ class PersonalityQuestionnaireViewModel extends ChangeNotifier {
   /// Records the caller's chosen option for the current question.
   void selectOption(String optionId) {
     final q = currentQuestion;
-    if (q == null || _answerDraft == null) return;
+    if (_isSubmitting || q == null || _answerDraft == null) return;
 
     // Validate that optionId is defined on the current question
     final valid = q.options.any((opt) => opt.id == optionId);
@@ -254,7 +254,7 @@ class PersonalityQuestionnaireViewModel extends ChangeNotifier {
 
   /// Submits the current answer draft to the authoritative backend endpoint.
   Future<bool> submitAnswers({bool skip = false}) async {
-    if (_disposed) return false;
+    if (_disposed || _isSubmitting) return false;
     if (!isAuthorized) {
       _status = PersonalityQuestionnaireStatus.accessDenied;
       _errorMessage = 'Adult eligibility verification and Social opt-in are required.';
@@ -293,7 +293,7 @@ class PersonalityQuestionnaireViewModel extends ChangeNotifier {
       }
 
       _isSubmitting = false;
-      if (result.isSuccess) {
+      if (result.isSuccess && result.data == true) {
         _errorMessage = null;
         notifyListeners();
         return true;

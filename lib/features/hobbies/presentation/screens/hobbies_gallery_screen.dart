@@ -295,7 +295,7 @@ class _HobbiesGalleryScreenState extends State<HobbiesGalleryScreen> {
                   Text(
                     widget.subtitle,
                     style: HobbiesTypography.secondaryText.copyWith(
-                      color: HobbiesTheme.textSecondary,
+                      color: Colors.white.withValues(alpha: 0.92),
                     ),
                   ),
 

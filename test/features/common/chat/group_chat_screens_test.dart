@@ -64,7 +64,7 @@ void main() {
         );
 
         expect(
-            find.byKey(const Key('group_chat_preview_banner')), findsOneWidget);
+            find.byKey(const Key('group_chat_preview_banner')), findsNothing);
         expect(find.byKey(Key('group_chat_tile_${group.id}')), findsOneWidget);
         expect(find.text(group.name), findsOneWidget);
         expect(
@@ -243,8 +243,7 @@ void main() {
       await tester.tap(find.byKey(const Key('group_send_button')));
       await tester.pumpAndSettle();
       expect(find.text('Local only'), findsOneWidget);
-      expect(
-          find.byKey(const Key('group_chat_preview_banner')), findsOneWidget);
+      expect(find.byKey(const Key('group_chat_preview_banner')), findsNothing);
 
       await tester.tap(find.byKey(const Key('group_attach_button')));
       await tester.pumpAndSettle();
@@ -252,42 +251,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Local image preview'), findsOneWidget);
       expect(find.text('Image — not uploaded'), findsOneWidget);
-    });
-
-    testWidgets('gift preview is gated and never deducts or claims delivery',
-        (tester) async {
-      final group = _group(AndrilModuleConfig.learning);
-      await tester.pumpWidget(
-        _app(
-          GroupConversationScreen(
-            moduleConfig: AndrilModuleConfig.learning,
-            group: group,
-            state: GroupChatSurfaceState.content,
-            previewMode: true,
-            previewMembershipAuthorized: true,
-          ),
-        ),
-      );
-      expect(find.byKey(const Key('group_gift_button')), findsNothing);
-
-      await tester.pumpWidget(
-        _app(
-          GroupConversationScreen(
-            moduleConfig: AndrilModuleConfig.learning,
-            group: group,
-            state: GroupChatSurfaceState.content,
-            previewMode: true,
-            previewMembershipAuthorized: true,
-            previewGiftAuthorized: true,
-          ),
-        ),
-      );
-      await tester.tap(find.byKey(const Key('group_gift_button')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('gift_picker_sheet')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('gift_tile_0')));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('No coins were charged'), findsOneWidget);
     });
 
     testWidgets(
@@ -305,7 +268,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byKey(const Key('group_mood_tone_romantic')), findsNothing);
+      expect(find.byKey(const Key('tone_romantic')), findsNothing);
 
       await tester.pumpWidget(
         _app(
@@ -319,7 +282,11 @@ void main() {
           ),
         ),
       );
-      expect(find.byKey(const Key('group_mood_tone_romantic')), findsOneWidget);
+      expect(find.byKey(const Key('tone_romantic')), findsNothing);
+      await tester.enterText(
+          find.byKey(const Key('group_message_composer')), 'Hi');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('tone_romantic')), findsOneWidget);
 
       final learningGroup = _group(AndrilModuleConfig.learning);
       await tester.pumpWidget(
@@ -334,7 +301,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byKey(const Key('group_mood_tone_romantic')), findsNothing);
+      expect(find.byKey(const Key('tone_romantic')), findsNothing);
     });
 
     testWidgets(

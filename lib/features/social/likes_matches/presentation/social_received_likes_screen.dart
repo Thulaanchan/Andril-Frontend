@@ -29,7 +29,8 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
   void initState() {
     super.initState();
     widget.viewModel.addListener(_onViewModelChanged);
-    if (widget.viewModel.status == SocialRelationshipViewStatus.initial) {
+    if (widget.viewModel.usesMinimalLists ||
+        widget.viewModel.status == SocialRelationshipViewStatus.initial) {
       widget.viewModel.loadReceivedLikes();
     }
   }
@@ -40,6 +41,9 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
     if (oldWidget.viewModel != widget.viewModel) {
       oldWidget.viewModel.removeListener(_onViewModelChanged);
       widget.viewModel.addListener(_onViewModelChanged);
+      if (widget.viewModel.usesMinimalLists) {
+        widget.viewModel.loadReceivedLikes();
+      }
     }
   }
 
@@ -64,7 +68,8 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
           icon: const Icon(Icons.refresh_rounded),
           tooltip: 'Refresh',
           onPressed:
-              vm.isLoading ? null : () => vm.loadReceivedLikes(refresh: true),
+              vm.isLoading || vm.isReceivedDecisionInProgress
+                  ? null : () => vm.loadReceivedLikes(refresh: true),
         ),
       ],
       body: _buildBody(context, vm),
@@ -72,7 +77,8 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
   }
 
   Widget _buildBody(BuildContext context, SocialRelationshipViewModel vm) {
-    if (vm.isAccessDenied) {
+    if (vm.isAccessDenied ||
+        (vm.usesMinimalLists && !vm.hasMinimalListAccess)) {
       return _stateCard(
         icon: Icons.lock_outline_rounded,
         title: 'Access Restricted',
@@ -99,6 +105,69 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
         message: vm.errorMessage ?? 'An unexpected error occurred.',
         actionLabel: 'Try Again',
         onAction: () => vm.loadReceivedLikes(refresh: true),
+      );
+    }
+    if (vm.usesMinimalLists) {
+      if (vm.isLoading) return const Center(child: CircularProgressIndicator());
+      final entries = vm.receivedMinimalEntries;
+      if (entries.isEmpty) return _emptyState();
+      return RefreshIndicator(
+        onRefresh: () => vm.loadReceivedLikes(refresh: true),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          children: [
+            const Text('Received Likes', style: SocialPrototypeTypography.sectionTitle),
+            const SizedBox(height: 12),
+            for (final entry in entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SocialRelationshipPrototypeCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.person_outline),
+                        title: Text(entry.displayName),
+                        subtitle: const Text('Disclosed interest · no chat access'),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              key: Key('received_pass_' + entry.profileId),
+                              onPressed: vm.isReceivedDecisionInProgress ? null : () =>
+                                  vm.respondToReceivedMinimal(
+                                    targetProfileId: entry.profileId, isPositive: false,
+                                  ),
+                              child: const Text('Pass'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton(
+                              key: Key('received_like_' + entry.profileId),
+                              onPressed: vm.isReceivedDecisionInProgress ? null : () =>
+                                  vm.respondToReceivedMinimal(
+                                    targetProfileId: entry.profileId, isPositive: true,
+                                  ),
+                              child: const Text('Like Back'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (vm.hasNextReceivedPage)
+              OutlinedButton(
+                onPressed: vm.isReceivedDecisionInProgress ? null : () =>
+                    vm.loadMinimalList(mutual: false, received: true, next: true),
+                child: const Text('Next page'),
+              ),
+          ],
+        ),
       );
     }
     if (vm.isLoading && vm.receivedLikes.isEmpty) {
@@ -295,7 +364,7 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'When other members express interest in your profile, they will appear here.',
+                'New likes appear here only when the sender explicitly authorizes disclosure.',
                 textAlign: TextAlign.center,
                 style: SocialPrototypeTypography.body,
               ),

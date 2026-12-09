@@ -7,6 +7,7 @@ import '../../../themes/social/social_theme.dart';
 import '../../../../features/social/discovery/domain/social_candidate.dart';
 import '../../../../features/social/likes_matches/domain/authorization/social_access_boundary.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_filters_screen.dart';
+import '../../../../features/social/discovery/presentation/social_location_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_viewmodel.dart';
 import '../../../../features/social/discovery/presentation/social_member_photo_gallery_screen.dart';
@@ -17,16 +18,20 @@ import '../../../../features/social/discovery/presentation/social_search_screen.
 import '../../../../features/social/discovery/presentation/social_search_viewmodel.dart';
 import '../../../../features/social/home/screens/social_shell_screen.dart';
 import '../../../../features/common/notifications/domain/notification_request_context.dart';
+import '../../../../features/common/notifications/data/repositories/notifications_http_repository.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 import '../../../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
 import '../../../../features/common/chat/presentation/navigation/group_chat_route_factory.dart';
+import '../../../../features/common/chat/presentation/screens/verified_social_text_chat_screen.dart';
 import '../../../../features/common/live_streaming/presentation/live_streaming_screen.dart';
 import '../../../../features/common/safety_reporting/presentation/safety_report_screen.dart';
+import '../../../../features/social/safety/presentation/social_safety_report_host.dart';
+import '../../../../features/common/chat/domain/contracts/chat_contract.dart';
 import '../../../../features/common/chat/domain/module_config.dart';
 import '../../../themes/social/social_prototype_theme.dart';
-import '../../../../features/social/interests_preferences/domain/social_preferences_model.dart';
 import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_screen.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_screen.dart';
+import '../../../../features/social/interests_preferences/presentation/social_interest_selections_editor.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_viewmodel.dart';
 import '../../../../features/social/likes_matches/domain/social_relationship.dart';
 import '../../../../features/social/likes_matches/presentation/social_connections_screen.dart';
@@ -37,6 +42,7 @@ import '../../../../features/social/likes_matches/presentation/social_relationsh
 import '../../../../features/social/likes_matches/presentation/social_sent_likes_screen.dart';
 import '../../../../features/social/likes_matches/presentation/social_unmatched_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_answers_screen.dart';
+import '../../../../features/social/personality/presentation/screens/personality_recorded_answers_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_intro_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_questionnaire_screen.dart';
 import '../../../../features/social/personality/presentation/screens/personality_review_screen.dart';
@@ -47,6 +53,7 @@ import '../../../../features/social/profile/screens/social_my_profile_screen.dar
 import '../../../../features/social/profile/viewmodels/social_profile_management_viewmodel.dart';
 import '../../../../features/social/profile/viewmodels/social_profile_viewmodel.dart';
 import '../../../../features/social/smart_matching/presentation/social_smart_matching_screen.dart';
+import '../../../../features/social/smart_matching/presentation/social_personality_evidence_screen.dart';
 import '../../../../features/social/zones/group_contracts/social_zone.dart';
 import '../../../../features/social/zones/group_contracts/social_zone_management.dart';
 import '../../../../features/social/zones/presentation/social_create_zone_screen.dart';
@@ -57,6 +64,8 @@ import '../../../../features/social/zones/presentation/social_zone_management_sc
 import '../../../../features/social/zones/presentation/social_zone_members_screen.dart';
 import '../../../../features/social/zones/presentation/social_zone_moderation_screen.dart';
 import '../../../../features/social/zones/presentation/social_zones_screen.dart';
+import '../../../../features/social/zones/presentation/social_zone_read_screen.dart';
+import '../../../../features/social/zones/presentation/social_zone_configuration_screen.dart';
 import '../../../dependencies/registrations/social/social_dependencies.dart';
 import 'social_routes.dart';
 
@@ -102,6 +111,8 @@ class SocialAccessDeniedScreen extends StatelessWidget {
 class SocialRouter {
   final SocialDependenciesScope scope;
   final ValueChanged<String>? onChatHandoff;
+  /// M4-owned production route accepting an authorized conversation ID.
+  final ValueChanged<String>? onVerifiedConversation;
   final ValueChanged<SocialRelationship>? onMutualMatchSendMessage;
   final ValueChanged<int>? onChatDestinationSelected;
   final ValueChanged<int> Function(BuildContext)? chatDestinationHandlerBuilder;
@@ -117,6 +128,7 @@ class SocialRouter {
   const SocialRouter({
     required this.scope,
     this.onChatHandoff,
+    this.onVerifiedConversation,
     this.onMutualMatchSendMessage,
     this.onChatDestinationSelected,
     this.chatDestinationHandlerBuilder,
@@ -127,6 +139,59 @@ class SocialRouter {
     this.liveViewerAuthority,
     this.onSubmitMemberReport,
   });
+
+  Widget _buildPreferencesScreen() {
+    final interests = scope.createInterestSelectionsRepository();
+    if (interests != null) {
+      return SocialInterestSelectionsEditor(
+        repository: interests,
+        onOpenMatchingPreferences: (context) {
+          if (!interests.isCurrent) return;
+          Navigator.of(context).pushNamed(SocialRoutes.discoveryFilters);
+        },
+        authorizationChanges: Listenable.merge([
+          scope.sessionController,
+          scope.notificationAuthorizationChanges,
+        ]),
+      );
+    }
+    return Builder(
+      builder: (context) {
+      final vm = scope.preferencesViewModel;
+      return FutureBuilder<void>(
+        future: vm.loadPreferences(),
+        builder: (context, snapshot) {
+          if (!scope.isSocialAuthorized) {
+            return const SocialAccessDeniedScreen();
+          }
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              backgroundColor: AndrilSocialColors.cream,
+              body: SafeArea(
+                  child: Center(child: CircularProgressIndicator())),
+            );
+          }
+          final loaded = vm.status == SocialPreferencesStatus.ready ||
+              vm.status == SocialPreferencesStatus.success;
+          final hasApi = scope.notificationApiClient != null;
+          return SocialPreferencesScreen(
+            initialPreferences: loaded ? vm.preferences : null,
+            initialErrorMessage: !loaded
+                ? 'Preferences could not be loaded. Saving is unavailable right now.'
+                : (hasApi
+                    ? null
+                    : 'Saving Social preferences is unavailable until the service is connected.'),
+            onBack: () => Navigator.of(context).maybePop(),
+            onSave: hasApi
+                ? (updated) => vm.savePreferences(updated)
+                : (_) async => false,
+            onContinue: (_) => Navigator.of(context).maybePop(),
+          );
+        },
+      );
+    },
+    );
+  }
 
   /// Generates a [Route] for the given [RouteSettings].
   Route<dynamic> onGenerateRoute(RouteSettings settings) {
@@ -162,25 +227,16 @@ class SocialRouter {
     }
 
     final args = settings.arguments;
-    final notificationRoutes = notifications ?? _trustedNotifications();
 
     final Widget screen = switch (path) {
       SocialRoutes.home => Builder(
           builder: (context) => SocialShellScreen(
             scope: scope,
             onChatHandoff: onChatHandoff,
-            onNotificationsTap: () => Navigator.of(context).push<void>(
+            loadUnreadIndicator: _readUnreadIndicator,
+            openNotificationInbox: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
-                builder: (context) => Theme(
-                  data: SocialPrototypeTheme.lightTheme,
-                  child: notificationRoutes?.build(
-                        context,
-                        NotificationModule.social,
-                      ) ??
-                      const NotificationsUnavailableScreen(
-                        module: NotificationModule.social,
-                      ),
-                ),
+                builder: buildNotificationInbox,
               ),
             ),
             onChatDestinationSelected:
@@ -199,6 +255,7 @@ class SocialRouter {
                 : scope.createDiscoveryViewModel(),
             onViewProfileDetails: (candidate) => Navigator.of(context)
                 .pushNamed(SocialRoutes.memberProfile, arguments: candidate),
+            onOpenFilters: () => Navigator.of(context).pushNamed(SocialRoutes.discoveryFilters),
           ),
         ),
       SocialRoutes.memberProfile => args is SocialCandidate
@@ -222,6 +279,13 @@ class SocialRouter {
                           },
                         ),
                 onReport: args.id.trim().isEmpty
+                    ? null
+                    : () => Navigator.of(context).pushNamed(
+                          SocialRoutes.reportMember,
+                          arguments: args,
+                        ),
+                onBlock: args.id.trim().isEmpty ||
+                        scope.createSocialSafetyRepository() == null
                     ? null
                     : () => Navigator.of(context).pushNamed(
                           SocialRoutes.reportMember,
@@ -270,8 +334,36 @@ class SocialRouter {
       SocialRoutes.savedProfiles => SocialSavedProfilesScreen(
           savedProfiles: args is List<SocialCandidate> ? args : const [],
         ),
-      SocialRoutes.discoveryFilters => SocialDiscoveryFiltersScreen(
-          initialFilters: args is SocialPreferencesModel ? args : null,
+      SocialRoutes.discoveryFilters => Builder(
+          builder: (context) {
+            final vm = scope.createDiscoveryViewModel();
+            final owner = vm.sessionController?.backendSession;
+            return SocialDiscoveryFiltersScreen(
+              onOpenLocation: scope.notificationApiClient == null ? null : () {
+                if (scope.isDisposed || !scope.isSocialAuthorized) return;
+                final repository = scope.createSocialLocationRepository();
+                if (repository == null) return;
+                Navigator.of(context).push<void>(MaterialPageRoute(
+                  builder: (_) => SocialLocationScreen(
+                    repository: repository,
+                    authorizationChanges: Listenable.merge([
+                      scope.sessionController,
+                      scope.notificationAuthorizationChanges,
+                    ]),
+                  ),
+                ));
+              },
+              initialFilters: vm.activeFilters,
+              initialMinimumDistance: vm.committedMinimumDistance,
+              initialDiscoverable: vm.committedDiscoverable,
+              onCancel: () => Navigator.of(context).maybePop(),
+              onSave: (draft, minimum, visible) async {
+                if (scope.isDisposed || !scope.isSocialAuthorized || owner == null ||
+                    owner != vm.sessionController?.backendSession) return false;
+                return vm.saveMatchingFilters(draft, minimum, visible);
+              },
+            );
+          },
         ),
       SocialRoutes.search => SocialSearchScreen(
           viewModel: args is SocialSearchViewModel
@@ -285,6 +377,49 @@ class SocialRouter {
                 : scope.createRelationshipViewModel(),
             onOpenChat:
                 connectionsChatHandlerBuilder?.call(context) ?? onChatHandoff,
+            onPrepareConversation: onVerifiedConversation == null &&
+                (scope.notificationApiClient == null || datingProfileId == null)
+                ? null : (entry) async {
+                  final matchId = entry.matchId;
+                  if (matchId == null || scope.isDisposed ||
+                      !scope.isSocialAuthorized) return;
+                  final session = scope.sessionController;
+                  final owner = session?.backendSession;
+                  final evidence = scope.accessEvidence;
+                  final profile = datingProfileId?.call();
+                  final api = scope.notificationApiClient;
+                  bool current() => !scope.isDisposed &&
+                      scope.isSocialAuthorized && scope.accessEvidence == evidence &&
+                      owner != null && session?.backendSession == owner &&
+                      session?.activeModule == 'social' &&
+                      session?.isModuleHomeAuthorized('social') == true &&
+                      datingProfileId?.call() == profile;
+                  if (!current()) return;
+                  final id = await scope.prepareMatchConversation(entry.profileId, matchId);
+                  if (!context.mounted || !current()) return;
+                  if (onVerifiedConversation != null) {
+                    onVerifiedConversation!(id);
+                    return;
+                  }
+                  if (session == null || owner == null || api == null ||
+                      profile == null || profile == entry.profileId) return;
+                  await Navigator.of(context).push<void>(MaterialPageRoute(
+                    builder: (_) => VerifiedSocialTextChatScreen(
+                      api: api, owner: owner, ownProfileId: profile,
+                      peerProfileId: entry.profileId, conversationId: id,
+                      onBuyCoins: () {
+                        if (!context.mounted || !current()) return;
+                        final route = SettingsRoutes.onGenerateRoute(
+                          const RouteSettings(name: SettingsRoutes.coinWallet),
+                          session: session, apiClient: api);
+                        if (route != null) Navigator.of(context).push(route);
+                      },
+                      authorizationChanges: Listenable.merge([
+                        session, scope.notificationAuthorizationChanges,
+                      ]), isAuthorized: current,
+                    ),
+                  ));
+                },
           ),
         ),
       SocialRoutes.likes ||
@@ -318,57 +453,65 @@ class SocialRouter {
       SocialRoutes.unmatched => SocialUnmatchedScreen(
           targetName: args is String ? args : 'Member',
         ),
-      SocialRoutes.preferences => Builder(
+      SocialRoutes.preferences => _buildPreferencesScreen(),
+      SocialRoutes.discoveryLanguages => const SocialDiscoveryLanguagesScreen(),
+      SocialRoutes.zones => Builder(
           builder: (context) {
-            final vm = scope.preferencesViewModel;
-            return FutureBuilder<void>(
-              future: vm.loadPreferences(),
-              builder: (context, snapshot) {
-                if (!scope.isSocialAuthorized) {
-                  return const SocialAccessDeniedScreen();
-                }
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Scaffold(
-                    backgroundColor: AndrilSocialColors.cream,
-                    body: SafeArea(
-                        child: Center(child: CircularProgressIndicator())),
-                  );
-                }
-                final loaded = vm.status == SocialPreferencesStatus.ready ||
-                    vm.status == SocialPreferencesStatus.success;
-                return SocialPreferencesScreen(
-                  initialPreferences: loaded ? vm.preferences : null,
-                  initialErrorMessage: loaded
-                      ? 'Saving Social preferences is unavailable until the service is connected.'
-                      : 'Preferences could not be loaded. Saving is unavailable right now.',
-                  onBack: () => Navigator.of(context).maybePop(),
-                  // The repository currently acknowledges only an in-memory cache
-                  // update. Do not present that as a persisted account preference.
-                  onSave: (_) async => false,
-                  onContinue: (_) => Navigator.of(context).maybePop(),
-                );
-              },
+            final repository = scope.createZoneReadRepository();
+            if (repository != null) {
+              return SocialZoneReadScreen(
+                repository: repository,
+                authorizationChanges: Listenable.merge([
+                  scope.sessionController, scope.notificationAuthorizationChanges,
+                ]),
+                onCreateZone: () => Navigator.of(context).pushNamed(SocialRoutes.createZone),
+                onMyZones: () => Navigator.of(context).pushNamed(SocialRoutes.myZones),
+              );
+            }
+            return SocialZonesScreen(
+              viewModel: scope.zonesViewModel,
+              onZoneSelected: (zone) => Navigator.of(context)
+                  .pushNamed(SocialRoutes.zoneDetails, arguments: zone),
+              onCreateZone: () =>
+                  Navigator.of(context).pushNamed(SocialRoutes.createZone),
+              onMyZones: () =>
+                  Navigator.of(context).pushNamed(SocialRoutes.myZones),
             );
           },
         ),
-      SocialRoutes.discoveryLanguages => const SocialDiscoveryLanguagesScreen(),
-      SocialRoutes.zones => Builder(
-          builder: (context) => SocialZonesScreen(
-            viewModel: scope.zonesViewModel,
-            onZoneSelected: (zone) => Navigator.of(context)
-                .pushNamed(SocialRoutes.zoneDetails, arguments: zone),
-            onCreateZone: () =>
-                Navigator.of(context).pushNamed(SocialRoutes.createZone),
-            onMyZones: () =>
-                Navigator.of(context).pushNamed(SocialRoutes.myZones),
-          ),
-        ),
-      SocialRoutes.zoneDiscovery => SocialZoneDiscoveryScreen(
-          viewModel: scope.zonesViewModel,
+      SocialRoutes.zoneDiscovery => Builder(
+          builder: (context) {
+            final repository = scope.createZoneReadRepository();
+            return repository == null
+                ? SocialZoneDiscoveryScreen(viewModel: scope.zonesViewModel)
+                : SocialZoneReadScreen(
+                    repository: repository,
+                    authorizationChanges: Listenable.merge([
+                      scope.sessionController, scope.notificationAuthorizationChanges,
+                    ]),
+                  );
+          },
         ),
       SocialRoutes.zoneDetails => args is SocialZone
           ? Builder(
-              builder: (context) => SocialZoneDetailsScreen(
+              builder: (context) {
+                final repository = scope.createZoneReadRepository();
+                if (repository != null) {
+                  return SocialZoneReadScreen(
+                    repository: repository,
+                    authorizationChanges: Listenable.merge([
+                      scope.sessionController, scope.notificationAuthorizationChanges,
+                    ]),
+                    zoneId: args.id,
+                    onConfigure: _canOpenZone(args, ZoneManagementPermission.editDetails)
+                        ? () async {
+                            await Navigator.of(context).pushNamed<void>(
+                                SocialRoutes.zoneManagement, arguments: args);
+                          }
+                        : null,
+                  );
+                }
+                return SocialZoneDetailsScreen(
                 zone: args,
                 viewModel: scope.zonesViewModel,
                 onMembersPressed: _canOpenZone(
@@ -399,7 +542,8 @@ class SocialRouter {
                           arguments: args,
                         )
                     : null,
-              ),
+              );
+              },
             )
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
       SocialRoutes.zoneMembers => args is SocialZone
@@ -413,7 +557,20 @@ class SocialRouter {
       SocialRoutes.zoneManagement => args is SocialZone
           ? _canOpenZone(args, ZoneManagementPermission.editDetails)
               ? Builder(
-                  builder: (context) => SocialZoneManagementScreen(
+                  builder: (context) {
+                    final repository = scope.createZoneReadRepository();
+                    if (repository != null) {
+                      return SocialZoneConfigurationScreen(
+                        repository: repository,
+                        authorizationChanges: Listenable.merge([
+                          scope.sessionController, scope.notificationAuthorizationChanges,
+                        ]),
+                        zoneId: args.id,
+                        hasHostAuthority: () => !scope.isDisposed &&
+                            _canOpenZone(args, ZoneManagementPermission.editDetails),
+                      );
+                    }
+                    return SocialZoneManagementScreen(
                         zone: args,
                         viewModel: scope.zoneManagementViewModel,
                         onManageMembers: () => Navigator.of(context).pushNamed(
@@ -425,7 +582,8 @@ class SocialRouter {
                                 SocialRoutes.zoneModeration,
                                 arguments: args)
                             : null,
-                      ))
+                      );
+                  })
               : const SocialAccessDeniedScreen()
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
       SocialRoutes.zoneModeration => args is SocialZone
@@ -436,15 +594,24 @@ class SocialRouter {
                 )
               : const SocialAccessDeniedScreen()
           : SocialZonesScreen(viewModel: scope.zonesViewModel),
-      SocialRoutes.createZone => SocialCreateZoneScreen(
-          viewModel: scope.zoneManagementViewModel,
+      SocialRoutes.createZone => Builder(
+          builder: (context) {
+            final repository = scope.createZoneReadRepository();
+            return repository == null
+                ? SocialCreateZoneScreen(viewModel: scope.zoneManagementViewModel)
+                : SocialZoneConfigurationScreen(
+                    repository: repository,
+                    authorizationChanges: Listenable.merge([
+                      scope.sessionController, scope.notificationAuthorizationChanges,
+                    ]),
+                  );
+          },
         ),
       SocialRoutes.myZones => SocialMyZonesScreen(
           viewModel: scope.zonesViewModel,
         ),
       SocialRoutes.groupMessages => args is SocialZone && args.isJoined
-          ? GroupChatRouteFactory.productionConversation(
-              AndrilModuleConfig.social)
+          ? _buildGroupMessagesRoute(args)
           : const SocialAccessDeniedScreen(),
       SocialRoutes.liveViewer => args is SocialZone &&
               args.isJoined &&
@@ -458,12 +625,39 @@ class SocialRouter {
           : const SocialAccessDeniedScreen(),
       SocialRoutes.reportMember =>
         args is SocialCandidate && args.id.trim().isNotEmpty
-            ? SafetyReportScreen(
-                module: AndrilModuleType.social,
-                targetId: args.id,
-                targetLabel: args.displayName,
-                onSubmit: onSubmitMemberReport,
-              )
+            ? (onSubmitMemberReport != null
+                ? SafetyReportScreen(
+                    module: AndrilModuleType.social,
+                    targetId: args.id,
+                    targetLabel: args.displayName,
+                    onSubmit: onSubmitMemberReport,
+                  )
+                : Builder(
+                    builder: (context) {
+                      final repo = scope.createSocialSafetyRepository();
+                      if (repo == null) {
+                        return SafetyReportScreen(
+                          module: AndrilModuleType.social,
+                          targetId: args.id,
+                          targetLabel: args.displayName,
+                        );
+                      }
+                      final session = scope.sessionController;
+                      return SocialSafetyReportHost(
+                        repository: repo,
+                        targetProfileId: args.id,
+                        targetLabel: args.displayName,
+                        isAuthorized: () =>
+                            !scope.isDisposed && scope.isSocialAuthorized,
+                        authorizationChanges: session == null
+                            ? scope.notificationAuthorizationChanges
+                            : Listenable.merge([
+                                session,
+                                scope.notificationAuthorizationChanges,
+                              ]),
+                      );
+                    },
+                  ))
             : const SocialAccessDeniedScreen(),
       SocialRoutes.personalityIntro => Builder(
           builder: (context) => PersonalityIntroScreen(
@@ -472,6 +666,23 @@ class SocialRouter {
               arguments: scope.createPersonalityQuestionnaireViewModel(),
             ),
             onSkip: () => Navigator.of(context).maybePop(),
+            onRecordSkip: scope.notificationApiClient == null
+                ? null
+                : () {
+                    if (scope.isDisposed || !scope.isSocialAuthorized) return;
+                    final repo = scope.createPrivateQuestionnaireRepository();
+                    if (repo == null) return;
+                    Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => PersonalityRecordedAnswersScreen(
+                        repository: repo,
+                        authorizationChanges: Listenable.merge([
+                          scope.sessionController,
+                          scope.notificationAuthorizationChanges,
+                        ]),
+                        recordSkip: true,
+                      ),
+                    ));
+                  },
           ),
         ),
       SocialRoutes.personalityQuestionnaire => Builder(
@@ -496,6 +707,15 @@ class SocialRouter {
                   args.goToQuestion(index);
                   Navigator.of(context).maybePop();
                 },
+                onPersist: scope.notificationApiClient == null
+                    ? null
+                    : () async {
+                        if (scope.isDisposed || !scope.isSocialAuthorized ||
+                            !identical(args, scope.createPersonalityQuestionnaireViewModel())) {
+                          return false;
+                        }
+                        return args.submitAnswers();
+                      },
                 onDone: () => Navigator.of(context).popUntil(
                   (route) =>
                       route.settings.name == SocialRoutes.home || route.isFirst,
@@ -503,11 +723,43 @@ class SocialRouter {
               ),
             )
           : const SocialAccessDeniedScreen(),
-      SocialRoutes.personalityAnswers =>
-        args is PersonalityQuestionnaireViewModel
-            ? PersonalityAnswersScreen(viewModel: args)
-            : const SocialAccessDeniedScreen(),
-      SocialRoutes.smartMatching => const SocialSmartMatchingScreen(),
+      SocialRoutes.personalityAnswers => Builder(
+          builder: (context) {
+            final repo = scope.createPrivateQuestionnaireRepository();
+            if (repo == null) {
+              return args is PersonalityQuestionnaireViewModel
+                  ? PersonalityAnswersScreen(viewModel: args)
+                  : const SocialAccessDeniedScreen();
+            }
+            return PersonalityRecordedAnswersScreen(
+              repository: repo,
+              authorizationChanges: Listenable.merge([
+                scope.sessionController,
+                scope.notificationAuthorizationChanges,
+              ]),
+            );
+          },
+        ),
+      SocialRoutes.smartMatching => Builder(
+          builder: (context) => SocialSmartMatchingScreen(
+            onOpenOwnPersonality: scope.notificationApiClient == null
+                ? null
+                : () {
+                    if (scope.isDisposed || !scope.isSocialAuthorized) return;
+                    final repo = scope.createPersonalityEvidenceRepository();
+                    if (repo == null) return;
+                    Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => SocialPersonalityEvidenceScreen(
+                        repository: repo,
+                        authorizationChanges: Listenable.merge([
+                          scope.sessionController,
+                          scope.notificationAuthorizationChanges,
+                        ]),
+                      ),
+                    ));
+                  },
+          ),
+        ),
       SocialRoutes.myProfile => args is SocialProfileManagementViewModel
           ? SocialMyProfileScreen(viewModel: args)
           : SocialMyProfileScreen(
@@ -558,6 +810,45 @@ class SocialRouter {
         evidence.hasPermission(permission);
   }
 
+  Widget buildNotificationInbox(BuildContext context) => Theme(
+        data: SocialPrototypeTheme.lightTheme,
+        child: (notifications ?? _trustedNotifications())
+                ?.build(context, NotificationModule.social) ??
+            const NotificationsUnavailableScreen(
+                module: NotificationModule.social),
+      );
+
+  Future<bool?> _readUnreadIndicator() async {
+    if (scope.isDisposed || !scope.isSocialAuthorized) return null;
+    final factory = notifications ?? _trustedNotifications();
+    if (factory == null) return null;
+    final session = factory.sessionController;
+    final owner = session.backendSession;
+    final profile = factory.moduleProfileId(NotificationModule.social)?.trim();
+    bool current() => !scope.isDisposed && scope.isSocialAuthorized &&
+        owner != null && session.backendSession == owner &&
+        session.activeModule == 'social' &&
+        session.isModuleHomeAuthorized('social') &&
+        profile != null && profile.isNotEmpty &&
+        factory.moduleProfileId(NotificationModule.social)?.trim() == profile;
+    if (!current() || owner == null || profile == null) return null;
+    try {
+      final items = await NotificationsHttpRepository(
+        sessionController: session, apiClient: factory.apiClient,
+      ).listNotifications(
+        context: NotificationRequestContext(
+          module: NotificationModule.social, moduleProfileId: profile, session: owner,
+        ),
+        maxItems: 100,
+      );
+      if (!current()) return null;
+      // A bounded list can prove an unread item exists, not a total unread count.
+      return items.any((item) => !item.isRead) ? true : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   NotificationsRouteFactory? _trustedNotifications() {
     if (!scope.isSocialAuthorized) return null;
     final session = scope.sessionController;
@@ -572,6 +863,51 @@ class SocialRouter {
       // profile binding. Access evidence userId is an account subject.
       moduleProfileId: (module) =>
           module == NotificationModule.social ? datingProfileId?.call() : null,
+    );
+  }
+
+  Widget _buildGroupMessagesRoute(SocialZone zone) {
+    final session = scope.sessionController;
+    final owner = session?.backendSession;
+    final api = scope.notificationApiClient;
+    final profile = datingProfileId?.call();
+    final evidence = scope.accessEvidence;
+    String? canonicalGroupId;
+    try {
+      canonicalGroupId = canonicalChatId(zone.id);
+    } catch (_) {
+      canonicalGroupId = null;
+    }
+    if (session == null ||
+        owner == null ||
+        api == null ||
+        profile == null ||
+        evidence == null ||
+        canonicalGroupId == null) {
+      return GroupChatRouteFactory.productionConversation(
+        AndrilModuleConfig.social,
+      );
+    }
+    return GroupChatRouteFactory.verifiedConversation(
+      api: api,
+      owner: owner,
+      module: AndrilModuleType.social,
+      ownProfileId: profile,
+      conversationId: canonicalGroupId,
+      groupId: canonicalGroupId,
+      title: zone.name,
+      authorizationChanges: Listenable.merge([
+        session,
+        scope.notificationAuthorizationChanges,
+      ]),
+      isAuthorized: () =>
+          !scope.isDisposed &&
+          scope.isSocialAuthorized &&
+          scope.accessEvidence == evidence &&
+          session.backendSession == owner &&
+          session.activeModule == 'social' &&
+          session.isModuleHomeAuthorized('social') &&
+          datingProfileId?.call() == profile,
     );
   }
 }

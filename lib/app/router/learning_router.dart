@@ -11,9 +11,11 @@ import '../../features/common/notifications/presentation/screens/notifications_r
 import '../../features/common/notifications/presentation/screens/notifications_unavailable_screen.dart';
 
 import '../../core/security/session/session_controller.dart';
+import '../../features/common/chat/domain/contracts/chat_contract.dart';
 import '../../features/common/chat/domain/module_config.dart';
 import '../../features/common/chat/presentation/lifecycle/module_chat_lifecycle.dart';
 import '../../features/common/chat/presentation/navigation/chat_navigation_contract.dart';
+import '../../features/common/chat/presentation/navigation/group_chat_route_factory.dart';
 import '../../features/common/chat/presentation/screens/andril_chat_screen.dart';
 import '../../features/common/chat/presentation/screens/andril_chats_list_screen.dart';
 import '../../features/common/chat/preview/main_app_chat_route_preview.dart';
@@ -52,6 +54,7 @@ import '../../features/learning/profile/screens/learning_profile_route_notice.da
 import '../../features/learning/profile/screens/learning_profile_owner_screen.dart';
 import '../../features/learning/profile/screens/learning_welcome_screen.dart';
 import '../../features/learning/skill_exchange/presentation/screens/skill_exchange_hub_screen.dart';
+import '../../features/learning/skill_exchange/presentation/widgets/learning_skill_exchange_route_entry.dart';
 import '../../features/shared/presentation/scaffolds/learning_scaffold.dart';
 import '../dependencies/registrations/learning/learning_dependencies.dart';
 import '../themes/learning/learning_colors.dart';
@@ -405,19 +408,32 @@ GoRouter createLearningRouter({
       GoRoute(
         path: '/learning/skill-exchange',
         name: 'learning-skill-exchange',
-        builder: (context, state) => SkillExchangeHubScreen(
-          currentUserId: '',
-          currentAccountId: '',
-          currentDisplayName: '',
-          userSkillsToShare: const [],
-          userSkillsToLearn: const [],
-          initialPartners: const [],
-          initialExchanges: const [],
-          isLearningActivated: accessPolicy.isLearningActivated,
-          isUnavailable: true,
-          onOpenPacts: () => context.go('/learning/pacts'),
-          onBack: () => context.go('/learning/home'),
-        ),
+        builder: (context, state) {
+          if (dependencies != null &&
+              accessPolicy.isAuthenticated &&
+              accessPolicy.isLearningActivated) {
+            return LearningSkillExchangeRouteEntry(
+              repositoryBuilder: dependencies.createSkillExchangeRepository,
+              currentUserId: dependencies.currentLearningProfileId ?? '',
+              isLearningActivated: accessPolicy.isLearningActivated,
+              onOpenPacts: () => context.go('/learning/pacts'),
+              onBack: () => context.go('/learning/home'),
+            );
+          }
+          return SkillExchangeHubScreen(
+            currentUserId: '',
+            currentAccountId: '',
+            currentDisplayName: '',
+            userSkillsToShare: const [],
+            userSkillsToLearn: const [],
+            initialPartners: const [],
+            initialExchanges: const [],
+            isLearningActivated: accessPolicy.isLearningActivated,
+            isUnavailable: true,
+            onOpenPacts: () => context.go('/learning/pacts'),
+            onBack: () => context.go('/learning/home'),
+          );
+        },
       ),
       GoRoute(
         path: '/learning/classrooms/hub',
@@ -502,7 +518,14 @@ GoRouter createLearningRouter({
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return LearningScaffold(navigationShell: navigationShell);
+          final chatEntry = state.uri.path == '/learning/chat';
+          return LearningScaffold(
+              navigationShell: navigationShell,
+              roundedNavigation: chatEntry,
+              appBar: chatEntry
+                  ? const PreferredSize(
+                      preferredSize: Size.zero, child: SizedBox.shrink())
+                  : null);
         },
         branches: [
           StatefulShellBranch(
@@ -590,6 +613,9 @@ GoRouter createLearningRouter({
                   final list = AndrilChatsListScreen(
                     key: const ValueKey('learning_chats_list_screen'),
                     moduleConfig: AndrilModuleConfig.learning,
+                    showPreviewBadge: chatPreview != null,
+                    onNotificationsTap: () =>
+                        context.push('/learning/notifications'),
                     onOpenConversation: (item) {
                       if (!context.mounted ||
                           chatPreview == null ||
@@ -620,6 +646,40 @@ GoRouter createLearningRouter({
                     builder: (context, state) {
                       final conversationId =
                           state.pathParameters['conversationId'];
+                      final api = dependencies?.apiClient;
+                      final session = dependencies?.sessionController;
+                      final owner = session?.backendSession;
+                      final ownProfileId =
+                          dependencies?.currentLearningProfileId;
+                      String? canonicalId;
+                      if (conversationId != null) {
+                        try {
+                          canonicalId = canonicalChatId(conversationId);
+                        } catch (_) {
+                          canonicalId = null;
+                        }
+                      }
+                      if (api != null &&
+                          session != null &&
+                          owner != null &&
+                          ownProfileId != null &&
+                          canonicalId != null) {
+                        return GroupChatRouteFactory.verifiedConversation(
+                          api: api,
+                          owner: owner,
+                          module: AndrilModuleType.learning,
+                          ownProfileId: ownProfileId,
+                          conversationId: canonicalId,
+                          groupId: canonicalId,
+                          title: 'Learning Chat',
+                          authorizationChanges: session,
+                          isAuthorized: () =>
+                              !dependencies!.isDisposed &&
+                              accessPolicy.isAuthenticated &&
+                              accessPolicy.isLearningActivated &&
+                              session.backendSession == owner,
+                        );
+                      }
                       final partnerExtra = state.extra is AndrilModuleProfile
                           ? state.extra as AndrilModuleProfile
                           : null;

@@ -28,7 +28,8 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
   void initState() {
     super.initState();
     widget.viewModel.addListener(_onViewModelChanged);
-    if (widget.viewModel.status == SocialRelationshipViewStatus.initial) {
+    if (widget.viewModel.usesMinimalLists ||
+        widget.viewModel.status == SocialRelationshipViewStatus.initial) {
       widget.viewModel.loadSentLikes();
     }
   }
@@ -71,7 +72,8 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
   }
 
   Widget _buildBody(BuildContext context, SocialRelationshipViewModel vm) {
-    if (vm.isAccessDenied) {
+    if (vm.isAccessDenied ||
+        (vm.usesMinimalLists && !vm.hasMinimalListAccess)) {
       return _stateCard(
         icon: Icons.lock_outline_rounded,
         title: 'Access Restricted',
@@ -98,6 +100,41 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
         message: vm.errorMessage ?? 'An unexpected error occurred.',
         actionLabel: 'Try Again',
         onAction: () => vm.loadSentLikes(refresh: true),
+      );
+    }
+    if (vm.usesMinimalLists) {
+      if (vm.isLoading) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      final entries = vm.minimalEntries(mutual: false);
+      if (entries.isEmpty) return _emptyState();
+      return RefreshIndicator(
+        onRefresh: () => vm.loadSentLikes(refresh: true),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          children: [
+            const Text('Sent Likes',
+                style: SocialPrototypeTypography.sectionTitle),
+            const SizedBox(height: 12),
+            for (final entry in entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SocialRelationshipPrototypeCard(
+                  child: ListTile(
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(entry.displayName),
+                    subtitle: const Text('Interest Sent • No chat access'),
+                  ),
+                ),
+              ),
+            if (vm.hasNextMinimalPage(mutual: false))
+              OutlinedButton(
+                onPressed: () => vm.loadMinimalList(mutual: false, next: true),
+                child: const Text('Next page'),
+              ),
+          ],
+        ),
       );
     }
     if (vm.isLoading && vm.sentLikes.isEmpty) {

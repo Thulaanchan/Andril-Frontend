@@ -65,7 +65,7 @@ class LearningChatTheme extends AndrilChatTheme {
 
   @override
   LinearGradient get giftActionGradient => const LinearGradient(
-        colors: [Color(0xFF008B92), Color(0xFF006D77)],
+        colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
       );
 }
 
@@ -114,7 +114,7 @@ class HobbiesChatTheme extends AndrilChatTheme {
 
   @override
   LinearGradient get giftActionGradient => const LinearGradient(
-        colors: [Color(0xFF02A59A), Color(0xFF008276)],
+        colors: [Color(0xFF16A34A), Color(0xFF15803D)],
       );
 }
 

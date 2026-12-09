@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/security/session/session_controller.dart';
+import '../../features/common/chat/domain/module_config.dart';
+import '../../features/common/chat/presentation/lifecycle/module_chat_lifecycle.dart';
 import '../../shared_core/account/account_handoff_controller.dart';
 import '../../shared_core/account/data/module_profile_binding.dart';
 import '../dependencies/registrations/hobbies/hobbies_dependencies.dart';
@@ -80,6 +82,7 @@ class _HobbiesRouterHost extends StatefulWidget {
 
 class _HobbiesRouterHostState extends State<_HobbiesRouterHost> {
   late final HobbiesDependenciesScope _dependencies;
+  late final ModuleChatLifecycle _chatLifecycle;
   late final GoRouter _router;
 
   @override
@@ -91,6 +94,15 @@ class _HobbiesRouterHostState extends State<_HobbiesRouterHost> {
       hobbiesProfileBinding: widget.binding,
     );
     final profileChanges = Listenable.merge([widget.session, widget.handoff]);
+    _chatLifecycle = ModuleChatLifecycle.preview(
+      session: widget.session,
+      moduleType: AndrilModuleType.hobbies,
+      moduleProfileId: widget.binding.profileId,
+      isModuleActive: () =>
+          widget.handoff.activeModule == 'hobbies' &&
+          widget.session.isModuleHomeAuthorized('hobbies'),
+      changes: widget.handoff,
+    );
     _router = createHobbiesRouter(
       accessPolicy: _BoundHobbiesPolicy(
         widget.session,
@@ -99,7 +111,12 @@ class _HobbiesRouterHostState extends State<_HobbiesRouterHost> {
         isHomeAuthorized: widget.isHomeAuthorized,
       ),
       hobbiesProfileResolver: () => _dependencies.hobbiesProfile,
+      galleryViewModelBuilder: _dependencies.createGalleryViewModel,
+      communityRepositoryBuilder: _dependencies.createCommunityRepository,
+      mapRepositoryBuilder: _dependencies.createMapFlightPointsRepository,
+      clubsRepositoryBuilder: _dependencies.createSharedGroupsRepository,
       currentHobbiesUserIdResolver: () => widget.binding.profileId,
+      chatPreview: _chatLifecycle,
       refreshListenable: profileChanges,
       notificationSessionController: widget.session,
       notificationApiClient: widget.handoff.api,
@@ -111,6 +128,7 @@ class _HobbiesRouterHostState extends State<_HobbiesRouterHost> {
   @override
   void dispose() {
     _router.dispose();
+    _chatLifecycle.dispose();
     _dependencies.dispose();
     super.dispose();
   }

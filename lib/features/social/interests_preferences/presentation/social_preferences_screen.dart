@@ -22,6 +22,9 @@ class SocialPreferencesScreen extends StatefulWidget {
   final ValueChanged<SocialPreferencesModel>? onContinue;
   final Future<bool> Function(SocialPreferencesModel preferences)? onSave;
   final String? initialErrorMessage;
+  final String? initialStatusMessage;
+  final bool interestsOnly;
+  final VoidCallback? onOpenMatchingPreferences;
 
   const SocialPreferencesScreen({
     super.key,
@@ -31,6 +34,9 @@ class SocialPreferencesScreen extends StatefulWidget {
     this.onContinue,
     this.onSave,
     this.initialErrorMessage,
+    this.initialStatusMessage,
+    this.interestsOnly = false,
+    this.onOpenMatchingPreferences,
   });
 
   /// Default approved Social interests catalog items.
@@ -66,7 +72,10 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
   }
 
   List<SocialInterestItem> get _catalog =>
-      widget.interestCatalog ?? SocialPreferencesScreen.defaultSocialInterests;
+      widget.interestCatalog ??
+      (widget.interestsOnly
+          ? const <SocialInterestItem>[]
+          : SocialPreferencesScreen.defaultSocialInterests);
 
   void _toggleInterest(String id) {
     if (_isLoading) return;
@@ -115,7 +124,7 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
   }
 
   Future<void> _handleContinue() async {
-    if (!_preferences.isValid || _isLoading) return;
+    if (!_canSubmit) return;
 
     if (widget.onSave != null) {
       setState(() {
@@ -135,7 +144,9 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
           setState(() {
             _isLoading = false;
             _errorMessage =
-                'Preferences could not be saved. This service is unavailable right now.';
+                widget.interestsOnly
+                    ? 'Interests could not be confirmed. Reload before trying again.'
+                    : 'Preferences could not be saved. This service is unavailable right now.';
           });
         }
       } catch (_) {
@@ -156,9 +167,16 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
     super.dispose();
   }
 
+  bool get _canSubmit => !_isLoading &&
+      (widget.interestsOnly
+          ? widget.interestCatalog != null &&
+              widget.interestCatalog!.isNotEmpty &&
+              widget.onSave != null
+          : _preferences.isValid);
+
   @override
   Widget build(BuildContext context) {
-    final canSubmit = _preferences.isValid && !_isLoading;
+    final canSubmit = _canSubmit;
 
     return SocialProfileSetupFrame(
       preferences: true,
@@ -169,16 +187,32 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_errorMessage != null) _buildErrorBanner(_errorMessage!),
-            _buildAgeSection(),
-            const SizedBox(height: 24.0),
-            _buildDistanceSection(),
-            const SizedBox(height: 24.0),
-            _buildRelationshipGoalsSection(),
-            const SizedBox(height: 24.0),
-            _buildLanguagesSection(),
-            const SizedBox(height: 24.0),
-            _buildShowMeSection(),
-            const SizedBox(height: 32.0),
+            if (widget.initialStatusMessage != null)
+              Text(widget.initialStatusMessage!),
+            if (widget.interestsOnly) ...[
+              Text(
+                widget.onOpenMatchingPreferences == null
+                    ? 'Save Social interests only. Other preferences are not yet available here.'
+                    : 'Save interests and matching preferences separately.',
+              ),
+              if (widget.onOpenMatchingPreferences != null)
+                OutlinedButton(
+                  key: const Key('openMatchingPreferences'),
+                  onPressed: _isLoading ? null : widget.onOpenMatchingPreferences,
+                  child: const Text('Edit Matching Preferences'),
+                ),
+            ] else ...[
+              _buildAgeSection(),
+              const SizedBox(height: 24.0),
+              _buildDistanceSection(),
+              const SizedBox(height: 24.0),
+              _buildRelationshipGoalsSection(),
+              const SizedBox(height: 24.0),
+              _buildLanguagesSection(),
+              const SizedBox(height: 24.0),
+              _buildShowMeSection(),
+              const SizedBox(height: 32.0),
+            ],
             _buildInterestsSection(),
             const SizedBox(height: 24),
             _buildContinueButton(canSubmit),
@@ -229,9 +263,9 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
           spacing: 8,
           runSpacing: 4,
           children: [
-            const Text(
-              'Social Interests *',
-              style: TextStyle(
+            Text(
+              widget.interestsOnly ? 'Social Interests' : 'Social Interests *',
+              style: const TextStyle(
                 fontSize: 15.0,
                 fontWeight: FontWeight.w800,
                 color: SocialPrototypeColors.s01Purple,
@@ -575,9 +609,9 @@ class _SocialPreferencesScreenState extends State<SocialPreferencesScreen> {
                 color: Colors.white,
               ),
             )
-          : const Text(
-              'Save & Continue',
-              style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700),
+          : Text(
+              widget.interestsOnly ? 'Save Interests' : 'Save & Continue',
+              style: const TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700),
             ),
     );
   }

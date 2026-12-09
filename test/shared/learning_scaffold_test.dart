@@ -52,8 +52,8 @@ void main() {
     testWidgets('2. Correct order and labels', (tester) async {
       const expectedLabels = [
         'Home',
-        'Classrooms',
-        'Discover',
+        'Classroom',
+        'Explore',
         'Chat',
         'Profile',
       ];
@@ -172,7 +172,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Discover'));
+      await tester.tap(find.text('Explore'));
       await tester.pumpAndSettle();
 
       expect(selectedTab, 2);
@@ -303,7 +303,7 @@ void main() {
 
       expect(find.text('Branch Home State'), findsOneWidget);
 
-      await tester.tap(find.text('Classrooms'));
+      await tester.tap(find.text('Classroom'));
       await tester.pumpAndSettle();
 
       expect(activeIndex, 1);

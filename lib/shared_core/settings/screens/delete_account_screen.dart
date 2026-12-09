@@ -1,7 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/themes/shared_core/spacing/m2_spacing.dart';
+import '../../../core/constants/app_config.dart';
+import '../../../core/network/api_client/andril_api_client.dart';
 import '../../../core/security/session/session_controller.dart';
+import '../../account/data/account_repository.dart';
 import '../../language_selection/domain/models/app_language.dart';
 import '../localization/settings_localizations.dart';
 import '../viewmodels/settings_access_controller.dart';
@@ -18,10 +23,12 @@ class DeleteAccountScreen extends StatefulWidget {
     super.key,
     required this.session,
     this.language,
+    this.accountRepository,
   });
 
   final SessionController? session;
   final AppLanguage? language;
+  final AccountRepository? accountRepository;
 
   @override
   State<DeleteAccountScreen> createState() => _DeleteAccountScreenState();
@@ -29,6 +36,10 @@ class DeleteAccountScreen extends StatefulWidget {
 
 class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   SettingsAccessController? _access;
+  AccountRepository? _repository;
+  AccountLifecycleSnapshot? _lifecycle;
+  bool _isLoadingLifecycle = false;
+  String? _lifecycleError;
   late final TextEditingController _confirmController;
   bool _acknowledged = false;
   bool _isSubmitting = false;
@@ -40,6 +51,97 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     final session = widget.session;
     if (session != null) {
       _access = SettingsAccessController(session)..addListener(_changed);
+      if (widget.accountRepository != null) {
+        _repository = widget.accountRepository;
+      } else if (session.supportsBackend) {
+        try {
+          _repository = AccountRepository(
+            AndrilApiClient(AppConfig.fromEnvironment(), session),
+          );
+        } catch (_) {
+          _repository = null;
+        }
+      }
+      if (_repository != null && session.backendSession != null) {
+        _loadLifecycle();
+      }
+    }
+  }
+
+  Future<void> _loadLifecycle() async {
+    final repo = _repository;
+    final backendSession = widget.session?.backendSession;
+    if (repo == null || backendSession == null) return;
+    setState(() {
+      _isLoadingLifecycle = true;
+      _lifecycleError = null;
+    });
+    try {
+      final snapshot = await repo.getLifecycle(backendSession);
+      if (!mounted) return;
+      setState(() {
+        _lifecycle = snapshot;
+        _isLoadingLifecycle = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingLifecycle = false;
+        _lifecycleError = 'Unable to load account lifecycle status.';
+      });
+    }
+  }
+
+  static String _newRequestKey() {
+    final rng = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    String hex(int v) => v.toRadixString(16).padLeft(2, '0');
+    final h = bytes.map(hex).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+  }
+
+  Future<void> _runLifecycleTransition(
+    Future<AccountLifecycleSnapshot> Function(
+      AccountRepository repo,
+      BackendSession session,
+      int revision,
+      String requestKey,
+    ) action,
+  ) async {
+    final repo = _repository;
+    final backendSession = widget.session?.backendSession;
+    final revision = _lifecycle?.revision;
+    if (repo == null ||
+        backendSession == null ||
+        revision == null ||
+        _isSubmitting) {
+      return;
+    }
+    setState(() => _isSubmitting = true);
+    try {
+      final updated = await action(
+        repo,
+        backendSession,
+        revision,
+        _newRequestKey(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _lifecycle = updated;
+        _isSubmitting = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Account lifecycle update failed. Please retry.'),
+          ),
+        );
     }
   }
 
@@ -67,6 +169,19 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
   void _handleDelete(SettingsLocalizations strings) {
     if (!_isDeleteAllowed || _isSubmitting) return;
+    if (_repository != null &&
+        widget.session?.backendSession != null &&
+        _lifecycle != null) {
+      _runLifecycleTransition(
+        (repo, session, revision, requestKey) => repo.deleteAccount(
+          session,
+          requestKey: requestKey,
+          expectedRevision: revision,
+          confirmDeletion: true,
+        ),
+      );
+      return;
+    }
 
     showDialog<void>(
       context: context,
@@ -271,6 +386,34 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                         ),
                         const SizedBox(height: M2Spacing.xl),
 
+                        if (_repository != null &&
+                            widget.session?.backendSession != null) ...[
+                          _LifecycleStatusCard(
+                            lifecycle: _lifecycle,
+                            isLoading: _isLoadingLifecycle,
+                            isSubmitting: _isSubmitting,
+                            error: _lifecycleError,
+                            onRetry: _loadLifecycle,
+                            onDeactivate: () => _runLifecycleTransition(
+                              (repo, session, revision, requestKey) =>
+                                  repo.deactivateAccount(
+                                session,
+                                requestKey: requestKey,
+                                expectedRevision: revision,
+                              ),
+                            ),
+                            onReactivate: () => _runLifecycleTransition(
+                              (repo, session, revision, requestKey) =>
+                                  repo.reactivateAccount(
+                                session,
+                                requestKey: requestKey,
+                                expectedRevision: revision,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: M2Spacing.md),
+                        ],
+
                         // Action Button
                         ElevatedButton(
                           key: const ValueKey('delete-account-button'),
@@ -328,6 +471,85 @@ class _ConsequencePoint extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _LifecycleStatusCard extends StatelessWidget {
+  const _LifecycleStatusCard({
+    required this.lifecycle,
+    required this.isLoading,
+    required this.isSubmitting,
+    required this.error,
+    required this.onRetry,
+    required this.onDeactivate,
+    required this.onReactivate,
+  });
+
+  final AccountLifecycleSnapshot? lifecycle;
+  final bool isLoading;
+  final bool isSubmitting;
+  final String? error;
+  final VoidCallback onRetry;
+  final VoidCallback onDeactivate;
+  final VoidCallback onReactivate;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDeactivated = lifecycle != null &&
+        lifecycle!.state.toLowerCase() != 'active';
+    return Container(
+      key: const ValueKey('account-lifecycle-card'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: SettingsStyle.surface(context),
+        borderRadius: SettingsStyle.radius,
+      ),
+      child: isLoading && lifecycle == null
+          ? const Center(child: CircularProgressIndicator())
+          : error != null && lifecycle == null
+              ? Row(
+                  children: [
+                    Expanded(child: Text(error!)),
+                    TextButton(onPressed: onRetry, child: const Text('Retry')),
+                  ],
+                )
+              : lifecycle == null
+                  ? const SizedBox.shrink()
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Lifecycle: ${lifecycle!.state}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              Text(
+                                'Revision ${lifecycle!.revision}',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isDeactivated)
+                          OutlinedButton(
+                            key: const ValueKey('reactivate-account-button'),
+                            onPressed: isSubmitting ? null : onReactivate,
+                            child: const Text('Reactivate'),
+                          )
+                        else
+                          OutlinedButton(
+                            key: const ValueKey('deactivate-account-button'),
+                            onPressed: isSubmitting ? null : onDeactivate,
+                            child: const Text('Deactivate'),
+                          ),
+                      ],
+                    ),
     );
   }
 }

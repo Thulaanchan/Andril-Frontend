@@ -25,8 +25,7 @@ class CoinDot extends StatelessWidget {
   }
 }
 
-/// Exact reproduction of the HTML reference compact 5×2 Virtual Gift Picker Sheet.
-/// Supports module-specific gift catalogs and theme palettes.
+/// Shared five-column gift sheet. Catalogs and action colours remain module-scoped.
 class GiftPickerSheet extends StatelessWidget {
   final int balance;
   final ValueChanged<AndrilGift> onGiftTap;
@@ -66,20 +65,8 @@ class GiftPickerSheet extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
       decoration: const BoxDecoration(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(36)),
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0, .78],
-          colors: [Colors.white, Color(0xFFF5FFFC)],
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33204A41),
-            blurRadius: 35,
-            offset: Offset(0, -8),
-          ),
-        ],
+        borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+        color: Colors.white,
       ),
       child: SafeArea(
         top: false,
@@ -97,7 +84,7 @@ class GiftPickerSheet extends StatelessWidget {
               ),
             ),
 
-            // Header matching HTML: Choose a Gift + gold balance + close.
+            // The active module colour displays the supplied balance.
             Row(
               children: [
                 Expanded(
@@ -115,26 +102,14 @@ class GiftPickerSheet extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Container(
+                  key: const Key('gift_balance_badge'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFFA75B13),
-                        Color(0xFFD99930),
-                        Color(0xFF9B5410),
-                      ],
-                    ),
+                    color: theme.primary,
                     borderRadius: BorderRadius.circular(25),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x4DFFE9A0),
-                        blurRadius: 0,
-                        offset: Offset(0, 1),
-                      ),
-                    ],
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -189,8 +164,7 @@ class GiftPickerSheet extends StatelessWidget {
                     label: 'Send ${gift.name}, ${gift.coins} coins',
                     child: Material(
                       color: Colors.transparent,
-                      elevation: 2,
-                      shadowColor: theme.accent.withValues(alpha: .16),
+                      elevation: 0,
                       borderRadius:
                           BorderRadius.circular(narrowViewport ? 13 : 17),
                       clipBehavior: Clip.antiAlias,
@@ -204,14 +178,9 @@ class GiftPickerSheet extends StatelessWidget {
                             gradient: LinearGradient(
                               colors: [Colors.white, theme.giftTile],
                             ),
-                            border: Border.all(color: const Color(0xFFE2EFED)),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x1C065C4C),
-                                blurRadius: 4,
-                                offset: Offset(0, 3),
-                              ),
-                            ],
+                            border: Border.all(
+                                color: Color.lerp(
+                                    Colors.white, theme.primary, .12)!),
                           ),
                           padding: EdgeInsets.fromLTRB(
                             narrowViewport ? 2 : 3,
@@ -270,30 +239,16 @@ class GiftPickerSheet extends StatelessWidget {
               ),
             ),
 
-            // Footer matching HTML: Tap hint + Buy Coins button
+            // The module-specific purchase action stays aligned to the right.
             Padding(
               padding: const EdgeInsets.only(top: 13, bottom: 2),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  const Flexible(
-                    child: Text(
-                      'Tap a gift to view details',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF6B7280),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
                   Material(
                     color: Colors.transparent,
                     borderRadius: BorderRadius.circular(17),
-                    elevation: 2,
-                    shadowColor: const Color(0x1900847A),
+                    elevation: 0,
                     child: InkWell(
                       key: const Key('buy_coins'),
                       onTap: onBuyCoins,

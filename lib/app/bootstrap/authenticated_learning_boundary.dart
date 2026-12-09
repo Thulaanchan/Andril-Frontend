@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/security/session/session_controller.dart';
 import '../../core/network/api_client/andril_api_client.dart';
+import '../../features/common/chat/domain/module_config.dart';
+import '../../features/common/chat/presentation/lifecycle/module_chat_lifecycle.dart';
 import '../../shared_core/account/account_handoff_controller.dart';
 import '../../shared_core/account/data/learning_profile_binding.dart';
 import '../dependencies/registrations/learning/learning_dependencies.dart';
@@ -69,13 +71,25 @@ class _LearningRouterHost extends StatefulWidget {
 
 class _LearningRouterHostState extends State<_LearningRouterHost> {
   late final LearningDependenciesScope _dependencies;
+  late final ModuleChatLifecycle _chatLifecycle;
   late final GoRouter _router;
   @override
   void initState() {
     super.initState();
     _dependencies = LearningDependenciesScope(
       sessionController: widget.session,
+      apiClient: widget.handoff.api,
       learningProfileBinding: widget.binding,
+    );
+    final refresh = Listenable.merge([widget.session, widget.handoff]);
+    _chatLifecycle = ModuleChatLifecycle.preview(
+      session: widget.session,
+      moduleType: AndrilModuleType.learning,
+      moduleProfileId: widget.binding.profileId,
+      isModuleActive: () =>
+          widget.handoff.activeModule == 'learning' &&
+          widget.session.isModuleHomeAuthorized('learning'),
+      changes: widget.handoff,
     );
     _router = createLearningRouter(
       dependencies: _dependencies,
@@ -84,7 +98,8 @@ class _LearningRouterHostState extends State<_LearningRouterHost> {
         widget.handoff,
         widget.binding,
       ),
-      refreshListenable: Listenable.merge([widget.session, widget.handoff]),
+      chatPreview: _chatLifecycle,
+      refreshListenable: refresh,
       initialLocation: '/learning/home',
     );
   }
@@ -92,6 +107,7 @@ class _LearningRouterHostState extends State<_LearningRouterHost> {
   @override
   void dispose() {
     _router.dispose();
+    _chatLifecycle.dispose();
     _dependencies.dispose();
     super.dispose();
   }

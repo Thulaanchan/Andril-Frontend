@@ -175,7 +175,7 @@ class _OutgoingAudioCallScreenState extends State<OutgoingAudioCallScreen>
       body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: RadialGradient(
-            center: const Alignment(.308, -.26),
+            center: const Alignment(0, -.26),
             radius: 1.25,
             colors: [
               Color.lerp(colors.background, colors.accent, .12)!,
@@ -209,103 +209,100 @@ class _OutgoingAudioCallScreenState extends State<OutgoingAudioCallScreen>
                       bottom: 16,
                     ),
                     child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: Column(
-                            children: [
-                              AudioCallVoicePill(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: Column(
+                          children: [
+                            AudioCallVoicePill(
+                              accent: colors.accent,
+                              background: colors.background,
+                            ),
+                            const SizedBox(height: 10),
+                            if (showRecipient)
+                              AudioCallRecipientAvatar(
+                                asset: _visibleScope!.recipientAvatarAsset,
+                                size: audioCallAvatarSize(
+                                    MediaQuery.sizeOf(context).width),
                                 accent: colors.accent,
-                                background: colors.background,
+                                pulse: _pulseController,
+                              )
+                            else
+                              _StateIcon(
+                                icon: content.icon,
+                                color: colors.accent,
                               ),
-                              const SizedBox(height: 10),
-                              if (showRecipient)
-                                AudioCallRecipientAvatar(
-                                  asset: _visibleScope!.recipientAvatarAsset,
-                                  size: audioCallAvatarSize(
-                                      MediaQuery.sizeOf(context).width),
-                                  accent: colors.accent,
-                                  pulse: _pulseController,
-                                )
-                              else
-                                _StateIcon(
-                                  icon: content.icon,
-                                  color: colors.accent,
-                                ),
-                              const SizedBox(height: 15),
-                              Semantics(
-                                key: const Key('audio-call-status'),
-                                container: true,
-                                liveRegion: true,
-                                label: _statusAnnouncement(
-                                  moduleName: moduleName,
-                                  caller: showRecipient
-                                      ? _visibleScope!.callerDisplayName
-                                      : null,
-                                  recipient: showRecipient
-                                      ? _visibleScope!.recipientDisplayName
-                                      : null,
-                                  state: content.title,
-                                  previewOnly: previewState,
-                                ),
-                                child: Column(
-                                  children: [
-                                    if (showRecipient)
-                                      Text(
-                                        _visibleScope!.recipientDisplayName,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: colors.ink,
-                                          fontSize: audioCallNameSize(
-                                              MediaQuery.sizeOf(context).width),
-                                          height: 1.12,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: -.7,
-                                        ),
-                                      ),
-                                    const SizedBox(height: 12),
+                            const SizedBox(height: 15),
+                            Semantics(
+                              key: const Key('audio-call-status'),
+                              container: true,
+                              liveRegion: true,
+                              label: _statusAnnouncement(
+                                moduleName: moduleName,
+                                caller: showRecipient
+                                    ? _visibleScope!.callerDisplayName
+                                    : null,
+                                recipient: showRecipient
+                                    ? _visibleScope!.recipientDisplayName
+                                    : null,
+                                state: content.title,
+                                previewOnly: previewState,
+                              ),
+                              child: Column(
+                                children: [
+                                  if (showRecipient)
                                     Text(
-                                      content.title,
+                                      _visibleScope!.recipientDisplayName,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: colors.ink,
-                                        fontSize: 20,
-                                        height: 1.2,
-                                        fontWeight: FontWeight.w700,
+                                        fontSize: audioCallNameSize(
+                                            MediaQuery.sizeOf(context).width),
+                                        height: 1.12,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -.7,
                                       ),
                                     ),
-                                    const SizedBox(height: 14),
-                                    Text(
-                                      showRecipient
-                                          ? 'Outgoing call · waiting for ${_visibleScope!.recipientDisplayName}'
-                                          : content.message,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: Color.lerp(
-                                            colors.ink, Colors.white, .28),
-                                        fontSize: 12,
-                                        height: 1.45,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    content.title,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: colors.ink,
+                                      fontSize: 20,
+                                      height: 1.2,
+                                      fontWeight: FontWeight.w700,
                                     ),
-                                  ],
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    showRecipient
+                                        ? 'Outgoing call · waiting for ${_visibleScope!.recipientDisplayName}'
+                                        : content.message,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Color.lerp(
+                                          colors.ink, Colors.white, .28),
+                                      fontSize: 12,
+                                      height: 1.45,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (!previewState) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                'Production calling is unavailable.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color:
+                                      Color.lerp(colors.ink, Colors.white, .28),
+                                  fontSize: 11,
                                 ),
                               ),
-                              if (!previewState) ...[
-                                const SizedBox(height: 10),
-                                Text(
-                                  'Production calling is unavailable.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: Color.lerp(
-                                        colors.ink, Colors.white, .28),
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
                             ],
-                          ),
+                          ],
                         ),
                       ),
                     ),
@@ -316,17 +313,15 @@ class _OutgoingAudioCallScreenState extends State<OutgoingAudioCallScreen>
                 accent: colors.accent,
                 onCancel: _cancel,
               ),
-              Center(
-                child: Container(
-                  width: (MediaQuery.sizeOf(context).width * .31 * 1.308)
-                      .clamp(0, 130)
-                      .toDouble(),
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 9),
-                  decoration: BoxDecoration(
-                    color: colors.ink.withValues(alpha: .78),
-                    borderRadius: BorderRadius.circular(9),
-                  ),
+              Container(
+                width: (MediaQuery.sizeOf(context).width * .31 * 1.308)
+                    .clamp(0, 130)
+                    .toDouble(),
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 9),
+                decoration: BoxDecoration(
+                  color: colors.ink.withValues(alpha: .78),
+                  borderRadius: BorderRadius.circular(9),
                 ),
               ),
             ],

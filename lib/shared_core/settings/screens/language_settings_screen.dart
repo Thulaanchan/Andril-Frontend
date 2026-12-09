@@ -4,7 +4,10 @@ import '../../../app/themes/shared_core/colors/m2_colors.dart';
 import '../../../app/themes/shared_core/components/m2_buttons.dart';
 import '../../../app/themes/shared_core/spacing/m2_spacing.dart';
 import '../../../app/themes/shared_core/typography/m2_typography.dart';
+import '../../../core/constants/app_config.dart';
+import '../../../core/network/api_client/andril_api_client.dart';
 import '../../../core/security/session/session_controller.dart';
+import '../../language_selection/data/repositories/account_language_preference_repository.dart';
 import '../../language_selection/data/repositories/shared_prefs_language_preference_repository.dart';
 import '../../language_selection/domain/models/app_language.dart';
 import '../../language_selection/domain/repositories/language_preference_repository.dart';
@@ -44,11 +47,25 @@ class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
   @override
   void initState() {
     super.initState();
+    final session = widget.session;
+    LanguagePreferenceRepository? resolvedRepository = widget.repository;
+    if (resolvedRepository == null &&
+        session != null &&
+        session.supportsBackend) {
+      try {
+        resolvedRepository = AccountLanguagePreferenceRepository(
+          api: AndrilApiClient(AppConfig.fromEnvironment(), session),
+          session: session,
+          mode: 'settings',
+        );
+      } catch (_) {
+        resolvedRepository = null;
+      }
+    }
     _repository =
-        widget.repository ?? SharedPrefsLanguagePreferenceRepository();
+        resolvedRepository ?? SharedPrefsLanguagePreferenceRepository();
     _selectedLanguage = widget.language ?? AppLanguage.english;
 
-    final session = widget.session;
     if (session != null) {
       _access = SettingsAccessController(session)..addListener(_changed);
     }

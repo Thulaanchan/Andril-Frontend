@@ -25,6 +25,11 @@ class SafetyReportScreen extends StatefulWidget {
   final String targetLabel;
   final Future<bool> Function(SafetyReportDraft)? onSubmit;
   final Future<bool> Function(String targetId)? onBlock;
+  final Future<bool> Function(String targetId)? onUnblock;
+  final Future<String?> Function()? onCheckReportStatus;
+  final Future<bool> Function(String targetId, bool restricted)?
+      onSetRestriction;
+  final bool initiallyBlocked;
 
   const SafetyReportScreen({
     super.key,
@@ -33,6 +38,10 @@ class SafetyReportScreen extends StatefulWidget {
     required this.targetLabel,
     this.onSubmit,
     this.onBlock,
+    this.onUnblock,
+    this.onCheckReportStatus,
+    this.onSetRestriction,
+    this.initiallyBlocked = false,
   });
 
   @override
@@ -51,8 +60,16 @@ class _SafetyReportScreenState extends State<SafetyReportScreen> {
   final _details = TextEditingController();
   String? _reason;
   String? _message;
+  String? _reportStatusMessage;
   bool _busy = false;
   bool _submitted = false;
+  late bool _blocked;
+
+  @override
+  void initState() {
+    super.initState();
+    _blocked = widget.initiallyBlocked;
+  }
 
   @override
   void didUpdateWidget(covariant SafetyReportScreen oldWidget) {
@@ -62,7 +79,9 @@ class _SafetyReportScreenState extends State<SafetyReportScreen> {
       _reason = null;
       _details.clear();
       _message = null;
+      _reportStatusMessage = null;
       _submitted = false;
+      _blocked = widget.initiallyBlocked;
     }
   }
 
@@ -146,7 +165,101 @@ class _SafetyReportScreenState extends State<SafetyReportScreen> {
       return;
     setState(() {
       _busy = false;
+      if (blocked) _blocked = true;
       _message = blocked ? 'Member blocked.' : 'Member could not be blocked.';
+    });
+  }
+
+  Future<void> _unblock() async {
+    if (_busy || widget.onUnblock == null || widget.targetId.trim().isEmpty)
+      return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Unblock ${widget.targetLabel}?'),
+        content: const Text(
+            'Unblocking this member requires server confirmation.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Unblock')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final target = widget.targetId;
+    final module = widget.module;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    bool unblocked = false;
+    try {
+      unblocked = await widget.onUnblock!(target);
+    } catch (_) {
+      unblocked = false;
+    }
+    if (!mounted || target != widget.targetId || module != widget.module)
+      return;
+    setState(() {
+      _busy = false;
+      if (unblocked) _blocked = false;
+      _message =
+          unblocked ? 'Member unblocked.' : 'Member could not be unblocked.';
+    });
+  }
+
+  Future<void> _checkReportStatus() async {
+    if (_busy || !_submitted || widget.onCheckReportStatus == null) return;
+    final target = widget.targetId;
+    final module = widget.module;
+    setState(() {
+      _busy = true;
+      _reportStatusMessage = null;
+    });
+    String? statusText;
+    try {
+      statusText = await widget.onCheckReportStatus!();
+    } catch (_) {
+      statusText = null;
+    }
+    if (!mounted || target != widget.targetId || module != widget.module)
+      return;
+    setState(() {
+      _busy = false;
+      _reportStatusMessage =
+          statusText ?? 'Report status is currently unavailable.';
+    });
+  }
+
+  Future<void> _setRestriction(bool restricted) async {
+    if (_busy ||
+        widget.onSetRestriction == null ||
+        widget.targetId.trim().isEmpty) return;
+    final target = widget.targetId;
+    final module = widget.module;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    bool committed = false;
+    try {
+      committed = await widget.onSetRestriction!(target, restricted);
+    } catch (_) {
+      committed = false;
+    }
+    if (!mounted || target != widget.targetId || module != widget.module)
+      return;
+    setState(() {
+      _busy = false;
+      _message = committed
+          ? (restricted
+              ? 'Restriction applied.'
+              : 'Restriction removed.')
+          : 'Restriction change was not permitted.';
     });
   }
 
@@ -215,6 +328,14 @@ class _SafetyReportScreenState extends State<SafetyReportScreen> {
                   child:
                       Text(_message!, key: const Key('safety_report_status')),
                 ),
+              if (_reportStatusMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    _reportStatusMessage!,
+                    key: const Key('safety_report_lookup_status'),
+                  ),
+                ),
               FilledButton(
                 key: const Key('safety_report_submit'),
                 onPressed: _busy ||
@@ -225,12 +346,50 @@ class _SafetyReportScreenState extends State<SafetyReportScreen> {
                     : _submit,
                 child: Text(_busy ? 'Submitting…' : 'Submit Report'),
               ),
-              if (widget.onBlock != null && validTarget) ...[
+              if (_submitted && widget.onCheckReportStatus != null) ...[
+                const SizedBox(height: 10),
+                TextButton(
+                  key: const Key('safety_report_check_status'),
+                  onPressed: _busy ? null : _checkReportStatus,
+                  child: const Text('Check Report Status'),
+                ),
+              ],
+              if (!_blocked && widget.onBlock != null && validTarget) ...[
                 const SizedBox(height: 10),
                 OutlinedButton(
                   key: const Key('safety_report_block'),
                   onPressed: _busy ? null : _block,
                   child: const Text('Block Member'),
+                ),
+              ],
+              if (_blocked && widget.onUnblock != null && validTarget) ...[
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  key: const Key('safety_report_unblock'),
+                  onPressed: _busy ? null : _unblock,
+                  child: const Text('Unblock Member'),
+                ),
+              ],
+              if (widget.onSetRestriction != null && validTarget) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        key: const Key('safety_report_restrict'),
+                        onPressed: _busy ? null : () => _setRestriction(true),
+                        child: const Text('Apply Restriction'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        key: const Key('safety_report_unrestrict'),
+                        onPressed: _busy ? null : () => _setRestriction(false),
+                        child: const Text('Remove Restriction'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ],

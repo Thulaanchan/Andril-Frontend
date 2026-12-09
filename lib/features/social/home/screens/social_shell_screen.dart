@@ -9,9 +9,12 @@ import '../../discovery/presentation/social_discovery_screen.dart';
 import '../../likes_matches/domain/authorization/social_access_boundary.dart';
 import '../../profile/screens/social_my_profile_screen.dart';
 import '../../zones/presentation/social_zones_screen.dart';
+import '../../zones/presentation/social_zone_read_screen.dart';
+import '../../zones/group_contracts/social_zone_read_repository.dart';
 import '../viewmodels/social_home_viewmodel.dart';
 import '../viewmodels/social_navigation_coordinator.dart';
 import 'social_home_screen.dart';
+import '../../contextual_ai/presentation/social_contextual_consent_panel.dart';
 import '../widgets/social_prototype_navigation.dart';
 
 /// Top-level shell screen housing the 5 approved Social destinations (S21).
@@ -33,6 +36,8 @@ class SocialShellScreen extends StatefulWidget {
   final ValueChanged<String>? onChatHandoff;
   final VoidCallback? onDiaryHandoff;
   final VoidCallback? onNotificationsTap;
+  final Future<bool?> Function()? loadUnreadIndicator;
+  final Future<void> Function()? openNotificationInbox;
   final int initialIndex;
   final ValueChanged<int>? onChatDestinationSelected;
 
@@ -43,6 +48,8 @@ class SocialShellScreen extends StatefulWidget {
     this.onChatHandoff,
     this.onDiaryHandoff,
     this.onNotificationsTap,
+    this.loadUnreadIndicator,
+    this.openNotificationInbox,
     this.initialIndex = 0,
     this.onChatDestinationSelected,
   });
@@ -53,6 +60,9 @@ class SocialShellScreen extends StatefulWidget {
 
 class _SocialShellScreenState extends State<SocialShellScreen> {
   late final SocialNavigationCoordinator _coordinator;
+  late final SocialHomeViewModel _home;
+  SocialZoneReadRepository? _zoneReads;
+  late final Listenable _zoneAuthorizationChanges;
   int _currentIndex = 0;
 
   @override
@@ -67,6 +77,11 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
           onChatHandoff: widget.onChatHandoff,
         );
 
+    _home = widget.scope.createHomeViewModel(loadUnreadIndicator: widget.loadUnreadIndicator);
+    _zoneReads = widget.scope.createZoneReadRepository();
+    _zoneAuthorizationChanges = Listenable.merge([
+      widget.scope.sessionController, widget.scope.notificationAuthorizationChanges,
+    ]);
     _coordinator.addListener(_onCoordinatorStateChanged);
   }
 
@@ -78,6 +93,7 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
   @override
   void dispose() {
     _coordinator.removeListener(_onCoordinatorStateChanged);
+    _home.dispose();
     super.dispose();
   }
 
@@ -228,6 +244,24 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
     );
   }
 
+  Widget? _contextualConsentPanel() {
+    final scope = widget.scope;
+    if (!scope.contextualConsentPreviewEnabled) return null;
+    final api = scope.notificationApiClient;
+    final session = scope.sessionController;
+    final evidence = scope.accessEvidence;
+    if (api == null || session == null || evidence == null) return null;
+    return SocialContextualConsentPanel(
+      key: ValueKey(evidence),
+      api: api,
+      session: session,
+      mockEnabled: scope.contextualMockPreviewEnabled,
+      authorizationChanges: _zoneAuthorizationChanges,
+      isAuthorized: () => !scope.isDisposed &&
+          scope.accessEvidence == evidence && scope.isSocialAuthorized,
+    );
+  }
+
   int get _stackIndex => switch (_currentIndex) {
         0 => 0,
         1 => 1,
@@ -270,9 +304,23 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
         children: [
           // 0: Home (Dashboard)
           SocialHomeScreen(
-            viewModel: widget.scope.createHomeViewModel(),
-            onNotificationTap: widget.onNotificationsTap,
+            viewModel: _home,
+            contextualConsentPanel: _contextualConsentPanel(),
+            onNotificationTap: widget.openNotificationInbox == null
+                ? widget.onNotificationsTap
+                : () async {
+                    await widget.openNotificationInbox!();
+                    if (mounted && !widget.scope.isDisposed &&
+                        widget.scope.isSocialAuthorized) await _home.refresh();
+                  },
             onExplorePeople: () => _onDestinationSelected(2),
+            onSeeAllRecommendations: () => _onDestinationSelected(2),
+            onViewProfile: (id) {
+              if (!mounted || widget.scope.isDisposed || !widget.scope.isSocialAuthorized) return;
+              final candidate = _home.recommendedCandidate(id);
+              if (candidate == null) return;
+              Navigator.of(context).pushNamed(SocialRoutes.memberProfile, arguments: candidate);
+            },
             onSearchTap: () =>
                 Navigator.of(context).pushNamed(SocialRoutes.search),
             onQuickAction: _handleQuickAction,
@@ -282,6 +330,14 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
           ),
 
           // 1: Zones (Communities)
+          if (_zoneReads != null)
+            SocialZoneReadScreen(
+              repository: _zoneReads!,
+              authorizationChanges: _zoneAuthorizationChanges,
+              onCreateZone: () => Navigator.of(context).pushNamed(SocialRoutes.createZone),
+              onMyZones: () => Navigator.of(context).pushNamed(SocialRoutes.myZones),
+            )
+          else
           SocialZonesScreen(
             viewModel: widget.scope.zonesViewModel,
             onZoneSelected: (zone) => Navigator.of(context)
