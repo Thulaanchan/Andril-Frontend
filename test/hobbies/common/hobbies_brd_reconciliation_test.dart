@@ -69,9 +69,49 @@ void main() {
     await tester.tap(find.byKey(const Key('hobbies_hero_banner_explore_btn')));
     expect(explores, 1);
     expect(find.text('15 FP'), findsNothing);
-    await tester.tap(find.byKey(const Key('hobbies_hero_banner_indicator_2')));
+    final gallerySelector = find.byKey(
+      const Key('hobbies_hero_banner_indicator_2'),
+    );
+    expect(
+      find.descendant(of: gallerySelector, matching: find.text('3')),
+      findsOneWidget,
+    );
+    expect(tester.getSize(gallerySelector).width, greaterThanOrEqualTo(48));
+    expect(tester.getSize(gallerySelector).height, greaterThanOrEqualTo(48));
+    await tester.tap(gallerySelector);
     await tester.pumpAndSettle();
     expect(find.text('Showcase your hobby photos'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('numbered banner controls fit compact width at large text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Scaffold(
+            body: SizedBox(width: 320, child: HobbiesHeroBanner()),
+          ),
+        ),
+      ),
+    );
+
+    for (var number = 1; number <= 3; number++) {
+      expect(find.text('$number'), findsOneWidget);
+    }
+    await tester.fling(
+      find.byKey(const Key('hobbies_hero_banner_page_view')),
+      const Offset(-260, 0),
+      600,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Go to slide 2 of 3')),
+      isSemantics(isSelected: true, isButton: true, hasTapAction: true),
+    );
     expect(tester.takeException(), isNull);
   });
 

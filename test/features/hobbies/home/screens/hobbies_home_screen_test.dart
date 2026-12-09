@@ -390,7 +390,13 @@ void main() {
 
       // No fake notification badges
       expect(find.text('99+'), findsNothing);
-      expect(find.text('1'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(HobbiesAppHeader),
+          matching: find.text('1'),
+        ),
+        findsNothing,
+      );
       // No fabricated user names
       expect(find.text('John Doe'), findsNothing);
       expect(find.text('Jane Smith'), findsNothing);
@@ -631,6 +637,8 @@ void main() {
           ),
         );
         expect(find.byKey(const Key('hobbies_home_loading')), findsOneWidget);
+        expect(find.text('Loading Hobbies'), findsOneWidget);
+        expect(find.byType(HobbiesHeroBanner), findsNothing);
 
         // Error State
         await tester.pumpWidget(
