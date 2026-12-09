@@ -1,5 +1,7 @@
 # Member-03 Hobbies review handover
 
+> Historical PR359 handover; [current post-PR359 report](M3_POST_PR359_REMAINING_WORK_REPORT.md) records the later native Mapbox/camera/GPS verification and implementation.
+
 Classification: **PARTIAL**. This is a reviewable increment, not full BRD acceptance.
 
 The source is BRD v2.4-R1, 11 November 2026, read in full (20 pages). The original HTML prototype has 74 definitions at a 390 × 844 logical viewport. All 29 existing Hobbies screen source files remain. Home and Map receive direct visual/integration changes; the shared Hobbies canvas is softened to the mint prototype reference. The retained achievement capability is a conditional XP component rather than a new standalone route.
@@ -43,3 +45,7 @@ The test-only visual harness uses synthetic fixtures and does not change product
 ## M5 handover
 
 Keep `Member-3 → Develop` as Draft while runtime integrations, pending decisions, all-state visual acceptance or required CI are incomplete. This work does not authorize merging, enabling auto-merge or entering a merge queue. Only M5 performs the merge. Later Develop changes must be reviewed without automatically merging or rebasing them into Member-3.
+
+## Post-PR359 continuation
+
+The earlier counts and blockers above describe the PR359 handover. Current incremental implementation, native evidence, remaining owners/configuration, QA and publication are consolidated in [M3_POST_PR359_REMAINING_WORK_REPORT.md](M3_POST_PR359_REMAINING_WORK_REPORT.md). The existing matrix is updated only for current canonical requirements and changed Gallery states; previous audit observations and screenshots are retained. Full authenticated BRD acceptance remains incomplete.

@@ -111,14 +111,19 @@ class HobbiesDependenciesScope {
     );
   }
 
+  HttpHobbiesGalleryDataSource createGalleryDataSource() {
+    if (_isDisposed) throw StateError('Hobbies scope is disposed.');
+    return HttpHobbiesGalleryDataSource(
+      sessionController: _sessionController,
+      apiClient: _apiClient,
+    );
+  }
+
   HobbiesGalleryViewModel createGalleryViewModel() {
     if (_isDisposed) {
       throw StateError('HobbiesDependenciesScope has been disposed.');
     }
-    final dataSource = HttpHobbiesGalleryDataSource(
-      sessionController: _sessionController,
-      apiClient: _apiClient,
-    );
+    final dataSource = createGalleryDataSource();
     final repository = HobbiesGalleryRepositoryImpl(dataSource);
     return HobbiesGalleryViewModel(GetHobbiesGalleryMediaUseCase(repository));
   }

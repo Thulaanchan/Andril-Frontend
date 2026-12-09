@@ -9,3 +9,7 @@
 - XP achievements restored to BRD scope using server-fed locked/unlocked/empty/unavailable component, foreign-module data withheld, null profile guarded, negative correction history formatted accurately. No thresholds or rewards computed.
 - Diary opens current date instead of a hardcoded December 1. AI has blank/501 validation, exact-500 tests for both tiers, pending-send guard, failure prompt recovery, safe empty response handling and latest-answer visibility.
 - Isolated Android visual harness captures 29 original source surfaces; fixtures confined to tests. No real API replaced with mocks.
+
+## Post-PR359
+
+Authenticated Hobbies now composes existing community, M5 Clubs and Flight Points adapters. Gallery gains owner-only volatile access grants, JPEG selection/preview/upload/progress/confirmation/retry, title/cover/delete callbacks and immediate revocation. Flight Points uses canonical ledger component IDs/types and paginated history without deriving lifetime/place metrics from net balance. Discovery no longer fabricates verification, and connection writes require real revisions and confirmed DTO state. Android location acquisition uses native LocationManager with unchanged permission, proximity, accuracy and two-minute checks. Native Mapbox host callbacks and gesture handling are verified separately from Flutter screenshot surface conversion. See the consolidated post-PR359 report for exact acceptance limits and results.

@@ -62,8 +62,8 @@ class HttpHobbiesCommunityRepository {
   HttpHobbiesCommunityRepository({
     required SessionController sessionController,
     required AndrilApiClient apiClient,
-  })  : _sessionController = sessionController,
-        _apiClient = apiClient;
+  }) : _sessionController = sessionController,
+       _apiClient = apiClient;
 
   final SessionController _sessionController;
   final AndrilApiClient _apiClient;
@@ -116,18 +116,21 @@ class HttpHobbiesCommunityRepository {
     if (rawPeople is! List) {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
     }
-    return rawPeople.whereType<Map<Object?, Object?>>().map((raw) {
-      final interestsRaw = raw['interests'];
-      final interests = interestsRaw is List
-          ? interestsRaw.map((e) => e.toString()).toList(growable: false)
-          : const <String>[];
-      return HobbiesDiscoveredPersonSnapshot(
-        profileId: raw['profileId']?.toString() ?? '',
-        displayName: raw['displayName']?.toString() ?? '',
-        activityStyle: raw['activityStyle']?.toString(),
-        interests: interests,
-      );
-    }).toList(growable: false);
+    return rawPeople
+        .whereType<Map<Object?, Object?>>()
+        .map((raw) {
+          final interestsRaw = raw['interests'];
+          final interests = interestsRaw is List
+              ? interestsRaw.map((e) => e.toString()).toList(growable: false)
+              : const <String>[];
+          return HobbiesDiscoveredPersonSnapshot(
+            profileId: raw['profileId']?.toString() ?? '',
+            displayName: raw['displayName']?.toString() ?? '',
+            activityStyle: raw['activityStyle']?.toString(),
+            interests: interests,
+          );
+        })
+        .toList(growable: false);
   }
 
   Future<HobbiesConnectionsSnapshot> listConnections() async {
@@ -142,18 +145,21 @@ class HttpHobbiesCommunityRepository {
     final requests = <HobbiesConnectionRequest>[];
     final revisions = <String, int>{};
 
-    for (final item in rawList.whereType<Map<Object?, Object?>>()) {
+    for (final rawItem in rawList) {
+      if (rawItem is! Map<String, Object?>) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+      final item = _validateConnection(rawItem);
       final id = item['id']?.toString() ?? '';
       final peerId = item['peerProfileId']?.toString() ?? '';
       final isRequester = item['isRequester'] == true;
       final status = item['status'];
       final revisionRaw = item['revision'];
-      final revision = revisionRaw is int
-          ? revisionRaw
-          : int.tryParse(revisionRaw?.toString() ?? '') ?? 1;
+      final revision = revisionRaw as int;
       final updatedAtRaw = item['updatedAtUtc']?.toString();
-      final updatedAt =
-          updatedAtRaw == null ? null : DateTime.tryParse(updatedAtRaw);
+      final updatedAt = updatedAtRaw == null
+          ? null
+          : DateTime.tryParse(updatedAtRaw);
 
       if (id.isNotEmpty) {
         revisions[id] = revision;
@@ -196,7 +202,15 @@ class HttpHobbiesCommunityRepository {
 
   Future<Map<String, Object?>> requestConnection(String targetProfileId) async {
     final session = _requireAuthorizedSession();
-    return _apiClient.requestHobbiesConnection(session, targetProfileId);
+    final response = await _apiClient.requestHobbiesConnection(
+      session,
+      targetProfileId,
+    );
+    final dto = _validateConnection(response);
+    if (dto['peerProfileId'] != targetProfileId) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return dto;
   }
 
   Future<Map<String, Object?>> transitionConnection(
@@ -213,14 +227,43 @@ class HttpHobbiesCommunityRepository {
     );
   }
 
+  static Map<String, Object?> _validateConnection(Map<String, Object?> dto) {
+    final revision = dto['revision'];
+    if (dto['id'] is! String ||
+        (dto['id'] as String).isEmpty ||
+        dto['peerProfileId'] is! String ||
+        (dto['peerProfileId'] as String).isEmpty ||
+        dto['isRequester'] is! bool ||
+        revision is! int ||
+        revision < 1 ||
+        !const {
+          1,
+          2,
+          3,
+          4,
+          5,
+          'Pending',
+          'Accepted',
+          'Declined',
+          'Cancelled',
+          'Disconnected',
+        }.contains(dto['status']) ||
+        dto['updatedAtUtc'] is! String ||
+        DateTime.tryParse(dto['updatedAtUtc'] as String)?.isUtc != true) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return dto;
+  }
+
   static HobbiesPreferencesSnapshot _mapPreferences(Map<String, Object?> json) {
     final rawInterests = json['interests'];
     final interests = rawInterests is List
         ? rawInterests.map((e) => e.toString()).toList(growable: false)
         : const <String>[];
     final revRaw = json['revision'];
-    final revision =
-        revRaw is int ? revRaw : int.tryParse(revRaw?.toString() ?? '') ?? 0;
+    final revision = revRaw is int
+        ? revRaw
+        : int.tryParse(revRaw?.toString() ?? '') ?? 0;
     final updatedRaw = json['updatedAtUtc']?.toString();
     return HobbiesPreferencesSnapshot(
       interests: interests,

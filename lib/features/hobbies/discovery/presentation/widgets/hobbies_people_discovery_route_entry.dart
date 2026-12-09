@@ -34,6 +34,7 @@ class HobbiesPeopleDiscoveryRouteEntry extends StatefulWidget {
 class _HobbiesPeopleDiscoveryRouteEntryState
     extends State<HobbiesPeopleDiscoveryRouteEntry> {
   List<HobbiesDiscoveryPerson>? _people;
+  final Set<String> _connecting = {};
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -70,7 +71,7 @@ class _HobbiesPeopleDiscoveryRouteEntryState
                 interests: p.interests,
                 city: '',
                 bio: '',
-                isVerified: true,
+                isVerified: false,
               ),
             )
             .toList(growable: false);
@@ -95,14 +96,40 @@ class _HobbiesPeopleDiscoveryRouteEntryState
 
   Future<void> _connect(String targetProfileId) async {
     final builder = widget.repositoryBuilder;
-    if (builder == null) return;
+    if (builder == null || _connecting.contains(targetProfileId)) return;
+    _connecting.add(targetProfileId);
     try {
-      await builder().requestConnection(targetProfileId);
+      final response = await builder().requestConnection(targetProfileId);
       if (!mounted) return;
+      final accepted =
+          response['status'] == 2 || response['status'] == 'Accepted';
+      final pending =
+          (response['status'] == 1 || response['status'] == 'Pending') &&
+          response['isRequester'] == true;
+      setState(() {
+        _people = _people
+            ?.map(
+              (person) => person.id == targetProfileId
+                  ? person.copyWith(
+                      isConnected: accepted,
+                      isPendingOutgoing: pending,
+                    )
+                  : person,
+            )
+            .toList(growable: false);
+      });
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Connection request sent.')),
+          SnackBar(
+            content: Text(
+              accepted
+                  ? 'Connection confirmed.'
+                  : pending
+                  ? 'Connection request sent.'
+                  : 'Check your incoming connection requests.',
+            ),
+          ),
         );
     } catch (_) {
       if (!mounted) return;
@@ -111,6 +138,8 @@ class _HobbiesPeopleDiscoveryRouteEntryState
         ..showSnackBar(
           const SnackBar(content: Text('Unable to send connection request.')),
         );
+    } finally {
+      _connecting.remove(targetProfileId);
     }
   }
 

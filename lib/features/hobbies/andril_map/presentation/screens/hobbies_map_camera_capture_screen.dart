@@ -140,9 +140,10 @@ class _HobbiesMapCameraCaptureScreenState
           permission == LocationPermission.deniedForever)
         return null;
       return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
+        locationSettings: AndroidSettings(
+          forceLocationManager: true,
           accuracy: LocationAccuracy.best,
-          timeLimit: Duration(seconds: 12),
+          timeLimit: const Duration(seconds: 12),
         ),
       );
     } catch (_) {

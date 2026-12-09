@@ -3426,6 +3426,8 @@ class AndrilApiClient {
     String path,
     BackendSession session, {
     Object? body,
+    Uint8List? binaryBody,
+    ProgressCallback? onSendProgress,
     Map<String, String>? headers,
     Map<String, String>? query,
     VoidCallback? authorize,
@@ -3439,14 +3441,15 @@ class AndrilApiClient {
         'Accept': 'application/json, application/problem+json',
         if (headers != null) ...headers,
       };
-      String? data;
-      if (body != null) {
+      Object? data = binaryBody;
+      if (body != null && binaryBody == null) {
         data = jsonEncode(body);
         requestHeaders['Content-Type'] = 'application/json';
       }
       response = await _dio.requestUri<String>(
         _origin.replace(path: path, queryParameters: query),
         data: data,
+        onSendProgress: onSendProgress,
         options: Options(
           method: method,
           headers: requestHeaders,
@@ -3753,6 +3756,46 @@ class AndrilApiClient {
         .whereType<Map<Object?, Object?>>()
         .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
         .toList(growable: false);
+  }
+
+  /// Uploads a private JPEG with a caller-retained idempotency key. Writes are
+  /// never replayed automatically; the backend verifies bytes and storage.
+  Future<String> uploadHobbiesGalleryPhoto(
+    BackendSession session, {
+    required Uint8List jpeg,
+    required String operationId,
+    ProgressCallback? onSendProgress,
+  }) async {
+    _validateNotificationId(operationId);
+    if (jpeg.isEmpty) throw const HandoffFailure(HandoffIssue.badRequest);
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send(
+      'POST',
+      '/api/v1/hobbies/gallery/photos',
+      session,
+      binaryBody: jpeg,
+      headers: {
+        'Content-Type': 'image/jpeg',
+        'Idempotency-Key': operationId,
+        'Cache-Control': 'no-store',
+      },
+      authorize: authorize,
+      onSendProgress: onSendProgress,
+    );
+    authorize();
+    final result = _interpret(
+      '/api/v1/hobbies/gallery/photos',
+      sent.response,
+      isMeEndpoint: false,
+    );
+    final id = result['mediaId'];
+    if (sent.response.statusCode != 200 ||
+        id is! String ||
+        !_socialProfileId.hasMatch(id) ||
+        id == '00000000-0000-0000-0000-000000000000') {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return id;
   }
 
   /// Reads a single owned Hobbies Gallery photo (`GET /api/v1/hobbies/gallery/{mediaId}`).

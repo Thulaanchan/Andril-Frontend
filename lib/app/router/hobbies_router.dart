@@ -56,6 +56,8 @@ import '../../features/hobbies/flight_points/domain/entities/hobbies_flight_poin
 import '../../features/hobbies/flight_points/presentation/screens/hobbies_flight_points_history_screen.dart';
 import '../../features/hobbies/flight_points/presentation/screens/hobbies_flight_points_overview_screen.dart';
 import '../../features/hobbies/flight_points/presentation/widgets/hobbies_flight_points_route_entry.dart';
+import '../../features/hobbies/gallery/data/datasources/http_hobbies_gallery_data_source.dart';
+import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_owner_route_entry.dart';
 import '../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
 import '../../features/hobbies/home/screens/hobbies_home_screen.dart';
@@ -177,6 +179,7 @@ abstract final class HobbiesRoutes {
 GoRouter createHobbiesRouter({
   HobbiesAccessPolicy accessPolicy = const ProductionHobbiesAccessPolicy(),
   HobbiesGalleryViewModel Function()? galleryViewModelBuilder,
+  HttpHobbiesGalleryDataSource Function()? galleryDataSourceBuilder,
   HttpHobbiesCommunityRepository Function()? communityRepositoryBuilder,
   HttpHobbiesMapFlightPointsRepository Function()? mapRepositoryBuilder,
   HobbiesSharedGroupsRepository Function()? clubsRepositoryBuilder,
@@ -737,6 +740,7 @@ GoRouter createHobbiesRouter({
           // Only the trusted injected builder is authorized to create the ViewModel.
           return _HobbiesGalleryRouteEntry(
             viewModelBuilder: galleryViewModelBuilder,
+            dataSourceBuilder: galleryDataSourceBuilder,
           );
         },
       ),
@@ -893,6 +897,16 @@ GoRouter createHobbiesRouter({
               refreshListenable: effectiveRefresh,
               accessPolicy: accessPolicy,
               builder: (BuildContext ctx) {
+                if (mapAttractionsLoader != null) {
+                  return HobbiesMapBinding(
+                    loadAttractions: mapAttractionsLoader,
+                    onAttractionTap: (place) => ctx.push(
+                      HobbiesRoutes.mapPlaceDetailsLocation(place.id),
+                    ),
+                    onSubmissionsTap: () =>
+                        ctx.push(HobbiesRoutes.mapSubmissions),
+                  );
+                }
                 if (mapRepositoryBuilder != null) {
                   return HobbiesMapBrowseRouteEntry(
                     repositoryBuilder: mapRepositoryBuilder,
@@ -903,16 +917,6 @@ GoRouter createHobbiesRouter({
                     onSubmissionsTap: () =>
                         ctx.push(HobbiesRoutes.mapSubmissions),
                     onBackTap: () => ctx.pop(),
-                  );
-                }
-                if (mapAttractionsLoader != null) {
-                  return HobbiesMapBinding(
-                    loadAttractions: mapAttractionsLoader,
-                    onAttractionTap: (place) => ctx.push(
-                      HobbiesRoutes.mapPlaceDetailsLocation(place.id),
-                    ),
-                    onSubmissionsTap: () =>
-                        ctx.push(HobbiesRoutes.mapSubmissions),
                   );
                 }
                 final List<HobbiesMapAttraction>? attractions =
@@ -1113,6 +1117,12 @@ GoRouter createHobbiesRouter({
               refreshListenable: effectiveRefresh,
               accessPolicy: accessPolicy,
               builder: (BuildContext ctx) {
+                if (flightPointsTransactionsResolver == null &&
+                    mapRepositoryBuilder != null) {
+                  return HobbiesFlightPointsHistoryRouteEntry(
+                    repositoryBuilder: mapRepositoryBuilder,
+                  );
+                }
                 final List<HobbiesFlightPointTransaction>? txs =
                     flightPointsTransactionsResolver?.call();
                 return HobbiesFlightPointsHistoryScreen(
@@ -1519,8 +1529,12 @@ String? _handleHobbiesRedirect(
 /// Route-level entry managing ViewModel lifecycle and fallback rendering.
 class _HobbiesGalleryRouteEntry extends StatefulWidget {
   final HobbiesGalleryViewModel Function()? viewModelBuilder;
+  final HttpHobbiesGalleryDataSource Function()? dataSourceBuilder;
 
-  const _HobbiesGalleryRouteEntry({this.viewModelBuilder});
+  const _HobbiesGalleryRouteEntry({
+    this.viewModelBuilder,
+    this.dataSourceBuilder,
+  });
 
   @override
   State<_HobbiesGalleryRouteEntry> createState() =>
@@ -1533,7 +1547,7 @@ class _HobbiesGalleryRouteEntryState extends State<_HobbiesGalleryRouteEntry> {
   @override
   void initState() {
     super.initState();
-    if (widget.viewModelBuilder != null) {
+    if (widget.dataSourceBuilder == null && widget.viewModelBuilder != null) {
       _routeOwnedViewModel = widget.viewModelBuilder!();
     }
   }
@@ -1546,6 +1560,11 @@ class _HobbiesGalleryRouteEntryState extends State<_HobbiesGalleryRouteEntry> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.dataSourceBuilder != null) {
+      return HobbiesGalleryOwnerRouteEntry(
+        sourceBuilder: widget.dataSourceBuilder!,
+      );
+    }
     final HobbiesGalleryViewModel? vm = _routeOwnedViewModel;
 
     if (vm == null) {
