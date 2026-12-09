@@ -219,7 +219,8 @@ class _HobbiesClubManagementScreenState
         _activeModalTargetUserId!,
       );
       if (target == null ||
-          !_isMemberActionAuthorized(candidate, target, isAuthorizedOverride: true)) {
+          !_isMemberActionAuthorized(candidate, target,
+              isAuthorizedOverride: true)) {
         _invalidateActiveConfirmations();
       }
     }
@@ -346,7 +347,8 @@ class _HobbiesClubManagementScreenState
         _activeClub!.id != club.id) {
       return;
     }
-    if (targetMember != null && !_isMemberActionAuthorized(club, targetMember)) {
+    if (targetMember != null &&
+        !_isMemberActionAuthorized(club, targetMember)) {
       return;
     }
     if (operationPredicate != null && !operationPredicate(club)) {
@@ -672,18 +674,13 @@ class _HobbiesClubManagementScreenState
             ),
             const SizedBox(height: 14.0),
           ],
-
           _buildOverviewCard(club),
           const SizedBox(height: 14.0),
-
           _buildJoinRequestsSection(club),
           const SizedBox(height: 14.0),
-
           _buildConfigurationSection(club),
           const SizedBox(height: 14.0),
-
           _buildMembersSection(club),
-
           if (isOwner) ...[
             const SizedBox(height: 14.0),
             _buildDangerZone(club),
@@ -881,7 +878,7 @@ class _HobbiesClubManagementScreenState
             )
           else if (requests == null)
             const Text(
-              'Join requests queue is pending M5 backend integration.',
+              'Join requests are unavailable right now.',
               key: Key('hobbies_club_manage_requests_unavailable'),
               style: TextStyle(
                 fontSize: 12.5,
@@ -1151,160 +1148,160 @@ class _HobbiesClubManagementScreenState
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-              ),
-              TextButton(
-                key: const Key('hobbies_club_manage_edit_info_button'),
-                onPressed: widget.onSaveClubInfo != null
-                    ? () => _handleEditInfo(club)
-                    : null,
-                child: const Text(
-                  'Edit Info',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6.0),
-          if (club.tags.isNotEmpty) ...[
-            Wrap(
-              spacing: 6.0,
-              runSpacing: 6.0,
-              children: club.tags
-                  .map(
-                    (String tag) => Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8.0,
-                        vertical: 3.0,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE6FAF4),
-                        borderRadius: BorderRadius.circular(8.0),
-                      ),
-                      child: Text(
-                        '#$tag',
-                        style: const TextStyle(
-                          fontSize: 11.0,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF064E3B),
-                        ),
-                      ),
+                  ),
+                  TextButton(
+                    key: const Key('hobbies_club_manage_edit_info_button'),
+                    onPressed: widget.onSaveClubInfo != null
+                        ? () => _handleEditInfo(club)
+                        : null,
+                    child: const Text(
+                      'Edit Info',
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
-                  )
-                  .toList(),
-            ),
-            const SizedBox(height: 10.0),
-          ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6.0),
+              if (club.tags.isNotEmpty) ...[
+                Wrap(
+                  spacing: 6.0,
+                  runSpacing: 6.0,
+                  children: club.tags
+                      .map(
+                        (String tag) => Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8.0,
+                            vertical: 3.0,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE6FAF4),
+                            borderRadius: BorderRadius.circular(8.0),
+                          ),
+                          child: Text(
+                            '#$tag',
+                            style: const TextStyle(
+                              fontSize: 11.0,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF064E3B),
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: 10.0),
+              ],
 
-          // Privacy Mode Switch
-          SwitchListTile.adaptive(
-            key: const Key('hobbies_club_manage_privacy_switch'),
-            value: isPrivate ?? false,
-            onChanged:
-                (widget.onPrivacyChangeRequested != null && isPrivate != null)
+              // Privacy Mode Switch
+              SwitchListTile.adaptive(
+                key: const Key('hobbies_club_manage_privacy_switch'),
+                value: isPrivate ?? false,
+                onChanged: (widget.onPrivacyChangeRequested != null &&
+                        isPrivate != null)
                     ? (bool next) => _handlePrivacyToggle(club, next)
                     : null,
-            activeTrackColor: const Color(0xFF064E3B),
-            contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Private Club Mode',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: HobbiesTheme.textDark,
-              ),
-            ),
-            subtitle: Text(
-              isPrivate == null
-                  ? 'Privacy setting unavailable'
-                  : (isPrivate
-                      ? 'New applicants require organizer approval'
-                      : 'Eligible members may join directly'),
-              style: const TextStyle(
-                fontSize: 12.0,
-                color: HobbiesTheme.textSecondary,
-              ),
-            ),
-          ),
-
-          // Join Request Notification Alerts Switch
-          SwitchListTile.adaptive(
-            key: const Key('hobbies_club_manage_notifications_switch'),
-            value: notificationsEnabled ?? false,
-            onChanged: (widget.onNotificationsToggleRequested != null &&
-                    notificationsEnabled != null)
-                ? widget.onNotificationsToggleRequested
-                : null,
-            activeTrackColor: const Color(0xFF064E3B),
-            contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Join Request Alerts',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: HobbiesTheme.textDark,
-              ),
-            ),
-            subtitle: Text(
-              notificationsEnabled == null
-                  ? 'Notification preference unavailable'
-                  : (notificationsEnabled
-                      ? 'Organizer notifications active'
-                      : 'Organizer notifications muted'),
-              style: const TextStyle(
-                fontSize: 12.0,
-                color: HobbiesTheme.textSecondary,
-              ),
-            ),
-          ),
-
-          const Divider(height: 20.0, color: Color(0xFFE2E8F0)),
-          Row(
-            children: <Widget>[
-              const Expanded(
-                child: Text(
-                  'Published Community Rules',
+                activeTrackColor: const Color(0xFF064E3B),
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Private Club Mode',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: HobbiesTheme.textDark,
                   ),
                 ),
-              ),
-              TextButton(
-                key: const Key('hobbies_club_manage_edit_rules_button'),
-                onPressed: widget.onSaveRules != null
-                    ? () => _handleEditRules(club)
-                    : null,
-                child: const Text(
-                  'Edit Rules',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                subtitle: Text(
+                  isPrivate == null
+                      ? 'Privacy setting unavailable'
+                      : (isPrivate
+                          ? 'New applicants require organizer approval'
+                          : 'Eligible members may join directly'),
+                  style: const TextStyle(
+                    fontSize: 12.0,
+                    color: HobbiesTheme.textSecondary,
+                  ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 6.0),
-          if (club.rules.isEmpty)
-            const Text(
-              'No community rules published yet.',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: HobbiesTheme.textSecondary,
+
+              // Join Request Notification Alerts Switch
+              SwitchListTile.adaptive(
+                key: const Key('hobbies_club_manage_notifications_switch'),
+                value: notificationsEnabled ?? false,
+                onChanged: (widget.onNotificationsToggleRequested != null &&
+                        notificationsEnabled != null)
+                    ? widget.onNotificationsToggleRequested
+                    : null,
+                activeTrackColor: const Color(0xFF064E3B),
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Join Request Alerts',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: HobbiesTheme.textDark,
+                  ),
+                ),
+                subtitle: Text(
+                  notificationsEnabled == null
+                      ? 'Notification preference unavailable'
+                      : (notificationsEnabled
+                          ? 'Organizer notifications active'
+                          : 'Organizer notifications muted'),
+                  style: const TextStyle(
+                    fontSize: 12.0,
+                    color: HobbiesTheme.textSecondary,
+                  ),
+                ),
               ),
-            )
-          else
-            ...club.rules.asMap().entries.map(
-                  (MapEntry<int, String> entry) => Padding(
-                    padding: const EdgeInsets.only(bottom: 6.0),
+
+              const Divider(height: 20.0, color: Color(0xFFE2E8F0)),
+              Row(
+                children: <Widget>[
+                  const Expanded(
                     child: Text(
-                      '${entry.key + 1}. ${entry.value}',
-                      style: const TextStyle(
-                        fontSize: 12.5,
+                      'Published Community Rules',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
                         color: HobbiesTheme.textDark,
-                        height: 1.35,
                       ),
                     ),
                   ),
-                ),
+                  TextButton(
+                    key: const Key('hobbies_club_manage_edit_rules_button'),
+                    onPressed: widget.onSaveRules != null
+                        ? () => _handleEditRules(club)
+                        : null,
+                    child: const Text(
+                      'Edit Rules',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6.0),
+              if (club.rules.isEmpty)
+                const Text(
+                  'No community rules published yet.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: HobbiesTheme.textSecondary,
+                  ),
+                )
+              else
+                ...club.rules.asMap().entries.map(
+                      (MapEntry<int, String> entry) => Padding(
+                        padding: const EdgeInsets.only(bottom: 6.0),
+                        child: Text(
+                          '${entry.key + 1}. ${entry.value}',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: HobbiesTheme.textDark,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ),
             ],
           ),
         ),
@@ -1404,7 +1401,7 @@ class _HobbiesClubManagementScreenState
             )
           else if (members == null)
             const Text(
-              'Member roster is pending M5 backend integration.',
+              'The member list is unavailable right now.',
               key: Key('hobbies_club_manage_members_unavailable'),
               style: TextStyle(
                 fontSize: 12.5,
@@ -1746,18 +1743,18 @@ class _HobbiesClubManagementScreenState
             width: 64.0,
             height: 64.0,
             decoration: const BoxDecoration(
-              color: Color(0xFFE6FAF4),
+              color: Color(0xFFD2F2E0),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.admin_panel_settings_outlined,
-              color: Color(0xFF0F766E),
+              color: Color(0xFF16803D),
               size: 32.0,
             ),
           ),
           const SizedBox(height: 16.0),
           const Text(
-            'Club Management Integration Pending',
+            'Club management is unavailable',
             style: TextStyle(
               fontSize: 17.0,
               fontWeight: FontWeight.w700,
@@ -1767,7 +1764,7 @@ class _HobbiesClubManagementScreenState
           ),
           const SizedBox(height: 6.0),
           const Text(
-            'Club management and organizer services are pending M5 OpenAPI contract integration.',
+            'Organizer tools will appear when club management is ready.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.0,

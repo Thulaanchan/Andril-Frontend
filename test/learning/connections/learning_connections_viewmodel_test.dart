@@ -321,8 +321,7 @@ void main() {
       expect(
           vm.status, equals(LearningConnectionsViewStatus.unavailableService));
       expect(vm.isServiceUnavailable, isTrue);
-      expect(vm.errorMessage,
-          contains('Remote connections backend contract pending'));
+      expect(vm.errorMessage, contains('Learning connections are unavailable'));
     });
 
     test('search filtering filters across connections by name and skills',

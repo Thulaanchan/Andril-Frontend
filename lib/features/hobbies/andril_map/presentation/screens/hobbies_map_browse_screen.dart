@@ -300,7 +300,7 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
   }
 
   Widget _buildUnavailableState(BuildContext context) {
-    return Center(
+    return const Center(
       key: const Key('hobbies_map_unavailable_state'),
       child: Padding(
         padding: const EdgeInsets.all(24.0),
@@ -314,7 +314,7 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
             ),
             const SizedBox(height: 14.0),
             const Text(
-              'Andril Map Integration Pending',
+              'Andril Map is unavailable',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 18.0,
@@ -323,9 +323,8 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
               ),
             ),
             const SizedBox(height: 8.0),
-            Text(
-              'Map attraction discovery and Mapbox runtime services are awaiting backend activation. '
-              '${widget.mapboxConfig.readinessReason}',
+            const Text(
+              'Approved places will appear here when the map service is ready. Please try again later.',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 13.0,

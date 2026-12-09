@@ -35,8 +35,9 @@ class HobbiesProfileIndicatorsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String fpValue =
-        profile.flightPoints != null ? '${profile.flightPoints} FP' : 'Unavailable';
+    final String fpValue = profile.flightPoints != null
+        ? '${profile.flightPoints} FP'
+        : 'Unavailable';
 
     final String visibilitySummary = _resolveVisibilitySummary();
 
@@ -220,7 +221,7 @@ class HobbiesProfileIndicatorsSection extends StatelessWidget {
 
   String _resolveVisibilitySummary() {
     if (profile.isDiscoverable == null && profile.isConnectionsOnly == null) {
-      return 'Visibility status unavailable (managed by M2 privacy settings).';
+      return 'Visibility status is unavailable right now.';
     }
     final String scope = profile.isConnectionsOnly == true
         ? 'Connections & Club Co-Members Only'

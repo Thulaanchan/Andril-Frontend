@@ -42,7 +42,7 @@ void main() {
       expect(LearningColors.cardSurface, const Color(0xFFFFFFFF));
       expect(LearningColors.heading, const Color(0xFF090D2B));
       expect(LearningColors.secondaryText, const Color(0xFF475569));
-      expect(LearningColors.waveAccent, const Color(0xFFA78BFA));
+      expect(LearningColors.waveAccent, const Color(0xFF9FBBF5));
     });
   });
 

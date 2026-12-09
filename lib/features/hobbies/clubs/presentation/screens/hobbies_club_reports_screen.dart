@@ -102,7 +102,7 @@ class HobbiesClubReportsScreen extends StatelessWidget {
                       child: Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
-                          'Club moderation backend endpoint (/api/v1/groups) is currently gated. Report resolution is disabled.',
+                          'Club reports cannot be resolved right now. Please try again later.',
                           textAlign: TextAlign.center,
                         ),
                       ),

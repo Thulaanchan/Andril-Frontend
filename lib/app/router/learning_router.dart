@@ -21,6 +21,7 @@ import '../../features/learning/circles/data/repositories/learning_circles_repos
 import '../../features/learning/circles/presentation/screens/learning_circles_hub_screen.dart';
 import '../../features/learning/circles/presentation/viewmodels/learning_circles_viewmodel.dart';
 import '../../features/learning/classrooms/presentation/screens/learning_classrooms_screen.dart';
+import '../../features/learning/xp/presentation/screens/learning_xp_screen.dart';
 import '../../features/learning/connections/data/repositories/learning_connections_repository.dart';
 import '../../features/learning/connections/presentation/screens/learning_connections_screen.dart';
 import '../../features/learning/connections/presentation/viewmodels/learning_connections_viewmodel.dart';
@@ -47,6 +48,7 @@ import '../../features/learning/pacts/presentation/screens/propose_pact_flow_scr
 import '../../features/learning/pacts/presentation/viewmodels/learning_pacts_viewmodel.dart';
 import '../../features/learning/profile/screens/learning_onboarding_screen.dart';
 import '../../features/learning/profile/screens/learning_profile_screen.dart';
+import '../../features/learning/profile/screens/learning_profile_route_notice.dart';
 import '../../features/learning/profile/screens/learning_profile_owner_screen.dart';
 import '../../features/learning/profile/screens/learning_welcome_screen.dart';
 import '../../features/learning/skill_exchange/presentation/screens/skill_exchange_hub_screen.dart';
@@ -200,6 +202,14 @@ GoRouter createLearningRouter({
             const NotificationsUnavailableScreen(
               module: NotificationModule.learning,
             ),
+      ),
+      GoRoute(
+        path: '/learning/xp',
+        name: 'learning-xp',
+        builder: (context, state) => LearningXpScreen(
+          onBack: () =>
+              context.canPop() ? context.pop() : context.go('/learning/home'),
+        ),
       ),
       GoRoute(
         path: '/learning/onboarding',
@@ -426,12 +436,8 @@ GoRouter createLearningRouter({
               currentUserId == null ||
               currentUserId.isEmpty ||
               profileRepository == null) {
-            return const Scaffold(
-              body: SafeArea(
-                child: Center(
-                  child: Text('Learning profile verification unavailable.'),
-                ),
-              ),
+            return LearningProfileRouteNotice(
+              onReturn: () => context.go('/learning/home'),
             );
           }
           return FutureBuilder<ProfileResult<LearningProfile>>(
@@ -466,12 +472,8 @@ GoRouter createLearningRouter({
               }
               if (snapshot.hasError ||
                   result is! ProfileSuccess<LearningProfile>) {
-                return const Scaffold(
-                  body: SafeArea(
-                    child: Center(
-                      child: Text('Unable to load learning profile.'),
-                    ),
-                  ),
+                return LearningProfileRouteNotice(
+                  onReturn: () => context.go('/learning/home'),
                 );
               }
               return LearningProfileScreen(

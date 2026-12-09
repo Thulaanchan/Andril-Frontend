@@ -56,18 +56,20 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
               iconColor: HobbiesTheme.errorColor,
               title: 'Unable to Load Hobbies XP',
               message: errorMessage ??
-                  'Could not fetch server-authoritative Hobbies XP state.',
+                  'Your Hobbies XP could not be loaded. Please try again.',
               actionLabel: onRetry != null ? 'Retry' : null,
               onAction: onRetry,
             ),
-          HobbiesXpScreenState.unavailable when profile == null =>
-            const HobbiesStatusNoticeCard(
+          HobbiesXpScreenState.ready
+              when profile != null && profile!.moduleScope == 'hobbies' =>
+            _buildReadyBody(profile!),
+          _ => const HobbiesStatusNoticeCard(
               key: ValueKey<String>('xp_unavailable'),
               icon: Icons.bolt_rounded,
               title: 'Hobbies XP Unavailable',
-              message: HobbiesXpPolicy.unavailableNotice,
+              message:
+                  'Your Hobbies XP and level are not available right now. Please check back later.',
             ),
-          _ => _buildReadyBody(profile!),
         },
       ),
     );
@@ -134,7 +136,7 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                '${data.xpNeededForNextLevel} XP to next level • Scope: ${data.moduleScope}',
+                '${data.xpNeededForNextLevel} XP to next level',
                 style: const TextStyle(
                   fontSize: 12.5,
                   color: HobbiesTheme.textSecondary,
@@ -149,7 +151,7 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               const Text(
-                'Hobbies Economy Isolation',
+                'About Hobbies XP',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -158,7 +160,7 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Hobbies XP tracks strictly inside the Hobbies module and is independent from Flight Points, Coins, Learning XP, and Social XP. Badges and Achievements are retired from Hobbies scope.',
+                'Track your progress as you enjoy your hobbies. Hobbies XP is separate from Flight Points.',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: HobbiesTheme.textSecondary,
@@ -173,7 +175,7 @@ class HobbiesXpOverviewScreen extends StatelessWidget {
                     key: const Key('hobbies_xp_history_button'),
                     onPressed: onViewHistoryTap,
                     icon: const Icon(Icons.history_rounded),
-                    label: const Text('View Server XP History'),
+                    label: const Text('View XP History'),
                   ),
                 ),
               ),

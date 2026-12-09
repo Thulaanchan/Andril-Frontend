@@ -597,7 +597,7 @@ void main() {
       expect(find.byType(LearningClassroomsScreen), findsOneWidget);
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/classrooms');
-      expect(find.text('Classrooms Service Unavailable'), findsOneWidget);
+      expect(find.text('Classrooms are unavailable right now'), findsOneWidget);
       // Canonical Classrooms is embedded in exactly one guarded shell.
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(

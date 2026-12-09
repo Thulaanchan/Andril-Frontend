@@ -279,7 +279,7 @@ void main() {
           actions.firstWhere((a) => a.id == 'action_ai_study_planner');
       expect(aiAction.isAvailable, isFalse);
       expect(aiAction.unavailableReason,
-          'AI planning engine pending backend deployment');
+          'AI Study Planner is unavailable right now');
     });
 
     testWidgets('6. Error state renders message and retry button reloads data',

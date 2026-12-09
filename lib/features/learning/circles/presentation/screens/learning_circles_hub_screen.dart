@@ -477,7 +477,7 @@ class _LearningCirclesHubScreenState extends State<LearningCirclesHubScreen>
                 size: 48, color: Colors.amber.shade700),
             const SizedBox(height: 16.0),
             const Text(
-              'Service Notice',
+              'Circles unavailable',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -499,7 +499,10 @@ class _LearningCirclesHubScreenState extends State<LearningCirclesHubScreen>
               height: 44.0,
               child: OutlinedButton(
                 onPressed: () => widget.viewModel.initialize(force: true),
-                child: const Text('Check Status'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: LearningColors.primary,
+                ),
+                child: const Text('Try again'),
               ),
             ),
           ],

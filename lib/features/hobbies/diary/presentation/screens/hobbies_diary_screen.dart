@@ -74,7 +74,7 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Diary persistence is unavailable until backend sync is activated.',
+            'Your Diary entry cannot be saved right now. Please try again later.',
           ),
         ),
       );
@@ -178,7 +178,7 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
                       border: Border.all(color: const Color(0xFFF59E0B)),
                     ),
                     child: const Text(
-                      HobbiesDiaryPolicy.unavailableNotice,
+                      'Your private Diary is not syncing yet. Entries saved on this device will not appear on your other devices until syncing is available.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: Color(0xFF78350F),

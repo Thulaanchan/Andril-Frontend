@@ -124,8 +124,9 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
     }
 
     _activeQuota = widget.creationQuota;
-    _activeCreatedClub =
-        widget.state == HobbiesClubCreateState.success ? widget.createdClub : null;
+    _activeCreatedClub = widget.state == HobbiesClubCreateState.success
+        ? widget.createdClub
+        : null;
   }
 
   void _handleTextChanged() {
@@ -560,9 +561,8 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                         labelStyle: TextStyle(
                           fontSize: 12.0,
                           fontWeight: FontWeight.w600,
-                          color: isSelected
-                              ? Colors.white
-                              : HobbiesTheme.textDark,
+                          color:
+                              isSelected ? Colors.white : HobbiesTheme.textDark,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10.0),
@@ -858,7 +858,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                   ),
                   SizedBox(height: 2.0),
                   Text(
-                    'Creation availability and tier quota information are pending trusted M5 backend verification.',
+                    'Club creation is unavailable until your membership and club limit can be checked.',
                     style: TextStyle(
                       fontSize: 12.0,
                       color: HobbiesTheme.textSecondary,
@@ -1001,9 +1001,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
         child: Container(
           padding: const EdgeInsets.all(12.0),
           decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFFE6FAF4)
-                : Colors.white,
+            color: isSelected ? const Color(0xFFE6FAF4) : Colors.white,
             borderRadius: BorderRadius.circular(12.0),
             border: Border.all(
               color: isSelected
@@ -1078,8 +1076,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
           padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 12.0),
           child: LayoutBuilder(
             builder: (BuildContext ctx, BoxConstraints constraints) {
-              final double textScale =
-                  MediaQuery.textScalerOf(ctx).scale(1.0);
+              final double textScale = MediaQuery.textScalerOf(ctx).scale(1.0);
               final bool stackActions =
                   constraints.maxWidth < 340.0 || textScale > 1.3;
 
@@ -1167,12 +1164,11 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
   }
 
   Widget _buildQuotaReachedState(HobbiesClubCreationQuota? quota) {
-    final String usageText =
-        (quota != null &&
-                quota.createdClubsCount != null &&
-                quota.maxCreationLimit != null)
-            ? 'Creation Quota: ${quota.createdClubsCount} of ${quota.maxCreationLimit} Clubs Active'
-            : 'Free Tier Club Creation Limit Reached';
+    final String usageText = (quota != null &&
+            quota.createdClubsCount != null &&
+            quota.maxCreationLimit != null)
+        ? 'Creation Quota: ${quota.createdClubsCount} of ${quota.maxCreationLimit} Clubs Active'
+        : 'Free Tier Club Creation Limit Reached';
 
     return _buildScrollablePlaceholder(
       key: const Key('hobbies_club_create_quota_reached_state'),
@@ -1353,18 +1349,18 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
             width: 64.0,
             height: 64.0,
             decoration: const BoxDecoration(
-              color: Color(0xFFE6FAF4),
+              color: Color(0xFFD2F2E0),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.groups_outlined,
-              color: Color(0xFF0F766E),
+              color: Color(0xFF16803D),
               size: 32.0,
             ),
           ),
           const SizedBox(height: 16.0),
           const Text(
-            'Club Creation Integration Pending',
+            'Club creation is unavailable',
             style: TextStyle(
               fontSize: 17.0,
               fontWeight: FontWeight.w700,
@@ -1374,7 +1370,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
           ),
           const SizedBox(height: 6.0),
           const Text(
-            'Club creation and quota verification are pending M5 OpenAPI contract integration.',
+            'You can create a Hobbies Club when this service is ready.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.0,

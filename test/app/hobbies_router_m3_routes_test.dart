@@ -170,7 +170,7 @@ void main() {
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
       expect(find.byType(HobbiesMapBrowseScreen), findsNothing);
-      expect(find.textContaining('Welcome to Hobbies'), findsOneWidget);
+      expect(find.text('Explore your passions'), findsOneWidget);
     });
 
     testWidgets('Live camera deep link requires Hobbies authorization',
@@ -185,7 +185,7 @@ void main() {
       addTearDown(router.dispose);
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Welcome to Hobbies'), findsOneWidget);
+      expect(find.text('Explore your passions'), findsOneWidget);
     });
 
     testWidgets('Place details opens the live camera route', (tester) async {
@@ -309,7 +309,7 @@ void main() {
         policy.revokeSession();
         await tester.pumpAndSettle();
         expect(find.byType(HobbiesMapBrowseScreen), findsNothing);
-        expect(find.textContaining('Welcome to Hobbies'), findsOneWidget);
+        expect(find.text('Explore your passions'), findsOneWidget);
       },
     );
 

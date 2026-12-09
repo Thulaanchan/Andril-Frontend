@@ -262,7 +262,7 @@ class _HobbiesMapContributionFormScreenState
                         : _handleSubmit,
                 child: Text(
                   widget.onSubmit == null
-                      ? 'Submission Integration Pending'
+                      ? 'Submission unavailable'
                       : _submitting
                           ? 'Submitting…'
                           : 'Submit for Admin Review (+$expectedPoints FP on Approval)',

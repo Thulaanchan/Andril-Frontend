@@ -203,7 +203,7 @@ void main() {
 
       final testCases = [
         ('/learning/home', 'Learning Home'),
-        ('/learning/classrooms', 'Classrooms Service Unavailable'),
+        ('/learning/classrooms', 'Classrooms are unavailable right now'),
         ('/learning/discovery', 'Learning Partner Explorer'),
         ('/learning/chat', 'Learning Chats'),
         ('/learning/profile', 'Learning Profile'),
@@ -295,7 +295,7 @@ void main() {
       expect(
           router.routeInformationProvider.value.uri.path, '/learning/welcome');
       expect(find.byType(LearningWelcomeScreen), findsOneWidget);
-      expect(find.text('Classrooms Service Unavailable'), findsNothing);
+      expect(find.text('Classrooms are unavailable right now'), findsNothing);
     });
 
     testWidgets('6. Correct route selection and tab identity', (tester) async {
@@ -326,7 +326,7 @@ void main() {
           '/learning/classrooms');
       expect(router.routeInformationProvider.value.uri.path,
           '/learning/classrooms');
-      expect(find.text('Classrooms Service Unavailable'), findsOneWidget);
+      expect(find.text('Classrooms are unavailable right now'), findsOneWidget);
 
       // Tap on Discover tab
       await tester.tap(find.text('Discover'));
@@ -469,7 +469,7 @@ void main() {
           isLearningActivated: false,
         );
         final protectedBranches = [
-          ('/learning/classrooms', 'Classrooms Service Unavailable'),
+          ('/learning/classrooms', 'Classrooms are unavailable right now'),
           ('/learning/discovery', 'Learning Partner Explorer'),
           ('/learning/chat', 'Learning Chats'),
           ('/learning/profile', 'Learning Profile'),
@@ -591,7 +591,7 @@ void main() {
           isLearningActivated: false,
         );
         final protectedBranches = [
-          ('/learning/classrooms', 'Classrooms Service Unavailable'),
+          ('/learning/classrooms', 'Classrooms are unavailable right now'),
           ('/learning/discovery', 'Learning Partner Explorer'),
           ('/learning/chat', 'Learning Chats'),
           ('/learning/profile', 'Learning Profile'),
@@ -726,7 +726,7 @@ void main() {
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
-        expect(find.text('Classrooms Service Unavailable'), findsNothing);
+        expect(find.text('Classrooms are unavailable right now'), findsNothing);
       });
 
       testWidgets(
@@ -818,7 +818,7 @@ void main() {
         );
         final branches = [
           ('/learning/home', 'Learning Home'),
-          ('/learning/classrooms', 'Classrooms Service Unavailable'),
+          ('/learning/classrooms', 'Classrooms are unavailable right now'),
           ('/learning/discovery', 'Learning Partner Explorer'),
           ('/learning/chat', 'Learning Chats'),
           ('/learning/profile', 'Learning Profile'),
@@ -869,7 +869,7 @@ void main() {
           (
             'Classrooms',
             '/learning/classrooms',
-            'Classrooms Service Unavailable'
+            'Classrooms are unavailable right now'
           ),
           ('Discover', '/learning/discovery', 'Learning Partner Explorer'),
           ('Chat', '/learning/chat', 'Learning Chats'),
@@ -1086,7 +1086,7 @@ void main() {
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/welcome');
         expect(find.byType(LearningWelcomeScreen), findsOneWidget);
-        expect(find.text('Classrooms Service Unavailable'), findsNothing);
+        expect(find.text('Classrooms are unavailable right now'), findsNothing);
       });
 
       testWidgets(
@@ -1127,7 +1127,7 @@ void main() {
         expect(router.routeInformationProvider.value.uri.path,
             '/learning/access-denied');
         expect(find.text('Learning setup required'), findsOneWidget);
-        expect(find.text('Classrooms Service Unavailable'), findsNothing);
+        expect(find.text('Classrooms are unavailable right now'), findsNothing);
       });
 
       testWidgets(

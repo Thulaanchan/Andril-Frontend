@@ -719,7 +719,7 @@ class _HobbiesClubDetailsScreenState extends State<HobbiesClubDetailsScreen> {
             )
           else if (_activeMembers == null)
             const Text(
-              'Member roster pending M5 backend integration.',
+              'The member list is unavailable right now.',
               style: TextStyle(
                 fontSize: 12.0,
                 color: HobbiesTheme.textSecondary,
@@ -801,10 +801,10 @@ class _HobbiesClubDetailsScreenState extends State<HobbiesClubDetailsScreen> {
 
   Widget _buildDiscussionsSection(HobbiesClub club) {
     final bool isAuthorized = club.membershipStatus?.isMemberOrOwner ?? false;
-    final String lockMessage =
-        club.membershipStatus == HobbiesClubMembershipStatus.pendingApproval
-            ? 'Discussion access is locked while your join request is pending.'
-            : 'Club discussions and moments are visible only to active members.';
+    final String lockMessage = club.membershipStatus ==
+            HobbiesClubMembershipStatus.pendingApproval
+        ? 'Discussion access is locked while your join request is pending.'
+        : 'Club discussions and moments are visible only to active members.';
 
     return Container(
       key: const Key('hobbies_club_details_discussions_section'),
@@ -932,7 +932,8 @@ class _HobbiesClubDetailsScreenState extends State<HobbiesClubDetailsScreen> {
         foregroundColor: const Color(0xFF064E3B),
         borderColor: const Color(0xFF064E3B),
       );
-      return _pairActions(manageBtn, discussionsBtn, stackActions: stackActions);
+      return _pairActions(manageBtn, discussionsBtn,
+          stackActions: stackActions);
     }
 
     if (club.membershipStatus == HobbiesClubMembershipStatus.member) {
@@ -1104,7 +1105,8 @@ class _HobbiesClubDetailsScreenState extends State<HobbiesClubDetailsScreen> {
           ),
           style: OutlinedButton.styleFrom(
             foregroundColor: foregroundColor,
-            backgroundColor: enabled ? backgroundColor : const Color(0xFFF8FAFC),
+            backgroundColor:
+                enabled ? backgroundColor : const Color(0xFFF8FAFC),
             disabledForegroundColor: const Color(0xFF94A3B8),
             padding: const EdgeInsets.symmetric(horizontal: 12.0),
             side: BorderSide(
@@ -1234,18 +1236,18 @@ class _HobbiesClubDetailsScreenState extends State<HobbiesClubDetailsScreen> {
             width: 64.0,
             height: 64.0,
             decoration: const BoxDecoration(
-              color: Color(0xFFE6FAF4),
+              color: Color(0xFFD2F2E0),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.groups_outlined,
-              color: Color(0xFF0F766E),
+              color: Color(0xFF16803D),
               size: 32.0,
             ),
           ),
           const SizedBox(height: 16.0),
           const Text(
-            'Club Details Integration Pending',
+            'Club details are unavailable',
             style: TextStyle(
               fontSize: 17.0,
               fontWeight: FontWeight.w700,
@@ -1255,7 +1257,7 @@ class _HobbiesClubDetailsScreenState extends State<HobbiesClubDetailsScreen> {
           ),
           const SizedBox(height: 6.0),
           const Text(
-            'Club details and membership services are pending M5 OpenAPI contract integration.',
+            'Club details and membership will appear when this service is ready.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.0,

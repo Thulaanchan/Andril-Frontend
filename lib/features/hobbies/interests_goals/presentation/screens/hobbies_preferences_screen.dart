@@ -106,7 +106,8 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
     if (!widget.catalogue.isAcceptedForProduction ||
         widget.onSavePreferences == null) {
       setState(() {
-        _bannerNotice = HobbiesPreferencesPolicy.provisionalCatalogueNotice;
+        _bannerNotice =
+            'Your interests can be explored here, but saving is unavailable right now.';
       });
       return;
     }
@@ -122,8 +123,7 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
   void _handleSkip() {
     if (widget.onSkipPreferences == null) {
       setState(() {
-        _bannerNotice =
-            'Preference skip persistence is unavailable until backend endpoints are enabled.';
+        _bannerNotice = 'Your preference changes cannot be saved right now.';
       });
       return;
     }
@@ -196,7 +196,8 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
               key: ValueKey<String>('prefs_unavailable'),
               icon: Icons.tune_rounded,
               title: 'Hobbies Preferences Unavailable',
-              message: HobbiesPreferencesPolicy.provisionalCatalogueNotice,
+              message:
+                  'Your interests can be explored here, but saving is unavailable right now.',
             ),
           HobbiesPreferencesScreenState.ready => _buildContent(
               isUnavailableNoticeVisible:
@@ -229,7 +230,7 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Backend Preferences Pending Acceptance',
+                  'Saving preferences is unavailable',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF92400E),
@@ -237,7 +238,7 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
                 ),
                 SizedBox(height: 4),
                 Text(
-                  HobbiesPreferencesPolicy.provisionalCatalogueNotice,
+                  'Explore interests and goals now. You can save your choices when this feature becomes available.',
                   style: TextStyle(fontSize: 12.5, color: Color(0xFF78350F)),
                 ),
               ],
