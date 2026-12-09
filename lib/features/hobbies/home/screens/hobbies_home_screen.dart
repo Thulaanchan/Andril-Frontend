@@ -44,6 +44,8 @@ enum HobbiesHomeScreenState {
 /// - Gallery callback consistency: All three Gallery entry points delegate to the same injected [onGalleryTap].
 /// - Presentation-only: Zero direct backend calls, zero fabricated defaults, fail-closed privacy.
 class HobbiesHomeScreen extends StatelessWidget {
+  final bool useReferenceArtwork;
+
   /// Overall presentation state of the screen.
   final HobbiesHomeScreenState state;
 
@@ -130,6 +132,7 @@ class HobbiesHomeScreen extends StatelessWidget {
   /// Creates a [HobbiesHomeScreen].
   const HobbiesHomeScreen({
     super.key,
+    this.useReferenceArtwork = false,
     this.state = HobbiesHomeScreenState.ready,
     this.errorMessage,
     this.onRetry,
@@ -163,7 +166,8 @@ class HobbiesHomeScreen extends StatelessWidget {
     // Show bottom navigation bar only when the user has authorized access to Home
     // (ready, unavailable, or loading). In error or accessDenied states, or if
     // screen is unmounted, navigation bar is withheld for fail-closed privacy.
-    final bool showNavBar = state == HobbiesHomeScreenState.ready ||
+    final bool showNavBar =
+        state == HobbiesHomeScreenState.ready ||
         state == HobbiesHomeScreenState.unavailable ||
         state == HobbiesHomeScreenState.loading;
 
@@ -200,8 +204,9 @@ class HobbiesHomeScreen extends StatelessWidget {
   }
 
   Widget _buildDashboard(BuildContext context, {required bool isUnavailable}) {
-    final int? effectiveNotifications =
-        isUnavailable ? null : unreadNotificationsCount;
+    final int? effectiveNotifications = isUnavailable
+        ? null
+        : unreadNotificationsCount;
     final int? effectiveFp = isUnavailable ? null : flightPoints;
     final int? effectiveCurrentXp = isUnavailable ? null : currentXp;
     final int? effectiveTargetXp = isUnavailable ? null : targetXp;
@@ -209,8 +214,9 @@ class HobbiesHomeScreen extends StatelessWidget {
     final HobbiesRecommendedState effectiveRecState = isUnavailable
         ? HobbiesRecommendedState.unavailable
         : recommendationsState;
-    final List<HobbiesRecommendedPerson>? effectivePeople =
-        isUnavailable ? null : recommendedPeople;
+    final List<HobbiesRecommendedPerson>? effectivePeople = isUnavailable
+        ? null
+        : recommendedPeople;
 
     return SingleChildScrollView(
       key: const Key('hobbies_home_primary_scroll_view'),
@@ -224,6 +230,7 @@ class HobbiesHomeScreen extends StatelessWidget {
           // 1. Branded App Header (reusing scaffold wave header)
           HobbiesAppHeader(
             onSettingsTap: onSettingsTap,
+            useDarkForeground: true,
             unreadNotificationsCount: effectiveNotifications,
             onNotificationTap: onNotificationTap,
           ),
@@ -235,8 +242,22 @@ class HobbiesHomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                if (useReferenceArtwork) ...<Widget>[
+                  const Text(
+                    'Hobbies home',
+                    style: TextStyle(
+                      fontSize: 27,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0B392F),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(width: 34, height: 3, color: HobbiesColors.primary),
+                  const SizedBox(height: 12),
+                ],
                 // 2. Hero Banner Carousel
                 HobbiesHeroBanner(
+                  useReferenceArtwork: useReferenceArtwork,
                   flightPoints: effectiveFp,
                   onExploreTap: onExploreTap,
                   onMapTap: onMapTap,

@@ -84,7 +84,7 @@ class HobbiesXpHistoryScreen extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '${tx.xpDelta >= 0 ? '+' : ''}${tx.xpDelta} XP',
+                            '${tx.xpDelta > 0 ? '+' : ''}${tx.xpDelta} XP',
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               color: HobbiesColors.primary,

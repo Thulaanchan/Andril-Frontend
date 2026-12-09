@@ -29,6 +29,9 @@ class HobbiesMedia {
 
   /// Timestamp when the media was recorded or uploaded.
   final DateTime? createdAt;
+  final bool isPrivate;
+  final bool isCover;
+  final String? mediaType;
 
   /// Creates an immutable [HobbiesMedia] entity.
   const HobbiesMedia({
@@ -38,6 +41,9 @@ class HobbiesMedia {
     this.mediaUrl,
     this.hobbyTag,
     this.createdAt,
+    this.isPrivate = false,
+    this.isCover = false,
+    this.mediaType,
   });
 
   /// Creates a copy of this [HobbiesMedia] with the given fields replaced or cleared.
@@ -57,6 +63,9 @@ class HobbiesMedia {
     String? mediaUrl,
     String? hobbyTag,
     DateTime? createdAt,
+    bool? isPrivate,
+    bool? isCover,
+    String? mediaType,
     bool clearCaption = false,
     bool clearMediaUrl = false,
     bool clearHobbyTag = false,
@@ -94,6 +103,9 @@ class HobbiesMedia {
       mediaUrl: clearMediaUrl ? null : (mediaUrl ?? this.mediaUrl),
       hobbyTag: clearHobbyTag ? null : (hobbyTag ?? this.hobbyTag),
       createdAt: clearCreatedAt ? null : (createdAt ?? this.createdAt),
+      isPrivate: isPrivate ?? this.isPrivate,
+      isCover: isCover ?? this.isCover,
+      mediaType: mediaType ?? this.mediaType,
     );
   }
 
@@ -106,7 +118,10 @@ class HobbiesMedia {
         other.caption == caption &&
         other.mediaUrl == mediaUrl &&
         other.hobbyTag == hobbyTag &&
-        other.createdAt == createdAt;
+        other.createdAt == createdAt &&
+        other.isPrivate == isPrivate &&
+        other.isCover == isCover &&
+        other.mediaType == mediaType;
   }
 
   @override
@@ -118,6 +133,9 @@ class HobbiesMedia {
       mediaUrl,
       hobbyTag,
       createdAt,
+      isPrivate,
+      isCover,
+      mediaType,
     );
   }
 
