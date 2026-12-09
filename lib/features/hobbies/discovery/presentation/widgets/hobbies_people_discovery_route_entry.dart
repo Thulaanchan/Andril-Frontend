@@ -14,6 +14,7 @@ class HobbiesPeopleDiscoveryRouteEntry extends StatefulWidget {
     required this.repositoryBuilder,
     required this.onPersonTap,
     required this.onConnectionsTap,
+    this.onClubsTap,
     required this.onBackTap,
     required this.onTabSelected,
     required this.availableNavTabs,
@@ -22,6 +23,7 @@ class HobbiesPeopleDiscoveryRouteEntry extends StatefulWidget {
   final HttpHobbiesCommunityRepository Function()? repositoryBuilder;
   final ValueChanged<String> onPersonTap;
   final VoidCallback onConnectionsTap;
+  final VoidCallback? onClubsTap;
   final VoidCallback onBackTap;
   final ValueChanged<HobbiesNavTab> onTabSelected;
   final Set<HobbiesNavTab> availableNavTabs;
@@ -153,6 +155,9 @@ class _HobbiesPeopleDiscoveryRouteEntryState
       onPersonTap: widget.onPersonTap,
       onConnectTap: _connect,
       onConnectionsTap: widget.onConnectionsTap,
+      onClubsTap: widget.onClubsTap,
+      supportsLocationFilter: false,
+      supportsVerificationFilter: false,
       onBackTap: widget.onBackTap,
       onTabSelected: widget.onTabSelected,
       availableNavTabs: widget.availableNavTabs,

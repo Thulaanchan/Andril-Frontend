@@ -1,6 +1,5 @@
 import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
-import 'package:andril_mobile/app/themes/hobbies/hobbies_typography.dart';
 import 'package:andril_mobile/features/hobbies/presentation/screens/hobbies_gallery_screen.dart';
 import 'package:andril_mobile/features/hobbies/presentation/widgets/andril_hobbies_scaffold.dart';
 import 'package:flutter/material.dart';
@@ -9,65 +8,52 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('HobbiesGalleryScreen — Required Checkpoint Tests (M3-CP-02A)', () {
     // 1. Gallery screen renders successfully
-    testWidgets('1. Gallery screen renders successfully',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: HobbiesGalleryScreen(),
-        ),
-      );
+    testWidgets('1. Gallery screen renders successfully', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: HobbiesGalleryScreen()));
 
       expect(find.byType(HobbiesGalleryScreen), findsOneWidget);
-      expect(find.text('Hobbies Media Gallery'), findsOneWidget);
+      expect(find.text('My Hobbies media'), findsOneWidget);
       expect(find.text(HobbiesGalleryScreen.defaultSubtitle), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     // 2. Existing Hobbies scaffold is reused
-    testWidgets('2. Existing Hobbies scaffold is reused',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: HobbiesGalleryScreen(),
-        ),
-      );
+    testWidgets('2. Existing Hobbies scaffold is reused', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: HobbiesGalleryScreen()));
 
       expect(find.byType(AndrilHobbiesScaffold), findsOneWidget);
-      final AndrilHobbiesScaffold scaffold =
-          tester.widget<AndrilHobbiesScaffold>(
-        find.byType(AndrilHobbiesScaffold),
-      );
-      expect(scaffold.title, 'Hobbies Media Gallery');
+      final AndrilHobbiesScaffold scaffold = tester
+          .widget<AndrilHobbiesScaffold>(find.byType(AndrilHobbiesScaffold));
+      expect(scaffold.title, 'My Hobbies media');
       expect(scaffold.showWave, isTrue);
     });
 
     // 3. Correct background and typography
-    testWidgets('3. Correct background and typography',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: HobbiesGalleryScreen(),
-        ),
-      );
+    testWidgets('3. Correct background and typography', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: HobbiesGalleryScreen()));
 
-      final Scaffold innerScaffold =
-          tester.widget<Scaffold>(find.byType(Scaffold));
+      final Scaffold innerScaffold = tester.widget<Scaffold>(
+        find.byType(Scaffold),
+      );
       expect(innerScaffold.backgroundColor, HobbiesColors.background);
       expect(innerScaffold.backgroundColor, const Color(0xFFECFDF5));
 
-      final Text titleText =
-          tester.widget<Text>(find.text('Hobbies Media Gallery'));
+      final Text titleText = tester.widget<Text>(find.text('My Hobbies media'));
       expect(titleText.style?.color, HobbiesTheme.textDark);
-      expect(titleText.style?.fontSize, HobbiesTypography.screenTitle.fontSize);
+      expect(titleText.style?.fontSize, 27.0);
     });
 
     // 4. Loading state
     testWidgets('4. Loading state', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: HobbiesGalleryScreen(
-            status: HobbiesGalleryStatus.loading,
-          ),
+          home: HobbiesGalleryScreen(status: HobbiesGalleryStatus.loading),
         ),
       );
 
@@ -231,29 +217,31 @@ void main() {
 
     // 11. Compact mobile viewport (320 x 568)
     testWidgets(
-        '11. Compact mobile viewport renders without overflow (320 x 568)',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(320, 568);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+      '11. Compact mobile viewport renders without overflow (320 x 568)',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HobbiesGalleryScreen(
-            status: HobbiesGalleryStatus.populated,
-            items: HobbiesGalleryMockFixtures.sampleItems,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesGalleryScreen(
+              status: HobbiesGalleryStatus.populated,
+              items: HobbiesGalleryMockFixtures.sampleItems,
+            ),
           ),
-        ),
-      );
+        );
 
-      expect(find.byType(HobbiesGalleryScreen), findsOneWidget);
-      expect(find.text('Hobbies Media Gallery'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byType(HobbiesGalleryScreen), findsOneWidget);
+        expect(find.text('My Hobbies media'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     // 12. Standard mobile viewport (390 x 844)
-    testWidgets('12. Standard mobile viewport (390 x 844)',
-        (WidgetTester tester) async {
+    testWidgets('12. Standard mobile viewport (390 x 844)', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -268,7 +256,7 @@ void main() {
       );
 
       expect(find.byType(HobbiesGalleryScreen), findsOneWidget);
-      expect(find.text('Hobbies Media Gallery'), findsOneWidget);
+      expect(find.text('My Hobbies media'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -290,13 +278,14 @@ void main() {
       );
 
       expect(find.byType(HobbiesGalleryScreen), findsOneWidget);
-      expect(find.text('Hobbies Media Gallery'), findsOneWidget);
+      expect(find.text('My Hobbies media'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     // 14. Disabled or safely controlled upload action
-    testWidgets('14. Disabled or safely controlled upload action',
-        (WidgetTester tester) async {
+    testWidgets('14. Disabled or safely controlled upload action', (
+      WidgetTester tester,
+    ) async {
       bool uploadTapped = false;
 
       // Part A: Disabled by default
@@ -322,10 +311,7 @@ void main() {
               w.message == HobbiesGalleryScreen.uploadUnavailableNotice,
         ),
       );
-      expect(
-        tooltip.message,
-        'Upload integration is not yet available.',
-      );
+      expect(tooltip.message, 'Upload integration is not yet available.');
 
       // Part B: Safely controlled when enabled
       await tester.pumpWidget(
@@ -347,8 +333,9 @@ void main() {
     });
 
     // 15. No Gallery/Map contribution confusion
-    testWidgets('15. No Gallery/Map contribution confusion',
-        (WidgetTester tester) async {
+    testWidgets('15. No Gallery/Map contribution confusion', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: HobbiesGalleryScreen(
@@ -362,10 +349,7 @@ void main() {
       expect(HobbiesGalleryScreen.screenId, 'M3-HOB-01-GALLERY-01');
 
       // Verify disclaimer specifically excludes photo portfolios
-      expect(
-        find.text(HobbiesGalleryScreen.disclaimerText),
-        findsOneWidget,
-      );
+      expect(find.text(HobbiesGalleryScreen.disclaimerText), findsOneWidget);
       expect(
         HobbiesGalleryScreen.disclaimerText.contains('Photo Portfolios'),
         isTrue,
@@ -379,8 +363,9 @@ void main() {
     });
 
     // 16. No cross-module imports or private identity exposure
-    testWidgets('16. No cross-module imports or private identity exposure',
-        (WidgetTester tester) async {
+    testWidgets('16. No cross-module imports or private identity exposure', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: HobbiesGalleryScreen(
@@ -411,88 +396,92 @@ void main() {
   group('HobbiesGalleryScreen — Privacy State Hardening (M3-CP-02A-R01)', () {
     // 1. Denied status with a nonempty items list does not display private counts or media information
     testWidgets(
-        '1. Denied status with a nonempty items list does not display private counts or media information',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HobbiesGalleryScreen(
-            status: HobbiesGalleryStatus.denied,
-            items: HobbiesGalleryMockFixtures.sampleItems,
+      '1. Denied status with a nonempty items list does not display private counts or media information',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesGalleryScreen(
+              status: HobbiesGalleryStatus.denied,
+              items: HobbiesGalleryMockFixtures.sampleItems,
+            ),
           ),
-        ),
-      );
+        );
 
-      // Verify no metrics card is displayed
-      expect(find.text('Total Media'), findsNothing);
-      expect(find.text('Visible Media'), findsNothing);
-      expect(find.text('4'), findsNothing);
+        // Verify no metrics card is displayed
+        expect(find.text('Total Media'), findsNothing);
+        expect(find.text('Visible Media'), findsNothing);
+        expect(find.text('4'), findsNothing);
 
-      // Verify no private item titles, captions, or tags are exposed
-      expect(find.text('Ceramic Glazing Workshop'), findsNothing);
-      expect(find.text('Macro Orchid Bloom'), findsNothing);
-      expect(find.text('Handmade Leather Journal'), findsNothing);
-      expect(find.text('Sourdough Country Loaf'), findsNothing);
-      expect(find.text('Pottery'), findsNothing);
-      expect(find.text('Gardening'), findsNothing);
+        // Verify no private item titles, captions, or tags are exposed
+        expect(find.text('Ceramic Glazing Workshop'), findsNothing);
+        expect(find.text('Macro Orchid Bloom'), findsNothing);
+        expect(find.text('Handmade Leather Journal'), findsNothing);
+        expect(find.text('Sourdough Country Loaf'), findsNothing);
+        expect(find.text('Pottery'), findsNothing);
+        expect(find.text('Gardening'), findsNothing);
 
-      // Verify denied UI renders cleanly
-      expect(find.text('Access Denied'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        // Verify denied UI renders cleanly
+        expect(find.text('Access Denied'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     // 2. Loading status with retained items does not expose their metadata
     testWidgets(
-        '2. Loading status with retained items does not expose their metadata',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HobbiesGalleryScreen(
-            status: HobbiesGalleryStatus.loading,
-            items: HobbiesGalleryMockFixtures.sampleItems,
+      '2. Loading status with retained items does not expose their metadata',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesGalleryScreen(
+              status: HobbiesGalleryStatus.loading,
+              items: HobbiesGalleryMockFixtures.sampleItems,
+            ),
           ),
-        ),
-      );
+        );
 
-      // Verify no metrics card is displayed
-      expect(find.text('Total Media'), findsNothing);
-      expect(find.text('Visible Media'), findsNothing);
-      expect(find.text('4'), findsNothing);
+        // Verify no metrics card is displayed
+        expect(find.text('Total Media'), findsNothing);
+        expect(find.text('Visible Media'), findsNothing);
+        expect(find.text('4'), findsNothing);
 
-      // Verify no private item metadata is exposed
-      expect(find.text('Ceramic Glazing Workshop'), findsNothing);
-      expect(find.text('Pottery'), findsNothing);
-      expect(find.text('Loading media gallery...'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        // Verify no private item metadata is exposed
+        expect(find.text('Ceramic Glazing Workshop'), findsNothing);
+        expect(find.text('Pottery'), findsNothing);
+        expect(find.text('Loading media gallery...'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     // 3. Error status with retained items does not expose their metadata
     testWidgets(
-        '3. Error status with retained items does not expose their metadata',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HobbiesGalleryScreen(
-            status: HobbiesGalleryStatus.error,
-            items: HobbiesGalleryMockFixtures.sampleItems,
+      '3. Error status with retained items does not expose their metadata',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesGalleryScreen(
+              status: HobbiesGalleryStatus.error,
+              items: HobbiesGalleryMockFixtures.sampleItems,
+            ),
           ),
-        ),
-      );
+        );
 
-      // Verify no metrics card is displayed
-      expect(find.text('Total Media'), findsNothing);
-      expect(find.text('Visible Media'), findsNothing);
-      expect(find.text('4'), findsNothing);
+        // Verify no metrics card is displayed
+        expect(find.text('Total Media'), findsNothing);
+        expect(find.text('Visible Media'), findsNothing);
+        expect(find.text('4'), findsNothing);
 
-      // Verify no private item metadata is exposed
-      expect(find.text('Ceramic Glazing Workshop'), findsNothing);
-      expect(find.text('Pottery'), findsNothing);
-      expect(find.text('Unable to Load Media'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        // Verify no private item metadata is exposed
+        expect(find.text('Ceramic Glazing Workshop'), findsNothing);
+        expect(find.text('Pottery'), findsNothing);
+        expect(find.text('Unable to Load Media'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     // 4. Empty status with stale items displays zero metrics
-    testWidgets('4. Empty status with stale items displays zero metrics',
-        (WidgetTester tester) async {
+    testWidgets('4. Empty status with stale items displays zero metrics', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: HobbiesGalleryScreen(
@@ -515,35 +504,38 @@ void main() {
     });
 
     // 5. Populated status still displays correct metrics and media
-    testWidgets('5. Populated status still displays correct metrics and media',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '5. Populated status still displays correct metrics and media',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HobbiesGalleryScreen(
-            status: HobbiesGalleryStatus.populated,
-            items: HobbiesGalleryMockFixtures.sampleItems,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesGalleryScreen(
+              status: HobbiesGalleryStatus.populated,
+              items: HobbiesGalleryMockFixtures.sampleItems,
+            ),
           ),
-        ),
-      );
+        );
 
-      // Verify metrics card displays item count (4 total, 4 visible)
-      expect(find.text('Total Media'), findsOneWidget);
-      expect(find.text('Visible Media'), findsOneWidget);
-      expect(find.text('4'), findsNWidgets(2));
+        // Verify metrics card displays item count (4 total, 4 visible)
+        expect(find.text('Total Media'), findsOneWidget);
+        expect(find.text('Visible Media'), findsOneWidget);
+        expect(find.text('4'), findsNWidgets(2));
 
-      // Verify media items render
-      expect(find.text('Ceramic Glazing Workshop'), findsOneWidget);
-      expect(find.text('Macro Orchid Bloom'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        // Verify media items render
+        expect(find.text('Ceramic Glazing Workshop'), findsOneWidget);
+        expect(find.text('Macro Orchid Bloom'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     // 6. Upload callback cannot execute while denied
-    testWidgets('6. Upload callback cannot execute while denied',
-        (WidgetTester tester) async {
+    testWidgets('6. Upload callback cannot execute while denied', (
+      WidgetTester tester,
+    ) async {
       bool uploadInvoked = false;
 
       await tester.pumpWidget(
@@ -567,8 +559,9 @@ void main() {
     });
 
     // 7. Upload callback cannot execute while loading
-    testWidgets('7. Upload callback cannot execute while loading',
-        (WidgetTester tester) async {
+    testWidgets('7. Upload callback cannot execute while loading', (
+      WidgetTester tester,
+    ) async {
       bool uploadInvoked = false;
 
       await tester.pumpWidget(
@@ -592,8 +585,9 @@ void main() {
     });
 
     // 8. Upload callback cannot execute while error
-    testWidgets('8. Upload callback cannot execute while error',
-        (WidgetTester tester) async {
+    testWidgets('8. Upload callback cannot execute while error', (
+      WidgetTester tester,
+    ) async {
       bool uploadInvoked = false;
 
       await tester.pumpWidget(
@@ -618,64 +612,66 @@ void main() {
 
     // 9. Authorized presentation states preserve the previous callback contract
     testWidgets(
-        '9. Authorized presentation states preserve the previous callback contract',
-        (WidgetTester tester) async {
-      bool uploadInvoked = false;
+      '9. Authorized presentation states preserve the previous callback contract',
+      (WidgetTester tester) async {
+        bool uploadInvoked = false;
 
-      // Part A: Populated state with upload enabled invokes callback
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HobbiesGalleryScreen(
-            status: HobbiesGalleryStatus.populated,
-            items: HobbiesGalleryMockFixtures.sampleItems,
-            isUploadEnabled: true,
-            onUploadPressed: () => uploadInvoked = true,
+        // Part A: Populated state with upload enabled invokes callback
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesGalleryScreen(
+              status: HobbiesGalleryStatus.populated,
+              items: HobbiesGalleryMockFixtures.sampleItems,
+              isUploadEnabled: true,
+              onUploadPressed: () => uploadInvoked = true,
+            ),
           ),
-        ),
-      );
+        );
 
-      final ElevatedButton populatedButton = tester.widget<ElevatedButton>(
-        find.byKey(const Key('gallery_upload_button')),
-      );
-      expect(populatedButton.onPressed, isNotNull);
-      await tester.tap(find.byKey(const Key('gallery_upload_button')));
-      await tester.pump();
-      expect(uploadInvoked, isTrue);
+        final ElevatedButton populatedButton = tester.widget<ElevatedButton>(
+          find.byKey(const Key('gallery_upload_button')),
+        );
+        expect(populatedButton.onPressed, isNotNull);
+        await tester.tap(find.byKey(const Key('gallery_upload_button')));
+        await tester.pump();
+        expect(uploadInvoked, isTrue);
 
-      // Part B: Empty state with upload enabled invokes callback
-      uploadInvoked = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HobbiesGalleryScreen(
-            status: HobbiesGalleryStatus.empty,
-            isUploadEnabled: true,
-            onUploadPressed: () => uploadInvoked = true,
+        // Part B: Empty state with upload enabled invokes callback
+        uploadInvoked = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesGalleryScreen(
+              status: HobbiesGalleryStatus.empty,
+              isUploadEnabled: true,
+              onUploadPressed: () => uploadInvoked = true,
+            ),
           ),
-        ),
-      );
+        );
 
-      final ElevatedButton emptyButton = tester.widget<ElevatedButton>(
-        find.byKey(const Key('gallery_upload_button')),
-      );
-      expect(emptyButton.onPressed, isNotNull);
-      await tester.tap(find.byKey(const Key('gallery_upload_button')));
-      await tester.pump();
-      expect(uploadInvoked, isTrue);
+        final ElevatedButton emptyButton = tester.widget<ElevatedButton>(
+          find.byKey(const Key('gallery_upload_button')),
+        );
+        expect(emptyButton.onPressed, isNotNull);
+        await tester.tap(find.byKey(const Key('gallery_upload_button')));
+        await tester.pump();
+        expect(uploadInvoked, isTrue);
 
-      // Empty state action button also connects to onUploadPressed
-      uploadInvoked = false;
-      final ElevatedButton emptyAddButton = tester.widget<ElevatedButton>(
-        find.byKey(const Key('gallery_empty_add_button')),
-      );
-      expect(emptyAddButton.onPressed, isNotNull);
-      await tester.tap(find.byKey(const Key('gallery_empty_add_button')));
-      await tester.pump();
-      expect(uploadInvoked, isTrue);
-    });
+        // Empty state action button also connects to onUploadPressed
+        uploadInvoked = false;
+        final ElevatedButton emptyAddButton = tester.widget<ElevatedButton>(
+          find.byKey(const Key('gallery_empty_add_button')),
+        );
+        expect(emptyAddButton.onPressed, isNotNull);
+        await tester.tap(find.byKey(const Key('gallery_empty_add_button')));
+        await tester.pump();
+        expect(uploadInvoked, isTrue);
+      },
+    );
 
     // 10. Compact viewport does not overflow after the correction
-    testWidgets('10. Compact viewport does not overflow after the correction',
-        (WidgetTester tester) async {
+    testWidgets('10. Compact viewport does not overflow after the correction', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());

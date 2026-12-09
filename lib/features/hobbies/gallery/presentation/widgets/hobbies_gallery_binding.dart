@@ -39,6 +39,7 @@ class HobbiesGalleryBinding extends StatefulWidget {
 
   /// Callback invoked when the user taps a media card.
   final void Function(HobbiesGalleryItem item)? onItemTapped;
+  final Widget Function(BuildContext, HobbiesGalleryItem)? mediaPreviewBuilder;
 
   /// Creates a [HobbiesGalleryBinding].
   const HobbiesGalleryBinding({
@@ -50,6 +51,7 @@ class HobbiesGalleryBinding extends StatefulWidget {
     this.isUploadEnabled = false,
     this.onUploadPressed,
     this.onItemTapped,
+    this.mediaPreviewBuilder,
   });
 
   @override
@@ -67,24 +69,26 @@ class _HobbiesGalleryBindingState extends State<HobbiesGalleryBinding> {
       return;
     }
     final viewModel = widget.viewModel;
-    Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) => ListenableBuilder(
-        listenable: viewModel,
-        builder: (context, child) {
-          HobbiesGalleryItem? current;
-          for (final candidate in viewModel.items) {
-            if (candidate.id == item.id) {
-              current = candidate;
-              break;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ListenableBuilder(
+          listenable: viewModel,
+          builder: (context, child) {
+            HobbiesGalleryItem? current;
+            for (final candidate in viewModel.items) {
+              if (candidate.id == item.id) {
+                current = candidate;
+                break;
+              }
             }
-          }
-          return HobbiesPhotoLightboxScreen(
-            item: current,
-            isAccessDenied: viewModel.isRevoked,
-          );
-        },
+            return HobbiesPhotoLightboxScreen(
+              item: current,
+              isAccessDenied: viewModel.isRevoked,
+            );
+          },
+        ),
       ),
-    ));
+    );
   }
 
   @override
@@ -123,11 +127,13 @@ class _HobbiesGalleryBindingState extends State<HobbiesGalleryBinding> {
           status: widget.viewModel.status,
           items: widget.viewModel.items,
           errorMessage: widget.viewModel.errorMessage,
-          onRetry:
-              widget.viewModel.isRevoked ? null : () => widget.viewModel.load(),
+          onRetry: widget.viewModel.isRevoked
+              ? null
+              : () => widget.viewModel.load(),
           isUploadEnabled: widget.isUploadEnabled,
           onUploadPressed: widget.onUploadPressed,
           onItemTapped: _openItem,
+          mediaPreviewBuilder: widget.mediaPreviewBuilder,
         );
       },
     );

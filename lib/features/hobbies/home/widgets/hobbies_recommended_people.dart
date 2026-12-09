@@ -117,7 +117,8 @@ class HobbiesRecommendedPeople extends StatelessWidget {
   // Section Header: "Recommended hobby people" + Optional "See all >"
   // ---------------------------------------------------------------------------
   Widget _buildSectionHeader(BuildContext context) {
-    final bool isSeeAllActive = onSeeAllTap != null &&
+    final bool isSeeAllActive =
+        onSeeAllTap != null &&
         (state == HobbiesRecommendedState.ready ||
             state == HobbiesRecommendedState.empty);
 
@@ -195,6 +196,7 @@ class HobbiesRecommendedPeople extends StatelessWidget {
   Widget _buildBody(BuildContext context) {
     switch (state) {
       case HobbiesRecommendedState.ready:
+        if (people == null) return _buildUnavailableState(context);
         final List<HobbiesRecommendedPerson> list =
             people ?? const <HobbiesRecommendedPerson>[];
         if (list.isEmpty) {
@@ -504,11 +506,7 @@ class HobbiesRecommendedPeople extends StatelessWidget {
       child: const Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(
-            Icons.interests_outlined,
-            size: 28.0,
-            color: Color(0xFF475569),
-          ),
+          Icon(Icons.interests_outlined, size: 28.0, color: Color(0xFF475569)),
           SizedBox(height: 8.0),
           Text(
             'Recommendations Unavailable',
@@ -576,8 +574,10 @@ class HobbiesRecommendedPeople extends StatelessWidget {
           if (onRetry != null) ...<Widget>[
             const SizedBox(height: 12.0),
             ConstrainedBox(
-              constraints:
-                  const BoxConstraints(minHeight: 48.0, minWidth: 48.0),
+              constraints: const BoxConstraints(
+                minHeight: 48.0,
+                minWidth: 48.0,
+              ),
               child: OutlinedButton(
                 key: const Key('hobbies_recommended_people_retry_btn'),
                 onPressed: onRetry,
@@ -594,10 +594,7 @@ class HobbiesRecommendedPeople extends StatelessWidget {
                 ),
                 child: const Text(
                   'Try Again',
-                  style: TextStyle(
-                    fontSize: 12.0,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
                 ),
               ),
             ),
