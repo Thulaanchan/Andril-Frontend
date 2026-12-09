@@ -31,6 +31,7 @@ class VerifiedGiftPicker extends StatefulWidget {
 
 class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
   int? _balance;
+  bool _empty = false;
   List<AndrilGift> _gifts = [];
   bool _busy = true, _denied = false, _unconfirmed = false, _confirming = false;
   String? _message;
@@ -93,6 +94,7 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
       _balance = null;
       _gifts = [];
       _message = null;
+      _empty = false;
     });
     try {
       final rows = await widget.api.getVirtualGiftCatalog(widget.owner,
@@ -119,6 +121,7 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
       }
       if (!_accept(e)) return;
       setState(() {
+        _empty = rows.isEmpty;
         _balance = coins;
         _gifts = gifts;
         _busy = false;
@@ -193,7 +196,15 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
       if (mounted && _current)
         setState(() => _message = 'Gift confirmed: ${receipt['coins']} coins.');
     } catch (error) {
-      _fail(e, error);
+      if (error is InsufficientGiftBalanceFailure && _accept(e)) {
+        _unconfirmed = false;
+        await _load();
+        if (mounted && _current)
+          setState(() => _message =
+              'Insufficient coin balance. Buy Coins or choose another gift.');
+      } else {
+        _fail(e, error);
+      }
     }
   }
 
@@ -237,7 +248,10 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
                 padding: const EdgeInsets.all(24),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   if (_balance != null) Text('Balance: $_balance coins'),
-                  const Text('Gift catalogue is unavailable for this module.',
+                  Text(
+                      _empty
+                          ? 'No gifts available right now.'
+                          : 'Gift catalogue is unavailable for this module.',
                       textAlign: TextAlign.center),
                   if (!_unconfirmed)
                     OutlinedButton(
