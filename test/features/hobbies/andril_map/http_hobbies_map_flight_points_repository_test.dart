@@ -8,6 +8,9 @@ import 'package:andril_mobile/features/hobbies/andril_map/data/repositories/http
 import 'package:andril_mobile/features/hobbies/flight_points/domain/entities/hobbies_flight_point_transaction.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
+import 'package:andril_mobile/features/hobbies/flight_points/presentation/widgets/hobbies_flight_points_route_entry.dart';
+import 'package:andril_mobile/features/hobbies/flight_points/presentation/screens/hobbies_flight_points_history_screen.dart';
 
 import '../../../shared_core/authentication/foundation_fakes.dart';
 
@@ -18,20 +21,20 @@ const _contribId = '33333333-3333-4333-8333-333333333333';
 class _HobbiesSessionSource extends FakeSessionSource
     implements BackendSessionSource {
   _HobbiesSessionSource()
-      : super(
-          restored: const SessionEvent(
-            SessionEventKind.initial,
-            subject: 'hobbies-map-subject',
-          ),
-        );
+    : super(
+        restored: const SessionEvent(
+          SessionEventKind.initial,
+          subject: 'hobbies-map-subject',
+        ),
+      );
 
   @override
   BackendCredential? get backendCredential => BackendCredential(
-        'hobbies-map-subject',
-        'controlled.jwt.token',
-        emailConfirmed: true,
-        expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
-      );
+    'hobbies-map-subject',
+    'controlled.jwt.token',
+    emailConfirmed: true,
+    expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
+  );
 
   @override
   Future<void> refreshBackendCredential(BackendCredential rejected) async {}
@@ -49,8 +52,7 @@ class _TestAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) =>
-      handler(options);
+  ) => handler(options);
 }
 
 ResponseBody _jsonResponse(int statusCode, Object? body) {
@@ -81,93 +83,98 @@ Future<SessionController> _createAuthorizedHobbiesSession({
 }
 
 AppConfig _testConfig() => AppConfig.fromValues(
-      environment: 'testing',
-      supabaseUrl: 'https://synthetic.supabase.co',
-      publicKey: 'sb_publishable_synthetic',
-      apiBaseUrl: 'https://api.example.invalid',
-    );
+  environment: 'testing',
+  supabaseUrl: 'https://synthetic.supabase.co',
+  publicKey: 'sb_publishable_synthetic',
+  apiBaseUrl: 'https://api.example.invalid',
+);
 
 void main() {
   group('HttpHobbiesMapFlightPointsRepository', () {
-    test('executes capture session, attraction discovery, contribution, and status',
-        () async {
-      final session = await _createAuthorizedHobbiesSession();
-      final calls = <String>[];
-      final api = AndrilApiClient(
-        _testConfig(),
-        session,
-        adapter: _TestAdapter((options) async {
-          calls.add('${options.method} ${options.uri.path}');
-          if (options.uri.path == '/api/v1/hobbies/map/capture-sessions') {
+    test(
+      'executes capture session, attraction discovery, contribution, and status',
+      () async {
+        final session = await _createAuthorizedHobbiesSession();
+        final calls = <String>[];
+        final api = AndrilApiClient(
+          _testConfig(),
+          session,
+          adapter: _TestAdapter((options) async {
+            calls.add('${options.method} ${options.uri.path}');
+            if (options.uri.path == '/api/v1/hobbies/map/capture-sessions') {
+              return _jsonResponse(200, {
+                'sessionId': _captureId,
+                'attractionId': _attractionId,
+                'startedAtUtc': '2026-12-01T10:00:00Z',
+              });
+            }
+            if (options.uri.path.endsWith('/complete')) {
+              return _jsonResponse(204, null);
+            }
+            if (options.uri.path == '/api/v1/hobbies/map/attractions') {
+              return _jsonResponse(200, [
+                {
+                  'id': _attractionId,
+                  'name': 'Temple of the Tooth',
+                  'category': 'Heritage',
+                  'description': 'Historic landmark',
+                  'latitude': 7.2936,
+                  'longitude': 80.6413,
+                },
+              ]);
+            }
+            if (options.uri.path == '/api/v1/hobbies/map/contributions') {
+              return _jsonResponse(200, {
+                'outcome': 'Created',
+                'contributionId': _contribId,
+              });
+            }
             return _jsonResponse(200, {
-              'sessionId': _captureId,
-              'attractionId': _attractionId,
-              'startedAtUtc': '2026-12-01T10:00:00Z',
-            });
-          }
-          if (options.uri.path.endsWith('/complete')) {
-            return _jsonResponse(204, null);
-          }
-          if (options.uri.path == '/api/v1/hobbies/map/attractions') {
-            return _jsonResponse(200, [
-              {
-                'id': _attractionId,
-                'name': 'Temple of the Tooth',
-                'category': 'Heritage',
-                'description': 'Historic landmark',
-                'latitude': 7.2936,
-                'longitude': 80.6413,
-              },
-            ]);
-          }
-          if (options.uri.path == '/api/v1/hobbies/map/contributions') {
-            return _jsonResponse(200, {
-              'outcome': 'Created',
               'contributionId': _contribId,
+              'moderationStatus': 'Pending',
             });
-          }
-          return _jsonResponse(200, {
-            'contributionId': _contribId,
-            'moderationStatus': 'Pending',
-          });
-        }),
-      );
-      final repo = HttpHobbiesMapFlightPointsRepository(
-        sessionController: session,
-        apiClient: api,
-      );
+          }),
+        );
+        final repo = HttpHobbiesMapFlightPointsRepository(
+          sessionController: session,
+          apiClient: api,
+        );
 
-      final started = await repo.startCaptureSession(_attractionId);
-      expect(started['sessionId'], _captureId);
-      await repo.completeCaptureSession(_captureId, attractionId: _attractionId);
+        final started = await repo.startCaptureSession(_attractionId);
+        expect(started['sessionId'], _captureId);
+        await repo.completeCaptureSession(
+          _captureId,
+          attractionId: _attractionId,
+        );
 
-      final attractions = await repo.discoverAttractions();
-      expect(attractions, hasLength(1));
-      expect(attractions.single.name, 'Temple of the Tooth');
+        final attractions = await repo.discoverAttractions();
+        expect(attractions, hasLength(1));
+        expect(attractions.single.name, 'Temple of the Tooth');
 
-      final submitted = await repo.submitContribution(
-        attractionId: _attractionId,
-        captureSessionId: _captureId,
-        latitude: 7.2936,
-        longitude: 80.6413,
-        accuracyMeters: 10.0,
-        capturedAtUtc: DateTime.utc(2026, 12, 1, 10, 1),
-      );
-      expect(submitted['contributionId'], _contribId);
+        final submitted = await repo.submitContribution(
+          attractionId: _attractionId,
+          captureSessionId: _captureId,
+          latitude: 7.2936,
+          longitude: 80.6413,
+          accuracyMeters: 10.0,
+          capturedAtUtc: DateTime.utc(2026, 12, 1, 10, 1),
+        );
+        expect(submitted['contributionId'], _contribId);
 
-      final status = await repo.getContributionModerationStatus(_contribId);
-      expect(status, 'Pending');
+        final status = await repo.getContributionModerationStatus(_contribId);
+        expect(status, 'Pending');
 
-      expect(calls, [
-        'POST /api/v1/hobbies/map/capture-sessions',
-        'POST /api/v1/hobbies/map/capture-sessions/$_captureId/complete',
-        'GET /api/v1/hobbies/map/attractions',
-        'POST /api/v1/hobbies/map/contributions',
-        'GET /api/v1/hobbies/map/contributions/$_contribId',
-      ]);
-      api.close();
-      session.dispose();
-    });
+        expect(calls, [
+          'POST /api/v1/hobbies/map/capture-sessions',
+          'POST /api/v1/hobbies/map/capture-sessions/$_captureId/complete',
+          'GET /api/v1/hobbies/map/attractions',
+          'POST /api/v1/hobbies/map/contributions',
+          'GET /api/v1/hobbies/map/contributions/$_contribId',
+        ]);
+        api.close();
+        session.dispose();
+      },
+    );
 
     test('reads flight points balance, history, and claims reward', () async {
       final session = await _createAuthorizedHobbiesSession();
@@ -232,5 +239,124 @@ void main() {
       api.close();
       session.dispose();
     });
+
+    test(
+      'canonical runtime ledger separates bonus, reversal and unavailable aggregate metrics',
+      () async {
+        final session = await _createAuthorizedHobbiesSession();
+        final api = AndrilApiClient(
+          _testConfig(),
+          session,
+          adapter: _TestAdapter((options) async {
+            if (options.uri.path.endsWith('/balance'))
+              return _jsonResponse(200, {'netBalance': 5});
+            return _jsonResponse(200, {
+              'items': [
+                {
+                  'ledgerEntryId': _captureId,
+                  'contributionId': _contribId,
+                  'attractionId': _attractionId,
+                  'entryType': 1,
+                  'rewardType': 2,
+                  'pointsDelta': 10,
+                  'createdAtUtc': '2026-12-01T10:00:00Z',
+                },
+                {
+                  'ledgerEntryId': _attractionId,
+                  'contributionId': _contribId,
+                  'attractionId': _attractionId,
+                  'entryType': 2,
+                  'rewardType': 2,
+                  'pointsDelta': -10,
+                  'createdAtUtc': '2026-12-02T10:00:00Z',
+                },
+              ],
+            });
+          }),
+        );
+        final repo = HttpHobbiesMapFlightPointsRepository(
+          sessionController: session,
+          apiClient: api,
+        );
+        final summary = await repo.getFlightPointsSummary();
+        expect(summary.currentBalance, 5);
+        expect(summary.lifetimeEarned, isNull);
+        expect(summary.approvedPlacesCount, isNull);
+        final history = await repo.getFlightPointsHistory();
+        expect(history.first.id, _captureId);
+        expect(
+          history.first.type,
+          HobbiesFlightPointTransactionType.firstExplorerBonus,
+        );
+        expect(
+          history.last.type,
+          HobbiesFlightPointTransactionType.fraudReversal,
+        );
+        expect(history.last.pointsDelta, -10);
+        api.close();
+        session.dispose();
+      },
+    );
+
+    testWidgets(
+      'ledger history loads further pages without inventing totals or repeating entries',
+      (tester) async {
+        final session = await _createAuthorizedHobbiesSession();
+        final offsets = <int>[];
+        final api = AndrilApiClient(
+          _testConfig(),
+          session,
+          adapter: _TestAdapter((options) async {
+            final offset = int.parse(options.uri.queryParameters['offset']!);
+            offsets.add(offset);
+            return _jsonResponse(200, {
+              'items': offset == 0
+                  ? List.generate(
+                      20,
+                      (index) => {
+                        'ledgerEntryId':
+                            '${(index + 1).toString().padLeft(8, '0')}-1111-4111-8111-111111111111',
+                        'contributionId': _contribId,
+                        'attractionId': _attractionId,
+                        'entryType': 1,
+                        'rewardType': 1,
+                        'pointsDelta': 5,
+                        'createdAtUtc': '2026-12-01T10:00:00Z',
+                      },
+                    )
+                  : [],
+            });
+          }),
+        );
+        final repo = HttpHobbiesMapFlightPointsRepository(
+          sessionController: session,
+          apiClient: api,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesFlightPointsHistoryRouteEntry(
+              repositoryBuilder: () => repo,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Load more'), findsOneWidget);
+        await tester.tap(find.text('Load more'));
+        await tester.pumpAndSettle();
+        expect(offsets, [0, 20]);
+        expect(
+          tester
+              .widget<HobbiesFlightPointsHistoryScreen>(
+                find.byType(HobbiesFlightPointsHistoryScreen),
+              )
+              .transactions,
+          hasLength(20),
+        );
+        expect(find.text('Load more'), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+        api.close();
+        session.dispose();
+      },
+    );
   });
 }

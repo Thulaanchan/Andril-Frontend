@@ -1,5 +1,7 @@
 # Remaining blockers and dependencies
 
+> Historical PR359 handover. Current incremental status and measured results: [post-PR359 report](M3_POST_PR359_REMAINING_WORK_REPORT.md).
+
 Final classification: PARTIAL. Work is reviewable; full BRD acceptance is not complete.
 
 1. BRD v2.4-R1 is now fully available/read; the earlier missing-master blocker is resolved. Pending policies remain pending; complete product/technical sign-off is still absent.

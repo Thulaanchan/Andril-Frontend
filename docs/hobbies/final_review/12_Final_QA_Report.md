@@ -1,5 +1,7 @@
 # Final QA report — PARTIAL
 
+> Historical PR359 handover. Current incremental status and measured results: [post-PR359 report](M3_POST_PR359_REMAINING_WORK_REPORT.md).
+
 BRD v2.4-R1 (11 November 2026) cover/version/date verified; all 20 pages read. 74 prototype definitions; 29 existing Hobbies screen source files; 29 preserved; 0 removed; 0 new independent routes. Home and Map directly redesigned; shared Hobbies canvas alignment affects all scaffold consumers. Additional BRD achievement surface implemented as a component, not an unnecessary route.
 
 Baseline tests: {"complete": true, "all_passed": true, "success": 3273, "skipped": 1}

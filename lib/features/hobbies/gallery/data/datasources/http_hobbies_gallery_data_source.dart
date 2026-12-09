@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import '../../domain/entities/hobbies_media.dart';
@@ -12,15 +13,25 @@ class HttpHobbiesGalleryDataSource implements HobbiesGalleryDataSource {
   HttpHobbiesGalleryDataSource({
     required SessionController sessionController,
     required AndrilApiClient apiClient,
-  })  : _sessionController = sessionController,
-        _apiClient = apiClient;
+  }) : _owner = sessionController.backendSession,
+       _sessionController = sessionController,
+       _apiClient = apiClient;
 
+  final BackendSession? _owner;
   final SessionController _sessionController;
+
+  Listenable get changes => _sessionController;
+  bool get isCurrent =>
+      _owner != null &&
+      _sessionController.backendSession == _owner &&
+      _sessionController.activeModule == 'hobbies' &&
+      _sessionController.isModuleHomeAuthorized('hobbies');
   final AndrilApiClient _apiClient;
 
   BackendSession _requireAuthorizedSession() {
     final session = _sessionController.backendSession;
-    if (session == null ||
+    if (!isCurrent ||
+        session == null ||
         _sessionController.phase != SessionPhase.signedIn ||
         _sessionController.activeModule != 'hobbies' ||
         !_sessionController.isModuleHomeAuthorized('hobbies')) {
@@ -43,11 +54,65 @@ class HttpHobbiesGalleryDataSource implements HobbiesGalleryDataSource {
     }
   }
 
+  Future<String> uploadPhoto(
+    Uint8List bytes,
+    String operationId, {
+    void Function(int sent, int total)? onProgress,
+  }) async {
+    final session = _requireAuthorizedSession();
+    try {
+      return await _apiClient.uploadHobbiesGalleryPhoto(
+        session,
+        jpeg: bytes,
+        operationId: operationId,
+        onSendProgress: onProgress,
+      );
+    } on HandoffFailure catch (e) {
+      if (_isAccessDenied(e.issue))
+        throw const HobbiesGalleryAccessDeniedException();
+      rethrow;
+    }
+  }
+
+  Future<HobbiesGalleryAccessGrant> getAccessGrant(String mediaId) async {
+    final session = _requireAuthorizedSession();
+    try {
+      final raw = await _apiClient.getHobbiesGalleryMediaAccess(
+        session,
+        mediaId,
+      );
+      final url = raw['signedUrl'];
+      final uri = url is String ? Uri.tryParse(url) : null;
+      final expiry = raw['expiresAtUtc'] is String
+          ? DateTime.tryParse(raw['expiresAtUtc'] as String)
+          : null;
+      if (raw['mediaId'] != mediaId ||
+          uri == null ||
+          uri.scheme != 'https' ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty ||
+          uri.hasFragment ||
+          expiry == null ||
+          !expiry.isUtc ||
+          !expiry.isAfter(DateTime.now().toUtc())) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+      return HobbiesGalleryAccessGrant(uri.toString(), expiry);
+    } on HandoffFailure catch (e) {
+      if (_isAccessDenied(e.issue))
+        throw const HobbiesGalleryAccessDeniedException();
+      rethrow;
+    }
+  }
+
   /// Fetches a short-lived signed media URL for [mediaId].
   Future<String?> getSignedAccessUrl(String mediaId) async {
     final session = _requireAuthorizedSession();
     try {
-      final payload = await _apiClient.getHobbiesGalleryMediaAccess(session, mediaId);
+      final payload = await _apiClient.getHobbiesGalleryMediaAccess(
+        session,
+        mediaId,
+      );
       final url = payload['signedUrl'];
       return url is String && url.isNotEmpty ? url : null;
     } on HandoffFailure catch (e) {
@@ -107,18 +172,44 @@ class HttpHobbiesGalleryDataSource implements HobbiesGalleryDataSource {
       issue == HandoffIssue.verificationRequired;
 
   static HobbiesMedia _mapPhoto(Map<String, Object?> raw) {
+    if (raw['id'] is! String ||
+        raw['title'] is! String ||
+        raw['category'] is! String ||
+        raw['mediaType'] is! String ||
+        raw['isPrivate'] is! bool ||
+        raw['isCover'] is! bool ||
+        raw['createdAtUtc'] is! String ||
+        DateTime.tryParse(raw['createdAtUtc'] as String)?.isUtc != true) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
     final id = raw['id']?.toString() ?? '';
     final title = raw['title']?.toString() ?? '';
     final description = raw['description']?.toString();
     final category = raw['category']?.toString();
     final createdAtRaw = raw['createdAtUtc']?.toString();
-    final createdAt = createdAtRaw == null ? null : DateTime.tryParse(createdAtRaw);
+    final createdAt = createdAtRaw == null
+        ? null
+        : DateTime.tryParse(createdAtRaw);
     return HobbiesMedia(
       id: id,
       title: title,
-      caption: (description != null && description.isNotEmpty) ? description : null,
+      caption: (description != null && description.isNotEmpty)
+          ? description
+          : null,
       hobbyTag: (category != null && category.isNotEmpty) ? category : null,
       createdAt: createdAt,
+      isPrivate: raw['isPrivate'] == true,
+      isCover: raw['isCover'] == true,
+      mediaType: raw['mediaType'] as String?,
     );
   }
+}
+
+/// Short-lived owner grant; never retained in Gallery metadata or diagnostics.
+class HobbiesGalleryAccessGrant {
+  const HobbiesGalleryAccessGrant(this.url, this.expiresAtUtc);
+  final String url;
+  final DateTime expiresAtUtc;
+  @override
+  String toString() => 'HobbiesGalleryAccessGrant(redacted)';
 }
