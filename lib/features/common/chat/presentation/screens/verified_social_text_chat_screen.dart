@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../audio_calls/presentation/screens/verified_call_screen.dart';
 import '../../../virtual_gifts/presentation/screens/verified_gift_picker.dart';
 
 import 'package:flutter/material.dart';
@@ -10,7 +11,7 @@ import '../../domain/contracts/chat_contract.dart';
 import '../../domain/module_config.dart';
 
 /// Scoped HTTP text-only conversation surface. Never uses preview chat state,
-/// invented read receipts, or unapproved attachment/call/MoodTone transport.
+/// invented read receipts, or unapproved attachment/MoodTone transport.
 class VerifiedSocialTextChatScreen extends StatefulWidget {
   final VoidCallback? onBuyCoins;
   final AndrilApiClient api;
@@ -33,6 +34,8 @@ class VerifiedSocialTextChatScreen extends StatefulWidget {
 
 class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScreen> {
   final _draft = TextEditingController();
+  final _communicationAuthorization = ValueNotifier<int>(0);
+  Listenable get _communicationChanges => Listenable.merge([widget.authorizationChanges, _communicationAuthorization]);
   List<({CanonicalChatMessage message, bool own})> _messages = const [];
   bool _busy = false, _denied = false, _ready = false;
   String? _error;
@@ -68,16 +71,7 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
     _realtimeSub = client.events.listen((SignalRHubEvent event) {
       if (!mounted || !_current) return;
       if (event.target == 'ConversationAccessRevoked') {
-        _generation++;
-        _draft.clear();
-        _disposeRealtime();
-        setState(() {
-          _denied = true;
-          _messages = const [];
-          _error = null;
-          _ready = false;
-          _busy = false;
-        });
+        _revoke();
       } else if (event.target == 'MessageCreated') {
         _load();
       }
@@ -105,19 +99,27 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
     await sub?.cancel();
   }
 
-  void _changed() {
-    if (mounted && !_current) {
-      _generation++;
-      _draft.clear();
-      _disposeRealtime();
-      setState(() {
-        _denied = true;
-        _messages = const [];
-        _error = null;
-        _ready = false;
-        _busy = false;
-      });
+  @override
+  void didUpdateWidget(covariant VerifiedSocialTextChatScreen old) {
+    super.didUpdateWidget(old);
+    if(old.authorizationChanges != widget.authorizationChanges) {
+      old.authorizationChanges.removeListener(_changed);
+      widget.authorizationChanges.addListener(_changed);
     }
+    if(old.api != widget.api || old.owner != widget.owner || old.ownProfileId != widget.ownProfileId ||
+        old.peerProfileId != widget.peerProfileId || old.conversationId != widget.conversationId) {
+      _revoke(afterFrame:true);
+    } else if(!_current) { _revoke(afterFrame:true); }
+  }
+
+  void _changed() { if(mounted && !_current) _revoke(); }
+  void _revoke({bool afterFrame=false}) {
+    if(!mounted || _denied)return;
+    _generation++;_draft.clear();unawaited(_disposeRealtime());
+    setState(() {_denied=true;_messages=const [];_error=null;_ready=false;_busy=false;});
+    if(afterFrame) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_communicationAuthorization.value++;});
+    } else { _communicationAuthorization.value++; }
   }
   bool _accept(int ticket) => mounted && ticket == _generation && _current;
   bool _denial(Object error) => error is HandoffFailure &&
@@ -125,14 +127,7 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
           error.issue == HandoffIssue.reauthenticationRequired);
   void _fail(int ticket, Object error, {required bool writing}) {
     if (!_accept(ticket)) return;
-    if (_denial(error)) {
-      _generation++;
-      _draft.clear();
-      setState(() {
-        _denied = true; _messages = const []; _ready = false; _busy = false;
-      });
-      return;
-    }
+    if (_denial(error)) { _revoke(); return; }
     setState(() {
       _messages = const []; _ready = false; _busy = false;
       _error = writing
@@ -199,9 +194,20 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
       _fail(ticket, error, writing: true);
     }
   }
+  void _call(bool video) {
+    if(!_current||_busy)return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>VerifiedCallScreen(
+      api:widget.api,owner:widget.owner,module:AndrilModuleType.social,
+      ownProfileId:widget.ownProfileId,peerProfileId:widget.peerProfileId,
+      conversationId:widget.conversationId,video:video,changes:_communicationChanges,
+      isAuthorized:()=>mounted&&_current)));
+  }
   @override
   void dispose() {
     _generation++;
+    _denied=true;
+    _communicationAuthorization.value++;
+    _communicationAuthorization.dispose();
     widget.authorizationChanges.removeListener(_changed);
     _disposeRealtime();
     _draft.dispose();
@@ -219,7 +225,7 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
           onPressed: !_current || _busy ? null : () => showModalBottomSheet<void>(
             context:context,isScrollControlled:true,builder:(_)=>VerifiedGiftPicker(
               api:widget.api,owner:widget.owner,module:AndrilModuleConfig.social,
-              recipientProfile:widget.peerProfileId,changes:widget.authorizationChanges,
+              recipientProfile:widget.peerProfileId,changes:_communicationChanges,
               isAuthorized:()=>mounted&&_current,
               onBuyCoins:(){Navigator.of(context).pop();widget.onBuyCoins?.call();},
             ))),
@@ -249,6 +255,8 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
                 })),
         Padding(padding: const EdgeInsets.all(12),
           child: Row(children: [
+            IconButton(tooltip:'Audio call',onPressed:_ready&&!_busy?()=>_call(false):null,icon:const Icon(Icons.call_outlined)),
+            IconButton(tooltip:'Video call',onPressed:_ready&&!_busy?()=>_call(true):null,icon:const Icon(Icons.videocam_outlined)),
             Expanded(child: TextField(controller: _draft, enabled: _ready && !_busy,
                 decoration: const InputDecoration(labelText: 'Message'), minLines: 1, maxLines: 4)),
             IconButton(onPressed: _ready && !_busy ? _send : null,
