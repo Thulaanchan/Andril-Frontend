@@ -60,7 +60,10 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
   late final CallMediaConnection _media;
   bool _connectingMedia = false, _mediaControlBusy = false;
   Map<String, Object?>? _snapshot;
-  bool _busy = true, _denied = false;
+  bool _busy = true,
+      _denied = false,
+      _stopping = false,
+      _stoppedLocally = false;
   String? _error, _permissionMessage;
   int _epoch = 0;
   Timer? _poll;
@@ -246,6 +249,28 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
     });
   }
 
+  Future<void> _stop(CallAction action) async {
+    if (_stopping || !_current || _snapshot == null || _terminal) return;
+    _epoch++;
+    _poll?.cancel();
+    setState(() {
+      _stopping = true;
+      _stoppedLocally = true;
+      _permissionMessage = null;
+    });
+    await _media.close();
+    if (!mounted || !_current) return;
+    setState(() {
+      _busy = false;
+      _error = null;
+    });
+    try {
+      await _action(action);
+    } finally {
+      if (mounted) setState(() => _stopping = false);
+    }
+  }
+
   Future<void> _action(CallAction action) async {
     if (_busy || _error != null || !_current || _snapshot == null || _terminal)
       return;
@@ -409,8 +434,55 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
       'disconnected',
     }.contains(status);
     final connected = _media.phase == CallMediaPhase.connected;
+    final actions = <Widget>[
+      if (joined && connected) ...[
+        IconButton(
+          tooltip: _media.microphoneEnabled
+              ? 'Mute microphone'
+              : 'Unmute microphone',
+          onPressed: _mediaControlBusy || _stopping
+              ? null
+              : () => _mediaControl(false),
+          icon: Icon(_media.microphoneEnabled ? Icons.mic : Icons.mic_off),
+        ),
+        if (widget.video)
+          IconButton(
+            tooltip: _media.cameraEnabled
+                ? 'Turn camera off'
+                : 'Turn camera on',
+            onPressed: _mediaControlBusy || _stopping
+                ? null
+                : () => _mediaControl(true),
+            icon: Icon(
+              _media.cameraEnabled ? Icons.videocam : Icons.videocam_off,
+            ),
+          ),
+      ],
+      if (ringing && widget.callId != null) ...[
+        FilledButton(
+          onPressed: _busy || _stopping || _error != null
+              ? null
+              : () => _action(CallAction.accept),
+          child: const Text('Accept'),
+        ),
+        OutlinedButton(
+          onPressed: _stopping ? null : () => _stop(CallAction.reject),
+          child: const Text('Decline'),
+        ),
+      ],
+      if (ringing && widget.callId == null)
+        FilledButton(
+          onPressed: _stopping ? null : () => _stop(CallAction.cancel),
+          child: const Text('Cancel call'),
+        ),
+      if (joined)
+        FilledButton(
+          onPressed: _stopping ? null : () => _stop(CallAction.end),
+          child: const Text('End call'),
+        ),
+    ];
     return PopScope(
-      canPop: _terminal || _snapshot == null || !_current,
+      canPop: _terminal || _snapshot == null || !_current || _stoppedLocally,
       child: Scaffold(
         backgroundColor: palette.background,
         appBar: AppBar(
@@ -418,6 +490,20 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
           backgroundColor: palette.background,
           foregroundColor: palette.ink,
         ),
+        bottomNavigationBar: !_current || actions.isEmpty
+            ? null
+            : SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: actions,
+                  ),
+                ),
+              ),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -443,6 +529,14 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
                     const Text('Call access unavailable.')
                   else ...[
                     if (_busy) const LinearProgressIndicator(),
+                    if (_stoppedLocally && !_terminal)
+                      const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text(
+                          'Media stopped locally. Refresh to confirm the server call status.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
                     if (status != null)
                       Text(
                         connected
@@ -477,39 +571,6 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
                         SizedBox(height: 220, child: _media.remoteVideo()),
                         SizedBox(height: 120, child: _media.localVideo()),
                       ],
-                      if (connected)
-                        Wrap(
-                          spacing: 12,
-                          children: [
-                            IconButton(
-                              tooltip: _media.microphoneEnabled
-                                  ? 'Mute microphone'
-                                  : 'Unmute microphone',
-                              onPressed: _mediaControlBusy
-                                  ? null
-                                  : () => _mediaControl(false),
-                              icon: Icon(
-                                _media.microphoneEnabled
-                                    ? Icons.mic
-                                    : Icons.mic_off,
-                              ),
-                            ),
-                            if (widget.video)
-                              IconButton(
-                                tooltip: _media.cameraEnabled
-                                    ? 'Turn camera off'
-                                    : 'Turn camera on',
-                                onPressed: _mediaControlBusy
-                                    ? null
-                                    : () => _mediaControl(true),
-                                icon: Icon(
-                                  _media.cameraEnabled
-                                      ? Icons.videocam
-                                      : Icons.videocam_off,
-                                ),
-                              ),
-                          ],
-                        ),
                       if (!connected && !_connectingMedia)
                         OutlinedButton(
                           onPressed: _busy
@@ -549,39 +610,11 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
                         onPressed: _busy ? null : _refresh,
                         child: const Text('Refresh call status'),
                       ),
-                    if (ringing && widget.callId != null) ...[
-                      FilledButton(
-                        onPressed: _busy || _error != null
-                            ? null
-                            : () => _action(CallAction.accept),
-                        child: const Text('Accept'),
-                      ),
-                      OutlinedButton(
-                        onPressed: _busy || _error != null
-                            ? null
-                            : () => _action(CallAction.reject),
-                        child: const Text('Decline'),
-                      ),
-                    ],
-                    if (ringing && widget.callId == null)
-                      FilledButton(
-                        onPressed: _busy || _error != null
-                            ? null
-                            : () => _action(CallAction.cancel),
-                        child: const Text('Cancel call'),
-                      ),
-                    if (joined)
-                      FilledButton(
-                        onPressed: _busy
-                            ? null
-                            : () {
-                                setState(() => _error = null);
-                                _action(CallAction.end);
-                              },
-                        child: const Text('End call'),
-                      ),
                   ],
-                  if (_terminal || _snapshot == null || !_current)
+                  if (_terminal ||
+                      _snapshot == null ||
+                      !_current ||
+                      _stoppedLocally)
                     TextButton(
                       onPressed: () => Navigator.maybePop(context),
                       child: const Text('Return to chat'),

@@ -195,6 +195,57 @@ class Harness {
 
 void main() {
   testWidgets(
+    'End stays visible and stops media during a pending status refresh',
+    (t) async {
+      t.view.physicalSize = const Size(320, 600);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final pending = Completer<ResponseBody>();
+      var reads = 0;
+      var endPosts = 0;
+      final h = await Harness.create((o) async {
+        if (o.uri.path.endsWith('/token'))
+          return _jsonResponse(200, credential());
+        if (o.uri.path.endsWith('/end')) {
+          endPosts++;
+          return _jsonResponse(200, {
+            'callId': call,
+            'status': 'ended',
+            'version': 4,
+          });
+        }
+        reads++;
+        if (reads >= 3) return pending.future;
+        return _jsonResponse(
+          200,
+          snapshot('accepted', version: 3, video: true),
+        );
+      });
+      await t.pumpWidget(h.screen(video: true));
+      await t.pumpAndSettle();
+      expect(h.media.connects, 1);
+      expect(t.getRect(find.text('End call')).bottom, lessThanOrEqualTo(600));
+      await t.pump(const Duration(seconds: 3));
+      await t.pump();
+      expect(reads, 3);
+      await t.tap(find.text('End call'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(h.media.closes, greaterThan(0));
+      expect(endPosts, 1);
+      pending.complete(
+        _jsonResponse(200, snapshot('accepted', version: 3, video: true)),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Call ended'), findsOneWidget);
+      expect(find.text('Connected'), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox.shrink());
+      h.dispose();
+    },
+  );
+  testWidgets(
     'callee may decline without granting microphone or camera permission',
     (t) async {
       var posts = 0;
