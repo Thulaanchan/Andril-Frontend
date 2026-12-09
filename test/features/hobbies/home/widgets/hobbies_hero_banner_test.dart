@@ -4,6 +4,7 @@ import 'package:andril_mobile/app/themes/hobbies/hobbies_colors.dart';
 import 'package:andril_mobile/app/themes/hobbies/hobbies_theme.dart';
 import 'package:andril_mobile/features/hobbies/home/widgets/hobbies_hero_banner.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Calculates the WCAG 2.1 relative luminance of a [Color].
@@ -523,8 +524,10 @@ void main() {
       expect(find.text('Explore Hobbies (Unavailable)'), findsOneWidget);
 
       // Slide 2 at 2.0x with null balance
-      await tester
-          .tap(find.byKey(const Key('hobbies_hero_banner_indicator_1')));
+      final mapSelector =
+          find.byKey(const Key('hobbies_hero_banner_indicator_1'));
+      await tester.ensureVisible(mapSelector);
+      await tester.tap(mapSelector);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('FLIGHT POINTS'), findsOneWidget);
@@ -532,8 +535,10 @@ void main() {
       expect(find.text('Explore Andril Map (Unavailable)'), findsOneWidget);
 
       // Slide 3 at 2.0x
-      await tester
-          .tap(find.byKey(const Key('hobbies_hero_banner_indicator_2')));
+      final gallerySelector =
+          find.byKey(const Key('hobbies_hero_banner_indicator_2'));
+      await tester.ensureVisible(gallerySelector);
+      await tester.tap(gallerySelector);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('HOBBIES GALLERY'), findsOneWidget);
@@ -651,23 +656,30 @@ void main() {
       expect(_contrastRatio(slide3Subtext, slide3BgEnd),
           greaterThanOrEqualTo(4.5)); // ~6.81:1
 
-      // Page indicators non-text contrast: #0891B2 boundary on light backgrounds (>= 3:1)
-      final AnimatedContainer indicator0Container =
-          tester.widget<AnimatedContainer>(
-        find.descendant(
-          of: find.byKey(const Key('hobbies_hero_banner_indicator_0')),
-          matching: find.byType(AnimatedContainer),
-        ),
-      );
-      final BoxDecoration indicatorDeco =
-          indicator0Container.decoration! as BoxDecoration;
-      final Color indicatorBorderColor = indicatorDeco.border!.top.color;
-      expect(indicatorBorderColor, equals(const Color(0xFF0891B2)));
-
-      expect(_contrastRatio(indicatorBorderColor, Colors.white),
-          greaterThanOrEqualTo(3.0)); // ~5.10:1
-      expect(_contrastRatio(indicatorBorderColor, const Color(0xFFECFDF5)),
-          greaterThanOrEqualTo(3.0)); // ~4.95:1
+      // Check both the numbered label and the visible control boundary.
+      for (final index in [0, 2]) {
+        final selector =
+            find.byKey(Key('hobbies_hero_banner_indicator_$index'));
+        final chip = tester.widget<Container>(find.descendant(
+          of: selector,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Container && widget.decoration is BoxDecoration,
+          ),
+        ));
+        final decoration = chip.decoration! as BoxDecoration;
+        final borderColor = decoration.border!.top.color;
+        final number = tester.widget<Text>(find.descendant(
+          of: selector,
+          matching: find.text('${index + 1}'),
+        ));
+        expect(_contrastRatio(number.style!.color!, decoration.color!),
+            greaterThanOrEqualTo(4.5));
+        expect(_contrastRatio(borderColor, Colors.white),
+            greaterThanOrEqualTo(3.0));
+        expect(_contrastRatio(borderColor, const Color(0xFFECFDF5)),
+            greaterThanOrEqualTo(3.0));
+      }
     });
 
     // 21. Carousel disposal produces no lifecycle exceptions
@@ -765,6 +777,33 @@ void main() {
           expect(find.text('HOBBIES GALLERY'), findsOneWidget);
         }
       }
+    });
+
+    testWidgets('compact Map banner lays out the complete description at 200%',
+        (tester) async {
+      var mapOpens = 0;
+      await tester.pumpWidget(_buildCarouselTestWrapper(
+        width: 320,
+        textScale: 2,
+        child: HobbiesHeroBanner(onMapTap: () => mapOpens++),
+      ));
+      final selector = find.byKey(const Key('hobbies_hero_banner_indicator_1'));
+      await tester.ensureVisible(selector);
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+
+      final description = find.text(
+        'Earn Flight Points for approved place photos on Andril Map. Separate from XP and coins.',
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(description);
+      expect(paragraph.textScaler.scale(11), 22);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(paragraph.size.height, greaterThan(2 * 22 * 1.2));
+      final mapAction = find.byKey(const Key('hobbies_hero_banner_map_btn'));
+      await tester.ensureVisible(mapAction);
+      await tester.tap(mapAction);
+      expect(mapOpens, 1);
+      expect(tester.takeException(), isNull);
     });
 
     // 24. Large valid Flight Points balance renders cleanly

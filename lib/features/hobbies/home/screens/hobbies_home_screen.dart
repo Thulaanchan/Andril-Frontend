@@ -193,7 +193,7 @@ class HobbiesHomeScreen extends StatelessWidget {
   Widget _buildBodyByState(BuildContext context) {
     switch (state) {
       case HobbiesHomeScreenState.loading:
-        return _buildLoadingState(context);
+        return _buildLoadingState();
 
       case HobbiesHomeScreenState.error:
         return _buildErrorState(context);
@@ -409,39 +409,51 @@ class HobbiesHomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildLoadingState(BuildContext context) {
-    return Semantics(
-      container: true,
-      label: 'Loading Hobbies home',
-      child: Padding(
-        key: const Key('hobbies_home_loading'),
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Column(
-          children: <Widget>[
-            HobbiesAppHeader(
-              onSettingsTap: onSettingsTap,
-              onNotificationTap: onNotificationTap,
-              unreadNotificationsCount: null,
-            ),
-            const SizedBox(height: 32.0),
-            Container(
-              height: 180.0,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20.0),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: const Center(
-                child: CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    HobbiesColors.primary,
+  Widget _buildLoadingState() {
+    return SingleChildScrollView(
+      key: const Key('hobbies_home_loading'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          HobbiesAppHeader(
+            onSettingsTap: onSettingsTap,
+            useDarkForeground: true,
+            onNotificationTap: onNotificationTap,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Semantics(
+                  header: true,
+                  liveRegion: true,
+                  child: const Text(
+                    'Loading Hobbies',
+                    style: TextStyle(
+                      fontSize: 27,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0B392F),
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 8),
+                Container(width: 34, height: 3, color: HobbiesColors.primary),
+                for (final height in const <double>[140, 64, 64, 64]) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD8EAE3),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
