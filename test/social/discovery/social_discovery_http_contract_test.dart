@@ -73,6 +73,21 @@ void main() {
   late bool allowed;
   late int calls;
 
+  test('discovery draft update never submits visibility or minimum distance', () async {
+    reply = (options) async {
+      expect(options.method, 'PATCH');
+      expect(options.uri.path, '/api/v1/social/matching/preferences');
+      final body = options.data as Map;
+      expect(body.containsKey('discoverable'), false);
+      expect(body.containsKey('minDistanceKm'), false);
+      expect(body['languages'], isEmpty);
+      expect(body['connectionGoals'], isEmpty);
+      return ResponseBody.fromString('', 204);
+    };
+    await api.patchSocialDiscoveryPreferences(session.backendSession!, showMe: 'All', minAge: 22,
+      maxAge: 55, maxDistanceKm: 80, languages: [], connectionGoals: [], authorizeAccess: () {});
+  });
+
   test('matching readback retains hidden visibility and languages update sends only languages', () async {
     final owner = session.backendSession!;
     reply = (options) async {

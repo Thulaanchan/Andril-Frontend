@@ -700,6 +700,28 @@ class AndrilApiClient {
     return Map<String, Object?>.unmodifiable(raw);
   }
 
+  Future<void> patchSocialDiscoveryPreferences(BackendSession session, {
+    required String showMe, required int minAge, required int maxAge,
+    required int maxDistanceKm, required List<String> languages,
+    required List<String> connectionGoals, required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() => _authorizeSocialSafety(session, authorizeAccess);
+    authorize();
+    if (!const {'All', 'Men', 'Women'}.contains(showMe) || minAge < 18 || maxAge > 99 || maxAge < minAge ||
+        maxDistanceKm < 0 || maxDistanceKm > 999 || languages.any((v) => v.trim().isEmpty) ||
+        connectionGoals.any((v) => v.trim().isEmpty)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send('PATCH', '/api/v1/social/matching/preferences', session,
+      body: {'showMe': showMe, 'minAge': minAge, 'maxAge': maxAge,
+        'maxDistanceKm': maxDistanceKm, 'languages': languages, 'connectionGoals': connectionGoals},
+      headers: const {'Cache-Control': 'no-store'}, authorize: authorize);
+    authorize();
+    if (sent.response.statusCode == 204 && (sent.response.data == null || sent.response.data!.isEmpty)) return;
+    _interpretNotificationJson(sent.response, expectList: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
   Future<void> updateSocialDiscoveryLanguages(BackendSession session, {
     required List<String> languages, required VoidCallback authorizeAccess,
   }) async {

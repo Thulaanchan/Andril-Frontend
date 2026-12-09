@@ -199,10 +199,8 @@ void main() {
 
         final result = await f.repo.getPreferences();
 
-        expect(result.isSuccess, isTrue);
-        expect(result.data, isNotNull);
-        expect(result.data!.minAge, 18);
-        expect(result.data!.languages, isNot(contains('Tamil')));
+        expect(result.isFailure, isTrue);
+        expect(result.failureType, SocialPreferencesFailureType.serviceUnavailable);
         expect(f.transport.calls, isEmpty);
       });
 
@@ -234,7 +232,7 @@ void main() {
         expect(result.errorMessage, contains('at least one interest'));
       });
 
-      test('updatePreferences validates and updates cached preferences', () async {
+      test('updatePreferences without an authenticated API cannot claim persistence', () async {
         final f = await _setup();
         f.transport.reply = (_) => _response(200, {'language': 'en', 'mode': 'settings'});
 
@@ -247,9 +245,8 @@ void main() {
         );
         final result = await f.repo.updatePreferences(valid);
 
-        expect(result.isSuccess, isTrue);
-        expect(result.data!.minAge, 22);
-        expect(result.data!.selectedInterests, containsAll(['coffee', 'travel']));
+        expect(result.isFailure, isTrue);
+        expect(result.failureType, SocialPreferencesFailureType.serviceUnavailable);
         expect(f.transport.calls, isEmpty);
       });
 
