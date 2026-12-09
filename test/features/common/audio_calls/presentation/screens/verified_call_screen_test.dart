@@ -170,6 +170,7 @@ class Harness {
     bool video = false,
     bool incoming = true,
     bool permissions = true,
+    bool Function()? authorized,
   }) => MaterialApp(
     home: VerifiedCallScreen(
       api: api,
@@ -180,7 +181,7 @@ class Harness {
       conversationId: conversation,
       video: video,
       changes: signal,
-      isAuthorized: () => signal.value,
+      isAuthorized: authorized ?? () => signal.value,
       callId: incoming ? call : null,
       requestPermissions: (_) async => permissions,
       mediaBuilder: () => media,
@@ -194,6 +195,27 @@ class Harness {
 }
 
 void main() {
+  testWidgets(
+    'poll disconnects when authorization expires without a notifier event',
+    (t) async {
+      var allowed = true;
+      final h = await Harness.create(
+        (o) async => o.uri.path.endsWith('/token')
+            ? _jsonResponse(200, credential())
+            : _jsonResponse(200, snapshot('accepted', version: 3)),
+      );
+      await t.pumpWidget(h.screen(authorized: () => allowed));
+      await t.pumpAndSettle();
+      expect(h.media.connects, 1);
+      allowed = false;
+      await t.pump(const Duration(seconds: 3));
+      await t.pumpAndSettle();
+      expect(find.text('Call access unavailable.'), findsOneWidget);
+      expect(h.media.closes, greaterThan(0));
+      await t.pumpWidget(const SizedBox.shrink());
+      h.dispose();
+    },
+  );
   testWidgets(
     'End stays visible and stops media during a pending status refresh',
     (t) async {

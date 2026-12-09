@@ -49,6 +49,7 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
   late final String _id;
   late final Object _binding;
   Object _bindingFor(VerifiedCallScreen w) => (
+    w.api,
     w.owner,
     w.module,
     w.ownProfileId,
@@ -113,6 +114,10 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
 
   void _mediaChanged() {
     if (!mounted) return;
+    if (!_current) {
+      _changed();
+      return;
+    }
     if (_media.phase == CallMediaPhase.reconnecting &&
         !_connectingMedia &&
         _current &&
@@ -128,9 +133,8 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
   }
 
   void _changed() {
-    if (!mounted || _current) return;
+    if (!mounted || _denied || _current) return;
     _poll?.cancel();
-    unawaited(_media.close());
     setState(() {
       _epoch++;
       _snapshot = null;
@@ -138,6 +142,7 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
       _busy = false;
       _denied = true;
     });
+    unawaited(_media.close());
   }
 
   bool _accept(int e) => mounted && e == _epoch && _current;
@@ -192,7 +197,11 @@ class _VerifiedCallScreenState extends State<VerifiedCallScreen> {
   }
 
   Future<void> _refresh() async {
-    if (_busy || !_current) return;
+    if (!_current) {
+      _changed();
+      return;
+    }
+    if (_busy) return;
     final e = _epoch;
     setState(() => _busy = true);
     try {
