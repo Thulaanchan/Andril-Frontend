@@ -53,11 +53,31 @@ class _CaptureAdapter implements HttpClientAdapter {
 }
 
 void main() {
-  test('SocialPreferencesRepository persists matching preferences via PUT /api/v1/social/matching/preferences', () async {
-    RequestOptions? captured;
+  test('SocialPreferencesRepository patches and verifies matching preferences via PATCH /api/v1/social/matching/preferences', () async {
+    final requests = <RequestOptions>[];
     final adapter = _CaptureAdapter((options) {
-      captured = options;
-      return ResponseBody.fromString('', 204);
+      requests.add(options);
+      if (options.method == 'PATCH') {
+        return ResponseBody.fromString('', 204);
+      }
+      if (options.method == 'GET') {
+        return ResponseBody.fromString(
+          jsonEncode({
+            'discoverable': false,
+            'showMe': 'All',
+            'minAge': 21,
+            'maxAge': 35,
+            'minDistanceKm': 5,
+            'maxDistanceKm': 40,
+            'languages': ['English', 'Tamil'],
+            'connectionGoals': ['Friendship'],
+            'revision': 2,
+          }),
+          200,
+          headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
+        );
+      }
+      return ResponseBody.fromString('', 405);
     });
     final config = AppConfig.fromValues(
       environment: 'testing',
@@ -92,12 +112,15 @@ void main() {
 
     final result = await repo.updatePreferences(draft);
     expect(result.isSuccess, isTrue);
-    expect(captured, isNotNull);
-    expect(captured!.method, 'PUT');
-    expect(captured!.uri.path, '/api/v1/social/matching/preferences');
-    final body = captured!.data is String
-        ? jsonDecode(captured!.data as String) as Map<String, dynamic>
-        : captured!.data as Map<String, dynamic>;
+    expect(requests.map((request) => request.method), ['PATCH', 'GET']);
+    expect(requests.map((request) => request.uri.path),
+        everyElement('/api/v1/social/matching/preferences'));
+    final captured = requests.first;
+    final body = captured.data is String
+        ? jsonDecode(captured.data as String) as Map<String, dynamic>
+        : captured.data as Map<String, dynamic>;
+    expect(body.containsKey('discoverable'), isFalse);
+    expect(body.containsKey('minDistanceKm'), isFalse);
     expect(body['showMe'], 'All');
     expect(body['minAge'], 21);
     expect(body['maxAge'], 35);
