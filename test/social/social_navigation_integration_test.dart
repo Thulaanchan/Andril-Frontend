@@ -457,7 +457,8 @@ void main() {
   });
 
   group('SocialShellScreen Navigation Tests (Task 148)', () {
-    testWidgets('profile Settings and separate Preferences open and return',
+    for (final directProfile in [false, true]) {
+    testWidgets('profile Settings and separate Preferences open and return (direct: $directProfile)',
         (tester) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1;
@@ -508,11 +509,21 @@ void main() {
               onGenerateRoute: (settings) =>
                   SocialRouter(scope: authorizedScope)
                       .onGenerateRoute(settings),
-              home: SocialShellScreen(scope: authorizedScope, initialIndex: 4),
+              home: directProfile
+                  ? Builder(builder: (context) => TextButton(
+                      onPressed: () => Navigator.of(context)
+                          .pushNamed(SocialRoutes.myProfile),
+                      child: const Text('Open direct profile'),
+                    ))
+                  : SocialShellScreen(scope: authorizedScope, initialIndex: 4),
             ),
           )));
       await tester.pumpAndSettle();
 
+      if (directProfile) {
+        await tester.tap(find.text('Open direct profile'));
+        await tester.pumpAndSettle();
+      }
       expect(find.byTooltip('Settings'), findsOneWidget);
       final entry = find.byKey(const Key('social_discovery_preferences_entry'));
       expect(entry, findsOneWidget);
@@ -545,6 +556,8 @@ void main() {
       expect(tester.takeException(), isNull);
       await capture('social-profile-compact-1.5x-controlled.png');
     });
+
+    }
 
     testWidgets(
         'dark-theme Social Profile, Settings duplicate-tap guard, Preferences, and compact stress render cleanly',
