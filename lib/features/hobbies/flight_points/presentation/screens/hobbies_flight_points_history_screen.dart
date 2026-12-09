@@ -131,7 +131,7 @@ class _HobbiesFlightPointsHistoryScreenState
           child: Padding(
             padding: EdgeInsets.all(24.0),
             child: Text(
-              'Flight Points ledger history awaits backend integration.',
+              'Flight Points history is unavailable right now.',
               textAlign: TextAlign.center,
             ),
           ),
@@ -143,7 +143,7 @@ class _HobbiesFlightPointsHistoryScreenState
           return const Center(
             key: Key('hobbies_fp_history_unavailable'),
             child: Text(
-              'Flight Points ledger history awaits backend integration.',
+              'Flight Points history is unavailable right now.',
             ),
           );
         }

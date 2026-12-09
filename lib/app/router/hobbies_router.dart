@@ -19,9 +19,10 @@ import '../../features/common/notifications/domain/notification_request_context.
 import '../../features/common/notifications/presentation/screens/notifications_route_factory.dart';
 
 import '../../features/hobbies/activation/presentation/screens/hobbies_module_inactive_screen.dart';
-import '../../features/hobbies/andril_map/data/repositories/http_hobbies_map_flight_points_repository.dart';
+import '../../features/hobbies/onboarding/presentation/screens/hobbies_welcome_screen.dart';
 import '../../features/hobbies/andril_map/domain/entities/hobbies_map_attraction.dart';
 import '../../features/hobbies/andril_map/domain/entities/hobbies_map_contribution.dart';
+import '../../features/hobbies/andril_map/data/repositories/http_hobbies_map_flight_points_repository.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_browse_screen.dart';
 import '../../features/hobbies/andril_map/presentation/widgets/hobbies_map_browse_route_entry.dart';
 import '../../features/hobbies/andril_map/presentation/screens/hobbies_map_camera_capture_screen.dart';
@@ -251,7 +252,9 @@ GoRouter createHobbiesRouter({
         path: HobbiesRoutes.welcome,
         name: 'hobbies-welcome',
         builder: (BuildContext context, GoRouterState state) =>
-            _HobbiesWelcomeScreen(
+            HobbiesWelcomeScreen(
+          canEnter:
+              accessPolicy.isAuthenticated && accessPolicy.isHobbiesActivated,
           onContinue: () {
             if (accessPolicy.isAuthenticated &&
                 accessPolicy.isHobbiesActivated) {
@@ -286,9 +289,10 @@ GoRouter createHobbiesRouter({
               notificationRoutes != null || notificationsResolver != null
                   ? () => context.push(HobbiesRoutes.notifications)
                   : null,
-          onMapTap: mapRepositoryBuilder != null || mapAttractionsResolver != null
-              ? () => context.push(HobbiesRoutes.map)
-              : null,
+          onMapTap:
+              mapRepositoryBuilder != null || mapAttractionsResolver != null
+                  ? () => context.push(HobbiesRoutes.map)
+                  : null,
           onXpTap: xpProfileResolver != null
               ? () => context.push(HobbiesRoutes.xp)
               : null,
@@ -422,11 +426,13 @@ GoRouter createHobbiesRouter({
             return HobbiesClubsDiscoveryRouteEntry(
               repositoryBuilder: clubsRepositoryBuilder,
               onBackTap: () => context.go(HobbiesRoutes.home),
-              onCreateClubTap:
-                  canCreate ? () => context.push(HobbiesRoutes.clubCreate) : null,
+              onCreateClubTap: canCreate
+                  ? () => context.push(HobbiesRoutes.clubCreate)
+                  : null,
               onClubTap: (String clubId) =>
                   context.push(HobbiesRoutes.clubDetailsLocation(clubId)),
-              onTabSelected: (HobbiesNavTab tab) => _handleHobbiesNavTabSelected(
+              onTabSelected: (HobbiesNavTab tab) =>
+                  _handleHobbiesNavTabSelected(
                 context,
                 tab,
                 currentTab: HobbiesNavTab.clubs,
@@ -641,7 +647,8 @@ GoRouter createHobbiesRouter({
             builder: (BuildContext ctx) {
               // Security Invariant: Arbitrary `state.extra` is strictly ignored.
               // Only the trusted injected resolver may supply club details.
-              if (clubsRepositoryBuilder != null && clubDetailsResolver == null) {
+              if (clubsRepositoryBuilder != null &&
+                  clubDetailsResolver == null) {
                 return HobbiesClubDetailsRouteEntry(
                   clubId: clubId,
                   repositoryBuilder: clubsRepositoryBuilder,
@@ -1122,6 +1129,8 @@ GoRouter createHobbiesRouter({
             return HobbiesXpHistoryScreen(
               isAvailable: txs != null,
               transactions: txs ?? const <HobbiesXpTransaction>[],
+              onBackTap: () =>
+                  ctx.canPop() ? ctx.pop() : ctx.go(HobbiesRoutes.xp),
             );
           },
         ),
@@ -1505,66 +1514,6 @@ class _HobbiesGalleryRouteEntryState extends State<_HobbiesGalleryRouteEntry> {
     }
 
     return HobbiesGalleryBinding(viewModel: vm, autoLoad: true);
-  }
-}
-
-/// Provisional route-integration UI: Welcome / landing screen for the Hobbies module.
-class _HobbiesWelcomeScreen extends StatelessWidget {
-  final VoidCallback onContinue;
-
-  const _HobbiesWelcomeScreen({required this.onContinue});
-
-  @override
-  Widget build(BuildContext context) {
-    return AndrilHobbiesScaffold(
-      title: 'Welcome to Hobbies',
-      showWave: true,
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Icon(
-                Icons.palette_outlined,
-                size: 64.0,
-                color: HobbiesColors.primary,
-              ),
-              const SizedBox(height: 16.0),
-              Text(
-                'Explore Hobbies & Creative Media',
-                textAlign: TextAlign.center,
-                style: HobbiesTypography.screenTitle.copyWith(
-                  color: HobbiesTheme.textDark,
-                ),
-              ),
-              const SizedBox(height: 8.0),
-              Text(
-                'Explore your interests and share your hobby moments.',
-                textAlign: TextAlign.center,
-                style: HobbiesTypography.secondaryText.copyWith(
-                  color: HobbiesTheme.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 24.0),
-              FilledButton(
-                key: const Key('hobbies_welcome_continue_button'),
-                onPressed: onContinue,
-                style: FilledButton.styleFrom(
-                  backgroundColor: HobbiesColors.primary,
-                  foregroundColor: HobbiesTheme.textDark,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32.0,
-                    vertical: 14.0,
-                  ),
-                ),
-                child: const Text('Enter Hobbies'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 

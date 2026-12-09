@@ -54,8 +54,8 @@ class HobbiesSharedIntegrationsScreen extends StatelessWidget {
               title: const Text('AI Assistant (500-char limit)'),
               subtitle: Text(
                 isAiAvailable
-                    ? 'Connected via shared M1 AI Core'
-                    : 'Unavailable — pending Hobbies backend AI authorization',
+                    ? 'AI assistant available'
+                    : 'Unavailable for Hobbies right now',
               ),
               trailing: TextButton(
                 key: const Key('hobbies_integrations_open_ai'),
@@ -80,11 +80,11 @@ class HobbiesSharedIntegrationsScreen extends StatelessWidget {
                   color: HobbiesColors.primary,
                 ),
               ),
-              title: const Text('Virtual Gifts (CF-12 / M4)'),
+              title: const Text('Virtual Gifts'),
               subtitle: Text(
                 isVirtualGiftsAvailable
-                    ? 'Connected to shared M4 gifting service'
-                    : 'Gated — /api/v1/gifts & Coins wallet disabled server-side',
+                    ? 'Send gifts to the people you connect with'
+                    : 'Virtual Gifts are unavailable right now',
               ),
               trailing: isVirtualGiftsAvailable && onOpenVirtualGifts != null
                   ? TextButton(
@@ -110,7 +110,7 @@ class HobbiesSharedIntegrationsScreen extends StatelessWidget {
               subtitle: Text(
                 isCallsAvailable
                     ? 'Connected via shared M4 call coordinator'
-                    : 'Gated — requires active M4 WebRTC/call coordinator & backend',
+                    : 'Calls are unavailable right now',
               ),
               trailing: const Text(
                 'External',

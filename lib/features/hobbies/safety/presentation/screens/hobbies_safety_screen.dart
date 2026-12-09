@@ -143,7 +143,7 @@ class _HobbiesSafetyScreenState extends State<HobbiesSafetyScreen> {
                       border: Border.all(color: const Color(0xFFF59E0B)),
                     ),
                     child: const Text(
-                      'Safety & Privacy backend endpoints are gated/unavailable in this environment. Reporting and unblock mutations require server connection.',
+                      'Reporting and unblock actions are unavailable right now. Please try again later.',
                       style:
                           TextStyle(fontSize: 12.5, color: Color(0xFF78350F)),
                     ),

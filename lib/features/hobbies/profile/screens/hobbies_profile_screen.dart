@@ -653,7 +653,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
                     ),
                     const SizedBox(height: 12.0),
                     const Text(
-                      'M2 Profile Integration Pending',
+                      'Hobbies profile unavailable',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 16.5,
@@ -663,7 +663,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
                     ),
                     const SizedBox(height: 6.0),
                     const Text(
-                      'Your Hobbies profile service is not connected yet. Profile editing and privacy changes await M2 backend integration.',
+                      'Profile editing and privacy changes are unavailable right now. Please try again later.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13.0,
@@ -680,7 +680,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
                           key: const Key('hobbies_profile_edit_button'),
                           onPressed: null,
                           icon: const Icon(Icons.edit_outlined, size: 18.0),
-                          label: const Text('Edit Profile (M2 Integration Pending)'),
+                          label: const Text('Edit Profile (Unavailable)'),
                         ),
                       ),
                     ),
@@ -743,7 +743,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
                       label: Text(
                         widget.onEditProfileTap != null
                             ? 'Complete Hobbies Profile'
-                            : 'Complete Profile (M2 Integration Pending)',
+                            : 'Complete Profile (Unavailable)',
                       ),
                     ),
                   ),

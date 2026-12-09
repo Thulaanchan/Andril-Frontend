@@ -107,7 +107,7 @@ class OnboardingStepReviewWidget extends StatelessWidget {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Proposed Review Layout: Profile activation is managed by M2 and requires backend authentication. This is an unpersisted draft review.',
+                    'Review your Learning profile before continuing. Your changes are still a draft.',
                     style: TextStyle(
                       fontSize: 12,
                       color: Color(0xFF166534),
@@ -382,7 +382,7 @@ class OnboardingStepReviewWidget extends StatelessWidget {
           const SizedBox(height: 10),
           const Center(
             child: Text(
-              'Backend module activation gateway pending M2 contract. Submit is currently disabled.',
+              'Learning profile activation is unavailable right now. Submit is disabled until it is ready.',
               key: Key('review_submit_pending_note'),
               textAlign: TextAlign.center,
               style: TextStyle(

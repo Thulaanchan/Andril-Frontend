@@ -8,25 +8,23 @@ import 'package:flutter/material.dart';
 ///
 /// Design & Branding Notes:
 /// - Purely decorative vector painting using three overlapping Bezier curve layers.
-/// - Default [startColor] (`#01999A`) and [endColor] (`#006D77`) are decorative prototype
-///   reference accents, NOT BRD-approved brand primary colors. The approved Hobbies
-///   primary color is [HobbiesColors.primary] (`#16A34A`).
+/// - Default wave colours use the Hobbies green palette.
 /// - The undertone layer safely transitions into the approved [HobbiesColors.background] (`#ECFDF5`).
 /// - Pointer handling: Because this painter is purely decorative, parent widgets
 ///   (such as a future Hobbies scaffold header) should wrap the [CustomPaint] in an
 ///   [IgnorePointer] when touch pass-through is desired.
 class TealWavePainter extends CustomPainter {
-  /// Default decorative accent teal from prototype reference (header start).
-  static const Color defaultStartColor = Color(0xFF01999A);
+  /// Hobbies green wave start.
+  static const Color defaultStartColor = HobbiesColors.primary;
 
-  /// Default decorative deep teal from Shared Core / prototype reference (header end).
-  static const Color defaultEndColor = Color(0xFF006D77);
+  /// Hobbies green wave end.
+  static const Color defaultEndColor = Color(0xFF16803D);
 
-  /// Soft light wave start color from prototype reference.
-  static const Color defaultLightWaveStart = Color(0xFFBDF5F2);
+  /// Soft Hobbies wave start.
+  static const Color defaultLightWaveStart = Color(0xFFD2F2E0);
 
-  /// Soft light wave end color from prototype reference.
-  static const Color defaultLightWaveEnd = Color(0xFFD9FBF5);
+  /// Soft Hobbies wave end.
+  static const Color defaultLightWaveEnd = Color(0xFF9AD7B3);
 
   /// Default base wave header height.
   static const double defaultWaveHeight = 220.0;

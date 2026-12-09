@@ -493,7 +493,7 @@ class _MyGrowthDashboardScreenState extends State<MyGrowthDashboardScreen>
             const SizedBox(height: 8.0),
             Text(
               widget.viewModel.errorMessage ??
-                  'The growth backend contract is currently pending or dormant.',
+                  'Learning growth is unavailable right now.',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 14,

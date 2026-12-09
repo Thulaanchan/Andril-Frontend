@@ -238,7 +238,7 @@ class _PortfolioTemplateSelectionPreviewScreenState
       _errorBannerMessage = null;
       _statusBannerMessage = widget.onSaveDraft != null
           ? 'Portfolio "${updated.title}" saved.'
-          : 'Portfolio "${updated.title}" saved locally. Remote repository persistence contract pending.';
+          : 'Portfolio "${updated.title}" saved on this device. It will not appear elsewhere until syncing is available.';
     });
     widget.onSaveDraft?.call(updated);
   }

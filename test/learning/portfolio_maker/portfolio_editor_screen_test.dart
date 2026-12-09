@@ -306,7 +306,7 @@ void main() {
         expect(find.byKey(const Key('status_banner')), findsOneWidget);
         expect(
           find.text(
-              'Portfolio "My Learning Portfolio" saved locally. Remote repository persistence contract pending.'),
+              'Portfolio "My Learning Portfolio" saved on this device. It will not appear elsewhere until syncing is available.'),
           findsOneWidget,
         );
       },

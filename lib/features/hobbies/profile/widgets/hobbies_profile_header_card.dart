@@ -193,7 +193,7 @@ class HobbiesProfileHeaderCard extends StatelessWidget {
                   label: Text(
                     onEditProfileTap != null
                         ? 'Edit Hobbies Profile'
-                        : 'Edit Profile (M2 Integration Pending)',
+                        : 'Edit Profile (Unavailable)',
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: onEditProfileTap != null
@@ -214,7 +214,7 @@ class HobbiesProfileHeaderCard extends StatelessWidget {
             if (onEditProfileTap == null) ...<Widget>[
               const SizedBox(height: 6.0),
               const Text(
-                'Profile editing is managed by M2 profile services and is currently unavailable.',
+                'Profile editing is unavailable right now.',
                 key: Key('hobbies_profile_edit_pending_notice'),
                 style: TextStyle(
                   fontSize: 11.5,

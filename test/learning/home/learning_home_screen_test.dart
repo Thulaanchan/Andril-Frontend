@@ -697,6 +697,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(actionCount, equals(0));
+      await tester.ensureVisible(find.text('Mentorship'));
       await tester.tap(find.text('Mentorship'));
       await tester.pumpAndSettle();
 

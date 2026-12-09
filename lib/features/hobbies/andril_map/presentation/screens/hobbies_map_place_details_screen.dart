@@ -245,7 +245,7 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
                   icon: const Icon(Icons.camera_alt_rounded),
                   label: Text(
                     onStartLiveCapture == null
-                        ? 'Contribution Integration Pending'
+                        ? 'Contribution unavailable'
                         : 'Contribute Photo (+$expectedPoints FP on Approval)',
                   ),
                 ),

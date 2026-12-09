@@ -13,6 +13,7 @@ import 'package:andril_mobile/features/hobbies/shared_integrations/presentation/
 import 'package:andril_mobile/features/hobbies/shared_integrations/presentation/widgets/hobbies_ai_assistant_sheet.dart';
 import 'package:andril_mobile/features/hobbies/xp/presentation/screens/hobbies_xp_history_screen.dart';
 import 'package:andril_mobile/features/hobbies/xp/presentation/screens/hobbies_xp_overview_screen.dart';
+import 'package:andril_mobile/features/hobbies/xp/domain/entities/hobbies_xp_models.dart';
 
 void main() {
   group('Hobbies XP & Diary', () {
@@ -31,7 +32,52 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(home: HobbiesXpHistoryScreen(isAvailable: false)),
       );
-      expect(find.text('XP History Unavailable'), findsOneWidget);
+      expect(find.text('Progress rules pending'), findsOneWidget);
+    });
+
+    testWidgets('XP overview rejects missing and foreign-module profiles',
+        (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: HobbiesXpOverviewScreen(screenState: HobbiesXpScreenState.ready),
+      ));
+      expect(find.text('Hobbies XP Unavailable'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const MaterialApp(
+        home: HobbiesXpOverviewScreen(
+          screenState: HobbiesXpScreenState.ready,
+          profile: HobbiesXpProfile(
+            currentXp: 80,
+            currentLevel: 2,
+            levelTitle: 'Other module',
+            currentLevelBaseXp: 50,
+            nextLevelXp: 100,
+            moduleScope: 'learning',
+          ),
+        ),
+      ));
+      expect(find.text('Hobbies XP Unavailable'), findsOneWidget);
+      expect(find.text('80 XP'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('XP history displays deductions without a leading plus',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: HobbiesXpHistoryScreen(
+          isAvailable: true,
+          transactions: [
+            HobbiesXpTransaction(
+              id: 'review-deduction',
+              xpDelta: -5,
+              description: 'Adjustment',
+              recordedAt: DateTime(2026, 12, 1),
+            ),
+          ],
+        ),
+      ));
+      expect(find.text('-5 XP'), findsOneWidget);
+      expect(find.text('+-5 XP'), findsNothing);
     });
 
     test('Diary policy enforces 1 entry per dateKey and hobbies scope', () {

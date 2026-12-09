@@ -188,7 +188,7 @@ class HobbiesVisitorProfileScreen extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.all(24.0),
             child: Text(
-              'Visitor profile details await backend discovery integration.',
+              'This Hobbies profile is unavailable right now.',
               textAlign: TextAlign.center,
             ),
           ),

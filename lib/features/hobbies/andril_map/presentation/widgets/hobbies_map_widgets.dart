@@ -306,7 +306,11 @@ class HobbiesFallbackMapSurface extends StatelessWidget {
                   const SizedBox(width: 8.0),
                   Expanded(
                     child: Text(
-                      '${status.badgeLabel}: ${config.readinessReason}',
+                      status == HobbiesMapboxRuntimeStatus.blocked
+                          ? 'Map is unavailable right now.'
+                          : status == HobbiesMapboxRuntimeStatus.mockFallback
+                              ? 'Map preview. Live places are not available yet.'
+                              : 'Live places are being checked.',
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,

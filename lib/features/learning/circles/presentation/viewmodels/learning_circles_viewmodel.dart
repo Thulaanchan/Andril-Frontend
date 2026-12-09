@@ -71,7 +71,7 @@ class LearningCirclesViewModel extends ChangeNotifier {
 
   /// Notice displayed when running under disconnected / pending backend contract.
   static const String disconnectedNotice =
-      'Remote Groups backend contract pending in OpenAPI v1. Circles operate in local presentation mode.';
+      'Learning Circles are unavailable right now. Please try again later.';
 
   LearningCirclesViewModel({
     required this.repository,
@@ -213,9 +213,7 @@ class LearningCirclesViewModel extends ChangeNotifier {
           myResult.failureType ==
               LearningCirclesFailureType.serviceUnavailable) {
         _status = LearningCirclesViewStatus.unavailableService;
-        _errorMessage = discoverResult.errorMessage ??
-            myResult.errorMessage ??
-            disconnectedNotice;
+        _errorMessage = disconnectedNotice;
         notifyListeners();
         return;
       }

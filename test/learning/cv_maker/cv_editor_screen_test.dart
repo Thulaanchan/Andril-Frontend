@@ -910,7 +910,7 @@ void main() {
       expect(find.byKey(const Key('status_banner')), findsOneWidget);
       expect(
         find.text(
-          'Draft "Standalone Draft" saved locally. Remote repository persistence contract pending.',
+          'Draft "Standalone Draft" saved on this device. It will not appear elsewhere until syncing is available.',
         ),
         findsOneWidget,
       );

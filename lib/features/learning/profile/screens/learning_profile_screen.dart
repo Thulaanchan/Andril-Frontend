@@ -313,7 +313,7 @@ class _LearningProfileScreenState extends State<LearningProfileScreen> {
       _isEditing = false;
       _errorBannerMessage = null;
       _statusBannerMessage =
-          'Draft saved locally. Remote repository persistence contract pending.';
+          'Draft saved on this device. It will not appear elsewhere until syncing is available.';
     });
   }
 
@@ -1885,8 +1885,8 @@ class _LearningProfileScreenState extends State<LearningProfileScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Underlying M2 authentication or backend service is currently unavailable. '
-              'Showing disconnected profile surface.',
+              'Learning profile access is unavailable right now. '
+              'Please try again later.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,

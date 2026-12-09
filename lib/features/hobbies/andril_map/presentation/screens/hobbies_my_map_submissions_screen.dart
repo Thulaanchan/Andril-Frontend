@@ -104,7 +104,7 @@ class _HobbiesMyMapSubmissionsScreenState
           child: Padding(
             padding: EdgeInsets.all(24.0),
             child: Text(
-              'Map submissions history is awaiting backend integration.',
+              'Map submissions history is unavailable right now.',
               textAlign: TextAlign.center,
             ),
           ),
@@ -118,7 +118,7 @@ class _HobbiesMyMapSubmissionsScreenState
           return const Center(
             key: Key('hobbies_map_submissions_unavailable'),
             child: Text(
-              'Map submissions history is awaiting backend integration.',
+              'Map submissions history is unavailable right now.',
             ),
           );
         }

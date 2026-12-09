@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/themes/learning/learning_colors.dart';
+import '../../presentation/widgets/learning_wave_backdrop.dart';
 import '../widgets/learning_home_action_grid.dart';
 import '../widgets/learning_home_header.dart';
 import '../widgets/learning_progress_card.dart';
@@ -92,8 +93,10 @@ class LearningHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: LearningColors.background,
-      body: SafeArea(
-        child: _buildBody(context),
+      body: LearningWaveBackdrop(
+        child: SafeArea(
+          child: _buildBody(context),
+        ),
       ),
     );
   }
@@ -129,6 +132,10 @@ class LearningHomeScreen extends StatelessWidget {
             avatarImage: avatarImage,
             statusText: statusText,
             onNotificationTap: onNotificationTap,
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 18),
+            child: _LearningHero(),
           ),
           Padding(
             padding:
@@ -251,6 +258,96 @@ class LearningHomeScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _LearningHero extends StatelessWidget {
+  const _LearningHero();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 166),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFDCE7FF), Color(0xFFEEF2FF), Color(0xFF9FBBF5)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: LearningColors.primary.withValues(alpha: .08),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned(
+            right: -30,
+            bottom: -56,
+            child: Container(
+              width: 190,
+              height: 190,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: .32),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 12,
+            top: 25,
+            child: Icon(
+              Icons.auto_stories_outlined,
+              size: 62,
+              color: LearningColors.primary.withValues(alpha: .30),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 84, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'ANDRIL LEARNING',
+                  style: TextStyle(
+                    color: LearningColors.primary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 2,
+                  ),
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'Learn · Build · Grow Together',
+                  style: TextStyle(
+                    color: LearningColors.heading,
+                    fontSize: 25,
+                    height: 1.12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: 10),
+                Text(
+                  'Explore your learning space and take the next step in your journey.',
+                  style: TextStyle(
+                    color: LearningColors.heading,
+                    fontSize: 13,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -86,13 +86,15 @@ void main() {
       expect(find.byKey(const Key('hobbies_connections_back_button')),
           findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('hobbies_connections_back_button')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_connections_back_button')));
       await tester.pumpAndSettle();
 
       expect(backTapped, isTrue);
     });
 
-    testWidgets('2. Default state without data renders truthful integration-pending view',
+    testWidgets(
+        '2. Default state without data renders truthful integration-pending view',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -102,10 +104,10 @@ void main() {
 
       expect(find.byKey(const Key('hobbies_connections_pending_state')),
           findsOneWidget);
-      expect(find.text('Connections Integration Pending'), findsOneWidget);
+      expect(find.text('Connections are unavailable'), findsOneWidget);
       expect(
         find.text(
-            'Hobbies connection lifecycle and backend matching services are pending deployment. Please check back later.'),
+            'Your Hobbies connections will appear when this service is ready. Please check back later.'),
         findsOneWidget,
       );
       // Fail closed: No fabricated mock profiles or cards
@@ -113,7 +115,8 @@ void main() {
       expect(find.text('Arjun Perera'), findsNothing);
     });
 
-    testWidgets('3. Renders tab selector and connected list when data is supplied',
+    testWidgets(
+        '3. Renders tab selector and connected list when data is supplied',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800 * 2, 1200 * 2);
       tester.view.devicePixelRatio = 2.0;
@@ -131,9 +134,12 @@ void main() {
         ),
       );
 
-      expect(find.byKey(const Key('hobbies_connections_tab_0')), findsOneWidget);
-      expect(find.byKey(const Key('hobbies_connections_tab_1')), findsOneWidget);
-      expect(find.byKey(const Key('hobbies_connections_tab_2')), findsOneWidget);
+      expect(
+          find.byKey(const Key('hobbies_connections_tab_0')), findsOneWidget);
+      expect(
+          find.byKey(const Key('hobbies_connections_tab_1')), findsOneWidget);
+      expect(
+          find.byKey(const Key('hobbies_connections_tab_2')), findsOneWidget);
 
       expect(find.text('Connected'), findsOneWidget);
       expect(find.text('Received'), findsOneWidget);
@@ -224,7 +230,8 @@ void main() {
       expect(find.text('Dilan Silva'), findsNothing);
 
       // Clear search
-      await tester.tap(find.byKey(const Key('hobbies_connections_search_clear_button')));
+      await tester.tap(
+          find.byKey(const Key('hobbies_connections_search_clear_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('Arjun Perera'), findsOneWidget);
@@ -254,7 +261,8 @@ void main() {
       expect(find.text('No Connections Found'), findsOneWidget);
     });
 
-    testWidgets('8. Data withdrawal clears displayed connections immediately (fail-closed)',
+    testWidgets(
+        '8. Data withdrawal clears displayed connections immediately (fail-closed)',
         (WidgetTester tester) async {
       List<HobbiesConnection>? dynamicConnections = testConnections;
 
@@ -267,7 +275,8 @@ void main() {
                   children: [
                     TextButton(
                       key: const Key('withdraw_connections_btn'),
-                      onPressed: () => setState(() => dynamicConnections = null),
+                      onPressed: () =>
+                          setState(() => dynamicConnections = null),
                       child: const Text('Withdraw Connections'),
                     ),
                     Expanded(
@@ -327,7 +336,8 @@ void main() {
       expect(find.byKey(const Key('hobbies_connections_retry_button')),
           findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('hobbies_connections_retry_button')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_connections_retry_button')));
       await tester.pumpAndSettle();
 
       expect(retried, isTrue);
@@ -369,7 +379,8 @@ void main() {
       );
 
       // Chat tap on Connected tab
-      await tester.tap(find.byKey(const Key('hobbies_connection_chat_btn_conn_01')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_connection_chat_btn_conn_01')));
       await tester.pumpAndSettle();
       expect(chatUserId, equals('user_01'));
 
@@ -377,11 +388,13 @@ void main() {
       await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('hobbies_connection_accept_btn_req_01')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_connection_accept_btn_req_01')));
       await tester.pumpAndSettle();
       expect(acceptedReqId, equals('req_01'));
 
-      await tester.tap(find.byKey(const Key('hobbies_connection_decline_btn_req_01')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_connection_decline_btn_req_01')));
       await tester.pumpAndSettle();
       expect(declinedReqId, equals('req_01'));
 
@@ -389,12 +402,14 @@ void main() {
       await tester.tap(find.byKey(const Key('hobbies_connections_tab_2')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('hobbies_connection_cancel_btn_req_02')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_connection_cancel_btn_req_02')));
       await tester.pumpAndSettle();
       expect(cancelledReqId, equals('req_02'));
     });
 
-    testWidgets('13. Renders cleanly across 320dp, 390dp, and 412dp viewports without overflow',
+    testWidgets(
+        '13. Renders cleanly across 320dp, 390dp, and 412dp viewports without overflow',
         (WidgetTester tester) async {
       final viewports = [
         const Size(320, 568),
@@ -456,7 +471,8 @@ void main() {
       expect(selectedTab, equals(HobbiesNavTab.explore));
     });
 
-    testWidgets('15. Action buttons and card tap are disabled with null callbacks (D03)',
+    testWidgets(
+        '15. Action buttons and card tap are disabled with null callbacks (D03)',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -474,17 +490,21 @@ void main() {
       );
 
       // 1. Connected Tab: Chat button and Card disabled
-      final chatBtnFinder = find.byKey(const Key('hobbies_connection_chat_btn_conn_01'));
+      final chatBtnFinder =
+          find.byKey(const Key('hobbies_connection_chat_btn_conn_01'));
       expect(chatBtnFinder, findsOneWidget);
       final FilledButton chatBtn = tester.widget<FilledButton>(chatBtnFinder);
       expect(chatBtn.onPressed, isNull);
 
       final Semantics chatSemantics = tester.widget<Semantics>(
-        find.ancestor(of: chatBtnFinder, matching: find.byType(Semantics)).first,
+        find
+            .ancestor(of: chatBtnFinder, matching: find.byType(Semantics))
+            .first,
       );
       expect(chatSemantics.properties.enabled, isFalse);
 
-      final cardFinder = find.byKey(const Key('hobbies_connection_card_conn_01'));
+      final cardFinder =
+          find.byKey(const Key('hobbies_connection_card_conn_01'));
       final Semantics cardSemantics = tester.widget<Semantics>(
         find.descendant(of: cardFinder, matching: find.byType(Semantics)).first,
       );
@@ -494,21 +514,29 @@ void main() {
       await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
       await tester.pumpAndSettle();
 
-      final acceptBtnFinder = find.byKey(const Key('hobbies_connection_accept_btn_req_01'));
-      final FilledButton acceptBtn = tester.widget<FilledButton>(acceptBtnFinder);
+      final acceptBtnFinder =
+          find.byKey(const Key('hobbies_connection_accept_btn_req_01'));
+      final FilledButton acceptBtn =
+          tester.widget<FilledButton>(acceptBtnFinder);
       expect(acceptBtn.onPressed, isNull);
 
       final Semantics acceptSemantics = tester.widget<Semantics>(
-        find.ancestor(of: acceptBtnFinder, matching: find.byType(Semantics)).first,
+        find
+            .ancestor(of: acceptBtnFinder, matching: find.byType(Semantics))
+            .first,
       );
       expect(acceptSemantics.properties.enabled, isFalse);
 
-      final declineBtnFinder = find.byKey(const Key('hobbies_connection_decline_btn_req_01'));
-      final OutlinedButton declineBtn = tester.widget<OutlinedButton>(declineBtnFinder);
+      final declineBtnFinder =
+          find.byKey(const Key('hobbies_connection_decline_btn_req_01'));
+      final OutlinedButton declineBtn =
+          tester.widget<OutlinedButton>(declineBtnFinder);
       expect(declineBtn.onPressed, isNull);
 
       final Semantics declineSemantics = tester.widget<Semantics>(
-        find.ancestor(of: declineBtnFinder, matching: find.byType(Semantics)).first,
+        find
+            .ancestor(of: declineBtnFinder, matching: find.byType(Semantics))
+            .first,
       );
       expect(declineSemantics.properties.enabled, isFalse);
 
@@ -516,17 +544,22 @@ void main() {
       await tester.tap(find.byKey(const Key('hobbies_connections_tab_2')));
       await tester.pumpAndSettle();
 
-      final cancelBtnFinder = find.byKey(const Key('hobbies_connection_cancel_btn_req_02'));
-      final OutlinedButton cancelBtn = tester.widget<OutlinedButton>(cancelBtnFinder);
+      final cancelBtnFinder =
+          find.byKey(const Key('hobbies_connection_cancel_btn_req_02'));
+      final OutlinedButton cancelBtn =
+          tester.widget<OutlinedButton>(cancelBtnFinder);
       expect(cancelBtn.onPressed, isNull);
 
       final Semantics cancelSemantics = tester.widget<Semantics>(
-        find.ancestor(of: cancelBtnFinder, matching: find.byType(Semantics)).first,
+        find
+            .ancestor(of: cancelBtnFinder, matching: find.byType(Semantics))
+            .first,
       );
       expect(cancelSemantics.properties.enabled, isFalse);
     });
 
-    testWidgets('16. Authorized empty data renders truthful empty presentation (D04)',
+    testWidgets(
+        '16. Authorized empty data renders truthful empty presentation (D04)',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -538,27 +571,33 @@ void main() {
       );
 
       // Does NOT render integration pending state when data is authorized empty
-      expect(find.byKey(const Key('hobbies_connections_pending_state')), findsNothing);
-      expect(find.byKey(const Key('hobbies_connections_tab_0')), findsOneWidget);
+      expect(find.byKey(const Key('hobbies_connections_pending_state')),
+          findsNothing);
+      expect(
+          find.byKey(const Key('hobbies_connections_tab_0')), findsOneWidget);
 
       // Tab 0: Empty connections
-      expect(find.byKey(const Key('hobbies_connections_empty_state')), findsOneWidget);
+      expect(find.byKey(const Key('hobbies_connections_empty_state')),
+          findsOneWidget);
       expect(find.text('No Connections Yet'), findsOneWidget);
 
       // Tab 1: Empty received requests
       await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('hobbies_connections_received_empty_state')), findsOneWidget);
+      expect(find.byKey(const Key('hobbies_connections_received_empty_state')),
+          findsOneWidget);
       expect(find.text('No Pending Requests'), findsOneWidget);
 
       // Tab 2: Empty sent requests
       await tester.tap(find.byKey(const Key('hobbies_connections_tab_2')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('hobbies_connections_sent_empty_state')), findsOneWidget);
+      expect(find.byKey(const Key('hobbies_connections_sent_empty_state')),
+          findsOneWidget);
       expect(find.text('No Outgoing Requests'), findsOneWidget);
     });
 
-    testWidgets('17. Partial data availability renders truthful tab states without fabricated counts (D04)',
+    testWidgets(
+        '17. Partial data availability renders truthful tab states without fabricated counts (D04)',
         (WidgetTester tester) async {
       // Connections provided, Requests null
       await tester.pumpWidget(
@@ -577,22 +616,29 @@ void main() {
       await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('hobbies_connections_received_requests_unavailable_state')),
+      expect(
+          find.byKey(const Key(
+              'hobbies_connections_received_requests_unavailable_state')),
           findsOneWidget);
       expect(find.text('Received Requests Service Pending'), findsOneWidget);
-      expect(find.byKey(const Key('hobbies_connections_received_empty_state')), findsNothing);
+      expect(find.byKey(const Key('hobbies_connections_received_empty_state')),
+          findsNothing);
 
       // Switch to Sent tab (requests unavailable)
       await tester.tap(find.byKey(const Key('hobbies_connections_tab_2')));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('hobbies_connections_sent_requests_unavailable_state')),
+      expect(
+          find.byKey(
+              const Key('hobbies_connections_sent_requests_unavailable_state')),
           findsOneWidget);
       expect(find.text('Sent Requests Service Pending'), findsOneWidget);
-      expect(find.byKey(const Key('hobbies_connections_sent_empty_state')), findsNothing);
+      expect(find.byKey(const Key('hobbies_connections_sent_empty_state')),
+          findsNothing);
     });
 
-    testWidgets('18. Action button taps do not cause optimistic relationship mutations (P-05)',
+    testWidgets(
+        '18. Action button taps do not cause optimistic relationship mutations (P-05)',
         (WidgetTester tester) async {
       String? tappedChatUser;
       String? acceptedReq;
@@ -609,7 +655,8 @@ void main() {
       );
 
       // Tap chat
-      await tester.tap(find.byKey(const Key('hobbies_connection_chat_btn_conn_01')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_connection_chat_btn_conn_01')));
       await tester.pumpAndSettle();
       expect(tappedChatUser, equals('user_01'));
       // Profile remains in tree without mutation
@@ -619,14 +666,16 @@ void main() {
       await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('hobbies_connection_accept_btn_req_01')));
+      await tester
+          .tap(find.byKey(const Key('hobbies_connection_accept_btn_req_01')));
       await tester.pumpAndSettle();
       expect(acceptedReq, equals('req_01'));
       // Request remains in tree without fake optimistic disappearance
       expect(find.text('Tharushi Fernando'), findsOneWidget);
     });
 
-    testWidgets('19. Reactive withdrawal of requests immediately purges cards (fail-closed)',
+    testWidgets(
+        '19. Reactive withdrawal of requests immediately purges cards (fail-closed)',
         (WidgetTester tester) async {
       List<HobbiesConnectionRequest>? dynamicRequests = testRequests;
 
@@ -666,11 +715,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Tharushi Fernando'), findsNothing);
-      expect(find.byKey(const Key('hobbies_connections_received_requests_unavailable_state')),
+      expect(
+          find.byKey(const Key(
+              'hobbies_connections_received_requests_unavailable_state')),
           findsOneWidget);
     });
 
-    testWidgets('20. Responsive compact viewport regression renders empty states without overflow (D05)',
+    testWidgets(
+        '20. Responsive compact viewport regression renders empty states without overflow (D05)',
         (WidgetTester tester) async {
       final viewports = [
         const Size(320, 568),
@@ -696,10 +748,12 @@ void main() {
 
         // Zero RenderFlex overflow on Connected tab
         expect(tester.takeException(), isNull,
-            reason: 'RenderFlex overflow detected on Connected tab at ${vp.width}x${vp.height}');
+            reason:
+                'RenderFlex overflow detected on Connected tab at ${vp.width}x${vp.height}');
 
         // Tab 0: Connected empty state
-        expect(find.byKey(const Key('hobbies_connections_empty_state')), findsOneWidget);
+        expect(find.byKey(const Key('hobbies_connections_empty_state')),
+            findsOneWidget);
         expect(find.text('No Connections Yet'), findsOneWidget);
         expect(
           find.text('Discover fellow hobbyists and connect to share moments.'),
@@ -710,16 +764,21 @@ void main() {
         await tester.tap(find.byKey(const Key('hobbies_connections_tab_1')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull,
-            reason: 'RenderFlex overflow detected on Received tab at ${vp.width}x${vp.height}');
-        expect(find.byKey(const Key('hobbies_connections_received_empty_state')), findsOneWidget);
+            reason:
+                'RenderFlex overflow detected on Received tab at ${vp.width}x${vp.height}');
+        expect(
+            find.byKey(const Key('hobbies_connections_received_empty_state')),
+            findsOneWidget);
         expect(find.text('No Pending Requests'), findsOneWidget);
 
         // Tab 2: Sent empty state
         await tester.tap(find.byKey(const Key('hobbies_connections_tab_2')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull,
-            reason: 'RenderFlex overflow detected on Sent tab at ${vp.width}x${vp.height}');
-        expect(find.byKey(const Key('hobbies_connections_sent_empty_state')), findsOneWidget);
+            reason:
+                'RenderFlex overflow detected on Sent tab at ${vp.width}x${vp.height}');
+        expect(find.byKey(const Key('hobbies_connections_sent_empty_state')),
+            findsOneWidget);
         expect(find.text('No Outgoing Requests'), findsOneWidget);
       }
 
