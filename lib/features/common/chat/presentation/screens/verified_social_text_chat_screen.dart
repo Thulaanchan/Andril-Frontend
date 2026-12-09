@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../audio_calls/presentation/screens/verified_call_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -197,6 +198,14 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
       _fail(ticket, error, writing: true);
     }
   }
+  void _call(bool video) {
+    if(!_current||_busy)return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>VerifiedCallScreen(
+      api:widget.api,owner:widget.owner,module:AndrilModuleType.social,
+      ownProfileId:widget.ownProfileId,peerProfileId:widget.peerProfileId,
+      conversationId:widget.conversationId,video:video,changes:widget.authorizationChanges,
+      isAuthorized:()=>mounted&&_current)));
+  }
   @override
   void dispose() {
     _generation++;
@@ -239,6 +248,8 @@ class _VerifiedSocialTextChatScreenState extends State<VerifiedSocialTextChatScr
                 })),
         Padding(padding: const EdgeInsets.all(12),
           child: Row(children: [
+            IconButton(tooltip:'Audio call',onPressed:_ready&&!_busy?()=>_call(false):null,icon:const Icon(Icons.call_outlined)),
+            IconButton(tooltip:'Video call',onPressed:_ready&&!_busy?()=>_call(true):null,icon:const Icon(Icons.videocam_outlined)),
             Expanded(child: TextField(controller: _draft, enabled: _ready && !_busy,
                 decoration: const InputDecoration(labelText: 'Message'), minLines: 1, maxLines: 4)),
             IconButton(onPressed: _ready && !_busy ? _send : null,

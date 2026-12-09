@@ -226,6 +226,8 @@ enum ClassroomOperation {
   decideAdmission
 }
 
+enum CallAction { accept, reject, cancel, end }
+
 enum HandoffIssue {
   reauthenticationRequired,
   verificationRequired,
@@ -2304,6 +2306,88 @@ class AndrilApiClient {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
     }
     return Map<String, Object?>.unmodifiable(raw);
+  }
+
+
+  Future<Map<String,Object?>> initiateCall(BackendSession session, {
+    required NotificationModuleWireValue module, required String conversationId,
+    required String callId, required String calleeProfileId, required bool video,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize()=>_authorizeModuleScope(session,module.value,authorizeAccess);
+    authorize();
+    for(final id in [conversationId,callId,calleeProfileId]) { _validateNotificationId(id); }
+    final sent=await _send('POST','/api/v1/communication/calls',session,
+      body:{'module':module.value,'conversationId':conversationId,'callId':callId,
+        'calleeProfileId':calleeProfileId,'callType':video?'video':'audio'},
+      headers:const {'Cache-Control':'no-store'},authorize:authorize);
+    authorize();
+    if(sent.response.statusCode!=201) {
+      _interpretNotificationJson(sent.response,expectList:false);
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final raw=_object(sent.response.data);
+    if(raw==null||raw['callId']!=callId||raw['conversationId']!=conversationId||
+      raw['module']!=module.value||raw['status']!='ringing'||raw['version'] is! int||(raw['version'] as int)<1) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map.unmodifiable({'callId':callId,'conversationId':conversationId,
+      'callType':video?'video':'audio','status':raw['status'],'version':raw['version']});
+  }
+
+  Future<Map<String,Object?>> getCallSession(BackendSession session, {
+    required NotificationModuleWireValue module,required String callId,
+    required String conversationId,required VoidCallback authorizeAccess,
+  }) async {
+    void authorize()=>_authorizeModuleScope(session,module.value,authorizeAccess);
+    authorize();_validateNotificationId(callId);_validateNotificationId(conversationId);
+    final sent=await _send('GET','/api/v1/communication/calls/'+callId,session,
+      query:{'module':module.value},headers:const {'Cache-Control':'no-store'},authorize:authorize);
+    authorize();
+    final raw=_interpretNotificationJson(sent.response,expectList:false);
+    if(raw is! Map<String,Object?>||raw['callId']!=callId||raw['conversationId']!=conversationId||
+      !const {'audio','video'}.contains(raw['callType'])||
+      !const {'initiated','ringing','accepted','connecting','active','ended','rejected','cancelled','missed','failed','disconnected'}.contains(raw['status'])||
+      raw['version'] is! int||(raw['version'] as int)<1||raw['updatedAtUtc'] is! String||
+      DateTime.tryParse(raw['updatedAtUtc'] as String)?.isUtc!=true) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map.unmodifiable({for(final key in ['callId','conversationId','callType','status','version','updatedAtUtc']) key:raw[key]});
+  }
+
+  Future<Map<String,Object?>> transitionCall(BackendSession session, {
+    required NotificationModuleWireValue module,required String callId,
+    required CallAction action,required int expectedVersion,required VoidCallback authorizeAccess,
+  }) async {
+    void authorize()=>_authorizeModuleScope(session,module.value,authorizeAccess);
+    authorize();_validateNotificationId(callId);
+    if(expectedVersion<1) throw const HandoffFailure(HandoffIssue.badRequest);
+    final sent=await _send('POST','/api/v1/communication/calls/'+callId+'/'+action.name,session,
+      body:{'module':module.value,'expectedVersion':expectedVersion},
+      headers:const {'Cache-Control':'no-store'},authorize:authorize);
+    authorize();final raw=_interpretNotificationJson(sent.response,expectList:false);
+    final expected=switch(action){CallAction.accept=>'accepted',CallAction.reject=>'rejected',CallAction.cancel=>'cancelled',CallAction.end=>'ended'};
+    if(raw is! Map<String,Object?>||raw['callId']!=callId||raw['status']!=expected||raw['version']!=expectedVersion+1) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map.unmodifiable({'callId':callId,'status':raw['status'],'version':raw['version']});
+  }
+
+
+  /// Fresh participant credential; callers must never persist/log the returned token.
+  Future<Map<String,Object?>> getCallParticipantToken(BackendSession session, {
+    required NotificationModuleWireValue module,required String callId,required VoidCallback authorizeAccess,
+  }) async {
+    void authorize()=>_authorizeModuleScope(session,module.value,authorizeAccess);
+    authorize();_validateNotificationId(callId);
+    final sent=await _send('POST','/api/v1/communication/calls/'+callId+'/token',session,
+      query:{'module':module.value},headers:const {'Cache-Control':'no-store'},authorize:authorize);
+    authorize();final raw=_interpretNotificationJson(sent.response,expectList:false);
+    if(raw is! Map<String,Object?>||raw['endpoint'] is! String||raw['room'] is! String||
+      raw['identity'] is! String||raw['token'] is! String||raw['expiresAtUtc'] is! String) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map.unmodifiable({for(final key in ['endpoint','room','identity','token','expiresAtUtc']) key:raw[key]});
   }
 
   /// Records a delivered or read receipt for an authorized conversation message.
