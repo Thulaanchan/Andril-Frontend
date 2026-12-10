@@ -225,6 +225,20 @@ class _HobbiesFlightPointsHistoryScreenState
                       },
                     ),
             ),
+            if (widget.errorMessage != null && widget.onRetry != null)
+              SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(widget.errorMessage!, textAlign: TextAlign.center),
+                    TextButton(
+                      onPressed: widget.onRetry,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
             if (widget.onLoadMore != null)
               SafeArea(
                 top: false,
