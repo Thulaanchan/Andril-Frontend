@@ -1,6 +1,12 @@
-import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
+import 'package:andril_mobile/core/security/session/session_controller.dart';
+import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../../common/chat/domain/module_config.dart';
+import '../../../../common/chat/presentation/screens/verified_social_text_chat_screen.dart';
 import '../../../presentation/widgets/hobbies_bottom_nav_bar.dart';
 import '../../data/repositories/http_hobbies_community_repository.dart';
 import '../../domain/entities/hobbies_connection.dart';
@@ -16,12 +22,20 @@ class HobbiesConnectionsRouteEntry extends StatefulWidget {
     required this.onBackTap,
     required this.onTabSelected,
     required this.availableNavTabs,
+    this.apiClient,
+    this.sessionController,
+    this.moduleProfileId,
+    this.authorizationChanges,
   });
 
   final HttpHobbiesCommunityRepository Function()? repositoryBuilder;
   final VoidCallback onBackTap;
   final ValueChanged<HobbiesNavTab> onTabSelected;
   final Set<HobbiesNavTab> availableNavTabs;
+  final AndrilApiClient? apiClient;
+  final SessionController? sessionController;
+  final String? Function()? moduleProfileId;
+  final Listenable? authorizationChanges;
 
   @override
   State<HobbiesConnectionsRouteEntry> createState() =>
@@ -117,6 +131,81 @@ class _HobbiesConnectionsRouteEntryState
     }
   }
 
+  Future<void> _openChat(String peerProfileId) async {
+    final api = widget.apiClient;
+    final controller = widget.sessionController;
+    final ownProfileId = widget.moduleProfileId?.call();
+    final owner = controller?.backendSession;
+    bool authorized() =>
+        mounted &&
+        controller != null &&
+        owner != null &&
+        controller.backendSession == owner &&
+        controller.phase == SessionPhase.signedIn &&
+        controller.activeModule == 'hobbies' &&
+        controller.isModuleHomeAuthorized('hobbies') &&
+        widget.moduleProfileId?.call() == ownProfileId &&
+        ownProfileId != null &&
+        ownProfileId.isNotEmpty;
+    if (api == null || owner == null || ownProfileId == null || !authorized()) {
+      return;
+    }
+    void authorize() {
+      if (!authorized()) throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+
+    final conversationId = const Uuid().v4();
+    try {
+      final result = await api.createDirectChatConversation(
+        owner,
+        module: NotificationModuleWireValue.hobbies,
+        conversationId: conversationId,
+        peerProfileId: peerProfileId,
+        authorizeAccess: authorize,
+      );
+      authorize();
+      if (result['conversationId'] != conversationId || !mounted) return;
+      final changes = Listenable.merge([
+        controller,
+        if (widget.authorizationChanges != null) widget.authorizationChanges!,
+      ]);
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => VerifiedSocialTextChatScreen(
+            api: api,
+            owner: owner,
+            module: AndrilModuleType.hobbies,
+            ownProfileId: ownProfileId,
+            peerProfileId: peerProfileId,
+            conversationId: conversationId,
+            authorizationChanges: changes,
+            isAuthorized: authorized,
+          ),
+        ),
+      );
+    } on HandoffFailure catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.issue == HandoffIssue.forbidden ||
+                    error.issue == HandoffIssue.reauthenticationRequired
+                ? 'Hobbies conversation access is unavailable.'
+                : 'Could not open this conversation. Try again.',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open this conversation. Try again.'),
+          ),
+        );
+      }
+    }
+  }
+
   static bool _isDenied(HandoffIssue issue) =>
       issue == HandoffIssue.forbidden ||
       issue == HandoffIssue.reauthenticationRequired ||
@@ -129,6 +218,7 @@ class _HobbiesConnectionsRouteEntryState
       initialRequests: _requests,
       state: _state,
       onRetry: _load,
+      onChatTap: (peerProfileId) => unawaited(_openChat(peerProfileId)),
       onBackTap: widget.onBackTap,
       onTabSelected: widget.onTabSelected,
       availableNavTabs: widget.availableNavTabs,
