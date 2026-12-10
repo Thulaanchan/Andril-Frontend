@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -14,20 +15,20 @@ import '../../../shared_core/authentication/foundation_fakes.dart';
 
 class _SessionSource extends FakeSessionSource implements BackendSessionSource {
   _SessionSource()
-      : super(
-          restored: const SessionEvent(
-            SessionEventKind.initial,
-            subject: 'hobbies-fp-subject',
-          ),
-        );
+    : super(
+        restored: const SessionEvent(
+          SessionEventKind.initial,
+          subject: 'hobbies-fp-subject',
+        ),
+      );
 
   @override
   BackendCredential? get backendCredential => BackendCredential(
-        'hobbies-fp-subject',
-        'controlled.jwt.token',
-        emailConfirmed: true,
-        expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
-      );
+    'hobbies-fp-subject',
+    'controlled.jwt.token',
+    emailConfirmed: true,
+    expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
+  );
 
   @override
   Future<void> refreshBackendCredential(BackendCredential rejected) async {}
@@ -45,8 +46,7 @@ class _TestAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) =>
-      handler(options);
+  ) => handler(options);
 }
 
 ResponseBody _jsonResponse(int statusCode, Object body) =>
@@ -59,66 +59,66 @@ ResponseBody _jsonResponse(int statusCode, Object body) =>
     );
 
 void main() {
-  testWidgets('HobbiesFlightPointsRouteEntry loads summary and history from HTTP',
-      (tester) async {
-    final session = SessionController(_SessionSource());
-    await session.start();
-    session.setModuleAdmission(
-      owner: session.backendSession!,
-      module: 'hobbies',
-      authorized: true,
-      setActive: true,
-    );
-    final api = AndrilApiClient(
-      AppConfig.fromValues(
-        environment: 'testing',
-        supabaseUrl: 'https://synthetic.supabase.co',
-        publicKey: 'sb_publishable_synthetic',
-        apiBaseUrl: 'https://api.example.invalid',
-      ),
-      session,
-      adapter: _TestAdapter((options) async {
-        if (options.uri.path.endsWith('/history')) {
-          return _jsonResponse(200, {
-            'items': [
-              {
-                'entryId': '44444444-4444-4444-8444-444444444444',
-                'title': 'First Explorer',
-                'attractionName': 'Galle Fort',
-                'pointsDelta': 15,
-                'entryType': 'firstExplorerBonus',
-                'createdAtUtc': '2026-12-01T12:00:00Z',
-              },
-            ],
-          });
-        }
-        return _jsonResponse(200, {
-          'netBalance': 45,
-        });
-      }),
-    );
-    final repo = HttpHobbiesMapFlightPointsRepository(
-      apiClient: api,
-      sessionController: session,
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: HobbiesFlightPointsRouteEntry(
-          repositoryBuilder: () => repo,
-          onExploreMapTap: () {},
-          onViewHistoryTap: () {},
+  testWidgets(
+    'HobbiesFlightPointsRouteEntry loads summary and history from HTTP',
+    (tester) async {
+      final session = SessionController(_SessionSource());
+      await session.start();
+      session.setModuleAdmission(
+        owner: session.backendSession!,
+        module: 'hobbies',
+        authorized: true,
+        setActive: true,
+      );
+      final api = AndrilApiClient(
+        AppConfig.fromValues(
+          environment: 'testing',
+          supabaseUrl: 'https://synthetic.supabase.co',
+          publicKey: 'sb_publishable_synthetic',
+          apiBaseUrl: 'https://api.example.invalid',
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+        session,
+        adapter: _TestAdapter((options) async {
+          if (options.uri.path.endsWith('/history')) {
+            return _jsonResponse(200, {
+              'items': [
+                {
+                  'entryId': '44444444-4444-4444-8444-444444444444',
+                  'title': 'First Explorer',
+                  'attractionName': 'Galle Fort',
+                  'pointsDelta': 15,
+                  'entryType': 'firstExplorerBonus',
+                  'createdAtUtc': '2026-12-01T12:00:00Z',
+                },
+              ],
+            });
+          }
+          return _jsonResponse(200, {'netBalance': 45});
+        }),
+      );
+      final repo = HttpHobbiesMapFlightPointsRepository(
+        apiClient: api,
+        sessionController: session,
+      );
 
-    expect(find.textContaining('45'), findsWidgets);
-    expect(find.text('First Explorer'), findsOneWidget);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HobbiesFlightPointsRouteEntry(
+            repositoryBuilder: () => repo,
+            onExploreMapTap: () {},
+            onViewHistoryTap: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.pumpWidget(const SizedBox.shrink());
-    session.dispose();
-  });
+      expect(find.textContaining('45'), findsWidgets);
+      expect(find.text('First Explorer'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      session.dispose();
+    },
+  );
 
   for (final status in [401, 403]) {
     testWidgets(
@@ -181,6 +181,7 @@ void main() {
         setActive: true,
       );
       final offsets = <int>[];
+      final pageFailure = Completer<ResponseBody>();
       final api = AndrilApiClient(
         AppConfig.fromValues(
           environment: 'testing',
@@ -195,7 +196,7 @@ void main() {
           expect(options.uri.queryParameters['limit'], '20');
           offsets.add(offset);
           if (offset == 20 && offsets.length == 2) {
-            return _jsonResponse(503, {});
+            return pageFailure.future;
           }
           if (offset == 40) {
             return _jsonResponse(403, {});
@@ -230,6 +231,11 @@ void main() {
       expect(find.text('Entry 0'), findsOneWidget);
 
       await tester.tap(find.text('Load more'));
+      await tester.pump();
+      expect(find.text('Entry 0'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.text('Load more'), findsNothing);
+      pageFailure.complete(_jsonResponse(503, {}));
       await tester.pumpAndSettle();
       expect(find.text('Entry 0'), findsOneWidget);
       expect(

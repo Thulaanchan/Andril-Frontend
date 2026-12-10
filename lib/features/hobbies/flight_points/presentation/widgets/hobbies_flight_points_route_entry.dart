@@ -94,8 +94,8 @@ class _HistoryState extends State<HobbiesFlightPointsHistoryRouteEntry> {
     final denied = _isFlightPointsAccessDenied(_failure);
     final failed = _failure != null;
     return HobbiesFlightPointsHistoryScreen(
-      transactions: _loading || denied ? null : List.unmodifiable(_rows),
-      state: _loading
+      transactions: denied ? null : List.unmodifiable(_rows),
+      state: _loading && _rows.isEmpty
           ? HobbiesFlightPointsState.loading
           : denied
           ? HobbiesFlightPointsState.accessDenied
@@ -110,6 +110,7 @@ class _HistoryState extends State<HobbiesFlightPointsHistoryRouteEntry> {
           ? 'Unable to load Flight Points history.'
           : 'Unable to load more Flight Points history.',
       onLoadMore: _loading || failed || !_hasMore ? null : _loadPage,
+      isLoadingMore: _loading && _rows.isNotEmpty,
       onRetry: failed && !denied ? _loadPage : null,
     );
   }

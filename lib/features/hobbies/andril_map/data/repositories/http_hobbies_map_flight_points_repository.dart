@@ -147,6 +147,16 @@ class HttpHobbiesMapFlightPointsRepository {
   }
 
   static HobbiesMapAttraction _mapAttraction(Map<String, Object?> raw) {
+    final latitude = raw['latitude'];
+    final longitude = raw['longitude'];
+    if (latitude is! num ||
+        longitude is! num ||
+        !latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude.abs() > 90 ||
+        longitude.abs() > 180) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
     final photosRaw = raw['approvedPhotoUrls'];
     final photos = photosRaw is List
         ? photosRaw.map((e) => e.toString()).toList(growable: false)
@@ -156,8 +166,8 @@ class HttpHobbiesMapFlightPointsRepository {
       name: raw['name']?.toString() ?? '',
       category: raw['category']?.toString() ?? '',
       description: raw['description']?.toString() ?? '',
-      latitude: (raw['latitude'] as num?)?.toDouble() ?? 0.0,
-      longitude: (raw['longitude'] as num?)?.toDouble() ?? 0.0,
+      latitude: latitude.toDouble(),
+      longitude: longitude.toDouble(),
       coverImageUrl: raw['coverImageUrl']?.toString(),
       approvedPhotoUrls: photos,
       distanceMeters: (raw['distanceMeters'] as num?)?.toDouble(),

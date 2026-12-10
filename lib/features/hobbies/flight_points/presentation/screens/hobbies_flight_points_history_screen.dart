@@ -14,6 +14,7 @@ class HobbiesFlightPointsHistoryScreen extends StatefulWidget {
   final String? errorMessage;
   final VoidCallback? onRetry;
   final VoidCallback? onLoadMore;
+  final bool isLoadingMore;
 
   const HobbiesFlightPointsHistoryScreen({
     super.key,
@@ -22,6 +23,7 @@ class HobbiesFlightPointsHistoryScreen extends StatefulWidget {
     this.errorMessage,
     this.onRetry,
     this.onLoadMore,
+    this.isLoadingMore = false,
   });
 
   @override
@@ -239,7 +241,14 @@ class _HobbiesFlightPointsHistoryScreenState
                   ],
                 ),
               ),
-            if (widget.onLoadMore != null)
+            if (widget.isLoadingMore)
+              const SafeArea(
+                top: false,
+                child: LinearProgressIndicator(
+                  semanticsLabel: 'Loading more Flight Points',
+                ),
+              )
+            else if (widget.onLoadMore != null)
               SafeArea(
                 top: false,
                 child: TextButton(

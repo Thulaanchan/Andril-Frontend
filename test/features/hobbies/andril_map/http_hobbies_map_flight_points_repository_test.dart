@@ -91,6 +91,43 @@ AppConfig _testConfig() => AppConfig.fromValues(
 
 void main() {
   group('HttpHobbiesMapFlightPointsRepository', () {
+    test('rejects Map rows without valid coordinates', () async {
+      final session = await _createAuthorizedHobbiesSession();
+      var row = <String, Object?>{'longitude': 80.0};
+      final api = AndrilApiClient(
+        _testConfig(),
+        session,
+        adapter: _TestAdapter(
+          (_) async => _jsonResponse(200, [
+            {'attractionId': _attractionId, 'name': 'Lighthouse', ...row},
+          ]),
+        ),
+      );
+      addTearDown(session.dispose);
+      addTearDown(api.close);
+      final repo = HttpHobbiesMapFlightPointsRepository(
+        apiClient: api,
+        sessionController: session,
+      );
+      for (final invalid in [
+        {'longitude': 80.0},
+        {'latitude': 91.0, 'longitude': 80.0},
+        {'latitude': 6.0, 'longitude': 181.0},
+      ]) {
+        row = invalid;
+        await expectLater(
+          repo.discoverAttractions(),
+          throwsA(
+            isA<HandoffFailure>().having(
+              (failure) => failure.issue,
+              'issue',
+              HandoffIssue.invalidResponse,
+            ),
+          ),
+        );
+      }
+    });
+
     test(
       'executes capture session, attraction discovery, contribution, and status',
       () async {
