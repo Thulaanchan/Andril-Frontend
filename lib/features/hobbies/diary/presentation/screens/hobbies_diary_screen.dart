@@ -61,7 +61,7 @@ class _HobbiesDiaryScreenState extends State<HobbiesDiaryScreen> {
   @override
   void initState() {
     super.initState();
-    final base = widget.initialDate ?? DateTime(2026, 12, 1);
+    final base = widget.initialDate ?? DateTime.now();
     _selectedDate = DateTime(base.year, base.month, base.day);
     _displayedMonth = DateTime(base.year, base.month, 1);
   }

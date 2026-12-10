@@ -127,6 +127,7 @@ class HobbiesPreferencesCatalogue {
 class HobbiesPreferences {
   const HobbiesPreferences({
     this.moduleScope = 'hobbies',
+    this.isDiscoverableForConnections = false,
     this.revision = 0,
     this.hasCompletedSetup = false,
     this.selectedInterestIds = const <String>[],
@@ -140,6 +141,7 @@ class HobbiesPreferences {
   });
 
   final String moduleScope;
+  final bool isDiscoverableForConnections;
   final int revision;
   final bool hasCompletedSetup;
   final List<String> selectedInterestIds;
@@ -160,6 +162,7 @@ class HobbiesPreferences {
 
   HobbiesPreferences copyWith({
     String? moduleScope,
+    bool? isDiscoverableForConnections,
     int? revision,
     bool? hasCompletedSetup,
     List<String>? selectedInterestIds,
@@ -172,6 +175,8 @@ class HobbiesPreferences {
   }) {
     return HobbiesPreferences(
       moduleScope: moduleScope ?? this.moduleScope,
+      isDiscoverableForConnections:
+          isDiscoverableForConnections ?? this.isDiscoverableForConnections,
       revision: revision ?? this.revision,
       hasCompletedSetup: hasCompletedSetup ?? this.hasCompletedSetup,
       selectedInterestIds: selectedInterestIds ?? this.selectedInterestIds,
@@ -203,8 +208,8 @@ abstract final class HobbiesPreferencesPolicy {
 
   /// Provisional 12 categories / 60 interests / 10 optional goals structure
   /// matching approved Task 02 counts (`isAcceptedForProduction = false`).
-  static const HobbiesPreferencesCatalogue provisionalSeedCatalogue =
-      HobbiesPreferencesCatalogue(
+  static const HobbiesPreferencesCatalogue
+  provisionalSeedCatalogue = HobbiesPreferencesCatalogue(
     version: '2026.12-provisional-v1',
     isAcceptedForProduction: false,
     categories: <HobbiesInterestCategory>[
@@ -644,8 +649,8 @@ abstract final class HobbiesPreferencesPolicy {
       revision: existing.revision + 1,
       hasCompletedSetup: existing.hasCompletedSetup,
       selectedInterestIds: const <String>[],
-      experienceLevelsByInterest: const <String,
-          HobbiesInterestExperienceLevel>{},
+      experienceLevelsByInterest:
+          const <String, HobbiesInterestExperienceLevel>{},
       selectedGoalIds: const <String>[],
       activityPreferences: const <HobbiesActivityPreference>{},
       availabilityPreferences: const <HobbiesAvailabilityPreference>{},

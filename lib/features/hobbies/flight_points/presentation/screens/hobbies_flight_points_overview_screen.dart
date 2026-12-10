@@ -119,18 +119,21 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: HobbiesColors.primary,
-                    borderRadius: BorderRadius.circular(4),
-                  )),
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: HobbiesColors.primary,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
               const SizedBox(height: 18),
               Container(
                 key: const Key('hobbies_fp_balance_hero_card'),
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 27),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 27,
+                ),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF075D43), Color(0xFF087F4B)],
@@ -142,11 +145,16 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
-                    const Icon(Icons.workspace_premium_outlined,
-                        color: Colors.white, size: 30),
+                    const Icon(
+                      Icons.workspace_premium_outlined,
+                      color: Colors.white,
+                      size: 30,
+                    ),
                     const SizedBox(height: 10),
-                    const Text('Flight Points balance',
-                        style: TextStyle(color: Colors.white, fontSize: 15)),
+                    const Text(
+                      'Flight Points balance',
+                      style: TextStyle(color: Colors.white, fontSize: 15),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       '${s.currentBalance} FP',
@@ -158,8 +166,10 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text('Separate from XP and Coins',
-                        style: TextStyle(color: Colors.white, fontSize: 13)),
+                    const Text(
+                      'Separate from XP and Coins',
+                      style: TextStyle(color: Colors.white, fontSize: 13),
+                    ),
                     const SizedBox(height: 20.0),
                     Wrap(
                       alignment: WrapAlignment.center,
@@ -180,7 +190,7 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
                             fontSize: 12.5,
                           ),
                         ),
-                        if (s.pendingContributionsCount > 0)
+                        if ((s.pendingContributionsCount ?? 0) > 0)
                           Text(
                             'Pending Review: ${s.pendingContributionsCount} (0 FP until approved)',
                             style: const TextStyle(
@@ -197,11 +207,15 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
               Row(
                 children: <Widget>[
                   const Expanded(
-                      child: Text('Reward history',
-                          style: TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                              color: HobbiesTheme.textDark))),
+                    child: Text(
+                      'Reward history',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        color: HobbiesTheme.textDark,
+                      ),
+                    ),
+                  ),
                   TextButton(
                     key: const Key('hobbies_fp_history_btn'),
                     onPressed: onViewHistoryTap,
@@ -215,7 +229,8 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.all(16.0),
                     child: Text(
-                        'Recent Flight Points activity is unavailable right now.'),
+                      'Recent Flight Points activity is unavailable right now.',
+                    ),
                   ),
                 )
               else if (txs.isEmpty)
@@ -229,7 +244,9 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
                   ),
                 )
               else
-                ...txs.take(3).map(
+                ...txs
+                    .take(3)
+                    .map(
                       (HobbiesFlightPointTransaction tx) => Card(
                         margin: const EdgeInsets.only(bottom: 8.0),
                         child: ListTile(
@@ -259,8 +276,8 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
                               color: tx.isReversal
                                   ? HobbiesTheme.errorColor
                                   : (tx.isCredit
-                                      ? const Color(0xFF064E3B)
-                                      : HobbiesTheme.textSecondary),
+                                        ? const Color(0xFF064E3B)
+                                        : HobbiesTheme.textSecondary),
                             ),
                           ),
                           onTap: onViewHistoryTap,

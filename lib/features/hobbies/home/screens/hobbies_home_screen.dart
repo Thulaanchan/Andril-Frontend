@@ -44,6 +44,8 @@ enum HobbiesHomeScreenState {
 /// - Gallery callback consistency: All three Gallery entry points delegate to the same injected [onGalleryTap].
 /// - Presentation-only: Zero direct backend calls, zero fabricated defaults, fail-closed privacy.
 class HobbiesHomeScreen extends StatelessWidget {
+  final bool useReferenceArtwork;
+
   /// Overall presentation state of the screen.
   final HobbiesHomeScreenState state;
 
@@ -59,6 +61,9 @@ class HobbiesHomeScreen extends StatelessWidget {
   /// Callback invoked when the user activates the notification bell.
   final VoidCallback? onNotificationTap;
   final VoidCallback? onSettingsTap;
+  final VoidCallback? onSafetyTap;
+  final VoidCallback? onIntegrationsTap;
+  final VoidCallback? onRecommendationPreferencesTap;
 
   /// Current user Flight Points balance (displayed in Hero Banner Slide 2).
   final int? flightPoints;
@@ -130,12 +135,16 @@ class HobbiesHomeScreen extends StatelessWidget {
   /// Creates a [HobbiesHomeScreen].
   const HobbiesHomeScreen({
     super.key,
+    this.useReferenceArtwork = false,
     this.state = HobbiesHomeScreenState.ready,
     this.errorMessage,
     this.onRetry,
     this.unreadNotificationsCount,
     this.onNotificationTap,
     this.onSettingsTap,
+    this.onSafetyTap,
+    this.onIntegrationsTap,
+    this.onRecommendationPreferencesTap,
     this.flightPoints,
     this.onExploreTap,
     this.onMapTap,
@@ -163,7 +172,8 @@ class HobbiesHomeScreen extends StatelessWidget {
     // Show bottom navigation bar only when the user has authorized access to Home
     // (ready, unavailable, or loading). In error or accessDenied states, or if
     // screen is unmounted, navigation bar is withheld for fail-closed privacy.
-    final bool showNavBar = state == HobbiesHomeScreenState.ready ||
+    final bool showNavBar =
+        state == HobbiesHomeScreenState.ready ||
         state == HobbiesHomeScreenState.unavailable ||
         state == HobbiesHomeScreenState.loading;
 
@@ -183,7 +193,7 @@ class HobbiesHomeScreen extends StatelessWidget {
   Widget _buildBodyByState(BuildContext context) {
     switch (state) {
       case HobbiesHomeScreenState.loading:
-        return _buildLoadingState(context);
+        return _buildLoadingState();
 
       case HobbiesHomeScreenState.error:
         return _buildErrorState(context);
@@ -200,8 +210,9 @@ class HobbiesHomeScreen extends StatelessWidget {
   }
 
   Widget _buildDashboard(BuildContext context, {required bool isUnavailable}) {
-    final int? effectiveNotifications =
-        isUnavailable ? null : unreadNotificationsCount;
+    final int? effectiveNotifications = isUnavailable
+        ? null
+        : unreadNotificationsCount;
     final int? effectiveFp = isUnavailable ? null : flightPoints;
     final int? effectiveCurrentXp = isUnavailable ? null : currentXp;
     final int? effectiveTargetXp = isUnavailable ? null : targetXp;
@@ -209,8 +220,9 @@ class HobbiesHomeScreen extends StatelessWidget {
     final HobbiesRecommendedState effectiveRecState = isUnavailable
         ? HobbiesRecommendedState.unavailable
         : recommendationsState;
-    final List<HobbiesRecommendedPerson>? effectivePeople =
-        isUnavailable ? null : recommendedPeople;
+    final List<HobbiesRecommendedPerson>? effectivePeople = isUnavailable
+        ? null
+        : recommendedPeople;
 
     return SingleChildScrollView(
       key: const Key('hobbies_home_primary_scroll_view'),
@@ -224,6 +236,7 @@ class HobbiesHomeScreen extends StatelessWidget {
           // 1. Branded App Header (reusing scaffold wave header)
           HobbiesAppHeader(
             onSettingsTap: onSettingsTap,
+            useDarkForeground: true,
             unreadNotificationsCount: effectiveNotifications,
             onNotificationTap: onNotificationTap,
           ),
@@ -235,8 +248,22 @@ class HobbiesHomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                if (useReferenceArtwork) ...<Widget>[
+                  const Text(
+                    'Hobbies home',
+                    style: TextStyle(
+                      fontSize: 27,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0B392F),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(width: 34, height: 3, color: HobbiesColors.primary),
+                  const SizedBox(height: 12),
+                ],
                 // 2. Hero Banner Carousel
                 HobbiesHeroBanner(
+                  useReferenceArtwork: useReferenceArtwork,
                   flightPoints: effectiveFp,
                   onExploreTap: onExploreTap,
                   onMapTap: onMapTap,
@@ -277,6 +304,37 @@ class HobbiesHomeScreen extends StatelessWidget {
 
                 // 6. Dedicated Gallery Entry Card
                 HobbiesGalleryEntryCard(onGalleryTap: onGalleryTap),
+                const SizedBox(height: 16),
+                if (onSafetyTap != null ||
+                    onIntegrationsTap != null ||
+                    onRecommendationPreferencesTap != null)
+                  Card(
+                    child: Column(
+                      children: [
+                        if (onSafetyTap != null)
+                          ListTile(
+                            leading: const Icon(Icons.shield_outlined),
+                            title: const Text('Safety & privacy'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: onSafetyTap,
+                          ),
+                        if (onIntegrationsTap != null)
+                          ListTile(
+                            leading: const Icon(Icons.auto_awesome_outlined),
+                            title: const Text('AI & Hobbies tools'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: onIntegrationsTap,
+                          ),
+                        if (onRecommendationPreferencesTap != null)
+                          ListTile(
+                            leading: const Icon(Icons.tune),
+                            title: const Text('Recommendations preferences'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: onRecommendationPreferencesTap,
+                          ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 24.0),
               ],
             ),
@@ -351,39 +409,51 @@ class HobbiesHomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildLoadingState(BuildContext context) {
-    return Semantics(
-      container: true,
-      label: 'Loading Hobbies home',
-      child: Padding(
-        key: const Key('hobbies_home_loading'),
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Column(
-          children: <Widget>[
-            HobbiesAppHeader(
-              onSettingsTap: onSettingsTap,
-              onNotificationTap: onNotificationTap,
-              unreadNotificationsCount: null,
-            ),
-            const SizedBox(height: 32.0),
-            Container(
-              height: 180.0,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20.0),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: const Center(
-                child: CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    HobbiesColors.primary,
+  Widget _buildLoadingState() {
+    return SingleChildScrollView(
+      key: const Key('hobbies_home_loading'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          HobbiesAppHeader(
+            onSettingsTap: onSettingsTap,
+            useDarkForeground: true,
+            onNotificationTap: onNotificationTap,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Semantics(
+                  header: true,
+                  liveRegion: true,
+                  child: const Text(
+                    'Loading Hobbies',
+                    style: TextStyle(
+                      fontSize: 27,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0B392F),
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 8),
+                Container(width: 34, height: 3, color: HobbiesColors.primary),
+                for (final height in const <double>[140, 64, 64, 64]) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD8EAE3),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -944,7 +944,7 @@ void main() {
     // 22. Notification entry point opens safely; other unsupported actions stay disabled.
     // -------------------------------------------------------------------------
     testWidgets(
-        '22. Notifications open safely without identity; unsupported actions stay disabled',
+        '22. Notifications and unavailable destinations open safely without service identity',
         (WidgetTester tester) async {
       final router = createHobbiesRouter(
         accessPolicy: authorizedPolicy,
@@ -970,7 +970,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
-      // 2. Tap disabled XP card (found via verified production InkWell key)
+      // Navigation remains available; the destination withholds unverified data.
       final xpCard = find.byKey(const Key('hobbies_xp_card_inkwell'));
       expect(xpCard, findsOneWidget);
       await tester.ensureVisible(xpCard);
@@ -984,17 +984,20 @@ void main() {
             )
             .first,
       );
-      expect(xpSemantics.properties.enabled, isFalse);
-      expect(xpSemantics.properties.button, isFalse);
+      expect(xpSemantics.properties.enabled, isTrue);
+      expect(xpSemantics.properties.button, isTrue);
 
       await tester.tap(xpCard);
+      await tester.pumpAndSettle();
+      expect(find.text('Hobbies XP Unavailable'), findsOneWidget);
+      router.pop();
       await tester.pumpAndSettle();
 
       expect(
           router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
-      // 3. Tap disabled Diary quick action card
+      // Diary renders an honest unavailable persistence state.
       final diaryCard =
           find.byKey(const Key('hobbies_quick_action_diary_card'));
       expect(diaryCard, findsOneWidget);
@@ -1009,16 +1012,20 @@ void main() {
             )
             .first,
       );
-      expect(diarySemantics.properties.enabled, isFalse);
+      expect(diarySemantics.properties.enabled, isTrue);
 
       await tester.tap(diaryCard);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hobbies_diary_unavailable_banner')),
+          findsOneWidget);
+      router.pop();
       await tester.pumpAndSettle();
 
       expect(
           router.routeInformationProvider.value.uri.path, HobbiesRoutes.home);
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
-      // 5. Tap disabled Map quick action card
+      // Map remains reachable without fabricating attraction data.
       final mapCard = find.byKey(const Key('hobbies_quick_action_map_card'));
       expect(mapCard, findsOneWidget);
       await tester.ensureVisible(mapCard);
@@ -1032,9 +1039,13 @@ void main() {
             )
             .first,
       );
-      expect(mapSemantics.properties.enabled, isFalse);
+      expect(mapSemantics.properties.enabled, isTrue);
 
       await tester.tap(mapCard);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hobbies_map_unavailable_state')),
+          findsOneWidget);
+      router.pop();
       await tester.pumpAndSettle();
 
       expect(

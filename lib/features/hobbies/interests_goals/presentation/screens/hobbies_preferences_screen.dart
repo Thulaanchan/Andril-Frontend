@@ -32,6 +32,11 @@ class HobbiesPreferencesScreen extends StatefulWidget {
     this.onRetry,
     this.onBack,
     this.errorMessage,
+    this.contractFieldsOnly = false,
+    this.isSaving = false,
+    this.saveBlocked = false,
+    this.saveMessage,
+    this.onReloadSaved,
   });
 
   final HobbiesPreferencesScreenState screenState;
@@ -43,6 +48,11 @@ class HobbiesPreferencesScreen extends StatefulWidget {
   final VoidCallback? onRetry;
   final VoidCallback? onBack;
   final String? errorMessage;
+  final bool contractFieldsOnly;
+  final bool isSaving;
+  final bool saveBlocked;
+  final String? saveMessage;
+  final VoidCallback? onReloadSaved;
 
   @override
   State<HobbiesPreferencesScreen> createState() =>
@@ -103,6 +113,7 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
   }
 
   void _handleSave() {
+    if (widget.isSaving || widget.saveBlocked) return;
     if (!widget.catalogue.isAcceptedForProduction ||
         widget.onSavePreferences == null) {
       setState(() {
@@ -153,14 +164,7 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
   Widget build(BuildContext context) {
     return AndrilHobbiesScaffold(
       title: 'Interests & Preferences',
-      actions: <Widget>[
-        if (widget.onBack != null)
-          IconButton(
-            tooltip: 'Back',
-            icon: const Icon(Icons.close_rounded, color: Colors.white),
-            onPressed: widget.onBack,
-          ),
-      ],
+      onBack: widget.onBack,
       body: HobbiesAnimatedStateSwitcher(
         isAuthorized:
             widget.screenState != HobbiesPreferencesScreenState.accessDenied,
@@ -183,7 +187,8 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
               icon: Icons.error_outline_rounded,
               iconColor: HobbiesTheme.errorColor,
               title: 'Unable to Load Preferences',
-              message: widget.errorMessage ??
+            message:
+                widget.errorMessage ??
                   'Failed to load your Hobbies preferences. Existing saved data remains unchanged.',
               actionLabel: widget.onRetry != null ? 'Retry' : null,
               onAction: widget.onRetry,
@@ -209,13 +214,45 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
   }
 
   Widget _buildContent({required bool isUnavailableNoticeVisible}) {
-    final bool canPersist = widget.catalogue.isAcceptedForProduction &&
+    final bool canPersist =
+        widget.catalogue.isAcceptedForProduction &&
         widget.screenState == HobbiesPreferencesScreenState.ready &&
-        widget.onSavePreferences != null;
+        widget.onSavePreferences != null &&
+        !widget.isSaving &&
+        !widget.saveBlocked;
 
-    return ListView(
+    return AbsorbPointer(
+      absorbing: widget.isSaving,
+      child: ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: <Widget>[
+          if (widget.isSaving) ...[
+            const LinearProgressIndicator(),
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text('Saving preferences…'),
+            ),
+          ],
+          if (widget.saveMessage != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(widget.saveMessage!),
+              ),
+            ),
+          if (widget.onReloadSaved != null)
+            OutlinedButton(
+              onPressed: widget.onReloadSaved,
+              child: const Text('Reload saved preferences'),
+            ),
+          if (widget.contractFieldsOnly)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Your saved discoverability is preserved. Goals, experience levels, availability and language preferences cannot be changed here yet.',
+              ),
+            ),
         if (isUnavailableNoticeVisible)
           Container(
             key: const Key('hobbies_preferences_provisional_banner'),
@@ -316,8 +353,9 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children:
-                        widget.initialPreferences.retiredPreservedInterestIds
+                      children: widget
+                          .initialPreferences
+                          .retiredPreservedInterestIds
                             .map(
                               (id) => Chip(
                                 label: Text(id),
@@ -364,7 +402,9 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
                       for (final interest in category.interests)
                         FilterChip(
                           label: Text(interest.label),
-                          selected: _selectedInterestIds.contains(interest.id),
+                            selected: _selectedInterestIds.contains(
+                              interest.id,
+                            ),
                           onSelected: interest.isRetired
                               ? null
                               : (selected) {
@@ -372,7 +412,9 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
                                     if (selected) {
                                       _selectedInterestIds.add(interest.id);
                                     } else {
-                                      _selectedInterestIds.remove(interest.id);
+                                        _selectedInterestIds.remove(
+                                          interest.id,
+                                        );
                                       _experienceLevels.remove(interest.id);
                                     }
                                   });
@@ -380,6 +422,7 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
                         ),
                     ],
                   ),
+                    if (!widget.contractFieldsOnly)
                   for (final interest in category.interests)
                     if (_selectedInterestIds.contains(interest.id))
                       Padding(
@@ -396,39 +439,55 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
                               ),
                             ),
                             Flexible(
-                              child: DropdownButton<
-                                  HobbiesInterestExperienceLevel?>(
+                                  child:
+                                      DropdownButton<
+                                        HobbiesInterestExperienceLevel?
+                                      >(
                                 value: _experienceLevels[interest.id],
                                 isExpanded: true,
                                 hint: const Text(
                                   'Optional',
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                items: <DropdownMenuItem<
-                                    HobbiesInterestExperienceLevel?>>[
+                                        items:
+                                            <
+                                              DropdownMenuItem<
+                                                HobbiesInterestExperienceLevel?
+                                              >
+                                            >[
                                   const DropdownMenuItem<
-                                          HobbiesInterestExperienceLevel?>(
+                                                HobbiesInterestExperienceLevel?
+                                              >(
                                       value: null,
                                       child: Text(
                                         'Unspecified',
-                                        overflow: TextOverflow.ellipsis,
-                                      )),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
                                   for (final level
-                                      in HobbiesInterestExperienceLevel.values)
+                                                  in HobbiesInterestExperienceLevel
+                                                      .values)
                                     DropdownMenuItem<
-                                            HobbiesInterestExperienceLevel?>(
+                                                  HobbiesInterestExperienceLevel?
+                                                >(
                                         value: level,
                                         child: Text(
                                           level.label,
-                                          overflow: TextOverflow.ellipsis,
-                                        )),
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
                                 ],
                                 onChanged: (value) {
                                   setState(() {
                                     if (value == null) {
-                                      _experienceLevels.remove(interest.id);
+                                              _experienceLevels.remove(
+                                                interest.id,
+                                              );
                                     } else {
-                                      _experienceLevels[interest.id] = value;
+                                              _experienceLevels[interest.id] =
+                                                  value;
                                     }
                                   });
                                 },
@@ -442,6 +501,7 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
             ),
           ),
         const SizedBox(height: 8),
+          if (!widget.contractFieldsOnly) ...[
         const Text(
           'Optional Goals',
           style: TextStyle(
@@ -479,15 +539,18 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
           ),
         ),
         const SizedBox(height: 8),
+          ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Text(
-                  'Activity Style & Availability (Optional)',
-                  style: TextStyle(
+                  Text(
+                    widget.contractFieldsOnly
+                        ? 'Activity style (optional)'
+                        : 'Activity Style & Availability (Optional)',
+                    style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: HobbiesTheme.textDark,
@@ -505,6 +568,8 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
                         onSelected: (selected) {
                           setState(() {
                             if (selected) {
+                                if (widget.contractFieldsOnly)
+                                  _activityPreferences.clear();
                               _activityPreferences.add(pref);
                             } else {
                               _activityPreferences.remove(pref);
@@ -512,6 +577,7 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
                           });
                         },
                       ),
+                      if (!widget.contractFieldsOnly)
                     for (final slot in HobbiesAvailabilityPreference.values)
                       FilterChip(
                         label: Text(slot.label),
@@ -570,6 +636,7 @@ class _HobbiesPreferencesScreenState extends State<HobbiesPreferencesScreen> {
           ],
         ),
       ],
+      ),
     );
   }
 }

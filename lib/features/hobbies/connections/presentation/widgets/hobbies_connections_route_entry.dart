@@ -89,7 +89,11 @@ class _HobbiesConnectionsRouteEntryState
   Future<void> _transition(String connectionId, int action) async {
     final builder = widget.repositoryBuilder;
     if (builder == null) return;
-    final expectedRevision = _revisions[connectionId] ?? 1;
+    final expectedRevision = _revisions[connectionId];
+    if (expectedRevision == null || expectedRevision < 1) {
+      setState(() => _state = HobbiesConnectionsState.error);
+      return;
+    }
     try {
       await builder().transitionConnection(
         connectionId,

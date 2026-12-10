@@ -263,7 +263,8 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
 
   void _syncAuthorizedState() {
     final String? currentUserId = _normalizedCurrentHobbiesUserId;
-    final bool boundaryAuthorized = !widget.isAccessBlocked &&
+    final bool boundaryAuthorized =
+        !widget.isAccessBlocked &&
         widget.isAuthenticated &&
         widget.isHobbiesActivated &&
         widget.activeModuleId.trim() == HobbiesProfile.moduleScope &&
@@ -289,8 +290,9 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
       _purgeCachedData(HobbiesProfileState.loading);
     }
 
-    final HobbiesProfileState rawState =
-        vm != null ? _mapVmStatus(vm.status) : widget.state;
+    final HobbiesProfileState rawState = vm != null
+        ? _mapVmStatus(vm.status)
+        : widget.state;
 
     if (rawState == HobbiesProfileState.accessDenied) {
       _purgeCachedData(HobbiesProfileState.accessDenied);
@@ -310,8 +312,9 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
       return;
     }
 
-    final HobbiesProfile? candidateProfile =
-        vm != null ? vm.profile : widget.profile;
+    final HobbiesProfile? candidateProfile = vm != null
+        ? vm.profile
+        : widget.profile;
 
     if (rawState == HobbiesProfileState.unavailable ||
         (rawState == HobbiesProfileState.ready && candidateProfile == null)) {
@@ -446,6 +449,10 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return AndrilHobbiesScaffold(
+      title: 'My Hobbies profile',
+      headerKey: const Key('hobbies_profile_screen_header'),
+      onBack: widget.onBackTap,
+      backButtonKey: const Key('hobbies_profile_back_button'),
       showWave: true,
       bottomNavigationBar: _shouldShowBottomNav
           ? HobbiesBottomNavBar(
@@ -454,68 +461,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
               availableTabs: widget.availableNavTabs,
             )
           : null,
-      body: Column(
-        children: <Widget>[
-          _buildHeader(),
-          Expanded(child: _buildBodyByState()),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Container(
-      key: const Key('hobbies_profile_screen_header'),
-      padding: const EdgeInsets.fromLTRB(12.0, 8.0, 16.0, 10.0),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.94),
-        border: const Border(
-          bottom: BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-      ),
-      child: Row(
-        children: <Widget>[
-          if (widget.onBackTap != null)
-            IconButton(
-              key: const Key('hobbies_profile_back_button'),
-              icon: const Icon(
-                Icons.arrow_back_rounded,
-                color: HobbiesTheme.textDark,
-              ),
-              tooltip: 'Back',
-              onPressed: widget.onBackTap,
-            )
-          else
-            const SizedBox(width: 8.0),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  'My Hobbies Profile',
-                  style: TextStyle(
-                    fontSize: 18.0,
-                    fontWeight: FontWeight.w800,
-                    color: HobbiesTheme.textDark,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                SizedBox(height: 2.0),
-                Text(
-                  'Module-private identity, preferences & gallery preview',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: HobbiesTheme.textSecondary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      body: Column(children: <Widget>[Expanded(child: _buildBodyByState())]),
     );
   }
 
@@ -539,6 +485,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
           label: 'Hobbies profile access restricted',
           child: const Center(
             key: Key('hobbies_profile_access_denied'),
+            child: SingleChildScrollView(
             child: Padding(
               padding: EdgeInsets.all(24.0),
               child: Column(
@@ -573,6 +520,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
               ),
             ),
           ),
+          ),
         );
 
       case HobbiesProfileState.error:
@@ -581,6 +529,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
           label: 'Unable to load Hobbies profile',
           child: Center(
             key: const Key('hobbies_profile_error'),
+            child: SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(24.0),
               child: Column(
@@ -626,6 +575,7 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
                 ],
               ),
             ),
+          ),
           ),
         );
 

@@ -4,10 +4,7 @@ import 'package:flutter/material.dart';
 class HobbiesClubPrivacyBadge extends StatelessWidget {
   final bool? isPrivate;
 
-  const HobbiesClubPrivacyBadge({
-    super.key,
-    required this.isPrivate,
-  });
+  const HobbiesClubPrivacyBadge({super.key, required this.isPrivate});
 
   @override
   Widget build(BuildContext context) {
@@ -39,11 +36,12 @@ class HobbiesClubPrivacyBadge extends StatelessWidget {
         color: bgColor,
         borderRadius: BorderRadius.circular(10.0),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 4,
         children: <Widget>[
           Icon(icon, size: 12.0, color: fgColor),
-          const SizedBox(width: 4.0),
+
           Text(
             text,
             style: TextStyle(

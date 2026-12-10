@@ -72,6 +72,7 @@ class _HobbiesClubDiscussionScreenState
       title: widget.clubName,
       body: !widget.isMemberAuthorized
           ? const Center(
+              child: SingleChildScrollView(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Card(
@@ -107,6 +108,7 @@ class _HobbiesClubDiscussionScreenState
                     ),
                   ),
                 ),
+              ),
               ),
             )
           : Column(
@@ -167,7 +169,8 @@ class _HobbiesClubDiscussionScreenState
                       Expanded(
                         child: TextField(
                           controller: _postController,
-                          enabled: widget.isBackendAvailable &&
+                          enabled:
+                              widget.isBackendAvailable &&
                               widget.onPublishPost != null,
                           decoration: const InputDecoration(
                             hintText: 'Share an update with club members...',
@@ -176,7 +179,8 @@ class _HobbiesClubDiscussionScreenState
                       ),
                       const SizedBox(width: 8),
                       FilledButton(
-                        onPressed: widget.isBackendAvailable &&
+                        onPressed:
+                            widget.isBackendAvailable &&
                                 widget.onPublishPost != null
                             ? _submit
                             : null,

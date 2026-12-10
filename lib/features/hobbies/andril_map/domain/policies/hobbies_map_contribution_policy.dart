@@ -42,9 +42,6 @@ abstract final class HobbiesMapContributionPolicy {
   /// Maximum horizontal GPS uncertainty allowed (30 meters, MAP-03).
   static const double maxGpsAccuracyMeters = 30.0;
 
-  /// Maximum caption length guidance.
-  static const int maxCaptionLength = 280;
-
   /// Live in-app camera capture only; gallery upload substitutes are prohibited (MAP-01).
   static const bool requiresLiveInAppCameraOnly = true;
 
@@ -150,6 +147,7 @@ abstract final class HobbiesMapContributionPolicy {
     required double? distanceMeters,
     required bool capturedViaLiveCamera,
     required String caption,
+    int? captionLimit,
   }) {
     if (!capturedViaLiveCamera) {
       return 'Only a fresh in-app camera photo is permitted. Gallery uploads are not allowed.';
@@ -159,16 +157,21 @@ abstract final class HobbiesMapContributionPolicy {
     }
     if (accuracyMeters == null ||
         !accuracyMeters.isFinite ||
+        accuracyMeters < 0 ||
         accuracyMeters > maxGpsAccuracyMeters) {
       return 'GPS accuracy exceeds ${maxGpsAccuracyMeters.toInt()}m maximum threshold.';
     }
     if (distanceMeters == null ||
         !distanceMeters.isFinite ||
+        distanceMeters < 0 ||
         distanceMeters > maxProximityMeters) {
       return 'Location exceeds ${maxProximityMeters.toInt()}m proximity boundary.';
     }
-    if (caption.trim().length > maxCaptionLength) {
-      return 'Caption must be $maxCaptionLength characters or fewer.';
+    if (caption.trim().isEmpty) {
+      return 'Add a short description of this attraction.';
+    }
+    if (captionLimit != null && caption.trim().length > captionLimit) {
+      return 'Description must be $captionLimit characters or fewer.';
     }
     return null;
   }

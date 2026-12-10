@@ -84,22 +84,29 @@ void main() {
   group('HobbiesMapboxConfig security', () {
     test('rejects secret sk.* tokens and redacts tokens in error text', () {
       const blocked = HobbiesMapboxConfig(
-        accessToken: 'sk.' 'forbidden_server_secret',
+        accessToken:
+            'sk.'
+            'forbidden_server_secret',
       );
       expect(blocked.isSecretTokenRejected, isTrue);
       expect(blocked.hasValidPublicToken, isFalse);
       expect(
-          blocked.resolvedProviderMode, HobbiesMapProviderMode.fallbackVector);
+        blocked.resolvedProviderMode,
+        HobbiesMapProviderMode.fallbackVector,
+      );
       expect(blocked.initialRuntimeStatus, HobbiesMapboxRuntimeStatus.blocked);
 
       const publicCfg = HobbiesMapboxConfig(
-        accessToken: 'pk.' 'valid_public_token_example',
+        accessToken:
+            'pk.'
+            'valid_public_token_example',
       );
       expect(publicCfg.hasValidPublicToken, isTrue);
       expect(publicCfg.resolvedProviderMode, HobbiesMapProviderMode.mapboxLive);
 
       final sanitized = HobbiesMapboxConfig.sanitizeMapErrorMessage(
-        '401 Unauthorized for token pk.' 'abc123.xyz',
+        '401 Unauthorized for token pk.'
+        'abc123.xyz',
       );
       expect(sanitized, isNot(contains('abc123')));
     });
@@ -109,141 +116,156 @@ void main() {
     testWidgets('Browse screen fails closed when unavailable', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home:
-              HobbiesMapBrowseScreen(state: HobbiesMapBrowseState.unavailable),
+          home: HobbiesMapBrowseScreen(
+            state: HobbiesMapBrowseState.unavailable,
+          ),
         ),
       );
       expect(find.byType(HobbiesMapBrowseScreen), findsOneWidget);
       expect(find.textContaining('Emerald Lookout'), findsNothing);
     });
 
-    testWidgets('Place details blocks contribution when outside 100m proximity',
-        (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HobbiesMapPlaceDetailsScreen(
-            attraction: HobbiesMapAttraction(
-              id: testPlace.id,
-              name: testPlace.name,
-              category: testPlace.category,
-              description: testPlace.description,
-              latitude: testPlace.latitude,
-              longitude: testPlace.longitude,
-              distanceMeters: 185.0,
+    testWidgets(
+      'Place details blocks contribution when outside 100m proximity',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesMapPlaceDetailsScreen(
+              attraction: HobbiesMapAttraction(
+                id: testPlace.id,
+                name: testPlace.name,
+                category: testPlace.category,
+                description: testPlace.description,
+                latitude: testPlace.latitude,
+                longitude: testPlace.longitude,
+                distanceMeters: 185.0,
+              ),
+              gpsAccuracyMeters: 10.0,
+              isCameraPermissionGranted: true,
+              onStartLiveCapture: () {},
             ),
-            gpsAccuracyMeters: 10.0,
-            isCameraPermissionGranted: true,
-            onStartLiveCapture: () {},
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.byKey(const Key('hobbies_map_contribute_btn')));
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-    });
+        await tester.tap(find.byKey(const Key('hobbies_map_contribute_btn')));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsOneWidget);
+      },
+    );
 
     testWidgets(
-        'Camera capture shows 2-minute countdown and UnderReview grants 0 FP',
-        (tester) async {
+      'Camera capture shows 2-minute countdown and UnderReview grants 0 FP',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesMapCameraCaptureScreen(
+              attraction: testPlace,
+              distanceMeters: 30.0,
+              gpsAccuracyMeters: 10.0,
+              liveCaptureProvider: () => 'live_cam_ref_001',
+              onPhotoCaptured:
+                  ({required capturedTokenOrPath, required elapsedSeconds}) {},
+            ),
+          ),
+        );
+        expect(find.textContaining('02:00'), findsOneWidget);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: HobbiesMapContributionFormScreen(
+              attraction: testPlace,
+              capturedPhotoRef: 'live_cam_ref_001',
+              elapsedSeconds: 30,
+              distanceMeters: 30.0,
+              gpsAccuracyMeters: 10.0,
+            ),
+          ),
+        );
+        expect(find.byType(HobbiesMapContributionFormScreen), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesMapUnderReviewScreen(
+              attraction: testPlace,
+              contribution: HobbiesMapContribution(
+                id: 'sub_1',
+                attractionId: testPlace.id,
+                attractionName: testPlace.name,
+                caption: 'Morning mist',
+                submittedAt: DateTime(2026, 12, 1),
+                status: HobbiesMapContributionStatus.pending,
+                awardedFlightPoints: 0,
+                capturedGpsLat: testPlace.latitude,
+                capturedGpsLng: testPlace.longitude,
+                gpsAccuracyMeters: 10.0,
+              ),
+            ),
+          ),
+        );
+        expect(find.textContaining('Pending'), findsWidgets);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: HobbiesMyMapSubmissionsScreen(
+              state: HobbiesMapSubmissionsState.empty,
+              submissions: <HobbiesMapContribution>[],
+            ),
+          ),
+        );
+        expect(find.byType(HobbiesMyMapSubmissionsScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'camera never forwards an unavailable capture as a live photo',
+      (tester) async {
+        var captured = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesMapCameraCaptureScreen(
+              attraction: testPlace,
+              distanceMeters: 30,
+              gpsAccuracyMeters: 10,
+              isCameraPermissionGranted: true,
+              onPhotoCaptured:
+                  ({required capturedTokenOrPath, required elapsedSeconds}) {
+                    captured = true;
+                  },
+            ),
+          ),
+        );
+        await tester.tap(
+          find.byKey(const Key('hobbies_map_camera_shutter_btn')),
+        );
+        await tester.pump();
+        expect(captured, isFalse);
+        expect(
+          find.text('Live camera capture is currently unavailable.'),
+          findsOneWidget,
+        );
+        expect(find.text('--:--'), findsOneWidget);
+      },
+    );
+
+    testWidgets('completed capture cannot be reused without a new session', (
+      tester,
+    ) async {
+      var captures = 0;
       await tester.pumpWidget(
         MaterialApp(
           home: HobbiesMapCameraCaptureScreen(
             attraction: testPlace,
-            distanceMeters: 30.0,
-            gpsAccuracyMeters: 10.0,
-            liveCaptureProvider: () => 'live_cam_ref_001',
-            onPhotoCaptured: (
-                {required capturedTokenOrPath, required elapsedSeconds}) {},
+            distanceMeters: 30,
+            gpsAccuracyMeters: 10,
+            isCameraPermissionGranted: true,
+            liveCaptureProvider: () => 'live_cam_ref_002',
+            onPhotoCaptured:
+                ({required capturedTokenOrPath, required elapsedSeconds}) {
+                  captures++;
+                },
           ),
         ),
       );
-      expect(find.textContaining('02:00'), findsOneWidget);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: HobbiesMapContributionFormScreen(
-            attraction: testPlace,
-            capturedPhotoRef: 'live_cam_ref_001',
-            elapsedSeconds: 30,
-            distanceMeters: 30.0,
-            gpsAccuracyMeters: 10.0,
-          ),
-        ),
-      );
-      expect(find.byType(HobbiesMapContributionFormScreen), findsOneWidget);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: HobbiesMapUnderReviewScreen(
-            attraction: testPlace,
-            contribution: HobbiesMapContribution(
-              id: 'sub_1',
-              attractionId: testPlace.id,
-              attractionName: testPlace.name,
-              caption: 'Morning mist',
-              submittedAt: DateTime(2026, 12, 1),
-              status: HobbiesMapContributionStatus.pending,
-              awardedFlightPoints: 0,
-              capturedGpsLat: testPlace.latitude,
-              capturedGpsLng: testPlace.longitude,
-              gpsAccuracyMeters: 10.0,
-            ),
-          ),
-        ),
-      );
-      expect(find.textContaining('Pending'), findsWidgets);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: HobbiesMyMapSubmissionsScreen(
-            state: HobbiesMapSubmissionsState.empty,
-            submissions: <HobbiesMapContribution>[],
-          ),
-        ),
-      );
-      expect(find.byType(HobbiesMyMapSubmissionsScreen), findsOneWidget);
-    });
-
-    testWidgets('camera never forwards an unavailable capture as a live photo',
-        (tester) async {
-      var captured = false;
-      await tester.pumpWidget(MaterialApp(
-        home: HobbiesMapCameraCaptureScreen(
-          attraction: testPlace,
-          distanceMeters: 30,
-          gpsAccuracyMeters: 10,
-          isCameraPermissionGranted: true,
-          onPhotoCaptured: (
-              {required capturedTokenOrPath, required elapsedSeconds}) {
-            captured = true;
-          },
-        ),
-      ));
-      await tester.tap(find.byKey(const Key('hobbies_map_camera_shutter_btn')));
-      await tester.pump();
-      expect(captured, isFalse);
-      expect(find.text('Live camera capture is currently unavailable.'),
-          findsOneWidget);
-      expect(find.text('--:--'), findsOneWidget);
-    });
-
-    testWidgets('completed capture cannot be reused without a new session',
-        (tester) async {
-      var captures = 0;
-      await tester.pumpWidget(MaterialApp(
-        home: HobbiesMapCameraCaptureScreen(
-          attraction: testPlace,
-          distanceMeters: 30,
-          gpsAccuracyMeters: 10,
-          isCameraPermissionGranted: true,
-          liveCaptureProvider: () => 'live_cam_ref_002',
-          onPhotoCaptured: (
-              {required capturedTokenOrPath, required elapsedSeconds}) {
-            captures++;
-          },
-        ),
-      ));
       final shutter = find.byKey(const Key('hobbies_map_camera_shutter_btn'));
       await tester.tap(shutter);
       await tester.pump();
@@ -251,30 +273,40 @@ void main() {
       await tester.tap(shutter);
       await tester.pump();
       expect(captures, 1);
-      expect(find.text('Live camera capture is currently unavailable.'),
-          findsOneWidget);
+      expect(
+        find.text('Live camera capture is currently unavailable.'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('map submission needs server acceptance and allows retry',
-        (tester) async {
+    testWidgets('map submission needs server acceptance and allows retry', (
+      tester,
+    ) async {
       var attempts = 0;
-      await tester.pumpWidget(MaterialApp(
-        home: HobbiesMapContributionFormScreen(
-          attraction: testPlace,
-          capturedPhotoRef: 'trusted_live_capture',
-          elapsedSeconds: 20,
-          distanceMeters: 30,
-          gpsAccuracyMeters: 10,
-          onSubmit: (_) async => ++attempts == 2,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HobbiesMapContributionFormScreen(
+            attraction: testPlace,
+            capturedPhotoRef: 'trusted_live_capture',
+            elapsedSeconds: 20,
+            distanceMeters: 30,
+            gpsAccuracyMeters: 10,
+            onSubmit: (_) async => ++attempts == 2,
+          ),
         ),
-      ));
+      );
+      await tester.enterText(
+        find.byKey(const Key('hobbies_map_form_caption_field')),
+        'A fresh view of the attraction',
+      );
       final submit = find.byKey(const Key('hobbies_map_form_submit_btn'));
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pump();
       expect(
-          find.text('Contribution could not be submitted. Please try again.'),
-          findsOneWidget);
+        find.text('Contribution could not be submitted. Please try again.'),
+        findsOneWidget,
+      );
       expect(attempts, 1);
       await tester.ensureVisible(submit);
       await tester.tap(submit);

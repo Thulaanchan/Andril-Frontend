@@ -254,7 +254,8 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool showActionBar = !widget.isAccessBlocked &&
+    final bool showActionBar =
+        !widget.isAccessBlocked &&
         widget.state == HobbiesClubCreateState.ready &&
         !(_activeQuota?.isQuotaReached ?? false);
 
@@ -389,31 +390,27 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            Flexible(
-                              child: Container(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8.0,
-                                  vertical: 3.0,
+                                horizontal: 8,
+                                vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.22),
-                                  borderRadius: BorderRadius.circular(10.0),
+                                color: Colors.black26,
+                                borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
                                   _selectedCategory,
                                   style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
                                     color: Colors.white,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
+                                  fontSize: 12,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8.0),
                             HobbiesClubPrivacyBadge(isPrivate: _isPrivate),
                           ],
                         ),
@@ -427,8 +424,6 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
@@ -437,9 +432,9 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: List<Widget>.generate(
-                        _bannerGradients.length,
-                        (int i) {
+                      children: List<Widget>.generate(_bannerGradients.length, (
+                        int i,
+                      ) {
                           final bool isSelected = _selectedBannerIndex == i;
                           return Padding(
                             padding: const EdgeInsets.only(right: 8.0),
@@ -480,8 +475,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                               ),
                             ),
                           );
-                        },
-                      ),
+                      }),
                     ),
                   ),
                 ],
@@ -539,8 +533,9 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                   Wrap(
                     spacing: 8.0,
                     runSpacing: 8.0,
-                    children:
-                        HobbiesClubCategories.supported.map((String category) {
+                    children: HobbiesClubCategories.supported.map((
+                      String category,
+                    ) {
                       final bool isSelected = _selectedCategory == category;
                       return ChoiceChip(
                         key: Key(
@@ -1372,10 +1367,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
           const Text(
             'You can create a Hobbies Club when this service is ready.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13.0,
-              color: HobbiesTheme.textSecondary,
-            ),
+            style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
           ),
         ],
       ),
@@ -1493,10 +1485,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
     );
   }
 
-  Widget _buildScrollablePlaceholder({
-    required Widget child,
-    Key? key,
-  }) {
+  Widget _buildScrollablePlaceholder({required Widget child, Key? key}) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         return SingleChildScrollView(
@@ -1507,10 +1496,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: child,
-              ),
+              child: Padding(padding: const EdgeInsets.all(24.0), child: child),
             ),
           ),
         );
@@ -1535,8 +1521,10 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
       ),
       filled: true,
       fillColor: const Color(0xFFF8FAFC),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14.0,
+        vertical: 12.0,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12.0),
         borderSide: const BorderSide(color: Color(0xFFE2E8F0)),

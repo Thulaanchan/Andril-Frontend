@@ -36,7 +36,10 @@ class HobbiesMapAttraction {
 
   /// Whether the caller's reported position is within the approved 100m radius.
   bool get isWithin100mProximity =>
-      distanceMeters != null && distanceMeters! <= 100.0;
+      distanceMeters != null &&
+      distanceMeters!.isFinite &&
+      distanceMeters! >= 0 &&
+      distanceMeters! <= 100.0;
 
   @override
   bool operator ==(Object other) =>

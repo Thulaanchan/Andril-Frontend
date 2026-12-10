@@ -1,3 +1,5 @@
+import 'package:andril_mobile/features/social/interests_preferences/presentation/social_discovery_languages_host.dart';
+import 'package:andril_mobile/features/social/discovery/presentation/social_discovery_filters_screen.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -72,6 +74,73 @@ void main() {
   late Future<ResponseBody> Function(RequestOptions) reply;
   late bool allowed;
   late int calls;
+
+  testWidgets('first-time Filters require explicit visibility instead of enabling discovery', (tester) async {
+    reply = (_) async => _json(404, {});
+    await tester.pumpWidget(MaterialApp(home: SocialDiscoveryLanguagesHost(api: api, session: session,
+      filters: true, authorize: () {})));
+    await tester.pumpAndSettle();
+    final filters = tester.widget<SocialDiscoveryFiltersScreen>(find.byType(SocialDiscoveryFiltersScreen));
+    expect(filters.initialDiscoverable, isNull);
+    expect(filters.initialMinimumDistance, 0);
+    final apply = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Apply Filters'));
+    expect(apply.onPressed, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('live Filters initialize hidden visibility and minimum distance from owner readback', (tester) async {
+    reply = (_) async => _json(200, {'discoverable': false, 'showMe': 'All', 'minAge': 24, 'maxAge': 55,
+      'minDistanceKm': 12, 'maxDistanceKm': 80, 'languages': ['Tamil'],
+      'connectionGoals': ['Friendship'], 'revision': 3});
+    await tester.pumpWidget(MaterialApp(home: SocialDiscoveryLanguagesHost(api: api, session: session,
+      filters: true, authorize: () { if (!allowed) throw const HandoffFailure(HandoffIssue.forbidden); })));
+    await tester.pumpAndSettle();
+    final filters = tester.widget<SocialDiscoveryFiltersScreen>(find.byType(SocialDiscoveryFiltersScreen));
+    expect(filters.initialDiscoverable, false);
+    expect(filters.initialMinimumDistance, 12);
+    expect(filters.initialFilters!.languages, ['Tamil']);
+    expect(calls, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('discovery draft update never submits visibility or minimum distance', () async {
+    reply = (options) async {
+      expect(options.method, 'PATCH');
+      expect(options.uri.path, '/api/v1/social/matching/preferences');
+      final body = jsonDecode(options.data as String) as Map;
+      expect(body.containsKey('discoverable'), false);
+      expect(body.containsKey('minDistanceKm'), false);
+      expect(body['languages'], isEmpty);
+      expect(body['connectionGoals'], isEmpty);
+      return ResponseBody.fromString('', 204);
+    };
+    await api.patchSocialDiscoveryPreferences(session.backendSession!, showMe: 'All', minAge: 22,
+      maxAge: 55, maxDistanceKm: 80, languages: [], connectionGoals: [], authorizeAccess: () {});
+  });
+
+  test('matching readback retains hidden visibility and languages update sends only languages', () async {
+    final owner = session.backendSession!;
+    reply = (options) async {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/social/matching/preferences');
+      return _json(200, {'discoverable': false, 'showMe': 'All', 'minAge': 24, 'maxAge': 55,
+        'minDistanceKm': 12, 'maxDistanceKm': 80, 'languages': ['Tamil'],
+        'connectionGoals': ['Friendship'], 'revision': 3});
+    };
+    final saved = await api.readSocialMatchingPreferences(owner, authorizeAccess: () {});
+    expect(saved!['discoverable'], false);
+    expect(saved['minDistanceKm'], 12);
+    reply = (options) async {
+      expect(options.method, 'PATCH');
+      expect(options.uri.path, '/api/v1/social/matching/preferences/languages');
+      expect(jsonDecode(options.data as String), {'languages': ['English']});
+      return ResponseBody.fromString('', 204);
+    };
+    await api.updateSocialDiscoveryLanguages(owner, languages: ['English'], authorizeAccess: () {});
+    final before = calls;
+    await expectLater(api.updateSocialDiscoveryLanguages(owner, languages: [], authorizeAccess: () {}), throwsA(isA<HandoffFailure>()));
+    expect(calls, before);
+  });
 
   setUp(() async {
     allowed = true;

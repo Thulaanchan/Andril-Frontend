@@ -17,6 +17,7 @@ class SocialDiscoveryLanguagesScreen extends StatefulWidget {
   final List<String>? availableLanguages;
   final ValueChanged<Set<String>>? onSave;
   final VoidCallback? onCancel;
+  final Future<bool> Function(Set<String>)? onPersist;
   final SocialPreferencesModel? preferencesContext;
   final ValueChanged<SocialPreferencesModel>? onApplyPreferences;
 
@@ -26,6 +27,7 @@ class SocialDiscoveryLanguagesScreen extends StatefulWidget {
     this.availableLanguages,
     this.onSave,
     this.onCancel,
+    this.onPersist,
     this.preferencesContext,
     this.onApplyPreferences,
   });
@@ -40,6 +42,8 @@ class _SocialDiscoveryLanguagesScreenState
   late Set<String> _selectedLanguages;
   late TextEditingController _searchController;
   String _searchQuery = '';
+  bool _saving = false;
+  String? _saveError;
 
   List<String> get _languages =>
       widget.availableLanguages ?? SocialPreferencesModel.defaultLanguages;
@@ -70,6 +74,7 @@ class _SocialDiscoveryLanguagesScreenState
   }
 
   void _toggleLanguage(String language) {
+    if (_saving) return;
     setState(() {
       if (_selectedLanguages.contains(language)) {
         _selectedLanguages.remove(language);
@@ -80,13 +85,27 @@ class _SocialDiscoveryLanguagesScreenState
   }
 
   void _clearAll() {
+    if (_saving) return;
     setState(() {
       _selectedLanguages.clear();
     });
   }
 
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_saving) return;
     final unmodifiableSelection = Set<String>.unmodifiable(_selectedLanguages);
+    final persist = widget.onPersist;
+    if (persist != null) {
+      setState(() { _saving = true; _saveError = null; });
+      var saved = false;
+      try { saved = await persist(unmodifiableSelection); } catch (_) { saved = false; }
+      if (!mounted) return;
+      setState(() { _saving = false; });
+      if (!saved) {
+        setState(() => _saveError = 'Languages could not be verified as saved. Reload and try again.');
+        return;
+      }
+    }
     widget.onSave?.call(unmodifiableSelection);
 
     if (widget.preferencesContext != null &&
@@ -133,6 +152,7 @@ class _SocialDiscoveryLanguagesScreenState
                           fontSize: 13,
                           color: SocialPrototypeColors.textSecondary)),
                   const SizedBox(height: 12),
+                  if (_saveError != null) Text(_saveError!, key: const Key('language_save_error')),
                   TextField(
                       key: const Key('language_search_field'),
                       controller: _searchController,
@@ -214,7 +234,7 @@ class _SocialDiscoveryLanguagesScreenState
                       height: 52,
                       child: ElevatedButton(
                           key: const Key('save_languages_button'),
-                          onPressed: _handleSave,
+                          onPressed: _saving ? null : _handleSave,
                           style: ElevatedButton.styleFrom(
                               backgroundColor:
                                   SocialPrototypeColors.primaryPurple,

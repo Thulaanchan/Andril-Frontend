@@ -184,6 +184,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Live SignalR message'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Virtual gifts'));
+    await tester.pumpAndSettle();
     hubClient.controller.add(
       const SignalRHubEvent(
         target: 'ConversationAccessRevoked',
@@ -192,6 +194,9 @@ void main() {
         ],
       ),
     );
+    await tester.pumpAndSettle();
+    expect(find.text('Gifts are unavailable for this conversation.'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Gifts are unavailable for this conversation.'))).pop();
     await tester.pumpAndSettle();
     expect(find.text('Conversation access unavailable.'), findsOneWidget);
     expect(hubClient.disposed, isTrue);

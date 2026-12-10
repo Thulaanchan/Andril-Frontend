@@ -1,3 +1,4 @@
+import 'package:andril_mobile/features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -17,20 +18,20 @@ const _peerId = '22222222-2222-4222-8222-222222222222';
 
 class _SessionSource extends FakeSessionSource implements BackendSessionSource {
   _SessionSource()
-      : super(
-          restored: const SessionEvent(
-            SessionEventKind.initial,
-            subject: 'hobbies-disc-subject',
-          ),
-        );
+    : super(
+        restored: const SessionEvent(
+          SessionEventKind.initial,
+          subject: 'hobbies-disc-subject',
+        ),
+      );
 
   @override
   BackendCredential? get backendCredential => BackendCredential(
-        'hobbies-disc-subject',
-        'controlled.jwt.token',
-        emailConfirmed: true,
-        expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
-      );
+    'hobbies-disc-subject',
+    'controlled.jwt.token',
+    emailConfirmed: true,
+    expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
+  );
 
   @override
   Future<void> refreshBackendCredential(BackendCredential rejected) async {}
@@ -48,8 +49,7 @@ class _TestAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) =>
-      handler(options);
+  ) => handler(options);
 }
 
 ResponseBody _jsonResponse(int statusCode, Object body) =>
@@ -62,8 +62,9 @@ ResponseBody _jsonResponse(int statusCode, Object body) =>
     );
 
 void main() {
-  testWidgets('HobbiesPeopleDiscoveryRouteEntry loads people from HTTP',
-      (tester) async {
+  testWidgets('HobbiesPeopleDiscoveryRouteEntry loads people from HTTP', (
+    tester,
+  ) async {
     final session = SessionController(_SessionSource());
     await session.start();
     session.setModuleAdmission(
@@ -80,16 +81,18 @@ void main() {
         apiBaseUrl: 'https://api.example.invalid',
       ),
       session,
-      adapter: _TestAdapter((_) async => _jsonResponse(200, {
-            'people': [
-              {
-                'profileId': _peerId,
-                'displayName': 'Nivetha Raj',
-                'activityStyle': 'Hiking',
-                'interests': ['Trails', 'Camping'],
-              },
-            ],
-          })),
+      adapter: _TestAdapter(
+        (_) async => _jsonResponse(200, {
+          'people': [
+            {
+              'profileId': _peerId,
+              'displayName': 'Nivetha Raj',
+              'activityStyle': 'Hiking',
+              'interests': ['Trails', 'Camping'],
+            },
+          ],
+        }),
+      ),
     );
     final repo = HttpHobbiesCommunityRepository(
       apiClient: api,
@@ -111,14 +114,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Nivetha Raj'), findsOneWidget);
+    expect(
+      tester
+          .widget<HobbiesPeopleDiscoveryScreen>(
+            find.byType(HobbiesPeopleDiscoveryScreen),
+          )
+          .initialPeople!
+          .single
+          .isVerified,
+      isFalse,
+    );
     expect(find.text('Hiking'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     session.dispose();
   });
 
-  testWidgets('HobbiesPeopleDiscoveryRouteEntry shows error on 403',
-      (tester) async {
+  testWidgets('HobbiesPeopleDiscoveryRouteEntry shows error on 403', (
+    tester,
+  ) async {
     final session = SessionController(_SessionSource());
     await session.start();
     session.setModuleAdmission(

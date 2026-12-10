@@ -9,8 +9,8 @@ class HttpHobbiesMapFlightPointsRepository {
   HttpHobbiesMapFlightPointsRepository({
     required SessionController sessionController,
     required AndrilApiClient apiClient,
-  })  : _sessionController = sessionController,
-        _apiClient = apiClient;
+  }) : _sessionController = sessionController,
+       _apiClient = apiClient;
 
   final SessionController _sessionController;
   final AndrilApiClient _apiClient;
@@ -108,8 +108,8 @@ class HttpHobbiesMapFlightPointsRepository {
     }
     return HobbiesFlightPointsSummary(
       currentBalance: netBalance,
-      lifetimeEarned: netBalance < 0 ? 0 : netBalance,
-      approvedPlacesCount: 0,
+      lifetimeEarned: null,
+      approvedPlacesCount: null,
       isAuthoritative: true,
     );
   }
@@ -170,30 +170,58 @@ class HttpHobbiesMapFlightPointsRepository {
   static HobbiesFlightPointTransaction _mapTransaction(
     Map<Object?, Object?> raw,
   ) {
+    // The published runtime ledger uses these exact fields and numeric enums.
+    if (raw.containsKey('ledgerEntryId')) {
+      if (raw['ledgerEntryId'] is! String ||
+          raw['contributionId'] is! String ||
+          raw['pointsDelta'] is! int ||
+          !const {1, 2, 'Grant', 'Reversal'}.contains(raw['entryType']) ||
+          !const {
+            1,
+            2,
+            'FirstEligibleContribution',
+            'FirstExplorer',
+          }.contains(raw['rewardType']) ||
+          raw['createdAtUtc'] is! String ||
+          DateTime.tryParse(raw['createdAtUtc'] as String)?.isUtc != true) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+    }
     final delta = (raw['pointsDelta'] ?? raw['amount'] as num?) is num
         ? ((raw['pointsDelta'] ?? raw['amount']) as num).toInt()
-        : int.tryParse((raw['pointsDelta'] ?? raw['amount'])?.toString() ?? '') ??
-            0;
-    final typeRaw = (raw['type'] ?? raw['entryType'])?.toString() ?? '';
+        : int.tryParse(
+                (raw['pointsDelta'] ?? raw['amount'])?.toString() ?? '',
+              ) ??
+              0;
+    final typeRaw = raw['entryType'] == 2 || raw['entryType'] == 'Reversal'
+        ? 'Reversal'
+        : raw['rewardType'] == 2 || raw['rewardType'] == 'FirstExplorer'
+        ? 'FirstExplorerBonus'
+        : (raw['type'] ?? raw['entryType'])?.toString() ?? '';
     final type = switch (typeRaw) {
       'firstExplorerBonus' || 'FirstExplorerBonus' =>
         HobbiesFlightPointTransactionType.firstExplorerBonus,
-      'fraudReversal' || 'FraudReversal' || 'Reversal' =>
-        HobbiesFlightPointTransactionType.fraudReversal,
-      'pendingReview' || 'PendingReview' =>
-        HobbiesFlightPointTransactionType.pendingReview,
+      'fraudReversal' ||
+      'FraudReversal' ||
+      'Reversal' => HobbiesFlightPointTransactionType.fraudReversal,
+      'pendingReview' ||
+      'PendingReview' => HobbiesFlightPointTransactionType.pendingReview,
       _ => HobbiesFlightPointTransactionType.approvedContribution,
     };
     final tsRaw = (raw['createdAtUtc'] ?? raw['timestamp'])?.toString();
     return HobbiesFlightPointTransaction(
-      id: (raw['id'] ?? raw['entryId'])?.toString() ?? '',
+      id:
+          (raw['ledgerEntryId'] ?? raw['id'] ?? raw['entryId'])?.toString() ??
+          '',
       type: type,
       pointsDelta: delta,
       title: raw['title']?.toString() ?? 'Flight Points',
       description: raw['description']?.toString() ?? '',
-      timestamp: (tsRaw == null ? null : DateTime.tryParse(tsRaw)) ??
+      timestamp:
+          (tsRaw == null ? null : DateTime.tryParse(tsRaw)) ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
-      referenceId: (raw['referenceId'] ?? raw['contributionId'])?.toString() ?? '',
+      referenceId:
+          (raw['referenceId'] ?? raw['contributionId'])?.toString() ?? '',
       attractionName: raw['attractionName']?.toString(),
     );
   }

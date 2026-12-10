@@ -49,7 +49,8 @@ class HobbiesClubReportsScreen extends StatelessWidget {
   final void Function(
     HobbiesClubReportItem report,
     HobbiesClubReportDecision decision,
-  )? onResolveReport;
+  )?
+  onResolveReport;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +58,7 @@ class HobbiesClubReportsScreen extends StatelessWidget {
       title: 'Club Moderation Reports',
       body: !isModeratorAuthorized
           ? const Center(
+              child: SingleChildScrollView(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Card(
@@ -93,9 +95,11 @@ class HobbiesClubReportsScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              ),
             )
           : !isBackendAvailable
               ? const Center(
+              child: SingleChildScrollView(
                   child: Padding(
                     padding: EdgeInsets.all(24),
                     child: Card(
@@ -108,6 +112,7 @@ class HobbiesClubReportsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+              ),
                 )
               : reports.isEmpty
                   ? const Center(
@@ -136,8 +141,7 @@ class HobbiesClubReportsScreen extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                if (onResolveReport != null &&
-                                    !report.isResolved)
+                        if (onResolveReport != null && !report.isResolved)
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     children: <Widget>[

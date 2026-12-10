@@ -88,6 +88,9 @@ class HobbiesPeopleDiscoveryScreen extends StatefulWidget {
 
   /// Callback when user activates the Connections tab segment.
   final VoidCallback? onConnectionsTap;
+  final VoidCallback? onClubsTap;
+  final bool supportsLocationFilter;
+  final bool supportsVerificationFilter;
 
   /// Callback when user taps back navigation button.
   final VoidCallback? onBackTap;
@@ -124,6 +127,9 @@ class HobbiesPeopleDiscoveryScreen extends StatefulWidget {
     this.onConnectTap,
     this.onBackTap,
     this.onConnectionsTap,
+    this.onClubsTap,
+    this.supportsLocationFilter = true,
+    this.supportsVerificationFilter = true,
     this.onTabSelected,
     this.currentTab = HobbiesNavTab.explore,
     this.availableNavTabs = const <HobbiesNavTab>{
@@ -189,6 +195,9 @@ class _HobbiesPeopleDiscoveryScreenState
     HobbiesDiscoveryFilterSheet.show(
       context,
       initialFilter: _currentFilter,
+      supportsLocation: widget.supportsLocationFilter,
+      supportsVerification: widget.supportsVerificationFilter,
+      availableTags: widget.initialPeople?.expand((person) => person.interests).toSet().toList(),
       onApply: (HobbiesDiscoveryFilter newFilter) {
         setState(() {
           _currentFilter = newFilter;
@@ -219,8 +228,8 @@ class _HobbiesPeopleDiscoveryScreenState
   List<HobbiesDiscoveryPerson> get _filteredPeople {
     final query = _currentFilter.searchQuery.trim().toLowerCase();
     final selectedTags = _currentFilter.selectedTags;
-    final selectedCity = _currentFilter.selectedCity;
-    final onlyVerified = _currentFilter.onlyVerified;
+    final selectedCity = widget.supportsLocationFilter ? _currentFilter.selectedCity : null;
+    final onlyVerified = widget.supportsVerificationFilter && _currentFilter.onlyVerified;
 
     return _allPeople.where((person) {
       // 1. Text Query Matching (Name, Primary Hobby, Interests, City)
@@ -228,8 +237,9 @@ class _HobbiesPeopleDiscoveryScreenState
         final nameMatch = person.displayName.toLowerCase().contains(query);
         final hobbyMatch = person.primaryHobby.toLowerCase().contains(query);
         final cityMatch = person.city.toLowerCase().contains(query);
-        final interestMatch =
-            person.interests.any((t) => t.toLowerCase().contains(query));
+        final interestMatch = person.interests.any(
+          (t) => t.toLowerCase().contains(query),
+        );
         if (!nameMatch && !hobbyMatch && !cityMatch && !interestMatch) {
           return false;
         }
@@ -237,9 +247,11 @@ class _HobbiesPeopleDiscoveryScreenState
 
       // 2. Category / Interest Tags Matching
       if (selectedTags.isNotEmpty) {
-        final matchesAnyTag = selectedTags.any((tag) =>
-            person.primaryHobby.equalsIgnoreCase(tag) ||
-            person.interests.any((i) => i.equalsIgnoreCase(tag)));
+        final matchesAnyTag = selectedTags.any(
+          (tag) =>
+              person.primaryHobby.equalsIgnoreCase(tag) ||
+              person.interests.any((i) => i.equalsIgnoreCase(tag)),
+        );
         if (!matchesAnyTag) {
           return false;
         }
@@ -292,7 +304,8 @@ class _HobbiesPeopleDiscoveryScreenState
                         color: HobbiesTheme.textDark,
                         size: 24.0,
                       ),
-                      onPressed: widget.onBackTap ??
+                      onPressed:
+                          widget.onBackTap ??
                           () => Navigator.of(context).maybePop(),
                       splashRadius: 22.0,
                     ),
@@ -328,10 +341,15 @@ class _HobbiesPeopleDiscoveryScreenState
 
             // Search Bar & Filter Trigger
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 4.0,
+              ),
               child: HobbiesDiscoverySearchBar(
                 controller: _searchController,
+                hintText: widget.supportsLocationFilter
+                    ? 'Search by name or location'
+                    : 'Search hobby people',
                 onChanged: _onSearchChanged,
                 onClear: _onClearSearch,
                 onFilterTap: _openFilterSheet,
@@ -341,16 +359,20 @@ class _HobbiesPeopleDiscoveryScreenState
 
             // Segmented Tab Selector (People | My Connections | Clubs)
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 8.0,
+              ),
               child: Container(
                 height: 42.0,
                 padding: const EdgeInsets.all(3.0),
                 decoration: BoxDecoration(
                   color: const Color(0xFFE6FAF4),
                   borderRadius: BorderRadius.circular(12.0),
-                  border:
-                      Border.all(color: const Color(0xFFCCFBF1), width: 1.0),
+                  border: Border.all(
+                    color: const Color(0xFFCCFBF1),
+                    width: 1.0,
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -386,8 +408,9 @@ class _HobbiesPeopleDiscoveryScreenState
                       _buildActiveFilterChip(
                         label: 'Verified Only',
                         onDeleted: () => setState(() {
-                          _currentFilter =
-                              _currentFilter.copyWith(onlyVerified: false);
+                          _currentFilter = _currentFilter.copyWith(
+                            onlyVerified: false,
+                          );
                         }),
                       ),
                   ],
@@ -397,10 +420,14 @@ class _HobbiesPeopleDiscoveryScreenState
             // Error Banner (if error present)
             if (widget.errorMessage != null)
               Container(
-                margin:
-                    const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 4.0,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12.0,
+                  vertical: 8.0,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEE2E2),
                   borderRadius: BorderRadius.circular(10.0),
@@ -408,23 +435,31 @@ class _HobbiesPeopleDiscoveryScreenState
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded,
-                        color: Color(0xFFDC2626), size: 20.0),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: Color(0xFFDC2626),
+                      size: 20.0,
+                    ),
                     const SizedBox(width: 8.0),
                     Expanded(
                       child: Text(
                         widget.errorMessage!,
                         style: const TextStyle(
-                            color: Color(0xFF991B1B), fontSize: 12.5),
+                          color: Color(0xFF991B1B),
+                          fontSize: 12.5,
+                        ),
                       ),
                     ),
                     if (widget.onRetry != null)
                       TextButton(
                         onPressed: widget.onRetry,
-                        child: const Text('Retry',
-                            style: TextStyle(
-                                color: Color(0xFF991B1B),
-                                fontWeight: FontWeight.w700)),
+                        child: const Text(
+                          'Retry',
+                          style: TextStyle(
+                            color: Color(0xFF991B1B),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -435,8 +470,8 @@ class _HobbiesPeopleDiscoveryScreenState
               child: widget.isLoading
                   ? _buildLoadingSkeleton()
                   : (filtered.isEmpty
-                      ? _buildEmptyState()
-                      : _buildCreatorGrid(filtered)),
+                        ? _buildEmptyState()
+                        : _buildCreatorGrid(filtered)),
             ),
           ],
         ),
@@ -452,6 +487,10 @@ class _HobbiesPeopleDiscoveryScreenState
         onTap: () {
           if (index == 1 && widget.onConnectionsTap != null) {
             widget.onConnectionsTap!();
+            return;
+          }
+          if (index == 2 && widget.onClubsTap != null) {
+            widget.onClubsTap!();
             return;
           }
           setState(() {
@@ -563,31 +602,40 @@ class _HobbiesPeopleDiscoveryScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                  width: 44.0,
-                  height: 44.0,
-                  decoration: const BoxDecoration(
-                      color: Color(0xFFE2E8F0), shape: BoxShape.circle)),
+                width: 44.0,
+                height: 44.0,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE2E8F0),
+                  shape: BoxShape.circle,
+                ),
+              ),
               const SizedBox(height: 12.0),
               Container(
-                  width: 90.0,
-                  height: 14.0,
-                  decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(4.0))),
+                width: 90.0,
+                height: 14.0,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE2E8F0),
+                  borderRadius: BorderRadius.circular(4.0),
+                ),
+              ),
               const SizedBox(height: 6.0),
               Container(
-                  width: 60.0,
-                  height: 10.0,
-                  decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(4.0))),
+                width: 60.0,
+                height: 10.0,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(4.0),
+                ),
+              ),
               const Spacer(),
               Container(
-                  width: double.infinity,
-                  height: 36.0,
-                  decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(8.0))),
+                width: double.infinity,
+                height: 36.0,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE2E8F0),
+                  borderRadius: BorderRadius.circular(8.0),
+                ),
+              ),
             ],
           ),
         );
@@ -613,8 +661,11 @@ class _HobbiesPeopleDiscoveryScreenState
                 color: Color(0xFFE6FAF4),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.people_outline_rounded,
-                  color: Color(0xFF0F766E), size: 32.0),
+              child: const Icon(
+                Icons.people_outline_rounded,
+                color: Color(0xFF0F766E),
+                size: 32.0,
+              ),
             ),
             const SizedBox(height: 16.0),
             Text(
@@ -652,7 +703,8 @@ class _HobbiesPeopleDiscoveryScreenState
                   foregroundColor: const Color(0xFF064E3B),
                   side: const BorderSide(color: Color(0xFF064E3B)),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10.0)),
+                    borderRadius: BorderRadius.circular(10.0),
+                  ),
                 ),
                 child: const Text('Reset All Filters'),
               ),

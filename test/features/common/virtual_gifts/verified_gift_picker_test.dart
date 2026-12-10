@@ -112,7 +112,108 @@ class Harness {
   }
 }
 
+ResponseBody _problemResponse(Object body,
+        {String media = 'application/problem+json'}) =>
+    ResponseBody.fromString(jsonEncode(body), 409, headers: {
+      'content-type': [media]
+    });
 void main() {
+  test(
+      'only the exact Phase04 insufficient-balance ProblemDetails is classified',
+      () async {
+    var requests = 0;
+    final h = await Harness.create((_) async {
+      requests++;
+      return _problemResponse(
+          {'status': 409, 'title': 'Insufficient coin balance'});
+    });
+    await expectLater(
+        h.api.sendVirtualGift(h.session.backendSession!,
+            module: NotificationModuleWireValue.social,
+            recipientProfile: peer,
+            product: 'gift_coffee',
+            requestKey: request,
+            authorizeAccess: () {}),
+        throwsA(isA<InsufficientGiftBalanceFailure>()));
+    expect(requests, 1);
+    h.dispose();
+  });
+  for (final variant in [0, 1, 2])
+    test('other 409 shape remains ambiguous: ' + variant.toString(), () async {
+      final h = await Harness.create((_) async => _problemResponse({
+            'status': variant == 1 ? '409' : 409,
+            'title': variant == 2
+                ? 'Financial request unavailable or denied'
+                : 'Insufficient coin balance'
+          },
+              media: variant == 0
+                  ? 'application/json'
+                  : 'application/problem+json'));
+      await expectLater(
+          h.api.sendVirtualGift(h.session.backendSession!,
+              module: NotificationModuleWireValue.social,
+              recipientProfile: peer,
+              product: 'gift_coffee',
+              requestKey: request,
+              authorizeAccess: () {}),
+          throwsA(isA<HandoffFailure>().having(
+              (e) => e is InsufficientGiftBalanceFailure,
+              'insufficient subtype',
+              false)));
+      h.dispose();
+    });
+  testWidgets(
+      'authorized empty catalogue is distinct from an unmapped catalogue',
+      (t) async {
+    final h = await Harness.create((o) async => _jsonResponse(
+        200, o.uri.path.endsWith('/catalog') ? [] : {'coins': 19}));
+    await t.pumpWidget(h.screen());
+    await t.pumpAndSettle();
+    expect(find.text('No gifts available right now.'), findsOneWidget);
+    expect(find.text('Balance: 19 coins'), findsOneWidget);
+    expect(find.text('Gift catalogue is unavailable for this module.'),
+        findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+    h.dispose();
+  });
+  testWidgets(
+      'server insufficient balance reloads authoritative wallet and never deducts locally',
+      (t) async {
+    var posts = 0, wallets = 0;
+    final id = AndrilModuleConfig.social.giftCatalog.first.id;
+    final h = await Harness.create((o) async {
+      if (o.method == 'POST') {
+        posts++;
+        return _problemResponse(
+            {'status': 409, 'title': 'Insufficient coin balance'});
+      }
+      if (o.uri.path.endsWith('/catalog'))
+        return _jsonResponse(200, [gift(id)]);
+      wallets++;
+      return _jsonResponse(200, {'coins': wallets == 1 ? 100 : 3});
+    });
+    await t.pumpWidget(h.screen());
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('gift_tile_0')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send gift'));
+    await t.pumpAndSettle();
+    expect(posts, 1);
+    expect(wallets, 2);
+    expect(find.text('3'), findsOneWidget);
+    expect(
+        find.text(
+            'Insufficient coin balance. Buy Coins or choose another gift.'),
+        findsOneWidget);
+    expect(find.textContaining('Gift confirmed:'), findsNothing);
+    expect(find.textContaining('Gift result is not confirmed'), findsNothing);
+    await t.tap(find.byKey(const Key('gift_tile_0')));
+    await t.pumpAndSettle();
+    expect(posts, 1);
+    await t.pumpWidget(const SizedBox.shrink());
+    h.dispose();
+  });
+
   test(
       'real settlement serializes only recipient, product and stable request key',
       () async {

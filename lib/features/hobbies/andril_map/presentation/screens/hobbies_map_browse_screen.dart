@@ -7,6 +7,7 @@ import '../../data/mapbox/hobbies_mapbox_config.dart';
 import '../../domain/entities/hobbies_map_attraction.dart';
 import '../widgets/hobbies_map_dialogs.dart';
 import '../widgets/hobbies_map_widgets.dart';
+import '../widgets/hobbies_live_map_surface.dart';
 
 /// Presentation states for [HobbiesMapBrowseScreen].
 enum HobbiesMapBrowseState {
@@ -36,8 +37,8 @@ class HobbiesMapBrowseScreen extends StatefulWidget {
   final VoidCallback? onBackTap;
 
   /// Sample mock attractions strictly restricted to widget tests and previews.
-  static const List<HobbiesMapAttraction> samplePreviewAttractions =
-      <HobbiesMapAttraction>[
+  static const List<HobbiesMapAttraction>
+  samplePreviewAttractions = <HobbiesMapAttraction>[
     HobbiesMapAttraction(
       id: 'attr_golden_gate_vista',
       name: 'Golden Gate Vista Point',
@@ -101,8 +102,9 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialAttractions != widget.initialAttractions) {
       final List<HobbiesMapAttraction>? items = widget.initialAttractions;
-      _selectedAttraction =
-          (items != null && items.isNotEmpty) ? items.first : null;
+      _selectedAttraction = (items != null && items.isNotEmpty)
+          ? items.first
+          : null;
     }
   }
 
@@ -125,23 +127,26 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
     final List<HobbiesMapAttraction> source =
         widget.initialAttractions ?? const <HobbiesMapAttraction>[];
     final String q = _searchQuery.trim().toLowerCase();
-    return source.where((HobbiesMapAttraction a) {
-      if (_selectedCategory != 'All' && a.category != _selectedCategory) {
-        return false;
-      }
-      if (q.isNotEmpty) {
-        return a.name.toLowerCase().contains(q) ||
-            a.category.toLowerCase().contains(q) ||
-            a.description.toLowerCase().contains(q);
-      }
-      return true;
-    }).toList(growable: false);
+    return source
+        .where((HobbiesMapAttraction a) {
+          if (_selectedCategory != 'All' && a.category != _selectedCategory) {
+            return false;
+          }
+          if (q.isNotEmpty) {
+            return a.name.toLowerCase().contains(q) ||
+                a.category.toLowerCase().contains(q) ||
+                a.description.toLowerCase().contains(q);
+          }
+          return true;
+        })
+        .toList(growable: false);
   }
 
   @override
   Widget build(BuildContext context) {
     return AndrilHobbiesScaffold(
       title: 'Andril Map',
+      onBack: widget.onBackTap,
       showWave: true,
       actions: <Widget>[
         IconButton(
@@ -177,41 +182,45 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
       case HobbiesMapBrowseState.accessDenied:
         return const Center(
           key: Key('hobbies_map_access_denied_state'),
-          child: Padding(
-            padding: EdgeInsets.all(24.0),
-            child: Text(
-              'Access to Andril Map requires an active Hobbies profile.',
-              textAlign: TextAlign.center,
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: EdgeInsets.all(24.0),
+              child: Text(
+                'Access to Andril Map requires an active Hobbies profile.',
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         );
       case HobbiesMapBrowseState.error:
         return Center(
           key: const Key('hobbies_map_error_state'),
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const Icon(
-                  Icons.cloud_off_outlined,
-                  size: 48.0,
-                  color: HobbiesTheme.errorColor,
-                ),
-                const SizedBox(height: 12.0),
-                Text(
-                  widget.errorMessage ?? 'Unable to load map attractions.',
-                  textAlign: TextAlign.center,
-                ),
-                if (widget.onRetry != null) ...<Widget>[
-                  const SizedBox(height: 14.0),
-                  ElevatedButton(
-                    key: const Key('hobbies_map_retry_btn'),
-                    onPressed: widget.onRetry,
-                    child: const Text('Retry'),
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(
+                    Icons.cloud_off_outlined,
+                    size: 48.0,
+                    color: HobbiesTheme.errorColor,
                   ),
+                  const SizedBox(height: 12.0),
+                  Text(
+                    widget.errorMessage ?? 'Unable to load map attractions.',
+                    textAlign: TextAlign.center,
+                  ),
+                  if (widget.onRetry != null) ...<Widget>[
+                    const SizedBox(height: 14.0),
+                    ElevatedButton(
+                      key: const Key('hobbies_map_retry_btn'),
+                      onPressed: widget.onRetry,
+                      child: const Text('Retry'),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         );
@@ -243,10 +252,16 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
                 },
               )
             else
-              HobbiesFallbackMapSurface(
+              HobbiesLiveMapSurface(
+                key: ValueKey(
+                  Object.hash(
+                    widget.initialAttractions,
+                    widget.mapboxConfig,
+                    filtered.map((place) => place.id).join('|'),
+                  ),
+                ),
                 config: widget.mapboxConfig,
                 attractions: filtered,
-                selectedAttraction: _selectedAttraction,
                 onSelectAttraction: (HobbiesMapAttraction attr) {
                   setState(() => _selectedAttraction = attr);
                 },
@@ -301,38 +316,40 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
 
   Widget _buildUnavailableState(BuildContext context) {
     return const Center(
-      key: const Key('hobbies_map_unavailable_state'),
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Icon(
-              Icons.map_outlined,
-              size: 56.0,
-              color: HobbiesTheme.textSecondary,
-            ),
-            const SizedBox(height: 14.0),
-            const Text(
-              'Andril Map is unavailable',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18.0,
-                fontWeight: FontWeight.w800,
-                color: HobbiesTheme.textDark,
-              ),
-            ),
-            const SizedBox(height: 8.0),
-            const Text(
-              'Approved places will appear here when the map service is ready. Please try again later.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13.0,
+      key: Key('hobbies_map_unavailable_state'),
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                Icons.map_outlined,
+                size: 56.0,
                 color: HobbiesTheme.textSecondary,
-                height: 1.4,
               ),
-            ),
-          ],
+              const SizedBox(height: 14.0),
+              const Text(
+                'Andril Map is unavailable',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 18.0,
+                  fontWeight: FontWeight.w800,
+                  color: HobbiesTheme.textDark,
+                ),
+              ),
+              const SizedBox(height: 8.0),
+              const Text(
+                'Approved places will appear here when the map service is ready. Please try again later.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.0,
+                  color: HobbiesTheme.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -341,37 +358,39 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
   Widget _buildEmptyState() {
     return Center(
       key: const Key('hobbies_map_empty_state'),
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Icon(
-              Icons.search_off_rounded,
-              size: 48.0,
-              color: HobbiesTheme.textSecondary,
-            ),
-            const SizedBox(height: 12.0),
-            const Text(
-              'No Matching Attractions',
-              style: TextStyle(
-                fontSize: 16.0,
-                fontWeight: FontWeight.w700,
-                color: HobbiesTheme.textDark,
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Icon(
+                Icons.search_off_rounded,
+                size: 48.0,
+                color: HobbiesTheme.textSecondary,
               ),
-            ),
-            const SizedBox(height: 8.0),
-            OutlinedButton(
-              onPressed: () {
-                _searchController.clear();
-                setState(() {
-                  _searchQuery = '';
-                  _selectedCategory = 'All';
-                });
-              },
-              child: const Text('Reset Filters'),
-            ),
-          ],
+              const SizedBox(height: 12.0),
+              const Text(
+                'No Matching Attractions',
+                style: TextStyle(
+                  fontSize: 16.0,
+                  fontWeight: FontWeight.w700,
+                  color: HobbiesTheme.textDark,
+                ),
+              ),
+              const SizedBox(height: 8.0),
+              OutlinedButton(
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() {
+                    _searchQuery = '';
+                    _selectedCategory = 'All';
+                  });
+                },
+                child: const Text('Reset Filters'),
+              ),
+            ],
+          ),
         ),
       ),
     );
