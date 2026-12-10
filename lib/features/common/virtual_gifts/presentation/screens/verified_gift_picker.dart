@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../../../../core/network/api_client/andril_api_client.dart';
 import '../../../../../core/security/session/session_controller.dart';
 import '../../../chat/domain/module_config.dart';
@@ -9,15 +10,16 @@ import '../widgets/gift_picker_sheet.dart';
 /// Uses only exact catalogue IDs with approved artwork. Unknown server assets
 /// cannot be silently relabelled as an approved gift or priced from demo data.
 class VerifiedGiftPicker extends StatefulWidget {
-  const VerifiedGiftPicker(
-      {super.key,
-      required this.api,
-      required this.owner,
-      required this.module,
-      required this.recipientProfile,
-      required this.changes,
-      required this.isAuthorized,
-      required this.onBuyCoins});
+  const VerifiedGiftPicker({
+    super.key,
+    required this.api,
+    required this.owner,
+    required this.module,
+    required this.recipientProfile,
+    required this.changes,
+    required this.isAuthorized,
+    required this.onBuyCoins,
+  });
   final AndrilApiClient api;
   final BackendSession owner;
   final AndrilModuleConfig module;
@@ -97,8 +99,11 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
       _empty = false;
     });
     try {
-      final rows = await widget.api.getVirtualGiftCatalog(widget.owner,
-          module: _wire, authorizeAccess: _authorize);
+      final rows = await widget.api.getVirtualGiftCatalog(
+        widget.owner,
+        module: _wire,
+        authorizeAccess: _authorize,
+      );
       _authorize();
       final wallet = await widget.api.getEconomyWallet(widget.owner);
       _authorize();
@@ -108,15 +113,19 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
       final gifts = <AndrilGift>[];
       for (final row in rows) {
         if (row['isActive'] != true ||
-            (row['category'] as String).toLowerCase() != _wire.value) continue;
+            (row['category'] as String).toLowerCase() != _wire.value)
+          continue;
         for (final approved in widget.module.giftCatalog) {
           if (approved.id == row['giftId'])
-            gifts.add(AndrilGift(
+            gifts.add(
+              AndrilGift(
                 id: approved.id,
                 name: approved.name,
                 coins: row['coinCost'] as int,
                 assetPath: approved.assetPath,
-                stickerOverride: approved.stickerOverride));
+                stickerOverride: approved.stickerOverride,
+              ),
+            );
         }
       }
       if (!_accept(e)) return;
@@ -133,7 +142,8 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
 
   void _fail(int e, Object error) {
     if (!_accept(e)) return;
-    final denied = error is HandoffFailure &&
+    final denied =
+        error is HandoffFailure &&
         (error.issue == HandoffIssue.forbidden ||
             error.issue == HandoffIssue.reauthenticationRequired ||
             error.issue == HandoffIssue.sessionChanged);
@@ -157,21 +167,28 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
     _confirming = true;
     final e = _epoch;
     final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-                title: Text('Send ${gift.name}?'),
-                content: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Image.asset(gift.assetPath, height: 110),
-                  Text('${gift.coins} coins')
-                ]),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Cancel')),
-                  FilledButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Send gift'))
-                ]));
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Send ${gift.name}?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(gift.assetPath, height: 110),
+            Text('${gift.coins} coins'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Send gift'),
+          ),
+        ],
+      ),
+    );
     _confirming = false;
     if (!_accept(e)) return;
     if (confirmed != true) {
@@ -182,26 +199,43 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
     final key = _requests.putIfAbsent(gift.id, () => const Uuid().v4());
     _unconfirmed = true;
     try {
-      final receipt = await widget.api.sendVirtualGift(widget.owner,
-          module: _wire,
-          recipientProfile: widget.recipientProfile,
-          product: gift.id,
-          requestKey: key,
-          authorizeAccess: _authorize);
+      final receipt = await widget.api.sendVirtualGift(
+        widget.owner,
+        module: _wire,
+        recipientProfile: widget.recipientProfile,
+        product: gift.id,
+        requestKey: key,
+        authorizeAccess: _authorize,
+      );
       if (!_accept(e)) return;
       _unconfirmed = false;
       _requests.remove(gift.id);
       // No local coin deduction or sticker/receipt fabrication.
       await _load();
-      if (mounted && _current)
-        setState(() => _message = 'Gift confirmed: ${receipt['coins']} coins.');
+      if (mounted && _current) {
+        final delivery = switch (receipt['deliveryState']) {
+          'pending' => 'Delivery is pending.',
+          'delivering' => 'Delivery is in progress.',
+          'delivered' => 'Gift delivered.',
+          'retryable_failure' => 'Delivery will be retried.',
+          'reconciliation_required' =>
+            'Delivery status requires reconciliation.',
+          _ => 'Delivery status is unavailable.',
+        };
+        setState(
+          () => _message =
+              'Gift transaction confirmed: ${receipt['coins']} coins. $delivery',
+        );
+      }
     } catch (error) {
       if (error is InsufficientGiftBalanceFailure && _accept(e)) {
         _unconfirmed = false;
         await _load();
         if (mounted && _current)
-          setState(() => _message =
-              'Insufficient coin balance. Buy Coins or choose another gift.');
+          setState(
+            () => _message =
+                'Insufficient coin balance. Buy Coins or choose another gift.',
+          );
       } else {
         _fail(e, error);
       }
@@ -220,46 +254,65 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
   Widget build(BuildContext context) {
     if (!_current)
       return const SafeArea(
-          child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('Gifts are unavailable for this conversation.')));
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Gifts are unavailable for this conversation.'),
+        ),
+      );
     if (_busy)
       return const SafeArea(
-          child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator())));
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
     return SafeArea(
-        top: false,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           if (_message != null)
             Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(_message!, textAlign: TextAlign.center)),
+              padding: const EdgeInsets.all(12),
+              child: Text(_message!, textAlign: TextAlign.center),
+            ),
           if (_gifts.isNotEmpty && !_unconfirmed)
             Flexible(
-                child: GiftPickerSheet(
-                    balance: _balance!,
-                    giftCatalog: _gifts,
-                    theme: widget.module.theme,
-                    onGiftTap: _select,
-                    onBuyCoins: widget.onBuyCoins))
+              child: GiftPickerSheet(
+                balance: _balance!,
+                giftCatalog: _gifts,
+                theme: widget.module.theme,
+                onGiftTap: _select,
+                onBuyCoins: widget.onBuyCoins,
+              ),
+            )
           else
             Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   if (_balance != null) Text('Balance: $_balance coins'),
                   Text(
-                      _empty
-                          ? 'No gifts available right now.'
-                          : 'Gift catalogue is unavailable for this module.',
-                      textAlign: TextAlign.center),
+                    _empty
+                        ? 'No gifts available right now.'
+                        : 'Gift catalogue is unavailable for this module.',
+                    textAlign: TextAlign.center,
+                  ),
                   if (!_unconfirmed)
                     OutlinedButton(
-                        onPressed: _load, child: const Text('Retry')),
+                      onPressed: _load,
+                      child: const Text('Retry'),
+                    ),
                   TextButton(
-                      onPressed: widget.onBuyCoins,
-                      child: const Text('Buy Coins')),
-                ])),
-        ]));
+                    onPressed: widget.onBuyCoins,
+                    child: const Text('Buy Coins'),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

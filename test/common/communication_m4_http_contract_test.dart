@@ -103,6 +103,63 @@ void main() {
     session.dispose();
   });
 
+  test('discovers valid ringing calls for the active module', () async {
+    var requestedUri = Uri();
+    handler = (options) async {
+      requestedUri = options.uri;
+      return _json(200, {
+        'items': [
+          {
+            'callId': _msg,
+            'conversationId': _conv,
+            'module': 'hobbies',
+            'callType': 'video',
+            'status': 'ringing',
+            'version': 2,
+            'updatedAtUtc': '2026-12-10T00:00:00Z',
+          }
+        ],
+        'nextCursor': 'next',
+      });
+    };
+    final calls = await api.listIncomingCalls(session.backendSession!,
+        module: NotificationModuleWireValue.hobbies,
+        limit: 10,
+        cursor: 'cursor',
+        authorizeAccess: () {});
+    expect(requestedUri.path, '/api/v1/communication/calls/incoming');
+    expect(requestedUri.queryParameters, {
+      'module': 'hobbies',
+      'limit': '10',
+      'cursor': 'cursor',
+    });
+    expect(calls.single['callId'], _msg);
+  });
+
+  test('accepts stream credentials issued by the backend', () async {
+    handler = (options) async {
+      expect(options.uri.path,
+          '/api/v1/communication/streams/$_msg/join');
+      return _json(200, {
+        'rtcEndpoint': 'wss://rtc.example.invalid',
+        'roomName': 'room-1',
+        'identity': 'participant-1',
+        'token': 'backend-issued-token',
+        'expiresAtUtc': DateTime.now()
+            .toUtc()
+            .add(const Duration(minutes: 10))
+            .toIso8601String(),
+        'role': 'viewer',
+      });
+    };
+    final credential = await api.joinLiveStream(session.backendSession!,
+        module: NotificationModuleWireValue.hobbies,
+        conversationId: _conv,
+        streamId: _msg,
+        authorizeAccess: () {});
+    expect(credential['role'], 'viewer');
+  });
+
   group('NotificationsHttpRepository devices & preferences', () {
     test('registers/revokes device token and gets/sets channel preferences',
         () async {

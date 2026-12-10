@@ -406,6 +406,10 @@ GoRouter createHobbiesRouter({
             communityRepositoryBuilder != null
             ? HobbiesConnectionsRouteEntry(
                 repositoryBuilder: communityRepositoryBuilder,
+                apiClient: notificationApiClient,
+                sessionController: notificationSessionController,
+                moduleProfileId: currentHobbiesUserIdResolver,
+                authorizationChanges: notificationProfileChanges,
                 onBackTap: () => context.go(HobbiesRoutes.home),
                 onTabSelected: (HobbiesNavTab tab) =>
                     _handleHobbiesNavTabSelected(

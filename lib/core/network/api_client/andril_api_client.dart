@@ -674,67 +674,130 @@ class AndrilApiClient {
   /// Full replacement of caller-owned matching preferences; no GET contract.
   /// Never replay writes after authentication failure.
   Future<Map<String, Object?>?> readSocialMatchingPreferences(
-    BackendSession session, {required VoidCallback authorizeAccess}) async {
+    BackendSession session, {
+    required VoidCallback authorizeAccess,
+  }) async {
     void authorize() => _authorizeSocialSafety(session, authorizeAccess);
     authorize();
-    final sent = await _send('GET', '/api/v1/social/matching/preferences', session,
-        headers: const {'Cache-Control': 'no-store'}, authorize: authorize);
+    final sent = await _send(
+      'GET',
+      '/api/v1/social/matching/preferences',
+      session,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
     authorize();
     if (sent.response.statusCode == 404) return null;
     final raw = _interpretNotificationJson(sent.response, expectList: false);
-    const fields = {'discoverable', 'showMe', 'minAge', 'maxAge',
-      'minDistanceKm', 'maxDistanceKm', 'languages', 'connectionGoals', 'revision'};
-    if (raw is! Map<String, Object?> || raw.keys.toSet().difference(fields).isNotEmpty ||
-        !fields.every(raw.containsKey) || raw['discoverable'] is! bool ||
+    const fields = {
+      'discoverable',
+      'showMe',
+      'minAge',
+      'maxAge',
+      'minDistanceKm',
+      'maxDistanceKm',
+      'languages',
+      'connectionGoals',
+      'revision',
+    };
+    if (raw is! Map<String, Object?> ||
+        raw.keys.toSet().difference(fields).isNotEmpty ||
+        !fields.every(raw.containsKey) ||
+        raw['discoverable'] is! bool ||
         !const {'All', 'Men', 'Women'}.contains(raw['showMe']) ||
-        !['minAge', 'maxAge', 'minDistanceKm', 'maxDistanceKm', 'revision'].every((key) => raw[key] is int) ||
-        (raw['minAge'] as int) < 18 || (raw['maxAge'] as int) > 99 ||
+        ![
+          'minAge',
+          'maxAge',
+          'minDistanceKm',
+          'maxDistanceKm',
+          'revision',
+        ].every((key) => raw[key] is int) ||
+        (raw['minAge'] as int) < 18 ||
+        (raw['maxAge'] as int) > 99 ||
         (raw['maxAge'] as int) < (raw['minAge'] as int) ||
-        (raw['minDistanceKm'] as int) < 0 || (raw['maxDistanceKm'] as int) > 999 ||
+        (raw['minDistanceKm'] as int) < 0 ||
+        (raw['maxDistanceKm'] as int) > 999 ||
         (raw['maxDistanceKm'] as int) < (raw['minDistanceKm'] as int) ||
         (raw['revision'] as int) <= 0 ||
-        !['languages', 'connectionGoals'].every((key) => raw[key] is List &&
-            (raw[key] as List).every((value) => value is String && value.trim().isNotEmpty))) {
+        !['languages', 'connectionGoals'].every(
+          (key) =>
+              raw[key] is List &&
+              (raw[key] as List).every(
+                (value) => value is String && value.trim().isNotEmpty,
+              ),
+        )) {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
     }
     return Map<String, Object?>.unmodifiable(raw);
   }
 
-  Future<void> patchSocialDiscoveryPreferences(BackendSession session, {
-    required String showMe, required int minAge, required int maxAge,
-    required int maxDistanceKm, required List<String> languages,
-    required List<String> connectionGoals, required VoidCallback authorizeAccess,
+  Future<void> patchSocialDiscoveryPreferences(
+    BackendSession session, {
+    required String showMe,
+    required int minAge,
+    required int maxAge,
+    required int maxDistanceKm,
+    required List<String> languages,
+    required List<String> connectionGoals,
+    required VoidCallback authorizeAccess,
   }) async {
     void authorize() => _authorizeSocialSafety(session, authorizeAccess);
     authorize();
-    if (!const {'All', 'Men', 'Women'}.contains(showMe) || minAge < 18 || maxAge > 99 || maxAge < minAge ||
-        maxDistanceKm < 0 || maxDistanceKm > 999 || languages.any((v) => v.trim().isEmpty) ||
+    if (!const {'All', 'Men', 'Women'}.contains(showMe) ||
+        minAge < 18 ||
+        maxAge > 99 ||
+        maxAge < minAge ||
+        maxDistanceKm < 0 ||
+        maxDistanceKm > 999 ||
+        languages.any((v) => v.trim().isEmpty) ||
         connectionGoals.any((v) => v.trim().isEmpty)) {
       throw const HandoffFailure(HandoffIssue.badRequest);
     }
-    final sent = await _send('PATCH', '/api/v1/social/matching/preferences', session,
-      body: {'showMe': showMe, 'minAge': minAge, 'maxAge': maxAge,
-        'maxDistanceKm': maxDistanceKm, 'languages': languages, 'connectionGoals': connectionGoals},
-      headers: const {'Cache-Control': 'no-store'}, authorize: authorize);
+    final sent = await _send(
+      'PATCH',
+      '/api/v1/social/matching/preferences',
+      session,
+      body: {
+        'showMe': showMe,
+        'minAge': minAge,
+        'maxAge': maxAge,
+        'maxDistanceKm': maxDistanceKm,
+        'languages': languages,
+        'connectionGoals': connectionGoals,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
     authorize();
-    if (sent.response.statusCode == 204 && (sent.response.data == null || sent.response.data!.isEmpty)) return;
+    if (sent.response.statusCode == 204 &&
+        (sent.response.data == null || sent.response.data!.isEmpty))
+      return;
     _interpretNotificationJson(sent.response, expectList: false);
     throw const HandoffFailure(HandoffIssue.invalidResponse);
   }
 
-  Future<void> updateSocialDiscoveryLanguages(BackendSession session, {
-    required List<String> languages, required VoidCallback authorizeAccess,
+  Future<void> updateSocialDiscoveryLanguages(
+    BackendSession session, {
+    required List<String> languages,
+    required VoidCallback authorizeAccess,
   }) async {
     void authorize() => _authorizeSocialSafety(session, authorizeAccess);
     authorize();
     if (languages.isEmpty || languages.any((value) => value.trim().isEmpty)) {
       throw const HandoffFailure(HandoffIssue.badRequest);
     }
-    final sent = await _send('PATCH', '/api/v1/social/matching/preferences/languages', session,
-        body: {'languages': List<String>.of(languages)},
-        headers: const {'Cache-Control': 'no-store'}, authorize: authorize);
+    final sent = await _send(
+      'PATCH',
+      '/api/v1/social/matching/preferences/languages',
+      session,
+      body: {'languages': List<String>.of(languages)},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
     authorize();
-    if (sent.response.statusCode == 204 && (sent.response.data == null || sent.response.data!.isEmpty)) return;
+    if (sent.response.statusCode == 204 &&
+        (sent.response.data == null || sent.response.data!.isEmpty))
+      return;
     _interpretNotificationJson(sent.response, expectList: false);
     throw const HandoffFailure(HandoffIssue.invalidResponse);
   }
@@ -2562,6 +2625,46 @@ class AndrilApiClient {
     return Map<String, Object?>.unmodifiable(raw);
   }
 
+  /// Resolves a server-authorized direct Social or Hobbies conversation. The
+  /// caller-supplied UUID is only a proposed id; backend relationship checks
+  /// remain authoritative.
+  Future<Map<String, Object?>> createDirectChatConversation(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String peerProfileId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    if (module == NotificationModuleWireValue.learning) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+    _validateNotificationId(conversationId);
+    _validateNotificationId(peerProfileId);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/chat/conversations',
+      session,
+      body: {
+        'module': module.value,
+        'conversationId': conversationId,
+        'peerProfileId': peerProfileId,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['module'] != module.value ||
+        raw['conversationId'] != conversationId) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
   /// Reads persisted chat messages for an authorized module conversation.
   Future<List<Object?>> readChatMessages(
     BackendSession session, {
@@ -2598,13 +2701,15 @@ class AndrilApiClient {
     return List<Object?>.unmodifiable(raw);
   }
 
-  /// Sends a text message to an authorized module conversation. MoodTone stays null.
+  /// Sends a text message to an authorized module conversation. Non-null
+  /// MoodTone is restricted to Social and remains subject to server vocabulary.
   Future<Map<String, Object?>> sendChatTextMessage(
     BackendSession session, {
     required NotificationModuleWireValue module,
     required String conversationId,
     required String messageId,
     required String text,
+    String? moodTone,
     required VoidCallback authorizeAccess,
   }) async {
     void authorize() =>
@@ -2615,6 +2720,12 @@ class AndrilApiClient {
     if (text.trim().isEmpty || text.length > 4000) {
       throw const HandoffFailure(HandoffIssue.badRequest);
     }
+    if (moodTone != null &&
+        (module != NotificationModuleWireValue.social ||
+            moodTone.isEmpty ||
+            moodTone.length > 64)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
     final sent = await _send(
       'POST',
       '/api/v1/communication/chat/conversations/$conversationId/messages',
@@ -2623,7 +2734,7 @@ class AndrilApiClient {
         'module': module.value,
         'messageId': messageId,
         'text': text,
-        'moodTone': null,
+        'moodTone': moodTone,
       },
       headers: const {'Cache-Control': 'no-store'},
       authorize: authorize,
@@ -2642,6 +2753,7 @@ class AndrilApiClient {
             conversationId.toLowerCase() ||
         raw['messageId'] is! String ||
         raw['text'] != text ||
+        (raw['moodTone'] != moodTone) ||
         raw['createdAtUtc'] is! String) {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
     }
@@ -2699,6 +2811,261 @@ class AndrilApiClient {
       'status': raw['status'],
       'version': raw['version'],
     });
+  }
+
+  /// Lists only the authenticated caller's currently ringing calls in the
+  /// active module profile. The opaque cursor is returned unchanged and is
+  /// never persisted by the client.
+  Future<List<Map<String, Object?>>> listIncomingCalls(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    int limit = 25,
+    String? cursor,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    if (limit < 1 || limit > 100 || (cursor != null && cursor.length > 2048)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'GET',
+      '/api/v1/communication/calls/incoming',
+      session,
+      query: {
+        'module': module.value,
+        'limit': '$limit',
+        if (cursor != null) 'cursor': cursor,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['items'] is! List<Object?> ||
+        (raw['nextCursor'] != null && raw['nextCursor'] is! String)) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final items = <Map<String, Object?>>[];
+    for (final value in raw['items'] as List<Object?>) {
+      if (value is! Map<String, Object?> ||
+          value['callId'] is! String ||
+          value['conversationId'] is! String ||
+          value['module'] != module.value ||
+          !const {'audio', 'video'}.contains(value['callType']) ||
+          value['status'] != 'ringing' ||
+          value['version'] is! int ||
+          (value['version'] as int) < 1 ||
+          value['updatedAtUtc'] is! String ||
+          DateTime.tryParse(value['updatedAtUtc'] as String)?.isUtc != true) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+      _validateNotificationId(value['callId'] as String);
+      _validateNotificationId(value['conversationId'] as String);
+      items.add(Map<String, Object?>.unmodifiable(value));
+    }
+    return List<Map<String, Object?>>.unmodifiable(items);
+  }
+
+  Future<Map<String, Object?>> createLiveStream(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String idempotencyKey,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(idempotencyKey);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/streams',
+      session,
+      body: {
+        'module': module.value,
+        'conversationId': conversationId,
+        'idempotencyKey': idempotencyKey,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    if (sent.response.statusCode != 201) {
+      _interpretNotificationJson(sent.response, expectList: false);
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final raw = _object(sent.response.data);
+    if (raw == null ||
+        raw['streamId'] is! String ||
+        raw['module'] != module.value ||
+        raw['conversationId'] != conversationId ||
+        raw['status'] != 'pending' ||
+        raw['version'] is! int ||
+        (raw['version'] as int) < 1 ||
+        raw['expiresAtUtc'] is! String ||
+        DateTime.tryParse(raw['expiresAtUtc'] as String)?.isUtc != true) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    _validateNotificationId(raw['streamId'] as String);
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  Future<Map<String, Object?>> getLiveStream(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String streamId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(streamId);
+    final sent = await _send(
+      'GET',
+      '/api/v1/communication/streams/$streamId',
+      session,
+      query: {'module': module.value, 'conversationId': conversationId},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['streamId'] != streamId ||
+        raw['module'] != module.value ||
+        raw['conversationId'] != conversationId ||
+        raw['hostProfileId'] is! String ||
+        raw['status'] is! String ||
+        raw['version'] is! int ||
+        (raw['version'] as int) < 1 ||
+        raw['expiresAtUtc'] is! String ||
+        DateTime.tryParse(raw['expiresAtUtc'] as String)?.isUtc != true) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    _validateNotificationId(raw['hostProfileId'] as String);
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  Future<Map<String, Object?>> transitionLiveStream(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String streamId,
+    required int expectedVersion,
+    required bool start,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(streamId);
+    if (expectedVersion < 1)
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/streams/$streamId/${start ? 'start' : 'end'}',
+      session,
+      body: {
+        'module': module.value,
+        'conversationId': conversationId,
+        'expectedVersion': expectedVersion,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    final status = start ? 'live' : 'ended';
+    if (raw is! Map<String, Object?> ||
+        raw['streamId'] != streamId ||
+        raw['status'] != status ||
+        raw['version'] is! int ||
+        (raw['version'] as int) < expectedVersion) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  Future<Map<String, Object?>> joinLiveStream(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String streamId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(streamId);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/streams/$streamId/join',
+      session,
+      body: {'module': module.value, 'conversationId': conversationId},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['rtcEndpoint'] is! String ||
+        raw['roomName'] is! String ||
+        raw['identity'] is! String ||
+        raw['token'] is! String ||
+        raw['expiresAtUtc'] is! String ||
+        !const {'host', 'viewer'}.contains(raw['role'])) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final endpoint = Uri.tryParse(raw['rtcEndpoint'] as String);
+    final expiry = DateTime.tryParse(raw['expiresAtUtc'] as String);
+    if (endpoint == null ||
+        endpoint.scheme != 'wss' ||
+        endpoint.host.isEmpty ||
+        endpoint.userInfo.isNotEmpty ||
+        endpoint.hasFragment ||
+        (raw['roomName'] as String).isEmpty ||
+        (raw['token'] as String).isEmpty ||
+        expiry == null ||
+        !expiry.isUtc ||
+        !expiry.isAfter(DateTime.now().toUtc())) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  Future<void> leaveLiveStream(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String streamId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(streamId);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/streams/$streamId/leave',
+      session,
+      body: {'module': module.value, 'conversationId': conversationId},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    if (sent.response.statusCode != 204) {
+      _interpretNotificationJson(sent.response, expectList: false);
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
   }
 
   Future<Map<String, Object?>> getCallSession(
@@ -4448,6 +4815,13 @@ class AndrilApiClient {
         raw['kind'] != 'Gift' ||
         raw['coins'] is! int ||
         (raw['coins'] as int) < 1 ||
+        !const {
+          'pending',
+          'delivering',
+          'delivered',
+          'retryable_failure',
+          'reconciliation_required',
+        }.contains(raw['deliveryState']) ||
         raw['acceptedAt'] is! String ||
         DateTime.tryParse(raw['acceptedAt'] as String)?.isUtc != true) {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
