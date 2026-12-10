@@ -70,6 +70,7 @@ void main() {
         authorized: true,
         setActive: true,
       );
+      var balance = 45;
       final api = AndrilApiClient(
         AppConfig.fromValues(
           environment: 'testing',
@@ -93,7 +94,7 @@ void main() {
               ],
             });
           }
-          return _jsonResponse(200, {'netBalance': 45});
+          return _jsonResponse(200, {'netBalance': balance});
         }),
       );
       final repo = HttpHobbiesMapFlightPointsRepository(
@@ -114,6 +115,11 @@ void main() {
 
       expect(find.textContaining('45'), findsWidgets);
       expect(find.text('First Explorer'), findsOneWidget);
+      balance = 50;
+      await tester.tap(find.byTooltip('Refresh Flight Points'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('50'), findsWidgets);
+      expect(find.textContaining('45'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       session.dispose();
@@ -195,7 +201,8 @@ void main() {
           final offset = int.parse(options.uri.queryParameters['offset']!);
           expect(options.uri.queryParameters['limit'], '20');
           offsets.add(offset);
-          if (offset == 20 && offsets.length == 2) {
+          if (offset == 20 &&
+              offsets.where((value) => value == 20).length == 1) {
             return pageFailure.future;
           }
           if (offset == 40) {
@@ -230,6 +237,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Entry 0'), findsOneWidget);
 
+      await tester.tap(find.byTooltip('Refresh Flight Points history'));
+      await tester.pumpAndSettle();
+      expect(offsets, [0, 0]);
+      expect(find.text('Entry 0'), findsOneWidget);
+
       await tester.tap(find.text('Load more'));
       await tester.pump();
       expect(find.text('Entry 0'), findsOneWidget);
@@ -245,12 +257,12 @@ void main() {
 
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
-      expect(offsets, [0, 20, 20]);
+      expect(offsets, [0, 0, 20, 20]);
       expect(find.text('Entry 0'), findsOneWidget);
 
       await tester.tap(find.text('Load more'));
       await tester.pumpAndSettle();
-      expect(offsets, [0, 20, 20, 40]);
+      expect(offsets, [0, 0, 20, 20, 40]);
       expect(find.text('Entry 0'), findsNothing);
       expect(find.text('Retry'), findsNothing);
       expect(
