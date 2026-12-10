@@ -187,7 +187,7 @@ class _HobbiesMapContributionFormScreenState
                       right: 10.0,
                       child: ElevatedButton.icon(
                         key: const Key('hobbies_map_form_retake_btn'),
-                        onPressed: widget.onRetake,
+                        onPressed: _submitting ? null : widget.onRetake,
                         icon: const Icon(Icons.refresh_rounded, size: 16.0),
                         label: const Text('Retake'),
                       ),

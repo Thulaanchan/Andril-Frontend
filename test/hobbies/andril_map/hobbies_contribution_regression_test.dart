@@ -223,6 +223,7 @@ void main() {
   ) async {
     final result = Completer<bool>();
     var attempts = 0;
+    var retakes = 0;
     await tester.pumpWidget(
       MaterialApp(
         home: HobbiesMapContributionFormScreen(
@@ -230,6 +231,7 @@ void main() {
           capturedPhotoRef: 'synthetic-live-reference',
           elapsedSeconds: 20,
           gpsAccuracyMeters: 10,
+          onRetake: () => retakes++,
           onSubmit: (_) {
             attempts++;
             return result.future;
@@ -248,10 +250,16 @@ void main() {
     await tester.tap(submit);
     await tester.pump();
     expect(attempts, 1);
+    final retake = find.byKey(const Key('hobbies_map_form_retake_btn'));
+    await tester.ensureVisible(retake);
+    await tester.tap(retake);
+    await tester.pump();
+    expect(retakes, 0);
     expect(find.textContaining('accepted for admin review'), findsNothing);
     result.complete(true);
     await tester.pump();
     expect(find.textContaining('accepted for admin review'), findsOneWidget);
+    expect(tester.widget<ElevatedButton>(retake).onPressed, isNotNull);
     expect(attempts, 1);
   });
 }
