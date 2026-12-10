@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:flutter/material.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../../common/chat/domain/module_config.dart';
 import '../../../../common/chat/presentation/screens/verified_social_text_chat_screen.dart';
@@ -131,7 +130,7 @@ class _HobbiesConnectionsRouteEntryState
     }
   }
 
-  Future<void> _openChat(String peerProfileId) async {
+  Future<void> _openChat(HobbiesConnection connection) async {
     final api = widget.apiClient;
     final controller = widget.sessionController;
     final ownProfileId = widget.moduleProfileId?.call();
@@ -154,13 +153,13 @@ class _HobbiesConnectionsRouteEntryState
       if (!authorized()) throw const HandoffFailure(HandoffIssue.forbidden);
     }
 
-    final conversationId = const Uuid().v4();
+    final conversationId = connection.id;
     try {
       final result = await api.createDirectChatConversation(
         owner,
         module: NotificationModuleWireValue.hobbies,
         conversationId: conversationId,
-        peerProfileId: peerProfileId,
+        peerProfileId: connection.userId,
         authorizeAccess: authorize,
       );
       authorize();
@@ -176,7 +175,7 @@ class _HobbiesConnectionsRouteEntryState
             owner: owner,
             module: AndrilModuleType.hobbies,
             ownProfileId: ownProfileId,
-            peerProfileId: peerProfileId,
+            peerProfileId: connection.userId,
             conversationId: conversationId,
             authorizationChanges: changes,
             isAuthorized: authorized,
@@ -218,7 +217,7 @@ class _HobbiesConnectionsRouteEntryState
       initialRequests: _requests,
       state: _state,
       onRetry: _load,
-      onChatTap: (peerProfileId) => unawaited(_openChat(peerProfileId)),
+      onChatTap: (connection) => unawaited(_openChat(connection)),
       onBackTap: widget.onBackTap,
       onTabSelected: widget.onTabSelected,
       availableNavTabs: widget.availableNavTabs,

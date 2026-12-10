@@ -419,7 +419,7 @@ void main() {
           home: HobbiesConnectionsScreen(
             initialConnections: testConnections,
             initialRequests: testRequests,
-            onChatTap: (id) => chatUserId = id,
+            onChatTap: (connection) => chatUserId = connection.userId,
             onAcceptRequestTap: (id) => acceptedReqId = id,
             onDeclineRequestTap: (id) => declinedReqId = id,
             onCancelRequestTap: (id) => cancelledReqId = id,
@@ -741,7 +741,7 @@ void main() {
             home: HobbiesConnectionsScreen(
               initialConnections: testConnections,
               initialRequests: testRequests,
-              onChatTap: (id) => tappedChatUser = id,
+              onChatTap: (connection) => tappedChatUser = connection.userId,
               onAcceptRequestTap: (id) => acceptedReq = id,
             ),
           ),
