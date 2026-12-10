@@ -63,7 +63,7 @@ class LearningPactsViewModel extends ChangeNotifier {
 
   /// Notice displayed when running under disconnected / pending backend contract.
   static const String disconnectedNotice =
-      'Remote Pacts backend contract pending in OpenAPI v1. Changes cannot be saved until the service is connected.';
+      'Learning Pacts are unavailable right now. Changes cannot be saved until this service is ready.';
 
   LearningPactsViewModel({
     required this.repository,

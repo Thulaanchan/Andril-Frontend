@@ -6,6 +6,7 @@ import '../../../presentation/widgets/andril_hobbies_scaffold.dart';
 import '../../domain/entities/hobbies_map_attraction.dart';
 import '../../domain/policies/hobbies_map_contribution_policy.dart';
 import '../widgets/hobbies_map_dialogs.dart';
+import '../widgets/hobbies_approved_photos.dart';
 
 /// Andril Map Place Details Screen (HOB-02 / H29).
 ///
@@ -25,6 +26,7 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
   /// Device capture performs permission and fresh GPS checks in the camera route.
   final bool useDeviceCaptureFlow;
   final VoidCallback? onBackTap;
+  final Widget Function(BuildContext, String)? approvedPhotoBuilder;
 
   const HobbiesMapPlaceDetailsScreen({
     super.key,
@@ -35,6 +37,7 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
     this.onStartLiveCapture,
     this.useDeviceCaptureFlow = false,
     this.onBackTap,
+    this.approvedPhotoBuilder,
   });
 
   void _handleContributeTap(BuildContext context, HobbiesMapAttraction place) {
@@ -44,11 +47,11 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
     }
     final HobbiesMapEligibilityResult eligibility =
         HobbiesMapContributionPolicy.evaluateEligibility(
-      distanceMeters: place.distanceMeters,
-      accuracyMeters: gpsAccuracyMeters,
-      isCameraPermissionGranted: isCameraPermissionGranted,
-      isAlreadyRewardedForPlace: isAlreadyRewardedForPlace,
-    );
+          distanceMeters: place.distanceMeters,
+          accuracyMeters: gpsAccuracyMeters,
+          isCameraPermissionGranted: isCameraPermissionGranted,
+          isAlreadyRewardedForPlace: isAlreadyRewardedForPlace,
+        );
 
     if (!eligibility.isCameraPermissionGranted) {
       showDialog<void>(
@@ -116,6 +119,7 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
 
     return AndrilHobbiesScaffold(
       title: 'Place Details',
+      onBack: onBackTap,
       showWave: true,
       body: Column(
         children: <Widget>[
@@ -125,39 +129,9 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  // Approved Photos Placeholder / Carousel Card
-                  Container(
-                    key: const Key('hobbies_map_approved_photos_section'),
-                    height: 180.0,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD1FAE5),
-                      borderRadius: BorderRadius.circular(18.0),
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
-                    ),
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          const Icon(
-                            Icons.photo_camera_back_outlined,
-                            size: 40.0,
-                            color: Color(0xFF064E3B),
-                          ),
-                          const SizedBox(height: 8.0),
-                          Text(
-                            place.approvedPhotoUrls.isEmpty
-                                ? 'No approved community photos yet'
-                                : '${place.approvedPhotoUrls.length} approved community photo(s)',
-                            style: const TextStyle(
-                              fontSize: 13.0,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF064E3B),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  HobbiesApprovedPhotos(
+                    urls: place.approvedPhotoUrls,
+                    imageBuilder: approvedPhotoBuilder,
                   ),
                   const SizedBox(height: 16.0),
                   Wrap(
@@ -245,7 +219,7 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
                   icon: const Icon(Icons.camera_alt_rounded),
                   label: Text(
                     onStartLiveCapture == null
-                        ? 'Contribution Integration Pending'
+                        ? 'Contribution unavailable'
                         : 'Contribute Photo (+$expectedPoints FP on Approval)',
                   ),
                 ),

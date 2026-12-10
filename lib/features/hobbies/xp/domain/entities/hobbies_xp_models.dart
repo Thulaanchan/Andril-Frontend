@@ -22,6 +22,7 @@ class HobbiesXpProfile {
     required this.nextLevelXp,
     this.eligibleMinutesRecorded = 0,
     this.moduleScope = 'hobbies',
+    this.achievements,
   });
 
   final int currentXp;
@@ -32,6 +33,10 @@ class HobbiesXpProfile {
   final int eligibleMinutesRecorded;
   final String moduleScope;
 
+  /// Null means no verified achievement read is available; empty means the
+  /// server explicitly returned no achievements. Unlocks are never computed here.
+  final List<HobbiesAchievement>? achievements;
+
   double get levelProgress {
     final range = nextLevelXp - currentLevelBaseXp;
     if (range <= 0) return 1.0;
@@ -39,6 +44,22 @@ class HobbiesXpProfile {
   }
 
   int get xpNeededForNextLevel => (nextLevelXp - currentXp).clamp(0, 1000000);
+}
+
+@immutable
+class HobbiesAchievement {
+  const HobbiesAchievement(
+      {required this.id,
+      required this.title,
+      required this.description,
+      this.unlockedAt,
+      this.moduleScope = 'hobbies'});
+
+  final String id;
+  final String title;
+  final String description;
+  final DateTime? unlockedAt;
+  final String moduleScope;
 }
 
 /// Immutable server-authoritative Hobbies XP ledger entry (H95).

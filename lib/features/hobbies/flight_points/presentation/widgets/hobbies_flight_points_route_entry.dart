@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../andril_map/data/repositories/http_hobbies_map_flight_points_repository.dart';
 import '../../domain/entities/hobbies_flight_point_transaction.dart';
 import '../screens/hobbies_flight_points_overview_screen.dart';
+import '../screens/hobbies_flight_points_history_screen.dart';
 
 /// Route-owned wrapper connecting [HobbiesFlightPointsOverviewScreen] to
 /// [HttpHobbiesMapFlightPointsRepository].
@@ -22,6 +23,89 @@ class HobbiesFlightPointsRouteEntry extends StatefulWidget {
   @override
   State<HobbiesFlightPointsRouteEntry> createState() =>
       _HobbiesFlightPointsRouteEntryState();
+}
+
+/// Fetches the owner ledger for the existing history route without local awards.
+class HobbiesFlightPointsHistoryRouteEntry extends StatefulWidget {
+  const HobbiesFlightPointsHistoryRouteEntry({
+    super.key,
+    required this.repositoryBuilder,
+  });
+  final HttpHobbiesMapFlightPointsRepository Function() repositoryBuilder;
+
+  @override
+  State<HobbiesFlightPointsHistoryRouteEntry> createState() => _HistoryState();
+}
+
+class _HistoryState extends State<HobbiesFlightPointsHistoryRouteEntry> {
+  late Future<List<HobbiesFlightPointTransaction>> _request;
+  final List<HobbiesFlightPointTransaction> _rows = [];
+  int _offset = 0;
+  bool _hasMore = true;
+
+  Future<List<HobbiesFlightPointTransaction>> _nextPage() async {
+    final page = await widget.repositoryBuilder().getFlightPointsHistory(
+      offset: _offset,
+      limit: 20,
+    );
+    _offset += page.length;
+    _hasMore = page.length == 20;
+    final ids = _rows.map((row) => row.id).toSet();
+    _rows.addAll(page.where((row) => ids.add(row.id)));
+    return List.unmodifiable(_rows);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _request = _nextPage();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FutureBuilder<List<HobbiesFlightPointTransaction>>(
+        future: _request,
+        builder: (context, snapshot) {
+          final failure = snapshot.error;
+          final denied =
+              failure is HandoffFailure &&
+              const {
+                HandoffIssue.forbidden,
+                HandoffIssue.reauthenticationRequired,
+                HandoffIssue.verificationRequired,
+                HandoffIssue.sessionChanged,
+              }.contains(failure.issue);
+          final loading = snapshot.connectionState != ConnectionState.done;
+          return HobbiesFlightPointsHistoryScreen(
+            transactions: loading || snapshot.hasError ? null : snapshot.data,
+            state: loading
+                ? HobbiesFlightPointsState.loading
+                : denied
+                ? HobbiesFlightPointsState.accessDenied
+                : snapshot.hasError
+                ? HobbiesFlightPointsState.error
+                : (snapshot.data?.isEmpty ?? true)
+                ? HobbiesFlightPointsState.empty
+                : HobbiesFlightPointsState.ready,
+            errorMessage: snapshot.hasError
+                ? 'Unable to load Flight Points history.'
+                : null,
+            onLoadMore: loading || denied || snapshot.hasError || !_hasMore
+                ? null
+                : () => setState(() {
+                    _request = _nextPage();
+                  }),
+            onRetry: loading || denied
+                ? null
+                : () => setState(() {
+                    _rows.clear();
+                    _offset = 0;
+                    _hasMore = true;
+                    _request = _nextPage();
+                  }),
+          );
+        },
+      );
 }
 
 class _HobbiesFlightPointsRouteEntryState

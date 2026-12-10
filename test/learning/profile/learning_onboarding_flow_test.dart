@@ -356,7 +356,7 @@ void main() {
           find.byKey(const Key('review_submit_pending_note')), findsOneWidget);
       expect(
         find.text(
-            'Backend module activation gateway pending M2 contract. Submit is currently disabled.'),
+            'Learning profile activation is unavailable right now. Submit is disabled until it is ready.'),
         findsOneWidget,
       );
     });

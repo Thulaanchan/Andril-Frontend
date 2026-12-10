@@ -1,3 +1,5 @@
+import 'package:andril_mobile/features/social/interests_preferences/presentation/social_discovery_languages_host.dart';
+import 'package:andril_mobile/features/social/discovery/presentation/social_discovery_filters_screen.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -72,6 +74,73 @@ void main() {
   late Future<ResponseBody> Function(RequestOptions) reply;
   late bool allowed;
   late int calls;
+
+  testWidgets('first-time Filters require explicit visibility instead of enabling discovery', (tester) async {
+    reply = (_) async => _json(404, {});
+    await tester.pumpWidget(MaterialApp(home: SocialDiscoveryLanguagesHost(api: api, session: session,
+      filters: true, authorize: () {})));
+    await tester.pumpAndSettle();
+    final filters = tester.widget<SocialDiscoveryFiltersScreen>(find.byType(SocialDiscoveryFiltersScreen));
+    expect(filters.initialDiscoverable, isNull);
+    expect(filters.initialMinimumDistance, 0);
+    final apply = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Apply Filters'));
+    expect(apply.onPressed, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('live Filters initialize hidden visibility and minimum distance from owner readback', (tester) async {
+    reply = (_) async => _json(200, {'discoverable': false, 'showMe': 'All', 'minAge': 24, 'maxAge': 55,
+      'minDistanceKm': 12, 'maxDistanceKm': 80, 'languages': ['Tamil'],
+      'connectionGoals': ['Friendship'], 'revision': 3});
+    await tester.pumpWidget(MaterialApp(home: SocialDiscoveryLanguagesHost(api: api, session: session,
+      filters: true, authorize: () { if (!allowed) throw const HandoffFailure(HandoffIssue.forbidden); })));
+    await tester.pumpAndSettle();
+    final filters = tester.widget<SocialDiscoveryFiltersScreen>(find.byType(SocialDiscoveryFiltersScreen));
+    expect(filters.initialDiscoverable, false);
+    expect(filters.initialMinimumDistance, 12);
+    expect(filters.initialFilters!.languages, ['Tamil']);
+    expect(calls, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('discovery draft update never submits visibility or minimum distance', () async {
+    reply = (options) async {
+      expect(options.method, 'PATCH');
+      expect(options.uri.path, '/api/v1/social/matching/preferences');
+      final body = jsonDecode(options.data as String) as Map;
+      expect(body.containsKey('discoverable'), false);
+      expect(body.containsKey('minDistanceKm'), false);
+      expect(body['languages'], isEmpty);
+      expect(body['connectionGoals'], isEmpty);
+      return ResponseBody.fromString('', 204);
+    };
+    await api.patchSocialDiscoveryPreferences(session.backendSession!, showMe: 'All', minAge: 22,
+      maxAge: 55, maxDistanceKm: 80, languages: [], connectionGoals: [], authorizeAccess: () {});
+  });
+
+  test('matching readback retains hidden visibility and languages update sends only languages', () async {
+    final owner = session.backendSession!;
+    reply = (options) async {
+      expect(options.method, 'GET');
+      expect(options.uri.path, '/api/v1/social/matching/preferences');
+      return _json(200, {'discoverable': false, 'showMe': 'All', 'minAge': 24, 'maxAge': 55,
+        'minDistanceKm': 12, 'maxDistanceKm': 80, 'languages': ['Tamil'],
+        'connectionGoals': ['Friendship'], 'revision': 3});
+    };
+    final saved = await api.readSocialMatchingPreferences(owner, authorizeAccess: () {});
+    expect(saved!['discoverable'], false);
+    expect(saved['minDistanceKm'], 12);
+    reply = (options) async {
+      expect(options.method, 'PATCH');
+      expect(options.uri.path, '/api/v1/social/matching/preferences/languages');
+      expect(jsonDecode(options.data as String), {'languages': ['English']});
+      return ResponseBody.fromString('', 204);
+    };
+    await api.updateSocialDiscoveryLanguages(owner, languages: ['English'], authorizeAccess: () {});
+    final before = calls;
+    await expectLater(api.updateSocialDiscoveryLanguages(owner, languages: [], authorizeAccess: () {}), throwsA(isA<HandoffFailure>()));
+    expect(calls, before);
+  });
 
   setUp(() async {
     allowed = true;
@@ -1457,5 +1526,107 @@ void main() {
             targetProfileId: _peer, isPositive: true)).failureType,
         DiscoveryFailureType.unauthorized);
     expect(calls, 2);
+  });
+
+  test('evaluates live C02 contextual recommendation and enforces no-store and admission', () async {
+    const conv = '11111111-1111-4111-8111-111111111111';
+    const op = '22222222-2222-4222-8222-222222222222';
+    const sess = '33333333-3333-4333-8333-333333333333';
+    const mod = '44444444-4444-4444-8444-444444444444';
+    const rev = '55555555-5555-4555-8555-555555555555';
+    const att = '66666666-6666-4666-8666-666666666666';
+    const ref = SocialContextualConsentReference(
+      conversationId: conv,
+      operationId: op,
+      sessionEpoch: sess,
+      moduleEpoch: mod,
+    );
+    reply = (_) async => _json(200, {'delivered': true, 'suppressed': false});
+    final ok = await api.evaluateSocialContextualRecommendation(
+      session.backendSession!,
+      reference: ref,
+      consentRevision: rev,
+      attemptId: att,
+      authorizeAccess: () {},
+    );
+    expect(ok.delivered, isTrue);
+    expect(ok.suppressed, isFalse);
+
+    reply = (_) async => _json(503, {'title': 'unavailable'});
+    await expectLater(
+      api.evaluateSocialContextualRecommendation(
+        session.backendSession!,
+        reference: ref,
+        consentRevision: rev,
+        attemptId: att,
+        authorizeAccess: () {},
+      ),
+      throwsA(isA<HandoffFailure>().having((e) => e.issue, 'issue', HandoffIssue.unavailable)),
+    );
+
+    reply = (_) async {
+      session.clearModuleAdmission('social');
+      return _json(200, {'delivered': true, 'suppressed': false});
+    };
+    await expectLater(
+      api.evaluateSocialContextualRecommendation(
+        session.backendSession!,
+        reference: ref,
+        consentRevision: rev,
+        attemptId: att,
+        authorizeAccess: () {},
+      ),
+      throwsA(isA<HandoffFailure>().having((e) => e.issue, 'issue', HandoffIssue.forbidden)),
+    );
+  });
+
+  testWidgets('SocialContextualConsentPanel invokes evaluateSocialContextualRecommendation after Allow', (tester) async {
+    const consentRev = '77777777-7777-4777-8777-777777777777';
+    final seenPaths = <String>[];
+    reply = (r) async {
+      seenPaths.add(r.uri.path);
+      return switch (r.uri.path) {
+        '/api/v1/social/ai/contextual/context/acquire' =>
+          _json(200, acquiredOffer()),
+        '/api/v1/social/ai/contextual/consent/decision' => _json(200, {
+            'outcome': 'DecisionRecorded',
+            'state': 'GrantedUnused',
+            'revision': consentRev,
+          }),
+        '/api/v1/social/ai/contextual/recommendations/evaluate' => _json(200, {
+            'delivered': true,
+            'suppressed': false,
+          }),
+        _ => _json(404, {}),
+      };
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SocialContextualConsentPanel(
+              api: api,
+              session: session,
+              liveEvaluationEnabled: true,
+              authorizationChanges: session,
+              isAuthorized: () => true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('c02-acquire')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('c02-allow')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('c02-evaluate-live')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('c02-evaluate-live')));
+    await tester.pumpAndSettle();
+    expect(seenPaths, [
+      '/api/v1/social/ai/contextual/context/acquire',
+      '/api/v1/social/ai/contextual/consent/decision',
+      '/api/v1/social/ai/contextual/recommendations/evaluate',
+    ]);
+    expect(find.text('Synthetic suggestion delivered.'), findsOneWidget);
   });
 }

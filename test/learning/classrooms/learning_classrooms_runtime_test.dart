@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart';
 import 'package:andril_mobile/core/constants/app_config.dart';
@@ -13,6 +14,7 @@ import 'package:andril_mobile/features/learning/classrooms/data/repositories/lea
 import 'package:andril_mobile/features/learning/classrooms/presentation/viewmodels/learning_classrooms_viewmodel.dart';
 import 'package:andril_mobile/features/learning/classrooms/presentation/screens/learning_classrooms_screen.dart';
 import 'package:andril_mobile/app/router/learning_router.dart';
+import 'package:andril_mobile/app/themes/learning/learning_theme.dart';
 import 'package:andril_mobile/features/shared/presentation/scaffolds/learning_scaffold.dart';
 import 'package:andril_mobile/features/learning/connections/presentation/screens/learning_connections_screen.dart';
 import '../../shared_core/authentication/foundation_fakes.dart';
@@ -114,6 +116,28 @@ class Access implements LearningAccessPolicy {
   bool get isAuthenticated => allowed;
   @override
   bool get isLearningActivated => allowed;
+}
+
+Future<void> _loadReviewFonts(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    final sdkFonts = '${Platform.environment['FLUTTER_ROOT']}'
+        '/bin/cache/artifacts/material_fonts';
+    for (final (family, filenames) in [
+      (
+        'Roboto',
+        ['roboto-regular.ttf', 'roboto-medium.ttf', 'roboto-bold.ttf']
+      ),
+      ('Inter', ['roboto-regular.ttf', 'roboto-medium.ttf', 'roboto-bold.ttf']),
+      ('MaterialIcons', ['materialicons-regular.otf']),
+    ]) {
+      final loader = FontLoader(family);
+      for (final filename in filenames) {
+        final bytes = await File('$sdkFonts/$filename').readAsBytes();
+        loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+      }
+      await loader.load();
+    }
+  });
 }
 
 void main() {
@@ -422,14 +446,29 @@ void main() {
   });
   testWidgets('renders minimal projection without fabricated host or counts',
       (tester) async {
+    if (Platform.environment['ANDRIL_CAPTURE_REVIEW'] == '1') {
+      await _loadReviewFonts(tester);
+    }
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.runAsync(h.vm.discover);
-    await tester.pumpWidget(
-        MaterialApp(home: LearningClassroomsScreen(viewModel: h.vm)));
+    await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: LearningTheme.theme,
+        home: LearningClassroomsScreen(viewModel: h.vm)));
     await tester.pumpAndSettle();
     expect(find.text('Authorized Classroom'), findsOneWidget);
     expect(find.textContaining('Mentor'), findsNothing);
     expect(find.textContaining('members'), findsNothing);
     expect(find.byType(NavigationBar), findsNothing);
+    if (Platform.environment['ANDRIL_CAPTURE_REVIEW'] == '1') {
+      await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile(
+              '../../../docs/ui_ux_audit/phase_01_ui_execution/screenshots/Learning/classrooms_ready_preview.png'));
+    }
   });
   testWidgets('canonical and legacy Classrooms preserve one shell and query',
       (tester) async {
@@ -456,7 +495,7 @@ void main() {
               .widget<NavigationBar>(find.byType(NavigationBar))
               .selectedIndex,
           1);
-      expect(find.text('Classrooms Service Unavailable'), findsOneWidget);
+      expect(find.text('Classrooms are unavailable right now'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       router.dispose();
     }
@@ -502,6 +541,8 @@ void main() {
             child: child!),
         home: LearningClassroomsScreen(viewModel: h.vm)));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Authorized Classroom'), 180,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('Authorized Classroom'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

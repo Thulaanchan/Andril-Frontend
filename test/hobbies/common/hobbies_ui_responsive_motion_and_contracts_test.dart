@@ -267,6 +267,10 @@ void main() {
           ),
         ),
       );
+      await tester.enterText(
+        find.byKey(const Key('hobbies_map_form_caption_field')),
+        'A short description of the attraction',
+      );
       await tester.ensureVisible(
         find.byKey(const Key('hobbies_map_form_submit_btn')),
       );

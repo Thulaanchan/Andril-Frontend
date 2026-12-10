@@ -53,7 +53,7 @@ class SocialPreferencesResult<T> {
 
 /// Authoritative repository abstraction for Social Interests, Preferences, and Languages.
 abstract class ISocialPreferencesRepository {
-  /// Retrieves user's Social preferences, synchronizing with account language where available.
+  /// Reads authoritative owner matching preferences; account language is independent.
   Future<SocialPreferencesResult<SocialPreferencesModel>> getPreferences();
 
   /// Updates and persists user's Social preferences.
@@ -307,24 +307,38 @@ class SocialPreferencesRepository implements ISocialPreferencesRepository {
       );
     }
 
-    // Try synchronizing language if API client is configured
-    if (_dio != null) {
-      final langResult = await getAccountLanguage();
-      if (langResult.isSuccess && langResult.data != null) {
-        final langName = switch (langResult.data!) {
-          'ta' => 'Tamil',
-          'si' => 'Sinhala',
-          _ => 'English',
-        };
-        if (!_cachedPreferences.languages.contains(langName)) {
-          _cachedPreferences = _cachedPreferences.copyWith(
-            languages: {..._cachedPreferences.languages, langName},
-          );
-        }
+    final api = _apiClient;
+    final owner = _sessionController.backendSession;
+    if (api == null || owner == null) {
+      return const SocialPreferencesResult.failure(errorMessage: 'Saved Social preferences are unavailable.',
+        failureType: SocialPreferencesFailureType.serviceUnavailable);
+    }
+    void authorize() {
+      if (_sessionController.backendSession != owner || _sessionController.activeModule != 'social' ||
+          !_sessionController.isModuleHomeAuthorized('social') ||
+          (_boundSubject != null && _extractSubject(_sessionController) != _boundSubject)) {
+        throw const HandoffFailure(HandoffIssue.forbidden);
       }
     }
-
-    return SocialPreferencesResult.success(_cachedPreferences);
+    try {
+      authorize();
+      final saved = await api.readSocialMatchingPreferences(owner, authorizeAccess: authorize);
+      authorize();
+      if (saved == null) return const SocialPreferencesResult.failure(
+        errorMessage: 'Matching preferences have not been configured.', failureType: SocialPreferencesFailureType.serviceUnavailable);
+      // Interests use their separate owner-scoped API; this readback represents matching settings only.
+      final model = SocialPreferencesModel(selectedInterests: _cachedPreferences.selectedInterests,
+        minAge: saved['minAge'] as int, maxAge: saved['maxAge'] as int,
+        maxDistanceKm: saved['maxDistanceKm'] as int,
+        languages: (saved['languages'] as List).cast<String>(),
+        relationshipGoals: (saved['connectionGoals'] as List).cast<String>(),
+        showMe: saved['showMe'] == 'All' ? 'Everyone' : saved['showMe'] as String);
+      _cachedPreferences = model;
+      return SocialPreferencesResult.success(model);
+    } on HandoffFailure catch (_) {
+      return const SocialPreferencesResult.failure(errorMessage: 'Saved Social preferences could not be loaded.',
+        failureType: SocialPreferencesFailureType.serviceUnavailable);
+    }
   }
 
   @override
@@ -391,18 +405,17 @@ class SocialPreferencesRepository implements ISocialPreferencesRepository {
           .where((g) => g.trim().isNotEmpty)
           .toList(growable: false);
       try {
-        await apiClient.saveSocialMatchingPreferences(
+        await apiClient.patchSocialDiscoveryPreferences(
           session,
-          discoverable: true,
           showMe: mappedShowMe,
           minAge: preferences.minAge,
           maxAge: preferences.maxAge,
-          minDistanceKm: 0,
           maxDistanceKm: preferences.maxDistanceKm,
-          languages: languages.isEmpty ? const ['English'] : languages,
-          connectionGoals: goals.isEmpty ? const ['Friendship'] : goals,
+          languages: languages,
+          connectionGoals: goals,
           authorizeAccess: () {
-            if (_sessionController.phase != SessionPhase.signedIn ||
+            if ((_boundSubject != null && _extractSubject(_sessionController) != _boundSubject) ||
+                _sessionController.phase != SessionPhase.signedIn ||
                 _sessionController.backendSession != session ||
                 _sessionController.activeModule != 'social' ||
                 !_sessionController.isModuleHomeAuthorized('social')) {
@@ -432,19 +445,22 @@ class SocialPreferencesRepository implements ISocialPreferencesRepository {
       }
     }
 
-    // Synchronize language with account preference if available
-    if (_dio != null && preferences.languages.isNotEmpty) {
-      final primaryLang = preferences.languages.first.toLowerCase();
-      final code = switch (primaryLang) {
-        'tamil' => 'ta',
-        'sinhala' => 'si',
-        _ => 'en',
-      };
-      await updateAccountLanguage(code);
+    if (apiClient == null) {
+      return const SocialPreferencesResult.failure(errorMessage: 'Preferences service is unavailable.',
+        failureType: SocialPreferencesFailureType.serviceUnavailable);
     }
-
     _cachedPreferences = preferences;
-    return SocialPreferencesResult.success(_cachedPreferences);
+    final verified = await getPreferences();
+    if (!verified.isSuccess || verified.data == null) return verified;
+    final actual = verified.data!;
+    if (actual.minAge != preferences.minAge || actual.maxAge != preferences.maxAge ||
+        actual.maxDistanceKm != preferences.maxDistanceKm || actual.showMe != preferences.showMe ||
+        !setEquals(actual.languages.toSet(), preferences.languages.toSet()) ||
+        !setEquals(actual.relationshipGoals.toSet(), preferences.relationshipGoals.toSet())) {
+      return const SocialPreferencesResult.failure(errorMessage: 'Preferences could not be verified as saved.',
+        failureType: SocialPreferencesFailureType.conflict);
+    }
+    return verified;
   }
 
   SocialPreferencesResult<T> _mapDioError<T>(DioException err) {

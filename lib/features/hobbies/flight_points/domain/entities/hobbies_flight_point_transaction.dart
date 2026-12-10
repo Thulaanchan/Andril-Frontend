@@ -16,16 +16,16 @@ enum HobbiesFlightPointTransactionType {
 @immutable
 class HobbiesFlightPointsSummary {
   final int currentBalance;
-  final int lifetimeEarned;
-  final int approvedPlacesCount;
-  final int pendingContributionsCount;
+  final int? lifetimeEarned;
+  final int? approvedPlacesCount;
+  final int? pendingContributionsCount;
   final bool isAuthoritative;
 
   const HobbiesFlightPointsSummary({
     required this.currentBalance,
     required this.lifetimeEarned,
     required this.approvedPlacesCount,
-    this.pendingContributionsCount = 0,
+    this.pendingContributionsCount,
     this.isAuthoritative = true,
   });
 

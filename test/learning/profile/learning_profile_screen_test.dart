@@ -511,7 +511,7 @@ void main() {
           findsOneWidget);
       expect(
         find.text(
-            'Draft saved locally. Remote repository persistence contract pending.'),
+            'Draft saved on this device. It will not appear elsewhere until syncing is available.'),
         findsOneWidget,
       );
     });

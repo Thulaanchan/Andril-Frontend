@@ -59,10 +59,15 @@ class _HobbiesDiscoveryPersonCardState
   @override
   Widget build(BuildContext context) {
     final person = widget.person;
+    final canConnect = !person.isConnected &&
+        !person.isPendingOutgoing &&
+        widget.onConnect != null;
 
     return Semantics(
-      label: 'Creator profile for ${person.displayName}, ${person.primaryHobby}, ${person.city}',
-      button: true,
+      label:
+          'Creator profile for ${person.displayName}, ${person.primaryHobby}, ${person.city}',
+      button: widget.onTap != null,
+      enabled: widget.onTap != null,
       child: Material(
         color: HobbiesTheme.cardSurface,
         borderRadius: BorderRadius.circular(16.0),
@@ -115,10 +120,17 @@ class _HobbiesDiscoveryPersonCardState
 
                     // Bookmark icon button (min 48x48 touch target)
                     Semantics(
-                      label: _bookmarked ? 'Remove bookmark' : 'Bookmark creator',
-                      button: true,
+                      label:
+                          _bookmarked ? 'Remove bookmark' : 'Bookmark creator',
+                      button: widget.onBookmarkChanged != null,
+                      enabled: widget.onBookmarkChanged != null,
                       child: IconButton(
                         key: Key('hobbies_person_bookmark_${person.id}'),
+                        tooltip: widget.onBookmarkChanged == null
+                            ? 'Bookmarks unavailable'
+                            : (_bookmarked
+                                ? 'Remove bookmark'
+                                : 'Bookmark creator'),
                         constraints: const BoxConstraints(
                           minWidth: 48.0,
                           minHeight: 48.0,
@@ -133,7 +145,9 @@ class _HobbiesDiscoveryPersonCardState
                               : HobbiesTheme.textSecondary,
                           size: 22.0,
                         ),
-                        onPressed: _toggleBookmark,
+                        onPressed: widget.onBookmarkChanged == null
+                            ? null
+                            : _toggleBookmark,
                       ),
                     ),
                   ],
@@ -249,8 +263,10 @@ class _HobbiesDiscoveryPersonCardState
                   height: 48.0,
                   child: OutlinedButton(
                     key: Key('hobbies_person_connect_btn_${person.id}'),
-                    onPressed: person.isConnected ? null : widget.onConnect,
+                    onPressed: canConnect ? widget.onConnect : null,
                     style: OutlinedButton.styleFrom(
+                      disabledBackgroundColor: const Color(0xFFF1F5F9),
+                      disabledForegroundColor: HobbiesTheme.textSecondary,
                       backgroundColor: person.isConnected
                           ? const Color(0xFFF1F5F9)
                           : (person.isPendingOutgoing
@@ -270,15 +286,15 @@ class _HobbiesDiscoveryPersonCardState
                     child: Text(
                       person.isConnected
                           ? 'Connected'
-                          : (person.isPendingOutgoing ? 'Pending' : 'Connect'),
+                          : (person.isPendingOutgoing
+                              ? 'Pending'
+                              : (canConnect ? 'Connect' : 'Unavailable')),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: person.isConnected
+                        color: !canConnect
                             ? HobbiesTheme.textSecondary
-                            : (person.isPendingOutgoing
-                                ? const Color(0xFF92400E)
-                                : Colors.white),
+                            : Colors.white,
                       ),
                     ),
                   ),

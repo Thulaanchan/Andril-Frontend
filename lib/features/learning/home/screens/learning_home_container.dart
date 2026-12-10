@@ -198,6 +198,12 @@ class _LearningHomeContainerState extends State<LearningHomeContainer> {
         onTap: () => context.push('/learning/diary'),
       ),
       LearningHomeActionItem(
+        id: 'action_learning_xp',
+        title: 'XP & Achievements',
+        icon: Icons.workspace_premium_outlined,
+        onTap: () => context.push('/learning/xp'),
+      ),
+      LearningHomeActionItem(
         id: 'action_mentorship',
         title: 'Mentorship',
         icon: Icons.psychology_rounded,
@@ -249,7 +255,7 @@ class _LearningHomeContainerState extends State<LearningHomeContainer> {
         id: 'action_ai_study_planner',
         title: 'AI Study Planner',
         icon: Icons.auto_awesome_rounded,
-        unavailableReason: 'AI planning engine pending backend deployment',
+        unavailableReason: 'AI Study Planner is unavailable right now',
       ),
     ];
   }
@@ -288,7 +294,7 @@ class _LearningHomeContainerState extends State<LearningHomeContainer> {
       actionsTitle: 'My Learning Hub',
       onNotificationTap: widget.onNotificationTap ??
           () {
-            context.go('/learning/chat');
+            context.push('/learning/notifications');
           },
       onResume: widget.onResume ??
           () {

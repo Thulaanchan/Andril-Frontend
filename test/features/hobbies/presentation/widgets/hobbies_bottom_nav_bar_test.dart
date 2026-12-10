@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_bottom_nav_bar.dart';
@@ -431,6 +432,43 @@ void main() {
       for (final HobbiesNavTab tab in HobbiesNavTab.values) {
         expect(find.text(tab.label), findsOneWidget);
       }
+    });
+
+    testWidgets('compact navigation displays every label at 200% text',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final selected = <HobbiesNavTab>[];
+      await tester.pumpWidget(buildTestWidget(
+        width: 320,
+        height: 568,
+        textScale: 2,
+        availableTabs: HobbiesNavTab.values.toSet(),
+        onTabSelected: selected.add,
+      ));
+
+      final targets = <Rect>[];
+      for (final tab in HobbiesNavTab.values) {
+        final label =
+            tester.renderObject<RenderParagraph>(find.text(tab.label));
+        expect(label.textScaler.scale(11), 22);
+        expect(label.size.width,
+            greaterThanOrEqualTo(label.getMaxIntrinsicWidth(double.infinity)));
+        final target = find.byKey(tab.key);
+        expect(target.hitTestable(), findsOneWidget);
+        final bounds = tester.getRect(target);
+        expect(bounds.width, greaterThanOrEqualTo(48));
+        expect(bounds.height, greaterThanOrEqualTo(48));
+        expect(targets.any(bounds.overlaps), isFalse);
+        targets.add(bounds);
+      }
+      expect(targets.map((bounds) => bounds.top).toSet(),
+          hasLength(greaterThan(1)));
+      await tester.tap(find.byKey(HobbiesNavTab.profile.key));
+      expect(selected, [HobbiesNavTab.profile]);
+      expect(tester.takeException(), isNull);
     });
 
     // Test 17: Bottom safe-area inset handling

@@ -124,8 +124,9 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
     }
 
     _activeQuota = widget.creationQuota;
-    _activeCreatedClub =
-        widget.state == HobbiesClubCreateState.success ? widget.createdClub : null;
+    _activeCreatedClub = widget.state == HobbiesClubCreateState.success
+        ? widget.createdClub
+        : null;
   }
 
   void _handleTextChanged() {
@@ -253,7 +254,8 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool showActionBar = !widget.isAccessBlocked &&
+    final bool showActionBar =
+        !widget.isAccessBlocked &&
         widget.state == HobbiesClubCreateState.ready &&
         !(_activeQuota?.isQuotaReached ?? false);
 
@@ -388,31 +390,27 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8.0,
-                                  vertical: 3.0,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.22),
-                                  borderRadius: BorderRadius.circular(10.0),
-                                ),
-                                child: Text(
-                                  _selectedCategory,
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black26,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                _selectedCategory,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8.0),
                             HobbiesClubPrivacyBadge(isPrivate: _isPrivate),
                           ],
                         ),
@@ -426,8 +424,6 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
@@ -436,51 +432,50 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: List<Widget>.generate(
-                        _bannerGradients.length,
-                        (int i) {
-                          final bool isSelected = _selectedBannerIndex == i;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: Semantics(
-                              button: true,
-                              selected: isSelected,
-                              label: 'Cover theme ${i + 1}',
-                              child: InkWell(
-                                key: Key('hobbies_club_create_banner_$i'),
-                                onTap: () => setState(() {
-                                  _selectedBannerIndex = i;
-                                  _isDirty = true;
-                                }),
-                                borderRadius: BorderRadius.circular(10.0),
-                                child: Container(
-                                  width: 44.0,
-                                  height: 44.0,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: _bannerGradients[i],
-                                    ),
-                                    borderRadius: BorderRadius.circular(10.0),
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? HobbiesTheme.textDark
-                                          : Colors.transparent,
-                                      width: 2.5,
-                                    ),
+                      children: List<Widget>.generate(_bannerGradients.length, (
+                        int i,
+                      ) {
+                        final bool isSelected = _selectedBannerIndex == i;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: Semantics(
+                            button: true,
+                            selected: isSelected,
+                            label: 'Cover theme ${i + 1}',
+                            child: InkWell(
+                              key: Key('hobbies_club_create_banner_$i'),
+                              onTap: () => setState(() {
+                                _selectedBannerIndex = i;
+                                _isDirty = true;
+                              }),
+                              borderRadius: BorderRadius.circular(10.0),
+                              child: Container(
+                                width: 44.0,
+                                height: 44.0,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: _bannerGradients[i],
                                   ),
-                                  child: isSelected
-                                      ? const Icon(
-                                          Icons.check,
-                                          color: Colors.white,
-                                          size: 20.0,
-                                        )
-                                      : null,
+                                  borderRadius: BorderRadius.circular(10.0),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? HobbiesTheme.textDark
+                                        : Colors.transparent,
+                                    width: 2.5,
+                                  ),
                                 ),
+                                child: isSelected
+                                    ? const Icon(
+                                        Icons.check,
+                                        color: Colors.white,
+                                        size: 20.0,
+                                      )
+                                    : null,
                               ),
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                        );
+                      }),
                     ),
                   ),
                 ],
@@ -538,8 +533,9 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                   Wrap(
                     spacing: 8.0,
                     runSpacing: 8.0,
-                    children:
-                        HobbiesClubCategories.supported.map((String category) {
+                    children: HobbiesClubCategories.supported.map((
+                      String category,
+                    ) {
                       final bool isSelected = _selectedCategory == category;
                       return ChoiceChip(
                         key: Key(
@@ -858,7 +854,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                   ),
                   SizedBox(height: 2.0),
                   Text(
-                    'Creation availability and tier quota information are pending trusted M5 backend verification.',
+                    'Club creation is unavailable until your membership and club limit can be checked.',
                     style: TextStyle(
                       fontSize: 12.0,
                       color: HobbiesTheme.textSecondary,
@@ -1001,9 +997,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
         child: Container(
           padding: const EdgeInsets.all(12.0),
           decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFFE6FAF4)
-                : Colors.white,
+            color: isSelected ? const Color(0xFFE6FAF4) : Colors.white,
             borderRadius: BorderRadius.circular(12.0),
             border: Border.all(
               color: isSelected
@@ -1078,8 +1072,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
           padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 12.0),
           child: LayoutBuilder(
             builder: (BuildContext ctx, BoxConstraints constraints) {
-              final double textScale =
-                  MediaQuery.textScalerOf(ctx).scale(1.0);
+              final double textScale = MediaQuery.textScalerOf(ctx).scale(1.0);
               final bool stackActions =
                   constraints.maxWidth < 340.0 || textScale > 1.3;
 
@@ -1169,10 +1162,10 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
   Widget _buildQuotaReachedState(HobbiesClubCreationQuota? quota) {
     final String usageText =
         (quota != null &&
-                quota.createdClubsCount != null &&
-                quota.maxCreationLimit != null)
-            ? 'Creation Quota: ${quota.createdClubsCount} of ${quota.maxCreationLimit} Clubs Active'
-            : 'Free Tier Club Creation Limit Reached';
+            quota.createdClubsCount != null &&
+            quota.maxCreationLimit != null)
+        ? 'Creation Quota: ${quota.createdClubsCount} of ${quota.maxCreationLimit} Clubs Active'
+        : 'Free Tier Club Creation Limit Reached';
 
     return _buildScrollablePlaceholder(
       key: const Key('hobbies_club_create_quota_reached_state'),
@@ -1353,18 +1346,18 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
             width: 64.0,
             height: 64.0,
             decoration: const BoxDecoration(
-              color: Color(0xFFE6FAF4),
+              color: Color(0xFFD2F2E0),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.groups_outlined,
-              color: Color(0xFF0F766E),
+              color: Color(0xFF16803D),
               size: 32.0,
             ),
           ),
           const SizedBox(height: 16.0),
           const Text(
-            'Club Creation Integration Pending',
+            'Club creation is unavailable',
             style: TextStyle(
               fontSize: 17.0,
               fontWeight: FontWeight.w700,
@@ -1374,12 +1367,9 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
           ),
           const SizedBox(height: 6.0),
           const Text(
-            'Club creation and quota verification are pending M5 OpenAPI contract integration.',
+            'You can create a Hobbies Club when this service is ready.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13.0,
-              color: HobbiesTheme.textSecondary,
-            ),
+            style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
           ),
         ],
       ),
@@ -1497,10 +1487,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
     );
   }
 
-  Widget _buildScrollablePlaceholder({
-    required Widget child,
-    Key? key,
-  }) {
+  Widget _buildScrollablePlaceholder({required Widget child, Key? key}) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         return SingleChildScrollView(
@@ -1511,10 +1498,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: child,
-              ),
+              child: Padding(padding: const EdgeInsets.all(24.0), child: child),
             ),
           ),
         );
@@ -1539,8 +1523,10 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
       ),
       filled: true,
       fillColor: const Color(0xFFF8FAFC),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14.0,
+        vertical: 12.0,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12.0),
         borderSide: const BorderSide(color: Color(0xFFE2E8F0)),

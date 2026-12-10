@@ -161,7 +161,8 @@ class HobbiesConnectionsScreen extends StatefulWidget {
   });
 
   @override
-  State<HobbiesConnectionsScreen> createState() => _HobbiesConnectionsScreenState();
+  State<HobbiesConnectionsScreen> createState() =>
+      _HobbiesConnectionsScreenState();
 }
 
 class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
@@ -198,7 +199,8 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
 
   bool get _isConnectionsAvailable => _connections != null;
   bool get _isRequestsAvailable => _requests != null;
-  bool get _isAnyDataAvailable => _isConnectionsAvailable || _isRequestsAvailable;
+  bool get _isAnyDataAvailable =>
+      _isConnectionsAvailable || _isRequestsAvailable;
 
   List<HobbiesConnection> get _filteredConnections {
     if (_connections == null) return const <HobbiesConnection>[];
@@ -230,69 +232,35 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
   @override
   Widget build(BuildContext context) {
     return AndrilHobbiesScaffold(
+      title: _selectedTabIndex == 0
+          ? 'My connections'
+          : _selectedTabIndex == 1
+          ? 'Connection requests'
+          : 'Sent requests',
+      onBack: widget.onBackTap,
+      backButtonKey: const Key('hobbies_connections_back_button'),
       bottomNavigationBar: HobbiesBottomNavBar(
         currentTab: widget.currentTab,
         onTabSelected: widget.onTabSelected,
         availableTabs: widget.availableNavTabs,
       ),
       body: SafeArea(
-        top: true,
+        top: false,
         bottom: false,
-        child: Column(
-          children: <Widget>[
-            _buildHeader(context),
-            Expanded(child: _buildBodyByState(context)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 8.0),
-      child: Row(
-        children: <Widget>[
-          Semantics(
-            label: 'Back to Hobbies Home',
-            button: true,
-            child: IconButton(
-              key: const Key('hobbies_connections_back_button'),
-              icon: const Icon(
-                Icons.arrow_back_rounded,
-                color: HobbiesTheme.textDark,
-                size: 24.0,
-              ),
-              onPressed: widget.onBackTap ?? () => Navigator.of(context).maybePop(),
-              splashRadius: 22.0,
-            ),
-          ),
-          const SizedBox(width: 8.0),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Connections & Requests',
-                  style: TextStyle(
-                    fontSize: 20.0,
-                    fontWeight: FontWeight.w800,
-                    color: HobbiesTheme.textDark,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                Text(
+        child: NestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Text(
                   'Manage your connections and creator invitations',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w400,
-                    color: HobbiesTheme.textSecondary,
-                  ),
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+          body: _buildBodyByState(context),
+        ),
       ),
     );
   }
@@ -325,7 +293,9 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
             selectedIndex: _selectedTabIndex,
             onTabChanged: (index) => setState(() => _selectedTabIndex = index),
             connectedCount: _connections?.length,
-            receivedCount: _isRequestsAvailable ? _incomingRequests.length : null,
+            receivedCount: _isRequestsAvailable
+                ? _incomingRequests.length
+                : null,
             sentCount: _isRequestsAvailable ? _outgoingRequests.length : null,
           ),
           const SizedBox(height: 12.0),
@@ -350,17 +320,27 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12.0),
       child: Row(
         children: <Widget>[
-          const Icon(Icons.search_rounded, size: 20.0, color: HobbiesTheme.textSecondary),
+          const Icon(
+            Icons.search_rounded,
+            size: 20.0,
+            color: HobbiesTheme.textSecondary,
+          ),
           const SizedBox(width: 8.0),
           Expanded(
             child: TextField(
               key: const Key('hobbies_connections_search_input'),
               controller: _searchController,
               onChanged: (val) => setState(() => _searchQuery = val),
-              style: const TextStyle(fontSize: 13.5, color: HobbiesTheme.textDark),
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: HobbiesTheme.textDark,
+              ),
               decoration: const InputDecoration(
                 hintText: 'Search connections by name or hobby...',
-                hintStyle: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
+                hintStyle: TextStyle(
+                  fontSize: 13.0,
+                  color: HobbiesTheme.textSecondary,
+                ),
                 border: InputBorder.none,
                 isDense: true,
               ),
@@ -372,7 +352,11 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
               label: 'Clear search query',
               child: IconButton(
                 key: const Key('hobbies_connections_search_clear_button'),
-                icon: const Icon(Icons.close_rounded, size: 18.0, color: HobbiesTheme.textSecondary),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 18.0,
+                  color: HobbiesTheme.textSecondary,
+                ),
                 onPressed: () {
                   _searchController.clear();
                   setState(() => _searchQuery = '');
@@ -413,16 +397,27 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(Icons.search_off_rounded, size: 40.0, color: HobbiesTheme.textSecondary),
+              Icon(
+                Icons.search_off_rounded,
+                size: 40.0,
+                color: HobbiesTheme.textSecondary,
+              ),
               SizedBox(height: 12.0),
               Text(
                 'No Connections Found',
-                style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
+                style: TextStyle(
+                  fontSize: 16.0,
+                  fontWeight: FontWeight.w700,
+                  color: HobbiesTheme.textDark,
+                ),
               ),
               SizedBox(height: 6.0),
               Text(
                 'Try searching with different keywords.',
-                style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
+                style: TextStyle(
+                  fontSize: 13.0,
+                  color: HobbiesTheme.textSecondary,
+                ),
               ),
             ],
           ),
@@ -434,17 +429,28 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.people_outline_rounded, size: 40.0, color: Color(0xFF0F766E)),
+            Icon(
+              Icons.people_outline_rounded,
+              size: 40.0,
+              color: Color(0xFF0F766E),
+            ),
             SizedBox(height: 12.0),
             Text(
               'No Connections Yet',
-              style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
+              style: TextStyle(
+                fontSize: 16.0,
+                fontWeight: FontWeight.w700,
+                color: HobbiesTheme.textDark,
+              ),
             ),
             SizedBox(height: 6.0),
             Text(
               'Discover fellow hobbyists and connect to share moments.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
+              style: TextStyle(
+                fontSize: 13.0,
+                color: HobbiesTheme.textSecondary,
+              ),
             ),
           ],
         ),
@@ -453,7 +459,9 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
 
     return ListView.builder(
       key: const Key('hobbies_connections_list'),
-      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       padding: const EdgeInsets.only(bottom: 24.0),
       itemCount: filtered.length,
       itemBuilder: (context, index) {
@@ -471,23 +479,35 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
           isVerified: conn.isVerified,
           mutualInterests: conn.mutualInterests,
           lastMessageSnippet: conn.lastMessageSnippet,
-          onTap: isCardInteractive ? () => widget.onConnectionTap!(conn.userId) : null,
+          onTap: isCardInteractive
+              ? () => widget.onConnectionTap!(conn.userId)
+              : null,
           primaryAction: Semantics(
             button: true,
             enabled: isChatEnabled,
             label: 'Chat with ${conn.displayName}',
             child: FilledButton.icon(
               key: Key('hobbies_connection_chat_btn_${conn.id}'),
-              onPressed: isChatEnabled ? () => widget.onChatTap!(conn.userId) : null,
+              onPressed: isChatEnabled
+                  ? () => widget.onChatTap!(conn.userId)
+                  : null,
               icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14.0),
-              label: const Text('Chat', style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700)),
+              label: const Text(
+                'Chat',
+                style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
+              ),
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF064E3B),
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: const Color(0xFFE2E8F0),
                 disabledForegroundColor: const Color(0xFF94A3B8),
-                padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14.0,
+                  vertical: 8.0,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10.0),
+                ),
               ),
             ),
           ),
@@ -514,13 +534,20 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
             SizedBox(height: 12.0),
             Text(
               'No Pending Requests',
-              style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
+              style: TextStyle(
+                fontSize: 16.0,
+                fontWeight: FontWeight.w700,
+                color: HobbiesTheme.textDark,
+              ),
             ),
             SizedBox(height: 6.0),
             Text(
               'When other creators ask to connect with you, they will appear here.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
+              style: TextStyle(
+                fontSize: 13.0,
+                color: HobbiesTheme.textSecondary,
+              ),
             ),
           ],
         ),
@@ -529,7 +556,9 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
 
     return ListView.builder(
       key: const Key('hobbies_connections_received_list'),
-      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       padding: const EdgeInsets.only(bottom: 24.0),
       itemCount: incoming.length,
       itemBuilder: (context, index) {
@@ -547,14 +576,18 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
           bio: req.bio,
           isVerified: req.isVerified,
           mutualInterests: req.mutualInterests,
-          onTap: isCardInteractive ? () => widget.onConnectionTap!(req.userId) : null,
+          onTap: isCardInteractive
+              ? () => widget.onConnectionTap!(req.userId)
+              : null,
           secondaryAction: Semantics(
             button: true,
             enabled: isDeclineEnabled,
             label: 'Decline request from ${req.displayName}',
             child: OutlinedButton(
               key: Key('hobbies_connection_decline_btn_${req.id}'),
-              onPressed: isDeclineEnabled ? () => widget.onDeclineRequestTap!(req.id) : null,
+              onPressed: isDeclineEnabled
+                  ? () => widget.onDeclineRequestTap!(req.id)
+                  : null,
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFFDC2626),
                 disabledForegroundColor: const Color(0xFF94A3B8),
@@ -563,8 +596,13 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
                       ? const Color(0xFFE2E8F0)
                       : const Color(0xFFE2E8F0).withValues(alpha: 0.5),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12.0,
+                  vertical: 8.0,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10.0),
+                ),
               ),
               child: const Text('Decline', style: TextStyle(fontSize: 12.0)),
             ),
@@ -575,16 +613,26 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
             label: 'Accept request from ${req.displayName}',
             child: FilledButton(
               key: Key('hobbies_connection_accept_btn_${req.id}'),
-              onPressed: isAcceptEnabled ? () => widget.onAcceptRequestTap!(req.id) : null,
+              onPressed: isAcceptEnabled
+                  ? () => widget.onAcceptRequestTap!(req.id)
+                  : null,
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF064E3B),
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: const Color(0xFFE2E8F0),
                 disabledForegroundColor: const Color(0xFF94A3B8),
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 8.0,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10.0),
+                ),
               ),
-              child: const Text('Accept', style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700)),
+              child: const Text(
+                'Accept',
+                style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         );
@@ -610,13 +658,20 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
             SizedBox(height: 12.0),
             Text(
               'No Outgoing Requests',
-              style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
+              style: TextStyle(
+                fontSize: 16.0,
+                fontWeight: FontWeight.w700,
+                color: HobbiesTheme.textDark,
+              ),
             ),
             SizedBox(height: 6.0),
             Text(
               'You do not have any pending connection requests waiting for response.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
+              style: TextStyle(
+                fontSize: 13.0,
+                color: HobbiesTheme.textSecondary,
+              ),
             ),
           ],
         ),
@@ -625,7 +680,9 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
 
     return ListView.builder(
       key: const Key('hobbies_connections_sent_list'),
-      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       padding: const EdgeInsets.only(bottom: 24.0),
       itemCount: outgoing.length,
       itemBuilder: (context, index) {
@@ -642,16 +699,23 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
           bio: req.bio,
           isVerified: req.isVerified,
           mutualInterests: req.mutualInterests,
-          onTap: isCardInteractive ? () => widget.onConnectionTap!(req.userId) : null,
+          onTap: isCardInteractive
+              ? () => widget.onConnectionTap!(req.userId)
+              : null,
           primaryAction: Semantics(
             button: true,
             enabled: isCancelEnabled,
             label: 'Cancel request to ${req.displayName}',
             child: OutlinedButton.icon(
               key: Key('hobbies_connection_cancel_btn_${req.id}'),
-              onPressed: isCancelEnabled ? () => widget.onCancelRequestTap!(req.id) : null,
+              onPressed: isCancelEnabled
+                  ? () => widget.onCancelRequestTap!(req.id)
+                  : null,
               icon: const Icon(Icons.close_rounded, size: 14.0),
-              label: const Text('Cancel Request', style: TextStyle(fontSize: 12.0)),
+              label: const Text(
+                'Cancel Request',
+                style: TextStyle(fontSize: 12.0),
+              ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: HobbiesTheme.textSecondary,
                 disabledForegroundColor: const Color(0xFF94A3B8),
@@ -660,8 +724,13 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
                       ? const Color(0xFFE2E8F0)
                       : const Color(0xFFE2E8F0).withValues(alpha: 0.5),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12.0,
+                  vertical: 8.0,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10.0),
+                ),
               ),
             ),
           ),
@@ -678,13 +747,17 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
       builder: (context, constraints) {
         return SingleChildScrollView(
           key: key,
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: child,
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: child,
+                ),
               ),
             ),
           ),
@@ -708,7 +781,11 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
               color: Color(0xFFE6FAF4),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.sync_problem_rounded, color: Color(0xFF0F766E), size: 28.0),
+            child: const Icon(
+              Icons.sync_problem_rounded,
+              color: Color(0xFF0F766E),
+              size: 28.0,
+            ),
           ),
           const SizedBox(height: 14.0),
           Text(
@@ -747,11 +824,15 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
               color: Color(0xFFE6FAF4),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.people_outline_rounded, color: Color(0xFF0F766E), size: 32.0),
+            child: const Icon(
+              Icons.people_outline_rounded,
+              color: Color(0xFF0F766E),
+              size: 32.0,
+            ),
           ),
           const SizedBox(height: 16.0),
           const Text(
-            'Connections Integration Pending',
+            'Connections are unavailable',
             style: TextStyle(
               fontSize: 17.0,
               fontWeight: FontWeight.w700,
@@ -760,12 +841,9 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
           ),
           const SizedBox(height: 6.0),
           const Text(
-            'Hobbies connection lifecycle and backend matching services are pending deployment. Please check back later.',
+            'Your Hobbies connections will appear when this service is ready. Please check back later.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13.0,
-              color: HobbiesTheme.textSecondary,
-            ),
+            style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
           ),
         ],
       ),
@@ -788,15 +866,36 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
           ),
           child: Row(
             children: <Widget>[
-              Container(width: 48.0, height: 48.0, decoration: const BoxDecoration(color: Color(0xFFE2E8F0), shape: BoxShape.circle)),
+              Container(
+                width: 48.0,
+                height: 48.0,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE2E8F0),
+                  shape: BoxShape.circle,
+                ),
+              ),
               const SizedBox(width: 12.0),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Container(width: 120.0, height: 14.0, decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(4.0))),
+                    Container(
+                      width: 120.0,
+                      height: 14.0,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE2E8F0),
+                        borderRadius: BorderRadius.circular(4.0),
+                      ),
+                    ),
                     const SizedBox(height: 6.0),
-                    Container(width: 80.0, height: 10.0, decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(4.0))),
+                    Container(
+                      width: 80.0,
+                      height: 10.0,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(4.0),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -814,12 +913,20 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 40.0),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: Color(0xFFDC2626),
+            size: 40.0,
+          ),
           const SizedBox(height: 12.0),
           Text(
             widget.errorMessage ?? 'Unable to load connections',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 15.0, fontWeight: FontWeight.w700, color: HobbiesTheme.textDark),
+            style: const TextStyle(
+              fontSize: 15.0,
+              fontWeight: FontWeight.w700,
+              color: HobbiesTheme.textDark,
+            ),
           ),
           if (widget.onRetry != null) ...[
             const SizedBox(height: 12.0),
@@ -829,7 +936,9 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFF064E3B),
                 side: const BorderSide(color: Color(0xFF064E3B)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10.0),
+                ),
               ),
               child: const Text('Try Again'),
             ),
@@ -846,11 +955,19 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(Icons.lock_outline_rounded, size: 48.0, color: Color(0xFF475569)),
+          Icon(
+            Icons.lock_outline_rounded,
+            size: 48.0,
+            color: Color(0xFF475569),
+          ),
           SizedBox(height: 12.0),
           Text(
             'Connections Access Restricted',
-            style: TextStyle(fontSize: 16.0, fontWeight: FontWeight.w800, color: HobbiesTheme.textDark),
+            style: TextStyle(
+              fontSize: 16.0,
+              fontWeight: FontWeight.w800,
+              color: HobbiesTheme.textDark,
+            ),
             textAlign: TextAlign.center,
           ),
           SizedBox(height: 6.0),

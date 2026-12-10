@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../../app/themes/learning/learning_colors.dart';
+import '../../../presentation/widgets/learning_wave_backdrop.dart';
 import '../../data/repositories/learning_classrooms_repository.dart';
 import '../../../../../core/network/api_client/andril_api_client.dart';
 import '../viewmodels/learning_classrooms_viewmodel.dart';
@@ -56,11 +58,15 @@ class _LearningClassroomsScreenState extends State<LearningClassroomsScreen> {
   Widget build(BuildContext context) {
     final vm = widget.viewModel;
     final body = vm == null
-        ? const Center(child: Text('Classrooms Service Unavailable'))
+        ? const _ClassroomsUnavailable()
         : AnimatedBuilder(animation: vm, builder: (context, _) => _content(vm));
     return widget.embedded
         ? body
-        : Scaffold(appBar: AppBar(title: const Text('Classrooms')), body: body);
+        : Scaffold(
+            backgroundColor: LearningColors.background,
+            appBar: AppBar(title: const Text('Classrooms')),
+            body: LearningWaveBackdrop(child: body),
+          );
   }
 
   Widget _content(LearningClassroomsViewModel vm) {
@@ -68,23 +74,58 @@ class _LearningClassroomsScreenState extends State<LearningClassroomsScreen> {
       return const Center(child: Text('Classrooms access denied.'));
     }
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Text('Classrooms', style: Theme.of(context).textTheme.headlineSmall),
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFDCE7FF),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.school_outlined,
+                color: LearningColors.primary, size: 32),
+            SizedBox(height: 12),
+            Text('Learning Classrooms',
+                style: TextStyle(
+                    color: LearningColors.heading,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w800)),
+            SizedBox(height: 6),
+            Text('Find a space to learn with others.',
+                style: TextStyle(color: LearningColors.heading, fontSize: 14)),
+          ],
+        ),
+      ),
+      const SizedBox(height: 18),
       if (vm.busy)
         const LinearProgressIndicator(semanticsLabel: 'Loading Classrooms'),
       TextField(
           controller: _search,
           maxLength: 200,
           enabled: !vm.busy,
-          decoration: const InputDecoration(labelText: 'Search Classrooms'),
+          decoration: InputDecoration(
+            labelText: 'Search Classrooms',
+            prefixIcon: const Icon(Icons.search_rounded),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+          ),
           onSubmitted: (value) => vm.discover(value)),
       FilledButton(
           onPressed: vm.busy ? null : () => vm.discover(_search.text),
           child: const Text('Search')),
       if (vm.message != null)
-        Semantics(liveRegion: true, child: Text(vm.message!)),
+        Semantics(
+            liveRegion: true,
+            child: Text(RegExp(r'OpenAPI|backend|contract|presentation mode',
+                        caseSensitive: false)
+                    .hasMatch(vm.message!)
+                ? 'Classrooms are unavailable right now. Please try again later.'
+                : vm.message!)),
       if (vm.status == ClassroomStatus.empty) const Text('No Classrooms Found'),
       if (vm.status == ClassroomStatus.unavailable)
-        const Text('Classrooms Service Unavailable'),
+        const Text('Classrooms are unavailable right now.'),
       if (vm.status == ClassroomStatus.error)
         const Text('Classrooms response could not be verified.'),
       if ([ClassroomStatus.unavailable, ClassroomStatus.error]
@@ -96,7 +137,21 @@ class _LearningClassroomsScreenState extends State<LearningClassroomsScreen> {
       else
         for (final item in vm.items)
           Card(
+              color: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                    color: LearningColors.primary.withValues(alpha: .12)),
+              ),
               child: ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFDCE7FF),
+                    child: Icon(Icons.school_outlined,
+                        color: LearningColors.primary),
+                  ),
                   title: Text(item.name),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: vm.busy ? null : () => vm.open(item.id))),
@@ -163,4 +218,49 @@ class _LearningClassroomsScreenState extends State<LearningClassroomsScreen> {
                         ]),
                       ]))),
       ];
+}
+
+class _ClassroomsUnavailable extends StatelessWidget {
+  const _ClassroomsUnavailable();
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: LearningColors.primary.withValues(alpha: .06),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                )
+              ],
+            ),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.school_outlined,
+                    color: LearningColors.primary, size: 46),
+                SizedBox(height: 16),
+                Text('Classrooms are unavailable right now',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: LearningColors.heading,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800)),
+                SizedBox(height: 8),
+                Text('Please come back later to find a classroom.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: LearningColors.secondaryText, fontSize: 14)),
+              ],
+            ),
+          ),
+        ),
+      );
 }

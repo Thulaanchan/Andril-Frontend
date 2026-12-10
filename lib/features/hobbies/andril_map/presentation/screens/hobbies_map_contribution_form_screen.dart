@@ -32,7 +32,9 @@ class HobbiesMapContributionDraft {
 ///
 /// Server Authority Invariant:
 /// - Validates capture window (<= 120s), proximity (<= 100m), GPS accuracy (<= 30m),
-///   and caption length (<= 280 chars) before delegating to injected [onSubmit].
+///   and a required description before delegating to injected [onSubmit].
+/// - A description length limit is applied only when provided by a verified contract;
+///   the BRD leaves the exact limit pending (P-12).
 /// - Never fabricates a submission success or awards Flight Points locally when
 ///   [onSubmit] is unavailable.
 class HobbiesMapContributionFormScreen extends StatefulWidget {
@@ -45,6 +47,7 @@ class HobbiesMapContributionFormScreen extends StatefulWidget {
   /// Returns true only after the server has accepted the contribution for review.
   final Future<bool> Function(HobbiesMapContributionDraft)? onSubmit;
   final VoidCallback? onRetake;
+  final int? maxCaptionLength;
 
   const HobbiesMapContributionFormScreen({
     super.key,
@@ -55,6 +58,7 @@ class HobbiesMapContributionFormScreen extends StatefulWidget {
     this.gpsAccuracyMeters,
     this.onSubmit,
     this.onRetake,
+    this.maxCaptionLength,
   });
 
   @override
@@ -77,13 +81,14 @@ class _HobbiesMapContributionFormScreenState
   }
 
   Future<void> _handleSubmit() async {
-    if (_hasSubmitted || _submitting || widget.onSubmit == null) return;
+    if (_submitting || _hasSubmitted || widget.onSubmit == null) return;
     final String? error = HobbiesMapContributionPolicy.validateSubmission(
       elapsedSeconds: widget.elapsedSeconds,
       accuracyMeters: widget.gpsAccuracyMeters,
       distanceMeters: widget.distanceMeters ?? widget.attraction.distanceMeters,
       capturedViaLiveCamera: widget.capturedPhotoRef.trim().isNotEmpty,
       caption: _captionController.text,
+      captionLimit: widget.maxCaptionLength,
     );
     if (error != null) {
       setState(() => _validationError = error);
@@ -96,6 +101,7 @@ class _HobbiesMapContributionFormScreenState
       _submitting = true;
     });
     bool accepted = false;
+    bool submissionFailed = false;
     try {
       accepted = await widget.onSubmit!(
         HobbiesMapContributionDraft(
@@ -109,13 +115,18 @@ class _HobbiesMapContributionFormScreenState
         ),
       );
     } catch (_) {
-      accepted = false;
+      submissionFailed = true;
     }
     if (!mounted) return;
     setState(() {
       _submitting = false;
       _hasSubmitted = accepted;
-      _submissionMessage = accepted
+      _validationError = submissionFailed
+          ? 'Unable to submit your contribution. Please try again.'
+          : null;
+      _submissionMessage = submissionFailed
+          ? null
+          : accepted
           ? 'Contribution accepted for admin review. No Flight Points have been awarded.'
           : 'Contribution could not be submitted. Please try again.';
     });
@@ -147,22 +158,28 @@ class _HobbiesMapContributionFormScreenState
                   Positioned.fill(
                     child:
                         widget.capturedPhotoRef.contains(Platform.pathSeparator)
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: Image.file(
-                                  File(widget.capturedPhotoRef),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, error, stackTrace) =>
-                                      const Center(
-                                    child: Icon(Icons.broken_image_outlined,
-                                        size: 56, color: Colors.white54),
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.file(
+                              File(widget.capturedPhotoRef),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, error, stackTrace) =>
+                                  const Center(
+                                    child: Icon(
+                                      Icons.broken_image_outlined,
+                                      size: 56,
+                                      color: Colors.white54,
+                                    ),
                                   ),
-                                ),
-                              )
-                            : const Center(
-                                child: Icon(Icons.photo_camera_rounded,
-                                    size: 56, color: Colors.white54),
-                              ),
+                            ),
+                          )
+                        : const Center(
+                            child: Icon(
+                              Icons.photo_camera_rounded,
+                              size: 56,
+                              color: Colors.white54,
+                            ),
+                          ),
                   ),
                   if (widget.onRetake != null)
                     Positioned(
@@ -199,10 +216,10 @@ class _HobbiesMapContributionFormScreenState
             TextField(
               key: const Key('hobbies_map_form_caption_field'),
               controller: _captionController,
-              maxLength: HobbiesMapContributionPolicy.maxCaptionLength,
+              maxLength: widget.maxCaptionLength,
               maxLines: 3,
               decoration: InputDecoration(
-                labelText: 'Photo Note (Optional)',
+                labelText: 'Short description *',
                 hintText: 'Describe what makes this spot special...',
                 filled: true,
                 fillColor: Colors.white,
@@ -258,14 +275,14 @@ class _HobbiesMapContributionFormScreenState
                 key: const Key('hobbies_map_form_submit_btn'),
                 onPressed:
                     (widget.onSubmit == null || _hasSubmitted || _submitting)
-                        ? null
-                        : _handleSubmit,
+                    ? null
+                    : _handleSubmit,
                 child: Text(
                   widget.onSubmit == null
-                      ? 'Submission Integration Pending'
+                      ? 'Submission unavailable'
                       : _submitting
-                          ? 'Submitting…'
-                          : 'Submit for Admin Review (+$expectedPoints FP on Approval)',
+                      ? 'Submitting…'
+                      : 'Submit for Admin Review (+$expectedPoints FP on Approval)',
                 ),
               ),
             ),

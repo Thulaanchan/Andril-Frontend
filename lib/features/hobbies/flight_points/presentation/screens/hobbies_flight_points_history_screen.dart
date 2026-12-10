@@ -13,6 +13,7 @@ class HobbiesFlightPointsHistoryScreen extends StatefulWidget {
   final HobbiesFlightPointsState state;
   final String? errorMessage;
   final VoidCallback? onRetry;
+  final VoidCallback? onLoadMore;
 
   const HobbiesFlightPointsHistoryScreen({
     super.key,
@@ -20,6 +21,7 @@ class HobbiesFlightPointsHistoryScreen extends StatefulWidget {
     this.state = HobbiesFlightPointsState.unavailable,
     this.errorMessage,
     this.onRetry,
+    this.onLoadMore,
   });
 
   @override
@@ -131,7 +133,7 @@ class _HobbiesFlightPointsHistoryScreenState
           child: Padding(
             padding: EdgeInsets.all(24.0),
             child: Text(
-              'Flight Points ledger history awaits backend integration.',
+              'Flight Points history is unavailable right now.',
               textAlign: TextAlign.center,
             ),
           ),
@@ -142,9 +144,7 @@ class _HobbiesFlightPointsHistoryScreenState
             widget.transactions == null) {
           return const Center(
             key: Key('hobbies_fp_history_unavailable'),
-            child: Text(
-              'Flight Points ledger history awaits backend integration.',
-            ),
+            child: Text('Flight Points history is unavailable right now.'),
           );
         }
 
@@ -225,6 +225,14 @@ class _HobbiesFlightPointsHistoryScreenState
                       },
                     ),
             ),
+            if (widget.onLoadMore != null)
+              SafeArea(
+                top: false,
+                child: TextButton(
+                  onPressed: widget.onLoadMore,
+                  child: const Text('Load more'),
+                ),
+              ),
           ],
         );
     }

@@ -143,7 +143,7 @@ class HobbiesGalleryScreen extends StatefulWidget {
   static const String screenId = 'M3-HOB-01-GALLERY-01';
 
   /// Standard screen title.
-  static const String defaultTitle = 'Hobbies Media Gallery';
+  static const String defaultTitle = 'My Hobbies media';
 
   /// Standard explanatory subtitle.
   static const String defaultSubtitle =
@@ -177,6 +177,7 @@ class HobbiesGalleryScreen extends StatefulWidget {
 
   /// Optional callback invoked when the user taps a gallery thumbnail card.
   final void Function(HobbiesGalleryItem item)? onItemTapped;
+  final Widget Function(BuildContext, HobbiesGalleryItem)? mediaPreviewBuilder;
 
   /// Optional callbacks for authorized item selection actions.
   final void Function(HobbiesGalleryItem item)? onSetCoverPressed;
@@ -221,6 +222,7 @@ class HobbiesGalleryScreen extends StatefulWidget {
     this.onRetry,
     this.onUploadPressed,
     this.onItemTapped,
+    this.mediaPreviewBuilder,
     this.onSetCoverPressed,
     this.onEditTitlePressed,
     this.onDeleteItemPressed,
@@ -267,10 +269,10 @@ class _HobbiesGalleryScreenState extends State<HobbiesGalleryScreen> {
   Widget build(BuildContext context) {
     final bool hasSelectedBar =
         widget.status == HobbiesGalleryStatus.populated &&
-            _selectedItem != null &&
-            (widget.onSetCoverPressed != null ||
-                widget.onEditTitlePressed != null ||
-                widget.onDeleteItemPressed != null);
+        _selectedItem != null &&
+        (widget.onSetCoverPressed != null ||
+            widget.onEditTitlePressed != null ||
+            widget.onDeleteItemPressed != null);
 
     return AndrilHobbiesScaffold(
       title: widget.title,
@@ -295,7 +297,7 @@ class _HobbiesGalleryScreenState extends State<HobbiesGalleryScreen> {
                   Text(
                     widget.subtitle,
                     style: HobbiesTypography.secondaryText.copyWith(
-                      color: Colors.white.withValues(alpha: 0.92),
+                      color: HobbiesTheme.textSecondary,
                     ),
                   ),
 
@@ -512,10 +514,10 @@ class _HobbiesGalleryScreenState extends State<HobbiesGalleryScreen> {
         : 0;
     final int visibleCount = widget.status == HobbiesGalleryStatus.populated
         ? widget.items
-            .where(
-              (i) => i.visibility == HobbiesGalleryMediaVisibility.visible,
-            )
-            .length
+              .where(
+                (i) => i.visibility == HobbiesGalleryMediaVisibility.visible,
+              )
+              .length
         : 0;
 
     return LayoutBuilder(
@@ -678,8 +680,9 @@ class _HobbiesGalleryScreenState extends State<HobbiesGalleryScreen> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 220,
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent:
+                    220 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 2),
                 crossAxisSpacing: 12.0,
                 mainAxisSpacing: 12.0,
                 childAspectRatio: 0.85,
@@ -692,6 +695,7 @@ class _HobbiesGalleryScreenState extends State<HobbiesGalleryScreen> {
                 final bool isSelected = _selectedItem?.id == item.id;
                 return _GalleryGridCard(
                   item: item,
+                  preview: widget.mediaPreviewBuilder?.call(context, item),
                   isSelected: isSelected,
                   onTap: () {
                     setState(() => _selectedItem = item);
@@ -711,11 +715,13 @@ class _GalleryGridCard extends StatelessWidget {
   final HobbiesGalleryItem item;
   final bool isSelected;
   final VoidCallback? onTap;
+  final Widget? preview;
 
   const _GalleryGridCard({
     required this.item,
     this.isSelected = false,
     this.onTap,
+    this.preview,
   });
 
   @override
@@ -762,11 +768,13 @@ class _GalleryGridCard extends StatelessWidget {
                             borderRadius: const BorderRadius.vertical(
                               top: Radius.circular(13.0),
                             ),
-                            child: HobbiesGalleryMediaPreview(
-                              mediaUrl: item.mediaUrl,
-                              title: item.title,
-                              isVideo: isVideo,
-                            ),
+                            child:
+                                preview ??
+                                HobbiesGalleryMediaPreview(
+                                  mediaUrl: item.mediaUrl,
+                                  title: item.title,
+                                  isVideo: isVideo,
+                                ),
                           ),
                         ),
                         if (item.hobbyTag != null)

@@ -21,7 +21,7 @@ class HobbiesModuleInactiveScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AndrilHobbiesScaffold(
-      title: 'Hobbies Module Dormant',
+      title: 'Hobbies Profile Inactive',
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -53,7 +53,7 @@ class HobbiesModuleInactiveScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Your Hobbies module profile is currently deactivated. Other ANDRIL modules remain independent. Reactivate your Hobbies identity when module activation services are available.',
+                    'Your Hobbies profile is inactive. You can return to Hobbies Welcome or reactivate your profile when that option is available.',
                     style: TextStyle(
                       fontSize: 13,
                       color: HobbiesTheme.textSecondary,
@@ -84,7 +84,7 @@ class HobbiesModuleInactiveScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: onBackToHubTap,
-                      child: const Text('Return to Main App Hub'),
+                      child: const Text('Back to Hobbies Welcome'),
                     ),
                   ],
                 ],

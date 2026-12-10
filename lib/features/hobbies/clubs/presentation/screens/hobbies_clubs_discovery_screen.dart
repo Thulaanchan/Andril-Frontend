@@ -171,8 +171,9 @@ class _HobbiesClubsDiscoveryScreenState
 
     if (_selectedCategory != null && _selectedTabIndex == 0) {
       result = result
-          .where((c) =>
-              c.category.toLowerCase() == _selectedCategory!.toLowerCase())
+          .where(
+            (c) => c.category.toLowerCase() == _selectedCategory!.toLowerCase(),
+          )
           .toList();
     }
 
@@ -183,8 +184,9 @@ class _HobbiesClubsDiscoveryScreenState
         final bool matchesCategory = c.category.toLowerCase().contains(query);
         final bool matchesLocation =
             c.location?.toLowerCase().contains(query) ?? false;
-        final bool matchesTag =
-            c.tags.any((tag) => tag.toLowerCase().contains(query));
+        final bool matchesTag = c.tags.any(
+          (tag) => tag.toLowerCase().contains(query),
+        );
         return matchesName || matchesCategory || matchesLocation || matchesTag;
       }).toList();
     }
@@ -195,6 +197,17 @@ class _HobbiesClubsDiscoveryScreenState
   @override
   Widget build(BuildContext context) {
     return AndrilHobbiesScaffold(
+      title: _selectedTabIndex == 0 ? 'Discover clubs' : 'My clubs',
+      onBack: widget.onBackTap,
+      backButtonKey: const Key('hobbies_clubs_back_button'),
+      actions: [
+        TextButton.icon(
+          key: const Key('hobbies_clubs_create_button'),
+          onPressed: widget.onCreateClubTap,
+          icon: const Icon(Icons.add),
+          label: const Text('Create'),
+        ),
+      ],
       bottomNavigationBar: HobbiesBottomNavBar(
         currentTab: widget.currentTab,
         onTabSelected: widget.onTabSelected,
@@ -203,99 +216,14 @@ class _HobbiesClubsDiscoveryScreenState
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            // Top Header
-            _buildHeader(),
-
             // Pinned Controls (rendered when at least one list is authorized)
             if (_isAnyDataAvailable && widget.state == HobbiesClubsState.ready)
               _buildControls(),
 
             // Main Body Content
-            Expanded(
-              child: _buildBody(),
-            ),
+            Expanded(child: _buildBody()),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    final bool isCreateEnabled = widget.onCreateClubTap != null;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-      ),
-      child: Row(
-        children: <Widget>[
-          if (widget.onBackTap != null)
-            IconButton(
-              key: const Key('hobbies_clubs_back_button'),
-              icon: const Icon(Icons.arrow_back_rounded,
-                  color: HobbiesTheme.textDark),
-              tooltip: 'Back',
-              onPressed: widget.onBackTap,
-            ),
-          const SizedBox(width: 4.0),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  'Hobbies Clubs Directory',
-                  style: TextStyle(
-                    fontSize: 18.0,
-                    fontWeight: FontWeight.w800,
-                    color: HobbiesTheme.textDark,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                SizedBox(height: 2.0),
-                Text(
-                  'Connect with fellow hobbyists in public communities or private circles.',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: HobbiesTheme.textSecondary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8.0),
-          Semantics(
-            button: true,
-            enabled: isCreateEnabled,
-            label: 'Create club',
-            child: ElevatedButton.icon(
-              key: const Key('hobbies_clubs_create_button'),
-              onPressed: widget.onCreateClubTap,
-              icon: const Icon(Icons.add_rounded, size: 16.0),
-              label: const Text(
-                'Create',
-                style: TextStyle(fontSize: 12.0, fontWeight: FontWeight.w700),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF064E3B),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: const Color(0xFFE2E8F0),
-                disabledForegroundColor: const Color(0xFF94A3B8),
-                elevation: 0,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10.0),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -444,8 +372,9 @@ class _HobbiesClubsDiscoveryScreenState
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
           decoration: BoxDecoration(
-            color:
-                isSelected ? const Color(0xFF064E3B) : const Color(0xFFF8FAFC),
+            color: isSelected
+                ? const Color(0xFF064E3B)
+                : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(18.0),
             border: Border.all(
               color: isSelected
@@ -539,23 +468,18 @@ class _HobbiesClubsDiscoveryScreenState
   /// Reusable scrollable placeholder adhering to the proven D05 pattern:
   /// LayoutBuilder + SingleChildScrollView + ConstrainedBox guarantees zero
   /// RenderFlex overflow across 320dp, 390dp, and 412dp viewports.
-  Widget _buildScrollablePlaceholder({
-    required Widget child,
-    Key? key,
-  }) {
+  Widget _buildScrollablePlaceholder({required Widget child, Key? key}) {
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
           key: key,
           physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics()),
+            parent: BouncingScrollPhysics(),
+          ),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: child,
-              ),
+              child: Padding(padding: const EdgeInsets.all(24.0), child: child),
             ),
           ),
         );
@@ -563,10 +487,7 @@ class _HobbiesClubsDiscoveryScreenState
     );
   }
 
-  Widget _buildTabUnavailableState(
-    String title, {
-    required Key key,
-  }) {
+  Widget _buildTabUnavailableState(String title, {required Key key}) {
     return _buildScrollablePlaceholder(
       key: key,
       child: Column(
@@ -577,12 +498,12 @@ class _HobbiesClubsDiscoveryScreenState
             width: 56.0,
             height: 56.0,
             decoration: const BoxDecoration(
-              color: Color(0xFFE6FAF4),
+              color: Color(0xFFD2F2E0),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.sync_problem_rounded,
-              color: Color(0xFF0F766E),
+              color: Color(0xFF16803D),
               size: 28.0,
             ),
           ),
@@ -620,18 +541,18 @@ class _HobbiesClubsDiscoveryScreenState
             width: 64.0,
             height: 64.0,
             decoration: const BoxDecoration(
-              color: Color(0xFFE6FAF4),
+              color: Color(0xFFD2F2E0),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.groups_outlined,
-              color: Color(0xFF0F766E),
+              color: Color(0xFF16803D),
               size: 32.0,
             ),
           ),
           const SizedBox(height: 16.0),
           const Text(
-            'Clubs Integration Pending',
+            'Clubs are unavailable',
             style: TextStyle(
               fontSize: 17.0,
               fontWeight: FontWeight.w700,
@@ -640,12 +561,9 @@ class _HobbiesClubsDiscoveryScreenState
           ),
           const SizedBox(height: 6.0),
           const Text(
-            'Hobbies club lifecycle and shared group backend services are pending deployment. Please check back later.',
+            'Discover and join Hobbies Clubs when this service is ready. Please check back later.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13.0,
-              color: HobbiesTheme.textSecondary,
-            ),
+            style: TextStyle(fontSize: 13.0, color: HobbiesTheme.textSecondary),
           ),
         ],
       ),
@@ -822,8 +740,9 @@ class _HobbiesClubsDiscoveryScreenState
                 height: 72.0,
                 decoration: const BoxDecoration(
                   color: Color(0xFFE2E8F0),
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(20.0)),
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(20.0),
+                  ),
                 ),
               ),
               Padding(
@@ -925,8 +844,11 @@ class _HobbiesClubsDiscoveryScreenState
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(Icons.lock_outline_rounded,
-              size: 48.0, color: Color(0xFF475569)),
+          Icon(
+            Icons.lock_outline_rounded,
+            size: 48.0,
+            color: Color(0xFF475569),
+          ),
           SizedBox(height: 12.0),
           Text(
             'Clubs Directory Access Restricted',

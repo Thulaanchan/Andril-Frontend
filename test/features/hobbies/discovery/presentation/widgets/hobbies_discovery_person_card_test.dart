@@ -47,7 +47,8 @@ void main() {
       expect(cardTapped, isTrue);
 
       // Tap connect button
-      final connectBtn = find.byKey(const Key('hobbies_person_connect_btn_creator_01'));
+      final connectBtn =
+          find.byKey(const Key('hobbies_person_connect_btn_creator_01'));
       expect(connectBtn, findsOneWidget);
       await tester.tap(connectBtn);
       await tester.pump();
@@ -74,7 +75,8 @@ void main() {
         ),
       );
 
-      final bookmarkBtn = find.byKey(const Key('hobbies_person_bookmark_creator_01'));
+      final bookmarkBtn =
+          find.byKey(const Key('hobbies_person_bookmark_creator_01'));
       expect(bookmarkBtn, findsOneWidget);
 
       await tester.tap(bookmarkBtn);
@@ -120,6 +122,24 @@ void main() {
       );
 
       expect(find.text('Connected'), findsOneWidget);
+    });
+
+    testWidgets('unwired profile actions are visibly unavailable',
+        (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(
+          body: HobbiesDiscoveryPersonCard(person: testPerson),
+        ),
+      ));
+      final connect = tester.widget<OutlinedButton>(
+        find.byKey(const Key('hobbies_person_connect_btn_creator_01')),
+      );
+      final bookmark = tester.widget<IconButton>(
+        find.byKey(const Key('hobbies_person_bookmark_creator_01')),
+      );
+      expect(connect.onPressed, isNull);
+      expect(bookmark.onPressed, isNull);
+      expect(find.text('Unavailable'), findsOneWidget);
     });
   });
 }

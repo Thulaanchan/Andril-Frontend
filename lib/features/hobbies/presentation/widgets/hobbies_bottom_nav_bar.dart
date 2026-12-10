@@ -123,6 +123,12 @@ class HobbiesBottomNavBar extends StatelessWidget {
   static const Color _enabledTeal = Color(0xFF155E75);
   static const Color _disabledGrey = Color(0xFF94A3B8);
   static const Color _borderColor = Color(0xFFD1FAE5);
+  static const double _itemHorizontalPadding = 4;
+  static const double _minTarget = 48;
+  static const TextStyle _labelStyle = TextStyle(
+    fontSize: 11,
+    letterSpacing: 0.1,
+  );
 
   /// Creates a [HobbiesBottomNavBar].
   const HobbiesBottomNavBar({
@@ -162,24 +168,58 @@ class HobbiesBottomNavBar extends StatelessWidget {
         ),
         child: Material(
           type: MaterialType.transparency,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: HobbiesNavTab.values.map((HobbiesNavTab tab) {
-              return Expanded(
-                child: _NavBarItem(
-                  tab: tab,
-                  isSelected: tab == currentTab,
-                  isEnabled: availableTabs.contains(tab),
-                  onTap: () {
-                    if (tab != currentTab && availableTabs.contains(tab)) {
-                      onTabSelected?.call(tab);
-                    } else if (availableTabs.contains(tab)) {
-                      onTabReselected?.call(tab);
-                    }
-                  },
-                ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final equalWidth = width / HobbiesNavTab.values.length;
+              final painter = TextPainter(
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                locale: Localizations.maybeLocaleOf(context),
               );
-            }).toList(growable: false),
+              // Reserve the bold label width in every tab so selection does
+              // not change which tabs fit on a row.
+              final style = DefaultTextStyle.of(context).style.merge(
+                    _labelStyle.copyWith(fontWeight: FontWeight.w700),
+                  );
+              final tabWidths = <double>[];
+              try {
+                for (final tab in HobbiesNavTab.values) {
+                  painter.text = TextSpan(text: tab.label, style: style);
+                  painter.layout();
+                  tabWidths.add((painter.width.ceilToDouble() +
+                          2 * _itemHorizontalPadding)
+                      .clamp(
+                          _minTarget, width < _minTarget ? _minTarget : width));
+                }
+              } finally {
+                painter.dispose();
+              }
+              final fitsOneRow = tabWidths.every((size) => size <= equalWidth);
+
+              return Wrap(
+                alignment: WrapAlignment.center,
+                children: List.generate(HobbiesNavTab.values.length, (index) {
+                  final tab = HobbiesNavTab.values[index];
+                  final enabled = availableTabs.contains(tab);
+                  return SizedBox(
+                    width: fitsOneRow ? equalWidth : tabWidths[index],
+                    child: _NavBarItem(
+                      tab: tab,
+                      isSelected: tab == currentTab,
+                      isEnabled: enabled,
+                      onTap: () {
+                        if (tab == currentTab) {
+                          onTabReselected?.call(tab);
+                        } else {
+                          onTabSelected?.call(tab);
+                        }
+                      },
+                    ),
+                  );
+                }),
+              );
+            },
           ),
         ),
       ),
@@ -247,8 +287,9 @@ class _NavBarItem extends StatelessWidget {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeInOut,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: HobbiesBottomNavBar._itemHorizontalPadding,
+                  vertical: 4.0),
               decoration: BoxDecoration(
                 color: backgroundColor,
                 borderRadius: BorderRadius.circular(16.0),
@@ -268,15 +309,11 @@ class _NavBarItem extends StatelessWidget {
                     const SizedBox(height: 2.0),
                     Text(
                       tab.label,
-                      style: TextStyle(
-                        fontSize: 11.0,
+                      style: HobbiesBottomNavBar._labelStyle.copyWith(
                         fontWeight:
                             isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: foregroundColor,
-                        letterSpacing: 0.1,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.visible,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 2.5),

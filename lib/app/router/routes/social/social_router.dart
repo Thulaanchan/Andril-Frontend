@@ -1,3 +1,5 @@
+import '../../../../core/network/api_client/andril_api_client.dart';
+import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_host.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/feedback/andril_access_denied_view.dart';
@@ -6,7 +8,6 @@ import '../../../themes/social/social_theme.dart';
 
 import '../../../../features/social/discovery/domain/social_candidate.dart';
 import '../../../../features/social/likes_matches/domain/authorization/social_access_boundary.dart';
-import '../../../../features/social/discovery/presentation/social_discovery_filters_screen.dart';
 import '../../../../features/social/discovery/presentation/social_location_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_screen.dart';
 import '../../../../features/social/discovery/presentation/social_discovery_viewmodel.dart';
@@ -29,7 +30,6 @@ import '../../../../features/social/safety/presentation/social_safety_report_hos
 import '../../../../features/common/chat/domain/contracts/chat_contract.dart';
 import '../../../../features/common/chat/domain/module_config.dart';
 import '../../../themes/social/social_prototype_theme.dart';
-import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_screen.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_screen.dart';
 import '../../../../features/social/interests_preferences/presentation/social_interest_selections_editor.dart';
 import '../../../../features/social/interests_preferences/presentation/social_preferences_viewmodel.dart';
@@ -338,7 +338,12 @@ class SocialRouter {
           builder: (context) {
             final vm = scope.createDiscoveryViewModel();
             final owner = vm.sessionController?.backendSession;
-            return SocialDiscoveryFiltersScreen(
+            final api = scope.notificationApiClient;
+            final session = scope.sessionController;
+            if (api == null || session == null) return const SocialAccessDeniedScreen(message: 'Saved discovery preferences are unavailable.');
+            return SocialDiscoveryLanguagesHost(api: api, session: session, filters: true,
+              authorizationChanges: scope.notificationAuthorizationChanges,
+              authorize: () { if (scope.isDisposed || !scope.isSocialAuthorized) throw const HandoffFailure(HandoffIssue.forbidden); },
               onOpenLocation: scope.notificationApiClient == null ? null : () {
                 if (scope.isDisposed || !scope.isSocialAuthorized) return;
                 final repository = scope.createSocialLocationRepository();
@@ -353,11 +358,7 @@ class SocialRouter {
                   ),
                 ));
               },
-              initialFilters: vm.activeFilters,
-              initialMinimumDistance: vm.committedMinimumDistance,
-              initialDiscoverable: vm.committedDiscoverable,
-              onCancel: () => Navigator.of(context).maybePop(),
-              onSave: (draft, minimum, visible) async {
+              onSaveFilters: (draft, minimum, visible) async {
                 if (scope.isDisposed || !scope.isSocialAuthorized || owner == null ||
                     owner != vm.sessionController?.backendSession) return false;
                 return vm.saveMatchingFilters(draft, minimum, visible);
@@ -407,6 +408,13 @@ class SocialRouter {
                     builder: (_) => VerifiedSocialTextChatScreen(
                       api: api, owner: owner, ownProfileId: profile,
                       peerProfileId: entry.profileId, conversationId: id,
+                      onBuyCoins: () {
+                        if (!context.mounted || !current()) return;
+                        final route = SettingsRoutes.onGenerateRoute(
+                          const RouteSettings(name: SettingsRoutes.coinWallet),
+                          session: session, apiClient: api);
+                        if (route != null) Navigator.of(context).push(route);
+                      },
                       authorizationChanges: Listenable.merge([
                         session, scope.notificationAuthorizationChanges,
                       ]), isAuthorized: current,
@@ -447,7 +455,11 @@ class SocialRouter {
           targetName: args is String ? args : 'Member',
         ),
       SocialRoutes.preferences => _buildPreferencesScreen(),
-      SocialRoutes.discoveryLanguages => const SocialDiscoveryLanguagesScreen(),
+      SocialRoutes.discoveryLanguages => scope.notificationApiClient == null || scope.sessionController == null
+          ? const SocialAccessDeniedScreen(message: 'Discovery preferences are unavailable.')
+          : SocialDiscoveryLanguagesHost(api: scope.notificationApiClient!, session: scope.sessionController!,
+              authorizationChanges: scope.notificationAuthorizationChanges,
+              authorize: () { if (!scope.isSocialAuthorized) throw const HandoffFailure(HandoffIssue.forbidden); }),
       SocialRoutes.zones => Builder(
           builder: (context) {
             final repository = scope.createZoneReadRepository();
@@ -753,11 +765,25 @@ class SocialRouter {
                   },
           ),
         ),
-      SocialRoutes.myProfile => args is SocialProfileManagementViewModel
-          ? SocialMyProfileScreen(viewModel: args)
-          : SocialMyProfileScreen(
-              viewModel: scope.createProfileManagementViewModel(),
-            ),
+      SocialRoutes.myProfile => Builder(
+          builder: (context) {
+            final vm = args is SocialProfileManagementViewModel
+                ? args
+                : scope.createProfileManagementViewModel();
+            return SocialMyProfileScreen(
+              viewModel: vm,
+              onEditProfile: () => Navigator.of(context).pushNamed(
+                SocialRoutes.editProfile,
+                arguments: vm,
+              ),
+              onTakePersonalityQuiz: () => Navigator.of(context)
+                  .pushNamed(SocialRoutes.personalityIntro),
+              onSettings: () => SettingsNavigation.open(context),
+              onDiscoveryPreferences: () => Navigator.of(context)
+                  .pushNamed(SocialRoutes.preferences),
+            );
+          },
+        ),
       SocialRoutes.editProfile => args is SocialProfileManagementViewModel
           ? SocialEditProfileScreen(viewModel: args)
           : SocialEditProfileScreen(

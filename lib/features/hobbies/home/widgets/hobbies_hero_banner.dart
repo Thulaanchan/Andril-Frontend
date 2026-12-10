@@ -33,6 +33,10 @@ class HobbiesHeroBanner extends StatefulWidget {
   /// When zero or positive, displays the supplied balance (e.g. '0 FP', '10 FP').
   final int? flightPoints;
 
+  /// Original prototype banners, with accessible native actions. The existing
+  /// text layout remains available for enlarged text and embedding callers.
+  final bool useReferenceArtwork;
+
   /// Creates a [HobbiesHeroBanner].
   const HobbiesHeroBanner({
     super.key,
@@ -40,6 +44,7 @@ class HobbiesHeroBanner extends StatefulWidget {
     this.onMapTap,
     this.onGalleryTap,
     this.flightPoints,
+    this.useReferenceArtwork = false,
   });
 
   @override
@@ -47,6 +52,14 @@ class HobbiesHeroBanner extends StatefulWidget {
 }
 
 class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
+  static const String _mapDescription =
+      'Earn Flight Points for approved place photos on Andril Map. Separate from XP and coins.';
+  static const TextStyle _mapDescriptionStyle = TextStyle(
+    fontSize: 11,
+    color: Color(0xFF475569),
+    height: 1.2,
+  );
+
   late final PageController _pageController;
   int _currentPage = 0;
 
@@ -70,6 +83,10 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
 
   void _animateToPage(int index) {
     if (_pageController.hasClients) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _pageController.jumpToPage(index);
+        return;
+      }
       _pageController.animateToPage(
         index,
         duration: const Duration(milliseconds: 260),
@@ -83,7 +100,8 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
   // Computes the exact vertical clearance required to render all three slides
   // based on actual content width, typography, TextScaler, padding, and CTA button.
   // ---------------------------------------------------------------------------
-  double _calculateContentDrivenHeight({
+  double _calculateContentDrivenHeight(
+    BuildContext context, {
     required double contentWidth,
     required TextScaler textScaler,
   }) {
@@ -119,8 +137,17 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
     final double s2HeadingHeight =
         s2HeadingLines * textScaler.scale(15.0 * 1.3);
 
-    // Slide 2 subtext: 2 lines max
-    final double s2SubtextHeight = 2 * textScaler.scale(11.0 * 1.3);
+    final mapDescription = TextPainter(
+      text: TextSpan(
+        text: _mapDescription,
+        style: DefaultTextStyle.of(context).style.merge(_mapDescriptionStyle),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: textScaler,
+      locale: Localizations.maybeLocaleOf(context),
+    )..layout(maxWidth: (contentWidth - 28.0).clamp(0.0, double.infinity));
+    final double s2SubtextHeight = mapDescription.height;
+    mapDescription.dispose();
     const double s2Cta = 48.0;
     final double s2Height = 20.0 +
         s2HeaderHeight +
@@ -163,15 +190,20 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final TextScaler textScaler = MediaQuery.textScalerOf(context);
+        final bool showArtwork =
+            widget.useReferenceArtwork && textScaler.scale(16) <= 20;
         final double availableWidth =
             constraints.maxWidth.isFinite && constraints.maxWidth > 0
                 ? constraints.maxWidth
                 : 360.0;
 
-        final double bannerHeight = _calculateContentDrivenHeight(
-          contentWidth: availableWidth,
-          textScaler: textScaler,
-        );
+        final double bannerHeight = showArtwork
+            ? availableWidth / 2.6
+            : _calculateContentDrivenHeight(
+                context,
+                contentWidth: availableWidth,
+                textScaler: textScaler,
+              );
 
         return Semantics(
           container: true,
@@ -202,45 +234,71 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
                   controller: _pageController,
                   onPageChanged: _onPageChanged,
                   children: <Widget>[
-                    _buildSlide1CreativeTribe(context),
-                    _buildSlide2FlightPoints(context),
-                    _buildSlide3PhotoGallery(context),
+                    if (showArtwork) ...<Widget>[
+                      _buildReferenceSlide(
+                        'assets/images/hobbies/home/explore_hobbies.webp',
+                        'Explore Hobbies. Turn your passion into connections.',
+                        const Key('hobbies_hero_banner_explore_btn'),
+                        widget.onExploreTap,
+                      ),
+                      _buildReferenceSlide(
+                        'assets/images/hobbies/home/andril_map.webp',
+                        'Open Andril Map. Explore and share real places. Flight Points require admin approval.',
+                        const Key('hobbies_hero_banner_map_btn'),
+                        widget.onMapTap,
+                      ),
+                      _buildReferenceGallery(),
+                    ] else ...<Widget>[
+                      _buildSlide1CreativeTribe(context),
+                      _buildSlide2FlightPoints(context),
+                      _buildSlide3PhotoGallery(context),
+                    ],
                   ],
                 ),
               ),
               const SizedBox(height: 8.0),
 
-              // Three Page Indicators with Accessible Touch Targets
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List<Widget>.generate(3, (int index) {
                   final bool isActive = _currentPage == index;
-                  return Semantics(
-                    button: true,
-                    selected: isActive,
-                    label: 'Go to slide ${index + 1} of 3',
-                    child: GestureDetector(
-                      key: Key('hobbies_hero_banner_indicator_$index'),
-                      onTap: () => _animateToPage(index),
-                      behavior: HitTestBehavior.opaque,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: 48.0,
-                          minHeight: 48.0,
+                  final int slideNumber = index + 1;
+                  return MergeSemantics(
+                    child: Semantics(
+                      selected: isActive,
+                      label: 'Go to slide $slideNumber of 3',
+                      child: TextButton(
+                        key: Key('hobbies_hero_banner_indicator_$index'),
+                        onPressed: () => _animateToPage(index),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          visualDensity: VisualDensity.standard,
                         ),
-                        child: Center(
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            width: isActive ? 16.0 : 7.0,
-                            height: 7.0,
+                        child: ExcludeSemantics(
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 25,
+                            ),
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
                             decoration: BoxDecoration(
                               color: isActive
-                                  ? const Color(0xFF0891B2)
-                                  : const Color(0xFFA5F3FC),
-                              borderRadius: BorderRadius.circular(4.0),
-                              border: Border.all(
-                                color: const Color(0xFF0891B2),
-                                width: 1.0,
+                                  ? const Color(0xFF087B45)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              border:
+                                  Border.all(color: const Color(0xFF087C55)),
+                            ),
+                            child: Text(
+                              '$slideNumber',
+                              style: TextStyle(
+                                color: isActive
+                                    ? Colors.white
+                                    : const Color(0xFF087C55),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -254,6 +312,61 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildReferenceSlide(
+      String asset, String label, Key key, VoidCallback? onTap) {
+    return Semantics(
+      label: onTap == null ? '$label Unavailable.' : label,
+      button: true,
+      enabled: onTap != null,
+      child: Material(
+        child: Ink.image(
+          image: AssetImage(asset),
+          fit: BoxFit.contain,
+          child: InkWell(key: key, onTap: onTap),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReferenceGallery() {
+    return Material(
+      color: const Color(0xFF064E3B),
+      child: InkWell(
+        key: const Key('hobbies_hero_banner_gallery_btn'),
+        onTap: widget.onGalleryTap,
+        child: Row(children: <Widget>[
+          Expanded(
+              child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: SingleChildScrollView(
+                child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                  const Text('Showcase your hobby photos',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  Text(
+                      widget.onGalleryTap == null
+                          ? 'Gallery unavailable'
+                          : 'Open gallery →',
+                      style: const TextStyle(color: Colors.white)),
+                ])),
+          )),
+          Expanded(
+              child: Image.asset(
+                  'assets/images/hobbies/home/gallery_painting.jpg',
+                  fit: BoxFit.cover,
+                  height: double.infinity,
+                  excludeFromSemantics: true)),
+        ]),
+      ),
     );
   }
 
@@ -542,14 +655,8 @@ class _HobbiesHeroBannerState extends State<HobbiesHeroBanner> {
 
                     // Subtext
                     const Text(
-                      'Earn Flight Points for approved place photos on Andril Map. Separate from XP and coins.',
-                      style: TextStyle(
-                        fontSize: 11.0,
-                        color: Color(0xFF475569),
-                        height: 1.2,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      _mapDescription,
+                      style: _mapDescriptionStyle,
                     ),
                     const SizedBox(height: 8.0),
 

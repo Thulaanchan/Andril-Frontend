@@ -20,6 +20,9 @@ class HobbiesSharedIntegrationsScreen extends StatelessWidget {
     this.isCallsAvailable = false,
     this.onSubmitAiPrompt,
     this.onOpenVirtualGifts,
+    this.onContextPreferencesTap,
+    this.onReviewPrivacy,
+    this.onOpenSettings,
   });
 
   final bool isAiAvailable;
@@ -27,14 +30,45 @@ class HobbiesSharedIntegrationsScreen extends StatelessWidget {
   final bool isCallsAvailable;
   final Future<String> Function(String prompt)? onSubmitAiPrompt;
   final VoidCallback? onOpenVirtualGifts;
+  final VoidCallback? onContextPreferencesTap;
+  final VoidCallback? onReviewPrivacy;
+  final VoidCallback? onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
     return AndrilHobbiesScaffold(
-      title: 'Shared Integrations',
+      title: 'AI & Hobbies tools',
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: <Widget>[
+          if (onContextPreferencesTap != null)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.tune),
+                title: const Text('Recommendations preferences'),
+                subtitle: const Text('Review permitted Hobbies context'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onContextPreferencesTap,
+              ),
+            ),
+          if (onReviewPrivacy != null)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.shield_outlined),
+                title: const Text('Privacy settings'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onReviewPrivacy,
+              ),
+            ),
+          if (onOpenSettings != null)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.account_balance_wallet_outlined),
+                title: const Text('Wallet, Premium & modules'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onOpenSettings,
+              ),
+            ),
           HobbiesSurfaceCard(
             onTap: () => HobbiesAiAssistantSheet.show(
               context,
@@ -54,8 +88,8 @@ class HobbiesSharedIntegrationsScreen extends StatelessWidget {
               title: const Text('AI Assistant (500-char limit)'),
               subtitle: Text(
                 isAiAvailable
-                    ? 'Connected via shared M1 AI Core'
-                    : 'Unavailable — pending Hobbies backend AI authorization',
+                    ? 'AI assistant available'
+                    : 'Unavailable for Hobbies right now',
               ),
               trailing: TextButton(
                 key: const Key('hobbies_integrations_open_ai'),
@@ -80,11 +114,11 @@ class HobbiesSharedIntegrationsScreen extends StatelessWidget {
                   color: HobbiesColors.primary,
                 ),
               ),
-              title: const Text('Virtual Gifts (CF-12 / M4)'),
+              title: const Text('Virtual Gifts'),
               subtitle: Text(
                 isVirtualGiftsAvailable
-                    ? 'Connected to shared M4 gifting service'
-                    : 'Gated — /api/v1/gifts & Coins wallet disabled server-side',
+                    ? 'Send gifts to the people you connect with'
+                    : 'Virtual Gifts are unavailable right now',
               ),
               trailing: isVirtualGiftsAvailable && onOpenVirtualGifts != null
                   ? TextButton(
@@ -106,14 +140,14 @@ class HobbiesSharedIntegrationsScreen extends StatelessWidget {
                 backgroundColor: Color(0xFFDCFCE7),
                 child: Icon(Icons.call_rounded, color: HobbiesColors.primary),
               ),
-              title: const Text('Live Audio & Video Calls (M4)'),
+              title: const Text('Audio & video calls'),
               subtitle: Text(
                 isCallsAvailable
-                    ? 'Connected via shared M4 call coordinator'
-                    : 'Gated — requires active M4 WebRTC/call coordinator & backend',
+                    ? 'Open calls from an eligible conversation'
+                    : 'Calls are unavailable right now',
               ),
               trailing: const Text(
-                'External',
+                'Unavailable',
                 style: TextStyle(color: HobbiesTheme.textSecondary),
               ),
             ),
