@@ -120,46 +120,142 @@ void main() {
     session.dispose();
   });
 
-  testWidgets('HobbiesFlightPointsRouteEntry shows accessDenied on 403',
+  for (final status in [401, 403]) {
+    testWidgets(
+      'HobbiesFlightPointsRouteEntry shows accessDenied on HTTP $status',
       (tester) async {
-    final session = SessionController(_SessionSource());
-    await session.start();
-    session.setModuleAdmission(
-      owner: session.backendSession!,
-      module: 'hobbies',
-      authorized: true,
-      setActive: true,
-    );
-    final api = AndrilApiClient(
-      AppConfig.fromValues(
-        environment: 'testing',
-        supabaseUrl: 'https://synthetic.supabase.co',
-        publicKey: 'sb_publishable_synthetic',
-        apiBaseUrl: 'https://api.example.invalid',
-      ),
-      session,
-      adapter: _TestAdapter((_) async => _jsonResponse(403, {})),
-    );
-    final repo = HttpHobbiesMapFlightPointsRepository(
-      apiClient: api,
-      sessionController: session,
-    );
+        final session = SessionController(_SessionSource());
+        await session.start();
+        session.setModuleAdmission(
+          owner: session.backendSession!,
+          module: 'hobbies',
+          authorized: true,
+          setActive: true,
+        );
+        final api = AndrilApiClient(
+          AppConfig.fromValues(
+            environment: 'testing',
+            supabaseUrl: 'https://synthetic.supabase.co',
+            publicKey: 'sb_publishable_synthetic',
+            apiBaseUrl: 'https://api.example.invalid',
+          ),
+          session,
+          adapter: _TestAdapter((_) async => _jsonResponse(status, {})),
+        );
+        final repo = HttpHobbiesMapFlightPointsRepository(
+          apiClient: api,
+          sessionController: session,
+        );
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: HobbiesFlightPointsRouteEntry(
-          repositoryBuilder: () => repo,
-          onExploreMapTap: () {},
-          onViewHistoryTap: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HobbiesFlightPointsRouteEntry(
+              repositoryBuilder: () => repo,
+              onExploreMapTap: () {},
+              onViewHistoryTap: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('hobbies_fp_access_denied_state')),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        session.dispose();
+      },
+    );
+  }
+
+  testWidgets(
+    'history retries the failed offset and hides the ledger on denial',
+    (tester) async {
+      final session = SessionController(_SessionSource());
+      await session.start();
+      session.setModuleAdmission(
+        owner: session.backendSession!,
+        module: 'hobbies',
+        authorized: true,
+        setActive: true,
+      );
+      final offsets = <int>[];
+      final api = AndrilApiClient(
+        AppConfig.fromValues(
+          environment: 'testing',
+          supabaseUrl: 'https://synthetic.supabase.co',
+          publicKey: 'sb_publishable_synthetic',
+          apiBaseUrl: 'https://api.example.invalid',
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+        session,
+        adapter: _TestAdapter((options) async {
+          expect(options.uri.path, '/api/v1/hobbies/flight-points/history');
+          final offset = int.parse(options.uri.queryParameters['offset']!);
+          expect(options.uri.queryParameters['limit'], '20');
+          offsets.add(offset);
+          if (offset == 20 && offsets.length == 2) {
+            return _jsonResponse(503, {});
+          }
+          if (offset == 40) {
+            return _jsonResponse(403, {});
+          }
+          return _jsonResponse(200, {
+            'items': [
+              for (var i = offset; i < offset + 20; i++)
+                {
+                  'ledgerEntryId': 'entry-$i',
+                  'contributionId': 'contribution-$i',
+                  'title': 'Entry $i',
+                  'pointsDelta': 5,
+                  'entryType': 1,
+                  'rewardType': 1,
+                  'createdAtUtc': '2026-12-01T12:00:00Z',
+                },
+            ],
+          });
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HobbiesFlightPointsHistoryRouteEntry(
+            repositoryBuilder: () => HttpHobbiesMapFlightPointsRepository(
+              apiClient: api,
+              sessionController: session,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Entry 0'), findsOneWidget);
 
-    expect(find.byKey(const Key('hobbies_fp_access_denied_state')),
-        findsOneWidget);
+      await tester.tap(find.text('Load more'));
+      await tester.pumpAndSettle();
+      expect(find.text('Entry 0'), findsOneWidget);
+      expect(
+        find.text('Unable to load more Flight Points history.'),
+        findsOneWidget,
+      );
 
-    await tester.pumpWidget(const SizedBox.shrink());
-    session.dispose();
-  });
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(offsets, [0, 20, 20]);
+      expect(find.text('Entry 0'), findsOneWidget);
+
+      await tester.tap(find.text('Load more'));
+      await tester.pumpAndSettle();
+      expect(offsets, [0, 20, 20, 40]);
+      expect(find.text('Entry 0'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+      expect(
+        find.text(
+          'Access to Flight Points ledger requires an active Hobbies profile.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      session.dispose();
+    },
+  );
 }

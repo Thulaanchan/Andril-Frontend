@@ -6,6 +6,15 @@ import '../../domain/entities/hobbies_flight_point_transaction.dart';
 import '../screens/hobbies_flight_points_overview_screen.dart';
 import '../screens/hobbies_flight_points_history_screen.dart';
 
+bool _isFlightPointsAccessDenied(Object? failure) =>
+    failure is HandoffFailure &&
+    const {
+      HandoffIssue.forbidden,
+      HandoffIssue.reauthenticationRequired,
+      HandoffIssue.verificationRequired,
+      HandoffIssue.sessionChanged,
+    }.contains(failure.issue);
+
 /// Route-owned wrapper connecting [HobbiesFlightPointsOverviewScreen] to
 /// [HttpHobbiesMapFlightPointsRepository].
 class HobbiesFlightPointsRouteEntry extends StatefulWidget {
@@ -38,74 +47,72 @@ class HobbiesFlightPointsHistoryRouteEntry extends StatefulWidget {
 }
 
 class _HistoryState extends State<HobbiesFlightPointsHistoryRouteEntry> {
-  late Future<List<HobbiesFlightPointTransaction>> _request;
   final List<HobbiesFlightPointTransaction> _rows = [];
+  static const _pageSize = 20;
   int _offset = 0;
   bool _hasMore = true;
-
-  Future<List<HobbiesFlightPointTransaction>> _nextPage() async {
-    final page = await widget.repositoryBuilder().getFlightPointsHistory(
-      offset: _offset,
-      limit: 20,
-    );
-    _offset += page.length;
-    _hasMore = page.length == 20;
-    final ids = _rows.map((row) => row.id).toSet();
-    _rows.addAll(page.where((row) => ids.add(row.id)));
-    return List.unmodifiable(_rows);
-  }
+  bool _loading = false;
+  Object? _failure;
 
   @override
   void initState() {
     super.initState();
-    _request = _nextPage();
+    _loadPage();
+  }
+
+  Future<void> _loadPage() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _failure = null;
+    });
+    try {
+      final page = await widget.repositoryBuilder().getFlightPointsHistory(
+        offset: _offset,
+        limit: _pageSize,
+      );
+      if (!mounted) return;
+      setState(() {
+        _offset += page.length;
+        _hasMore = page.length == _pageSize;
+        final ids = _rows.map((row) => row.id).toSet();
+        _rows.addAll(page.where((row) => ids.add(row.id)));
+        _loading = false;
+      });
+    } catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _failure = failure;
+        _loading = false;
+        if (_isFlightPointsAccessDenied(failure)) _rows.clear();
+      });
+    }
   }
 
   @override
-  Widget build(BuildContext context) =>
-      FutureBuilder<List<HobbiesFlightPointTransaction>>(
-        future: _request,
-        builder: (context, snapshot) {
-          final failure = snapshot.error;
-          final denied =
-              failure is HandoffFailure &&
-              const {
-                HandoffIssue.forbidden,
-                HandoffIssue.reauthenticationRequired,
-                HandoffIssue.verificationRequired,
-                HandoffIssue.sessionChanged,
-              }.contains(failure.issue);
-          final loading = snapshot.connectionState != ConnectionState.done;
-          return HobbiesFlightPointsHistoryScreen(
-            transactions: loading || snapshot.hasError ? null : snapshot.data,
-            state: loading
-                ? HobbiesFlightPointsState.loading
-                : denied
-                ? HobbiesFlightPointsState.accessDenied
-                : snapshot.hasError
-                ? HobbiesFlightPointsState.error
-                : (snapshot.data?.isEmpty ?? true)
-                ? HobbiesFlightPointsState.empty
-                : HobbiesFlightPointsState.ready,
-            errorMessage: snapshot.hasError
-                ? 'Unable to load Flight Points history.'
-                : null,
-            onLoadMore: loading || denied || snapshot.hasError || !_hasMore
-                ? null
-                : () => setState(() {
-                    _request = _nextPage();
-                  }),
-            onRetry: loading || denied
-                ? null
-                : () => setState(() {
-                    _rows.clear();
-                    _offset = 0;
-                    _hasMore = true;
-                    _request = _nextPage();
-                  }),
-          );
-        },
-      );
+  Widget build(BuildContext context) {
+    final denied = _isFlightPointsAccessDenied(_failure);
+    final failed = _failure != null;
+    return HobbiesFlightPointsHistoryScreen(
+      transactions: _loading || denied ? null : List.unmodifiable(_rows),
+      state: _loading
+          ? HobbiesFlightPointsState.loading
+          : denied
+          ? HobbiesFlightPointsState.accessDenied
+          : failed && _rows.isEmpty
+          ? HobbiesFlightPointsState.error
+          : _rows.isEmpty
+          ? HobbiesFlightPointsState.empty
+          : HobbiesFlightPointsState.ready,
+      errorMessage: !failed || denied
+          ? null
+          : _rows.isEmpty
+          ? 'Unable to load Flight Points history.'
+          : 'Unable to load more Flight Points history.',
+      onLoadMore: _loading || failed || !_hasMore ? null : _loadPage,
+      onRetry: failed && !denied ? _loadPage : null,
+    );
+  }
 }
 
 class _HobbiesFlightPointsRouteEntryState
@@ -145,21 +152,14 @@ class _HobbiesFlightPointsRouteEntryState
         _recent = history;
         _state = HobbiesFlightPointsState.ready;
       });
-    } on HandoffFailure catch (failure) {
+    } catch (failure) {
       if (!mounted) return;
+      final denied = _isFlightPointsAccessDenied(failure);
       setState(() {
-        _state = failure.issue == HandoffIssue.forbidden
+        _state = denied
             ? HobbiesFlightPointsState.accessDenied
             : HobbiesFlightPointsState.error;
-        _errorMessage = failure.issue == HandoffIssue.forbidden
-            ? 'Access denied for Flight Points.'
-            : 'Unable to load Flight Points.';
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _state = HobbiesFlightPointsState.error;
-        _errorMessage = 'Unable to load Flight Points.';
+        _errorMessage = denied ? null : 'Unable to load Flight Points.';
       });
     }
   }
