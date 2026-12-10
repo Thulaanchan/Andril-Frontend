@@ -41,6 +41,7 @@ class HobbiesVisitorProfileScreen extends StatelessWidget {
   final VoidCallback? onCancelRequestTap;
   final VoidCallback? onAcceptRequestTap;
   final VoidCallback? onChatTap;
+  final VoidCallback? onConnectionsTap;
   final ValueChanged<String>? onReportUser;
   final VoidCallback? onBlockUser;
   final VoidCallback? onRetry;
@@ -57,6 +58,7 @@ class HobbiesVisitorProfileScreen extends StatelessWidget {
     this.onCancelRequestTap,
     this.onAcceptRequestTap,
     this.onChatTap,
+    this.onConnectionsTap,
     this.onReportUser,
     this.onBlockUser,
     this.onRetry,
@@ -119,6 +121,7 @@ class HobbiesVisitorProfileScreen extends StatelessWidget {
     return AndrilHobbiesScaffold(
       title: 'Member Profile',
       showWave: true,
+      onBack: onBackTap,
       actions: state == HobbiesVisitorProfileState.ready && person != null
           ? <Widget>[
               IconButton(
@@ -300,18 +303,20 @@ class HobbiesVisitorProfileScreen extends StatelessWidget {
                             Wrap(
                               spacing: 6.0,
                               runSpacing: 6.0,
-                              children: p.interests.map((String tag) {
-                                final bool isMutual =
-                                    mutualInterests.contains(tag);
-                                return Chip(
-                                  label: Text(
-                                    isMutual ? '$tag • Mutual' : tag,
-                                  ),
-                                  backgroundColor: isMutual
-                                      ? const Color(0xFFDCFCE7)
-                                      : const Color(0xFFF1F5F9),
-                                );
-                              }).toList(growable: false),
+                              children: p.interests
+                                  .map((String tag) {
+                                    final bool isMutual = mutualInterests
+                                        .contains(tag);
+                                    return Chip(
+                                      label: Text(
+                                        isMutual ? '$tag • Mutual' : tag,
+                                      ),
+                                      backgroundColor: isMutual
+                                          ? const Color(0xFFDCFCE7)
+                                          : const Color(0xFFF1F5F9),
+                                    );
+                                  })
+                                  .toList(growable: false),
                             ),
                           ],
                         ),
@@ -359,9 +364,13 @@ class HobbiesVisitorProfileScreen extends StatelessWidget {
       case HobbiesVisitorConnectionStatus.connected:
         return ElevatedButton.icon(
           key: const Key('hobbies_visitor_chat_btn'),
-          onPressed: onChatTap,
+          onPressed: onChatTap ?? onConnectionsTap,
           icon: const Icon(Icons.chat_bubble_outline_rounded),
-          label: const Text('Message Connection'),
+          label: Text(
+            onChatTap == null && onConnectionsTap != null
+                ? 'Open Connections'
+                : 'Message Connection',
+          ),
         );
       case HobbiesVisitorConnectionStatus.blocked:
         return const SizedBox.shrink();

@@ -7,7 +7,7 @@ import '../../domain/entities/hobbies_discovery_person.dart';
 import '../screens/hobbies_people_discovery_screen.dart';
 
 /// Route-owned wrapper connecting [HobbiesPeopleDiscoveryScreen] to
-/// [HttpHobbiesCommunityRepository.discoverPeople] (`/api/v1/hobbies/discovery`).
+/// [HttpHobbiesCommunityRepository.discoverPeople] (`/api/v1/hobbies/people`).
 class HobbiesPeopleDiscoveryRouteEntry extends StatefulWidget {
   const HobbiesPeopleDiscoveryRouteEntry({
     super.key,
@@ -39,6 +39,7 @@ class _HobbiesPeopleDiscoveryRouteEntryState
   final Set<String> _connecting = {};
   bool _isLoading = true;
   String? _errorMessage;
+  int _readGeneration = 0;
 
   @override
   void initState() {
@@ -47,7 +48,9 @@ class _HobbiesPeopleDiscoveryRouteEntryState
   }
 
   Future<void> _load() async {
+    final generation = ++_readGeneration;
     setState(() {
+      _people = null;
       _isLoading = true;
       _errorMessage = null;
     });
@@ -62,7 +65,7 @@ class _HobbiesPeopleDiscoveryRouteEntryState
     try {
       final repo = builder();
       final people = await repo.discoverPeople();
-      if (!mounted) return;
+      if (!mounted || generation != _readGeneration) return;
       setState(() {
         _people = people
             .map(
@@ -80,7 +83,7 @@ class _HobbiesPeopleDiscoveryRouteEntryState
         _isLoading = false;
       });
     } on HandoffFailure catch (failure) {
-      if (!mounted) return;
+      if (!mounted || generation != _readGeneration) return;
       setState(() {
         _isLoading = false;
         _errorMessage = failure.issue == HandoffIssue.forbidden
@@ -88,7 +91,7 @@ class _HobbiesPeopleDiscoveryRouteEntryState
             : 'Unable to load Hobbies discovery.';
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _readGeneration) return;
       setState(() {
         _isLoading = false;
         _errorMessage = 'Unable to load Hobbies discovery.';
@@ -98,11 +101,13 @@ class _HobbiesPeopleDiscoveryRouteEntryState
 
   Future<void> _connect(String targetProfileId) async {
     final builder = widget.repositoryBuilder;
-    if (builder == null || _connecting.contains(targetProfileId)) return;
-    _connecting.add(targetProfileId);
+    if (builder == null || _isLoading || !_connecting.add(targetProfileId)) {
+      return;
+    }
+    final generation = _readGeneration;
     try {
       final response = await builder().requestConnection(targetProfileId);
-      if (!mounted) return;
+      if (!mounted || generation != _readGeneration) return;
       final accepted =
           response['status'] == 2 || response['status'] == 'Accepted';
       final pending =
@@ -133,16 +138,36 @@ class _HobbiesPeopleDiscoveryRouteEntryState
             ),
           ),
         );
+    } on HandoffFailure catch (failure) {
+      if (!mounted || generation != _readGeneration) return;
+      if (const {
+        HandoffIssue.forbidden,
+        HandoffIssue.reauthenticationRequired,
+        HandoffIssue.verificationRequired,
+        HandoffIssue.sessionChanged,
+      }.contains(failure.issue)) {
+        _readGeneration++;
+        setState(() {
+          _people = null;
+          _errorMessage = 'Access denied for Hobbies discovery.';
+        });
+        return;
+      }
+      _showConnectionFailure();
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Unable to send connection request.')),
-        );
+      if (!mounted || generation != _readGeneration) return;
+      _showConnectionFailure();
     } finally {
       _connecting.remove(targetProfileId);
     }
+  }
+
+  void _showConnectionFailure() {
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Unable to send connection request.')),
+      );
   }
 
   @override

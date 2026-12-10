@@ -14,6 +14,8 @@ class HobbiesFlightPointsHistoryScreen extends StatefulWidget {
   final String? errorMessage;
   final VoidCallback? onRetry;
   final VoidCallback? onLoadMore;
+  final bool isLoadingMore;
+  final VoidCallback? onRefresh;
 
   const HobbiesFlightPointsHistoryScreen({
     super.key,
@@ -22,6 +24,8 @@ class HobbiesFlightPointsHistoryScreen extends StatefulWidget {
     this.errorMessage,
     this.onRetry,
     this.onLoadMore,
+    this.isLoadingMore = false,
+    this.onRefresh,
   });
 
   @override
@@ -90,6 +94,15 @@ class _HobbiesFlightPointsHistoryScreenState
   Widget build(BuildContext context) {
     return AndrilHobbiesScaffold(
       title: 'Points Ledger',
+      actions: widget.onRefresh == null
+          ? null
+          : [
+              IconButton(
+                tooltip: 'Refresh Flight Points history',
+                onPressed: widget.onRefresh,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
       showWave: true,
       body: _buildBody(context),
     );
@@ -239,7 +252,14 @@ class _HobbiesFlightPointsHistoryScreenState
                   ],
                 ),
               ),
-            if (widget.onLoadMore != null)
+            if (widget.isLoadingMore)
+              const SafeArea(
+                top: false,
+                child: LinearProgressIndicator(
+                  semanticsLabel: 'Loading more Flight Points',
+                ),
+              )
+            else if (widget.onLoadMore != null)
               SafeArea(
                 top: false,
                 child: TextButton(

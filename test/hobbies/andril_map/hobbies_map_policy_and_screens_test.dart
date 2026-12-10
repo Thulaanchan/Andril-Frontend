@@ -182,6 +182,11 @@ void main() {
           ),
         );
         expect(find.byType(HobbiesMapContributionFormScreen), findsOneWidget);
+        expect(
+          find.textContaining('server determines any reward'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('FP on Approval'), findsNothing);
 
         await tester.pumpWidget(
           MaterialApp(
@@ -203,6 +208,8 @@ void main() {
           ),
         );
         expect(find.textContaining('Pending'), findsWidgets);
+        expect(find.textContaining('0 FP'), findsOneWidget);
+        expect(find.textContaining('Expected reward'), findsNothing);
 
         await tester.pumpWidget(
           const MaterialApp(
