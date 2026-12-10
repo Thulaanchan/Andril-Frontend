@@ -219,12 +219,17 @@ class HttpHobbiesCommunityRepository {
     required int expectedRevision,
   }) async {
     final session = _requireAuthorizedSession();
-    return _apiClient.transitionHobbiesConnection(
+    final response = await _apiClient.transitionHobbiesConnection(
       session,
       connectionId,
       action: action,
       expectedRevision: expectedRevision,
     );
+    final dto = _validateConnection(response);
+    if (dto['id'] != connectionId) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return dto;
   }
 
   static Map<String, Object?> _validateConnection(Map<String, Object?> dto) {
