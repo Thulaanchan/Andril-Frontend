@@ -2722,6 +2722,46 @@ class AndrilApiClient {
     return Map<String, Object?>.unmodifiable(raw);
   }
 
+  /// Resolves a server-authorized direct Social or Hobbies conversation. The
+  /// caller-supplied UUID is only a proposed id; backend relationship checks
+  /// remain authoritative.
+  Future<Map<String, Object?>> createDirectChatConversation(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String peerProfileId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    if (module == NotificationModuleWireValue.learning) {
+      throw const HandoffFailure(HandoffIssue.forbidden);
+    }
+    _validateNotificationId(conversationId);
+    _validateNotificationId(peerProfileId);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/chat/conversations',
+      session,
+      body: {
+        'module': module.value,
+        'conversationId': conversationId,
+        'peerProfileId': peerProfileId,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['module'] != module.value ||
+        raw['conversationId'] != conversationId) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
   /// Reads persisted chat messages for an authorized module conversation.
   Future<List<Object?>> readChatMessages(
     BackendSession session, {
@@ -2758,13 +2798,15 @@ class AndrilApiClient {
     return List<Object?>.unmodifiable(raw);
   }
 
-  /// Sends a text message to an authorized module conversation. MoodTone stays null.
+  /// Sends a text message to an authorized module conversation. Non-null
+  /// MoodTone is restricted to Social and remains subject to server vocabulary.
   Future<Map<String, Object?>> sendChatTextMessage(
     BackendSession session, {
     required NotificationModuleWireValue module,
     required String conversationId,
     required String messageId,
     required String text,
+    String? moodTone,
     required VoidCallback authorizeAccess,
   }) async {
     void authorize() =>
@@ -2775,6 +2817,12 @@ class AndrilApiClient {
     if (text.trim().isEmpty || text.length > 4000) {
       throw const HandoffFailure(HandoffIssue.badRequest);
     }
+    if (moodTone != null &&
+        (module != NotificationModuleWireValue.social ||
+            moodTone.isEmpty ||
+            moodTone.length > 64)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
     final sent = await _send(
       'POST',
       '/api/v1/communication/chat/conversations/$conversationId/messages',
@@ -2783,7 +2831,7 @@ class AndrilApiClient {
         'module': module.value,
         'messageId': messageId,
         'text': text,
-        'moodTone': null,
+        'moodTone': moodTone,
       },
       headers: const {'Cache-Control': 'no-store'},
       authorize: authorize,
@@ -2802,6 +2850,7 @@ class AndrilApiClient {
             conversationId.toLowerCase() ||
         raw['messageId'] is! String ||
         raw['text'] != text ||
+        (raw['moodTone'] != moodTone) ||
         raw['createdAtUtc'] is! String) {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
     }
@@ -2859,6 +2908,261 @@ class AndrilApiClient {
       'status': raw['status'],
       'version': raw['version'],
     });
+  }
+
+  /// Lists only the authenticated caller's currently ringing calls in the
+  /// active module profile. The opaque cursor is returned unchanged and is
+  /// never persisted by the client.
+  Future<List<Map<String, Object?>>> listIncomingCalls(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    int limit = 25,
+    String? cursor,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    if (limit < 1 || limit > 100 || (cursor != null && cursor.length > 2048)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final sent = await _send(
+      'GET',
+      '/api/v1/communication/calls/incoming',
+      session,
+      query: {
+        'module': module.value,
+        'limit': '$limit',
+        if (cursor != null) 'cursor': cursor,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['items'] is! List<Object?> ||
+        (raw['nextCursor'] != null && raw['nextCursor'] is! String)) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final items = <Map<String, Object?>>[];
+    for (final value in raw['items'] as List<Object?>) {
+      if (value is! Map<String, Object?> ||
+          value['callId'] is! String ||
+          value['conversationId'] is! String ||
+          value['module'] != module.value ||
+          !const {'audio', 'video'}.contains(value['callType']) ||
+          value['status'] != 'ringing' ||
+          value['version'] is! int ||
+          (value['version'] as int) < 1 ||
+          value['updatedAtUtc'] is! String ||
+          DateTime.tryParse(value['updatedAtUtc'] as String)?.isUtc != true) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+      _validateNotificationId(value['callId'] as String);
+      _validateNotificationId(value['conversationId'] as String);
+      items.add(Map<String, Object?>.unmodifiable(value));
+    }
+    return List<Map<String, Object?>>.unmodifiable(items);
+  }
+
+  Future<Map<String, Object?>> createLiveStream(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String idempotencyKey,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(idempotencyKey);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/streams',
+      session,
+      body: {
+        'module': module.value,
+        'conversationId': conversationId,
+        'idempotencyKey': idempotencyKey,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    if (sent.response.statusCode != 201) {
+      _interpretNotificationJson(sent.response, expectList: false);
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final raw = _object(sent.response.data);
+    if (raw == null ||
+        raw['streamId'] is! String ||
+        raw['module'] != module.value ||
+        raw['conversationId'] != conversationId ||
+        raw['status'] != 'pending' ||
+        raw['version'] is! int ||
+        (raw['version'] as int) < 1 ||
+        raw['expiresAtUtc'] is! String ||
+        DateTime.tryParse(raw['expiresAtUtc'] as String)?.isUtc != true) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    _validateNotificationId(raw['streamId'] as String);
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  Future<Map<String, Object?>> getLiveStream(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String streamId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(streamId);
+    final sent = await _send(
+      'GET',
+      '/api/v1/communication/streams/$streamId',
+      session,
+      query: {'module': module.value, 'conversationId': conversationId},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['streamId'] != streamId ||
+        raw['module'] != module.value ||
+        raw['conversationId'] != conversationId ||
+        raw['hostProfileId'] is! String ||
+        raw['status'] is! String ||
+        raw['version'] is! int ||
+        (raw['version'] as int) < 1 ||
+        raw['expiresAtUtc'] is! String ||
+        DateTime.tryParse(raw['expiresAtUtc'] as String)?.isUtc != true) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    _validateNotificationId(raw['hostProfileId'] as String);
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  Future<Map<String, Object?>> transitionLiveStream(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String streamId,
+    required int expectedVersion,
+    required bool start,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(streamId);
+    if (expectedVersion < 1)
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/streams/$streamId/${start ? 'start' : 'end'}',
+      session,
+      body: {
+        'module': module.value,
+        'conversationId': conversationId,
+        'expectedVersion': expectedVersion,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    final status = start ? 'live' : 'ended';
+    if (raw is! Map<String, Object?> ||
+        raw['streamId'] != streamId ||
+        raw['status'] != status ||
+        raw['version'] is! int ||
+        (raw['version'] as int) < expectedVersion) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  Future<Map<String, Object?>> joinLiveStream(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String streamId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(streamId);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/streams/$streamId/join',
+      session,
+      body: {'module': module.value, 'conversationId': conversationId},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: false);
+    if (raw is! Map<String, Object?> ||
+        raw['rtcEndpoint'] is! String ||
+        raw['roomName'] is! String ||
+        raw['identity'] is! String ||
+        raw['token'] is! String ||
+        raw['expiresAtUtc'] is! String ||
+        !const {'host', 'viewer'}.contains(raw['role'])) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final endpoint = Uri.tryParse(raw['rtcEndpoint'] as String);
+    final expiry = DateTime.tryParse(raw['expiresAtUtc'] as String);
+    if (endpoint == null ||
+        endpoint.scheme != 'wss' ||
+        endpoint.host.isEmpty ||
+        endpoint.userInfo.isNotEmpty ||
+        endpoint.hasFragment ||
+        (raw['roomName'] as String).isEmpty ||
+        (raw['token'] as String).isEmpty ||
+        expiry == null ||
+        !expiry.isUtc ||
+        !expiry.isAfter(DateTime.now().toUtc())) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return Map<String, Object?>.unmodifiable(raw);
+  }
+
+  Future<void> leaveLiveStream(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String conversationId,
+    required String streamId,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(conversationId);
+    _validateNotificationId(streamId);
+    final sent = await _send(
+      'POST',
+      '/api/v1/communication/streams/$streamId/leave',
+      session,
+      body: {'module': module.value, 'conversationId': conversationId},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    if (sent.response.statusCode != 204) {
+      _interpretNotificationJson(sent.response, expectList: false);
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
   }
 
   Future<Map<String, Object?>> getCallSession(
@@ -4617,6 +4921,13 @@ class AndrilApiClient {
         raw['kind'] != 'Gift' ||
         raw['coins'] is! int ||
         (raw['coins'] as int) < 1 ||
+        !const {
+          'pending',
+          'delivering',
+          'delivered',
+          'retryable_failure',
+          'reconciliation_required',
+        }.contains(raw['deliveryState']) ||
         raw['acceptedAt'] is! String ||
         DateTime.tryParse(raw['acceptedAt'] as String)?.isUtc != true) {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
