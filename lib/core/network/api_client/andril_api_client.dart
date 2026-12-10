@@ -4416,6 +4416,98 @@ class AndrilApiClient {
     _interpret(path, sent.response, isMeEndpoint: false);
   }
 
+  /// Sends a private JPEG to the Map service. The receipt identifies the
+  /// reservation and is not a contribution submission reference.
+  Future<({String mediaId, String captureChallenge, DateTime expiresAtUtc})>
+  uploadHobbiesMapCapturePhoto(
+    BackendSession session, {
+    required String captureSessionId,
+    required String attractionId,
+    required Uint8List jpeg,
+  }) async {
+    _validateNotificationId(captureSessionId);
+    _validateNotificationId(attractionId);
+    if (jpeg.isEmpty) throw const HandoffFailure(HandoffIssue.badRequest);
+    final path = '/api/v1/hobbies/map/capture-sessions/$captureSessionId/photos';
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send(
+      'POST',
+      path,
+      session,
+      query: {'attractionId': attractionId},
+      binaryBody: jpeg,
+      headers: {'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final dto = _interpret(path, sent.response, isMeEndpoint: false);
+    final id = dto['mediaId'];
+    final challenge = dto['captureChallenge'];
+    final expiry = dto['uploadExpiresAtUtc'];
+    final expiresAt = expiry is String ? DateTime.tryParse(expiry) : null;
+    if (sent.response.statusCode != 200 ||
+        id is! String ||
+        !_socialProfileId.hasMatch(id) ||
+        id == '00000000-0000-0000-0000-000000000000' ||
+        challenge is! String ||
+        !_socialProfileId.hasMatch(challenge) ||
+        challenge == '00000000-0000-0000-0000-000000000000' ||
+        expiresAt == null ||
+        !expiresAt.isUtc) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return (mediaId: id, captureChallenge: challenge, expiresAtUtc: expiresAt);
+  }
+
+  /// Asks the server to verify the reserved photo. A successful response
+  /// acknowledges verification only and carries no storage reference.
+  Future<void> completeHobbiesMapCapturePhoto(
+    BackendSession session, {
+    required String captureSessionId,
+    required String attractionId,
+    required String mediaId,
+  }) => _mutateHobbiesMapCapturePhoto(
+    session, captureSessionId, attractionId, mediaId,
+    complete: true,
+  );
+
+  Future<void> deleteUncommittedHobbiesMapCapturePhoto(
+    BackendSession session, {
+    required String captureSessionId,
+    required String attractionId,
+    required String mediaId,
+  }) => _mutateHobbiesMapCapturePhoto(
+    session, captureSessionId, attractionId, mediaId,
+    complete: false,
+  );
+
+  Future<void> _mutateHobbiesMapCapturePhoto(
+    BackendSession session,
+    String captureSessionId,
+    String attractionId,
+    String mediaId, {
+    required bool complete,
+  }) async {
+    _validateNotificationId(captureSessionId);
+    _validateNotificationId(attractionId);
+    _validateNotificationId(mediaId);
+    final path = '/api/v1/hobbies/map/capture-sessions/$captureSessionId'
+        '/photos/$mediaId${complete ? '/complete' : ''}';
+    void authorize() => _authorizeHobbies(session);
+    final sent = await _send(
+      complete ? 'POST' : 'DELETE',
+      path,
+      session,
+      query: {'attractionId': attractionId},
+      headers: {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    if (sent.response.statusCode == 204) return;
+    _interpret(path, sent.response, isMeEndpoint: false);
+    throw const HandoffFailure(HandoffIssue.invalidResponse);
+  }
+
   /// Discovers Map attractions (`GET /api/v1/hobbies/map/attractions`).
   Future<List<Map<String, Object?>>> listHobbiesMapAttractions(
     BackendSession session, {
@@ -4473,11 +4565,10 @@ class AndrilApiClient {
     const headers = {'Cache-Control': 'no-store'};
     void authorize() => _authorizeHobbies(session);
 
-    return _sendAndInterpret(
+    final sent = await _send(
       'POST',
       path,
       session,
-      isMeEndpoint: false,
       body: <String, Object?>{
         'attractionId': attractionId,
         'captureSessionId': captureSessionId,
@@ -4491,6 +4582,17 @@ class AndrilApiClient {
       headers: headers,
       authorize: authorize,
     );
+    authorize();
+    final dto = _interpret(path, sent.response, isMeEndpoint: false);
+    final id = dto['contributionId'];
+    if (sent.response.statusCode != 200 ||
+        !const {'Created', 'ExistingAuthorized'}.contains(dto['outcome']) ||
+        id is! String ||
+        !_socialProfileId.hasMatch(id) ||
+        id == '00000000-0000-0000-0000-000000000000') {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return dto;
   }
 
   /// Reads owner moderation status for a Map contribution
