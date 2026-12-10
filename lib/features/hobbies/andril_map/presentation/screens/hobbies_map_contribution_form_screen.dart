@@ -138,9 +138,10 @@ class _HobbiesMapContributionFormScreenState
         ? HobbiesMapContributionPolicy.combinedFirstExplorerFlightPoints
         : HobbiesMapContributionPolicy.baseApprovalFlightPoints;
 
-    return AndrilHobbiesScaffold(
+    final form = AndrilHobbiesScaffold(
       title: 'Review Contribution',
       showWave: true,
+      showBackButton: !_submitting,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -216,6 +217,7 @@ class _HobbiesMapContributionFormScreenState
             TextField(
               key: const Key('hobbies_map_form_caption_field'),
               controller: _captionController,
+              readOnly: _submitting,
               maxLength: widget.maxCaptionLength,
               maxLines: 3,
               decoration: InputDecoration(
@@ -290,5 +292,6 @@ class _HobbiesMapContributionFormScreenState
         ),
       ),
     );
+    return PopScope(canPop: !_submitting, child: form);
   }
 }
