@@ -24,11 +24,15 @@ import 'topic_gap_explanation_screen.dart';
 class MyGrowthDashboardScreen extends StatefulWidget {
   final LearningGrowthViewModel viewModel;
   final PreferredSizeWidget? appBar;
+  final VoidCallback? onOpenTopicGaps;
+  final VoidCallback? onOpenMentorship;
 
   const MyGrowthDashboardScreen({
     super.key,
     required this.viewModel,
     this.appBar,
+    this.onOpenTopicGaps,
+    this.onOpenMentorship,
   });
 
   @override
@@ -1122,6 +1126,10 @@ class _MyGrowthDashboardScreenState extends State<MyGrowthDashboardScreen>
             child: OutlinedButton.icon(
               key: const ValueKey('btn_view_topic_gaps'),
               onPressed: () {
+                if (widget.onOpenTopicGaps case final open?) {
+                  open();
+                  return;
+                }
                 final topicGapViewModel = LearningTopicGapViewModel(
                   repository: widget.viewModel.repository,
                   sessionController: widget.viewModel.sessionController,
@@ -1206,6 +1214,10 @@ class _MyGrowthDashboardScreenState extends State<MyGrowthDashboardScreen>
             child: ElevatedButton.icon(
               key: const ValueKey('btn_open_mentorship_hub'),
               onPressed: () {
+                if (widget.onOpenMentorship case final open?) {
+                  open();
+                  return;
+                }
                 final mentorshipViewModel = LearningMentorshipViewModel(
                   repository: widget.viewModel.repository,
                   sessionController: widget.viewModel.sessionController,

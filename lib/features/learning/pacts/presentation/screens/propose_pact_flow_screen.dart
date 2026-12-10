@@ -257,10 +257,10 @@ class _ProposePactFlowScreenState extends State<ProposePactFlowScreen> {
               const Icon(Icons.check, size: 14, color: Color(0xFF15803D)),
               const SizedBox(width: 4.0),
             ],
-            FittedBox(
-              fit: BoxFit.scaleDown,
+            Flexible(
               child: Text(
                 label,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,

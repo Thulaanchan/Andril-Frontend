@@ -203,8 +203,10 @@ class LearningPactCard extends StatelessWidget {
             if (pact.commitments.isNotEmpty &&
                 (pact.isActive || pact.isCompleted)) ...[
               const SizedBox(height: 12.0),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
                   Text(
                     '${pact.completedCommitmentsCount} of ${pact.commitments.length} Milestones',
