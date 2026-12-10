@@ -18,9 +18,12 @@ class SocialConnectionsScreen extends StatefulWidget {
   final SocialRelationshipViewModel viewModel;
   final ValueChanged<SocialCandidate>? onViewProfile;
   final ValueChanged<String>? onOpenChat;
-  final Future<void> Function(SocialRelationshipListEntry)? onPrepareConversation;
+  final Future<void> Function(SocialRelationshipListEntry)?
+  onPrepareConversation;
   final VoidCallback? onExplore;
   final VoidCallback? onOpenMatchHistory;
+  final VoidCallback? onOpenSentLikes;
+  final Future<void> Function()? onRevoked;
 
   const SocialConnectionsScreen({
     super.key,
@@ -30,6 +33,8 @@ class SocialConnectionsScreen extends StatefulWidget {
     this.onPrepareConversation,
     this.onExplore,
     this.onOpenMatchHistory,
+    this.onOpenSentLikes,
+    this.onRevoked,
   });
 
   @override
@@ -90,6 +95,12 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
       title: 'My Connections',
       subtitle: 'Your matches and interest history.',
       actions: [
+        if (widget.onOpenSentLikes != null)
+          IconButton(
+            icon: const Icon(Icons.favorite_border_rounded),
+            tooltip: 'Sent Likes',
+            onPressed: widget.onOpenSentLikes,
+          ),
         if (widget.onOpenMatchHistory != null)
           IconButton(
             icon: const Icon(Icons.history_rounded),
@@ -99,8 +110,9 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
         IconButton(
           icon: const Icon(Icons.refresh_rounded),
           tooltip: 'Refresh',
-          onPressed:
-              vm.isLoading ? null : () => vm.loadConnections(refresh: true),
+          onPressed: vm.isLoading
+              ? null
+              : () => vm.loadConnections(refresh: true),
         ),
       ],
       body: Column(
@@ -127,17 +139,23 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
 
   Future<void> _prepareConversation(SocialRelationshipListEntry entry) async {
     final vm = widget.viewModel;
-    if (_preparingConversation || vm.isLoading || !vm.hasMinimalListAccess ||
-        vm.isOperationInProgress(entry.profileId) || entry.matchId == null ||
+    if (_preparingConversation ||
+        vm.isLoading ||
+        !vm.hasMinimalListAccess ||
+        vm.isOperationInProgress(entry.profileId) ||
+        entry.matchId == null ||
         !vm.minimalEntries(mutual: true).contains(entry) ||
-        widget.onPrepareConversation == null) return;
+        widget.onPrepareConversation == null)
+      return;
     setState(() => _preparingConversation = true);
     try {
       await widget.onPrepareConversation!(entry);
     } catch (_) {
       if (mounted && vm.hasMinimalListAccess) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Conversation access could not be verified.')),
+          const SnackBar(
+            content: Text('Conversation access could not be verified.'),
+          ),
         );
       }
     } finally {
@@ -153,7 +171,8 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
     if (!vm.hasMinimalListAccess || vm.isAccessDenied) {
       return _buildAccessDeniedState(theme, vm);
     }
-    if (vm.isServiceUnavailable) return _buildServiceUnavailableState(theme, vm);
+    if (vm.isServiceUnavailable)
+      return _buildServiceUnavailableState(theme, vm);
     if (vm.status == SocialRelationshipViewStatus.error) {
       return _buildErrorState(theme, vm);
     }
@@ -161,16 +180,19 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
     final entries = vm.minimalEntries(mutual: true);
     final hasNext = vm.hasNextMinimalPage(mutual: true);
     if (entries.isEmpty && !hasNext) return _buildEmptyState(theme);
-    final filtered = entries.where((entry) =>
-        entry.displayName.toLowerCase().contains(_searchQuery));
+    final filtered = entries.where(
+      (entry) => entry.displayName.toLowerCase().contains(_searchQuery),
+    );
     return RefreshIndicator(
       onRefresh: () => vm.loadConnections(refresh: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('Mutual matches',
-              style: SocialPrototypeTypography.sectionTitle),
+          const Text(
+            'Mutual matches',
+            style: SocialPrototypeTypography.sectionTitle,
+          ),
           const SizedBox(height: 8),
           for (final entry in filtered)
             Padding(
@@ -187,23 +209,26 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
                             const Text('Mutual match'),
                             TextButton(
                               key: Key('prepare_match_' + entry.profileId),
-                              onPressed: _preparingConversation ||
-                                  vm.isOperationInProgress(entry.profileId)
-                                  ? null : () => _prepareConversation(entry),
+                              onPressed:
+                                  _preparingConversation ||
+                                      vm.isOperationInProgress(entry.profileId)
+                                  ? null
+                                  : () => _prepareConversation(entry),
                               child: const Text('Open conversation'),
                             ),
                           ],
                         ),
                   trailing: TextButton(
-                    onPressed: _preparingConversation || vm.isOperationInProgress(entry.profileId)
+                    onPressed:
+                        _preparingConversation ||
+                            vm.isOperationInProgress(entry.profileId)
                         ? null
                         : () => SocialUnmatchConfirmationModal.show(
-                              context,
-                              targetName: entry.displayName,
-                              onConfirmUnmatch: () => vm.revokeConnection(
-                                targetProfileId: entry.profileId,
-                              ),
-                            ),
+                            context,
+                            targetName: entry.displayName,
+                            onConfirmUnmatch: () =>
+                                _revoke(vm, entry.profileId),
+                          ),
                     child: const Text('Unmatch'),
                   ),
                 ),
@@ -222,7 +247,9 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
   }
 
   Widget _buildCategoryFilterBar(
-      ThemeData theme, SocialRelationshipViewModel vm) {
+    ThemeData theme,
+    SocialRelationshipViewModel vm,
+  ) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -256,8 +283,10 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
         decoration: InputDecoration(
           hintText: 'Search connections...',
           prefixIcon: const Icon(Icons.search),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 10,
+          ),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           isDense: true,
         ),
@@ -458,8 +487,10 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(candidate.displayName,
-                    style: SocialPrototypeTypography.cardTitle),
+                Text(
+                  candidate.displayName,
+                  style: SocialPrototypeTypography.cardTitle,
+                ),
                 const SizedBox(height: 5),
                 const Text(
                   'Interest sent  •  No chat access',
@@ -473,6 +504,12 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
     );
   }
 
+  Future<void> _revoke(SocialRelationshipViewModel vm, String id) async {
+    if (await vm.revokeConnection(targetProfileId: id) && mounted) {
+      await widget.onRevoked?.call();
+    }
+  }
+
   void _showUnmatchConfirmation(
     BuildContext context,
     SocialRelationship rel,
@@ -481,9 +518,7 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
     SocialUnmatchConfirmationModal.show(
       context,
       targetName: rel.displayName,
-      onConfirmUnmatch: () => vm.revokeConnection(
-        targetProfileId: rel.targetProfileId,
-      ),
+      onConfirmUnmatch: () => _revoke(vm, rel.targetProfileId),
     );
   }
 
@@ -529,7 +564,9 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
   }
 
   Widget _buildAccessDeniedState(
-      ThemeData theme, SocialRelationshipViewModel vm) {
+    ThemeData theme,
+    SocialRelationshipViewModel vm,
+  ) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -566,8 +603,11 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.cloud_off_outlined,
-                size: 56, color: theme.colorScheme.secondary),
+            Icon(
+              Icons.cloud_off_outlined,
+              size: 56,
+              color: theme.colorScheme.secondary,
+            ),
             const SizedBox(height: 16),
             Text('Service Preparing', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -598,8 +638,10 @@ class _SocialConnectionsScreenState extends State<SocialConnectionsScreen> {
             const SizedBox(height: 16),
             Text('Something Went Wrong', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(vm.errorMessage ?? 'An unexpected error occurred.',
-                textAlign: TextAlign.center),
+            Text(
+              vm.errorMessage ?? 'An unexpected error occurred.',
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => vm.loadConnections(refresh: true),

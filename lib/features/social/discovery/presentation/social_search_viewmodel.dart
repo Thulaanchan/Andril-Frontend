@@ -67,7 +67,8 @@ class SocialSearchViewModel extends ChangeNotifier {
   bool get isReady => _status == SocialSearchViewStatus.ready;
   bool get isEmpty => _status == SocialSearchViewStatus.empty;
   bool get isAccessDenied => _status == SocialSearchViewStatus.accessDenied;
-  bool get isServiceUnavailable => _status == SocialSearchViewStatus.serviceUnavailable;
+  bool get isServiceUnavailable =>
+      _status == SocialSearchViewStatus.serviceUnavailable;
   bool get isError => _status == SocialSearchViewStatus.error;
 
   /// Evaluates current authoritative access to Social Search.
@@ -106,7 +107,8 @@ class SocialSearchViewModel extends ChangeNotifier {
     if (!isAuthorized) {
       _clearPrivateSearch();
       _status = SocialSearchViewStatus.accessDenied;
-      _errorMessage = 'Authoritative Social eligibility evidence and opt-in are required.';
+      _errorMessage =
+          'Authoritative Social eligibility evidence and opt-in are required.';
       notifyListeners();
       return;
     }
@@ -133,7 +135,9 @@ class SocialSearchViewModel extends ChangeNotifier {
     }
 
     // Verify candidate source ownership / session scope
-    if (sourceSessionSubject != null && currentSubject != null && sourceSessionSubject != currentSubject) {
+    if (sourceSessionSubject != null &&
+        currentSubject != null &&
+        sourceSessionSubject != currentSubject) {
       _clearPrivateSearch();
       _status = SocialSearchViewStatus.accessDenied;
       _errorMessage = 'Cross-session candidate source is rejected.';
@@ -152,15 +156,21 @@ class SocialSearchViewModel extends ChangeNotifier {
 
       final normalizedQuery = trimmed.toLowerCase();
       final filtered = candidateSource.where((c) {
-        if (c.age < 18 || c.id.trim().isEmpty || c.displayName.trim().isEmpty) return false;
+        if ((c.age ?? 0) < 18 ||
+            c.id.trim().isEmpty ||
+            c.displayName.trim().isEmpty) return false;
         final nameMatch = c.displayName.toLowerCase().contains(normalizedQuery);
-        final bioMatch = c.biography?.toLowerCase().contains(normalizedQuery) ?? false;
-        final interestMatch = c.interests.any((i) => i.toLowerCase().contains(normalizedQuery));
+        final bioMatch =
+            c.biography?.toLowerCase().contains(normalizedQuery) ?? false;
+        final interestMatch =
+            c.interests.any((i) => i.toLowerCase().contains(normalizedQuery));
         return nameMatch || bioMatch || interestMatch;
       }).toList(growable: false);
 
       _results = List.unmodifiable(filtered);
-      _status = _results.isEmpty ? SocialSearchViewStatus.empty : SocialSearchViewStatus.ready;
+      _status = _results.isEmpty
+          ? SocialSearchViewStatus.empty
+          : SocialSearchViewStatus.ready;
       _errorMessage = null;
     } catch (_) {
       if (_disposed || queryId != _activeQueryId) return;
@@ -221,5 +231,6 @@ class SocialSearchViewModel extends ChangeNotifier {
   }
 
   @override
-  String toString() => 'SocialSearchViewModel(status: ${_status.name}, resultsCount: ${_results.length})';
+  String toString() =>
+      'SocialSearchViewModel(status: ${_status.name}, resultsCount: ${_results.length})';
 }

@@ -40,7 +40,34 @@ enum SocialEndpoint {
     'POST',
     '/api/v1/social/questionnaires/responses',
   ),
-  myQuestionnaireResponse('GET', '/api/v1/social/questionnaires/responses/me');
+  myQuestionnaireResponse('GET', '/api/v1/social/questionnaires/responses/me'),
+  explore('GET', '/api/v1/social/explore'),
+  location('PUT', '/api/v1/social/location'),
+  withdrawLocation('DELETE', '/api/v1/social/location'),
+  interest('POST', '/api/v1/social/relationships/interest'),
+  status('GET', '/api/v1/social/relationships/{id}/status'),
+  sentLikes('GET', '/api/v1/social/relationships/sent-likes'),
+  connections('GET', '/api/v1/social/relationships/mutual-connections'),
+  revoke('POST', '/api/v1/social/relationships/{id}/revoke'),
+  block('PUT', '/api/v1/social/safety/blocks/{id}'),
+  unblock('DELETE', '/api/v1/social/safety/blocks/{id}'),
+  interestsCatalogue('GET', '/api/v1/social/matching/interests/catalogue'),
+  interests('GET', '/api/v1/social/matching/interests/me'),
+  saveInterests('PUT', '/api/v1/social/matching/interests/me'),
+  matchingPreferences('PUT', '/api/v1/social/matching/preferences'),
+  personality('GET', '/api/v1/social/matching/personality/me'),
+  partnerPreferences('PUT', '/api/v1/social/matching/personality/preferences'),
+  confirmPersonality('PUT', '/api/v1/social/matching/personality/confirmation'),
+  zoneDiscovery('GET', '/api/v1/groups/discover'),
+  zoneDetails('GET', '/api/v1/groups/{id}'),
+  zoneCreate('POST', '/api/v1/groups'),
+  zoneConfiguration('PUT', '/api/v1/groups/{id}/configuration'),
+  zoneParticipation('GET', '/api/v1/groups/{id}/participation/me'),
+  zoneJoin('POST', '/api/v1/groups/{id}/join-requests'),
+  zoneCancel('POST', '/api/v1/groups/{id}/join-requests/cancel'),
+  zoneAdmissions('GET', '/api/v1/groups/{id}/admissions'),
+  zoneDecide('POST', '/api/v1/groups/{id}/admissions'),
+  zoneLeave('POST', '/api/v1/groups/{id}/leave');
 
   const SocialEndpoint(this.method, this.path);
   final String method;
@@ -443,20 +470,90 @@ class AndrilApiClient {
     return decoded;
   }
 
+  /// Fixed Social endpoints only. Caller-supplied IDs are validated and scoped
+  /// authorization callbacks are rechecked during dispatch and after responses.
   Future<Map<String, Object?>> requestSocial(
     SocialEndpoint endpoint,
     BackendSession session, {
     Object? body,
+    String? id,
+    Map<String, String>? query,
     VoidCallback? authorizeAccess,
   }) => _sendAndInterpret(
     endpoint.method,
-    endpoint.path,
+    _socialPath(endpoint, id),
     session,
     isMeEndpoint: false,
     body: body,
+    query: query,
     headers: const {'Cache-Control': 'no-store'},
     authorize: authorizeAccess,
+    acceptCreated: endpoint == SocialEndpoint.zoneCreate,
   );
+
+  /// Reads only JSON arrays from fixed Social GET endpoints. A 401 may refresh
+  /// once and replay this read; writes are never replayed automatically.
+  Future<List<Object?>> requestSocialList(
+    SocialEndpoint endpoint,
+    BackendSession session, {
+    String? id,
+    Map<String, String>? query,
+    required VoidCallback authorizeAccess,
+  }) async {
+    if (endpoint.method != 'GET') {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    final path = _socialPath(endpoint, id);
+    void authorize() => _authorizeSocialSafety(session, authorizeAccess);
+    authorize();
+    final first = await _send(
+      'GET',
+      path,
+      session,
+      query: query,
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    var response = first.response;
+    if (response.statusCode == 401) {
+      final current = _credential(session);
+      if (current.accessToken == first.credential.accessToken) {
+        await _refreshOnce(session, current);
+      }
+      final replacement = _credential(session);
+      if (replacement.accessToken != first.credential.accessToken) {
+        response = (await _send(
+          'GET',
+          path,
+          session,
+          query: query,
+          headers: const {'Cache-Control': 'no-store'},
+          authorize: authorize,
+        )).response;
+      }
+    }
+    authorize();
+    final raw = _interpretNotificationJson(response, expectList: true);
+    if (raw is! List<Object?>) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    return List<Object?>.unmodifiable(raw);
+  }
+
+  static String _socialPath(SocialEndpoint endpoint, String? id) {
+    if (!endpoint.path.contains('{id}')) {
+      if (id != null) throw const HandoffFailure(HandoffIssue.badRequest);
+      return endpoint.path;
+    }
+    if (id == null ||
+        !RegExp(
+          r'^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
+        ).hasMatch(id) ||
+        id == '00000000-0000-0000-0000-000000000000') {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    return endpoint.path.replaceFirst('{id}', id);
+  }
 
   /// Verified opt-in Hobbies owner Gallery metadata collection. No caller-supplied
   /// profile, module, URL or credential overrides. A 404/503 is unavailable, not empty.
@@ -3800,6 +3897,7 @@ class AndrilApiClient {
     Map<String, String>? headers,
     Map<String, String>? query,
     VoidCallback? authorize,
+    bool acceptCreated = false,
   }) async {
     final initial = await _send(
       method,
@@ -3833,7 +3931,12 @@ class AndrilApiClient {
       }
     }
     authorize?.call();
-    return _interpret(path, response, isMeEndpoint: isMeEndpoint);
+    return _interpret(
+      path,
+      response,
+      isMeEndpoint: isMeEndpoint,
+      acceptCreated: acceptCreated,
+    );
   }
 
   Future<void> _refreshOnce(
@@ -3907,6 +4010,7 @@ class AndrilApiClient {
     String path,
     Response<String> response, {
     required bool isMeEndpoint,
+    bool acceptCreated = false,
   }) {
     final status = response.statusCode;
     final contentTypes = response.headers['content-type'];
@@ -3914,7 +4018,9 @@ class AndrilApiClient {
         ? contentTypes!.single.split(';').first.trim().toLowerCase()
         : null;
     final json = _object(response.data);
-    if (status == 200 && mediaType == 'application/json' && json != null) {
+    if ((status == 200 || (acceptCreated && status == 201)) &&
+        mediaType == 'application/json' &&
+        json != null) {
       return json;
     }
     if (status == 204) {

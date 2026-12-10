@@ -42,16 +42,17 @@ class SocialMutualMatchScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildConfirmedMatch(
-    BuildContext context,
-    SocialCandidate candidate,
-  ) {
+  Widget _buildConfirmedMatch(BuildContext context, SocialCandidate candidate) {
     final name = candidate.displayName;
     final photoUrl = candidate.primaryPhotoUrl;
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
-          20, 0, 20, 24 + MediaQuery.paddingOf(context).bottom),
+        20,
+        0,
+        20,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -133,15 +134,15 @@ class SocialMutualMatchScreen extends StatelessWidget {
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) =>
                                           const ColoredBox(
-                                        color:
-                                            SocialPrototypeColors.lavenderTint,
-                                        child: Icon(
-                                          Icons.person_outline_rounded,
-                                          size: 42,
-                                          color: SocialPrototypeColors
-                                              .primaryPurple,
-                                        ),
-                                      ),
+                                            color: SocialPrototypeColors
+                                                .lavenderTint,
+                                            child: Icon(
+                                              Icons.person_outline_rounded,
+                                              size: 42,
+                                              color: SocialPrototypeColors
+                                                  .primaryPurple,
+                                            ),
+                                          ),
                                     ),
                             ),
                           ),
@@ -214,8 +215,9 @@ class SocialMutualMatchScreen extends StatelessWidget {
             child: FilledButton(
               key: const Key('send_message_button'),
               onPressed: () {
-                if (communicationBoundary != null &&
-                    communicationEvidence != null &&
+                if (onSendMessage == null ||
+                    communicationBoundary == null ||
+                    communicationEvidence == null ||
                     !communicationBoundary!.canInitiateCommunication(
                       communicationEvidence,
                     )) {
@@ -228,7 +230,7 @@ class SocialMutualMatchScreen extends StatelessWidget {
                   );
                   return;
                 }
-                onSendMessage?.call(relationship);
+                onSendMessage!(relationship);
               },
               child: const Text('Start Chat'),
             ),

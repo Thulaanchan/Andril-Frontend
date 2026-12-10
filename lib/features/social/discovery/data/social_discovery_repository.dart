@@ -31,15 +31,15 @@ class DiscoveryResult<T> {
   final bool isSuccess;
 
   const DiscoveryResult.success(this.data)
-      : errorMessage = null,
-        failureType = null,
-        isSuccess = true;
+    : errorMessage = null,
+      failureType = null,
+      isSuccess = true;
 
   const DiscoveryResult.failure({
     required this.errorMessage,
     required this.failureType,
-  })  : data = null,
-        isSuccess = false;
+  }) : data = null,
+       isSuccess = false;
 
   bool get isFailure => !isSuccess;
 }
@@ -69,11 +69,11 @@ class SocialInterestResult {
   }
 
   Map<String, dynamic> toJson() => {
-        'success': success,
-        'matchCreated': matchCreated,
-        if (matchId != null) 'matchId': matchId,
-        'visibleState': visibleState,
-      };
+    'success': success,
+    'matchCreated': matchCreated,
+    if (matchId != null) 'matchId': matchId,
+    'visibleState': visibleState,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -267,14 +267,16 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
         }
         // Explicit projection: no account ID, photo, precise GPS, raw answers
         // or other fields outside the approved ExploreCard contract.
-        cards.add(SocialCandidate(
-          id: id,
-          displayName: name,
-          age: age,
-          approximateDistanceKm: distance as int?,
-          sharedLanguages: languages.cast<String>(),
-          sharedConnectionGoals: goals.cast<String>(),
-        ));
+        cards.add(
+          SocialCandidate(
+            id: id,
+            displayName: name,
+            age: age,
+            approximateDistanceKm: distance as int?,
+            sharedLanguages: languages.cast<String>(),
+            sharedConnectionGoals: goals.cast<String>(),
+          ),
+        );
       }
       return List<SocialCandidate>.unmodifiable(cards);
     });
@@ -284,7 +286,8 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
   Future<DiscoveryResult<SocialInterestResult>> recordInterest({
     required String targetProfileId,
     required bool isPositive,
-  }) => _recordInterest(targetProfileId: targetProfileId, isPositive: isPositive);
+  }) =>
+      _recordInterest(targetProfileId: targetProfileId, isPositive: isPositive);
 
   /// Called only after the user selects disclosure for this specific Like.
   /// Acknowledgement evidence stays in this operation, never in local storage.
@@ -292,7 +295,8 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
     required String targetProfileId,
     required VoidCallback authorizeDecision,
   }) => _recordInterest(
-    targetProfileId: targetProfileId, isPositive: true,
+    targetProfileId: targetProfileId,
+    isPositive: true,
     authorizeDisclosure: authorizeDecision,
   );
 
@@ -312,11 +316,13 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
         _authorize(owner);
         authorizeDisclosure?.call();
       }
+
       String? acknowledgementId;
       if (authorizeDisclosure != null) {
         authorize();
         final acknowledgement = await client.acknowledgeSocialDisclosure(
-          owner, authorizeAccess: authorize,
+          owner,
+          authorizeAccess: authorize,
         );
         authorize();
         final id = acknowledgement['acknowledgementId'];
@@ -324,9 +330,12 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
         final date = rawDate is String ? DateTime.tryParse(rawDate) : null;
         if (acknowledgement.length != 4 ||
             !_isId(id) ||
-            acknowledgement['policyVersion'] != AndrilApiClient.socialDisclosurePolicy ||
-            acknowledgement['notice'] != AndrilApiClient.socialDisclosureNotice ||
-            date == null || !date.isUtc) {
+            acknowledgement['policyVersion'] !=
+                AndrilApiClient.socialDisclosurePolicy ||
+            acknowledgement['notice'] !=
+                AndrilApiClient.socialDisclosureNotice ||
+            date == null ||
+            !date.isUtc) {
           _invalid();
         }
         acknowledgementId = id as String;
@@ -346,8 +355,12 @@ class SocialDiscoveryRepository implements ISocialDiscoveryRepository {
       if (success != true ||
           created is! bool ||
           state is! String ||
-          !const {'None', 'PendingUnilateral', 'Matched', 'Passed'}
-              .contains(state) ||
+          !const {
+            'None',
+            'PendingUnilateral',
+            'Matched',
+            'Passed',
+          }.contains(state) ||
           !response.containsKey('matchId') ||
           (state == 'Matched' ? !_isId(matchId) : matchId != null) ||
           (created && (!isPositive || state != 'Matched'))) {

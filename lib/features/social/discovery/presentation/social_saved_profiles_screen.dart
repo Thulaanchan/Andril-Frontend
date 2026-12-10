@@ -60,9 +60,7 @@ class SocialSavedProfilesScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: SafeArea(
-        child: _buildBody(context),
-      ),
+      body: SafeArea(child: _buildBody(context)),
     );
   }
 
@@ -73,9 +71,7 @@ class SocialSavedProfilesScreen extends StatelessWidget {
 
     if (isLoading) {
       return const Center(
-        child: CircularProgressIndicator(
-          color: AndrilSocialColors.royalPurple,
-        ),
+        child: CircularProgressIndicator(color: AndrilSocialColors.royalPurple),
       );
     }
 
@@ -131,18 +127,23 @@ class SocialSavedProfilesScreen extends StatelessWidget {
                 itemBuilder: (context, index) {
                   if (index == savedProfiles.length)
                     return Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 24),
-                        child: SizedBox(
-                            height: 50,
-                            child: ElevatedButton(
-                                onPressed: onExploreMore,
-                                style: ElevatedButton.styleFrom(
-                                    backgroundColor:
-                                        SocialPrototypeColors.actionPurple,
-                                    foregroundColor: Colors.white,
-                                    shape: const StadiumBorder()),
-                                child: const Text('Explore people'))));
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 24,
+                      ),
+                      child: SizedBox(
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: onExploreMore,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: SocialPrototypeColors.actionPurple,
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: const Text('Explore people'),
+                        ),
+                      ),
+                    );
                   final candidate = savedProfiles[index];
                   return SocialPrototypeMemberRow(
                     name: '${candidate.displayName}, ${candidate.age}',
@@ -237,7 +238,9 @@ class SocialSavedProfilesScreen extends StatelessWidget {
               'Signed-in module authorization is required to view saved profiles.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 14, color: SocialPrototypeColors.textPrimary),
+                fontSize: 14,
+                color: SocialPrototypeColors.textPrimary,
+              ),
             ),
           ],
         ),
@@ -271,7 +274,9 @@ class SocialSavedProfilesScreen extends StatelessWidget {
               errorMessage ?? 'An error occurred.',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  fontSize: 14, color: SocialPrototypeColors.textPrimary),
+                fontSize: 14,
+                color: SocialPrototypeColors.textPrimary,
+              ),
             ),
           ],
         ),

@@ -63,8 +63,9 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
         IconButton(
           icon: const Icon(Icons.refresh_rounded),
           tooltip: 'Refresh',
-          onPressed:
-              vm.isLoading ? null : () => vm.loadSentLikes(refresh: true),
+          onPressed: vm.isLoading
+              ? null
+              : () => vm.loadSentLikes(refresh: true),
         ),
       ],
       body: _buildBody(context, vm),
@@ -77,7 +78,8 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
       return _stateCard(
         icon: Icons.lock_outline_rounded,
         title: 'Access Restricted',
-        message: vm.errorMessage ??
+        message:
+            vm.errorMessage ??
             'Adult eligibility verification and Social opt-in are required.',
         actionLabel: 'Retry',
         onAction: () => vm.loadSentLikes(refresh: true),
@@ -87,7 +89,8 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
       return _stateCard(
         icon: Icons.cloud_off_outlined,
         title: 'Service Preparing',
-        message: vm.errorMessage ??
+        message:
+            vm.errorMessage ??
             'Sent likes service is currently preparing and unavailable.',
         actionLabel: 'Check Again',
         onAction: () => vm.loadSentLikes(refresh: true),
@@ -114,8 +117,10 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           children: [
-            const Text('Sent Likes',
-                style: SocialPrototypeTypography.sectionTitle),
+            const Text(
+              'Sent Likes',
+              style: SocialPrototypeTypography.sectionTitle,
+            ),
             const SizedBox(height: 12),
             for (final entry in entries)
               Padding(
@@ -245,43 +250,40 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
   }
 
   Widget _emptyState() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.send_outlined,
-                size: 62,
-                color: SocialPrototypeColors.copperAccent,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'No Sent Likes',
-                style: SocialPrototypeTypography.headline,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                "When you like someone's profile, they will appear here while pending their decision.",
-                textAlign: TextAlign.center,
-                style: SocialPrototypeTypography.body,
-              ),
-              if (widget.onExplore != null) ...[
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: widget.onExplore,
-                  child: const Text('Discover People'),
-                ),
-              ],
-              const SizedBox(height: 4),
-              const Text(
-                'Sent Likes',
-                style: SocialPrototypeTypography.caption,
-              ),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.send_outlined,
+            size: 62,
+            color: SocialPrototypeColors.copperAccent,
           ),
-        ),
-      );
+          const SizedBox(height: 16),
+          const Text(
+            'No Sent Likes',
+            style: SocialPrototypeTypography.headline,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            "When you like someone's profile, they will appear here while pending their decision.",
+            textAlign: TextAlign.center,
+            style: SocialPrototypeTypography.body,
+          ),
+          if (widget.onExplore != null) ...[
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: widget.onExplore,
+              child: const Text('Discover People'),
+            ),
+          ],
+          const SizedBox(height: 4),
+          const Text('Sent Likes', style: SocialPrototypeTypography.caption),
+        ],
+      ),
+    ),
+  );
 
   Widget _stateCard({
     required IconData icon,
@@ -289,40 +291,29 @@ class _SocialSentLikesScreenState extends State<SocialSentLikesScreen> {
     required String message,
     required String actionLabel,
     required VoidCallback onAction,
-  }) =>
-      Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: SocialRelationshipPrototypeCard(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 48,
-                  color: SocialPrototypeColors.copperAccent,
-                ),
-                const SizedBox(height: 12),
-                Text(title, style: SocialPrototypeTypography.headline),
-                const SizedBox(height: 8),
-                Text(
-                  message,
-                  textAlign: TextAlign.center,
-                  style: SocialPrototypeTypography.body,
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Sent Likes',
-                  style: SocialPrototypeTypography.caption,
-                ),
-              ],
+  }) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: SocialRelationshipPrototypeCard(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: SocialPrototypeColors.copperAccent),
+            const SizedBox(height: 12),
+            Text(title, style: SocialPrototypeTypography.headline),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: SocialPrototypeTypography.body,
             ),
-          ),
+            const SizedBox(height: 16),
+            OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
+            const SizedBox(height: 4),
+            const Text('Sent Likes', style: SocialPrototypeTypography.caption),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

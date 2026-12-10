@@ -1,3 +1,5 @@
+import '../../../../features/social/zones/group_contracts/live_social_zone_repository.dart';
+import '../../../../features/social/social_http.dart';
 import 'package:flutter/foundation.dart';
 import 'package:andril_mobile/core/constants/app_config.dart';
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
@@ -80,17 +82,20 @@ class SocialDependenciesScope {
     ISocialPreferencesRepository? preferencesRepository,
     AndrilApiClient? apiClient,
     AppConfig? appConfig,
-  })  : _sessionController = sessionController,
-        _isSocialOptedIn = isSocialOptedIn,
-        _accessEvidence = accessEvidence,
-        _accessBoundary = accessBoundary ?? const SocialAccessBoundary(),
-        _communicationBoundary = communicationBoundary ?? const SocialMatchCommunicationBoundary(),
-        _profileManagementRepository = profileManagementRepository,
-        _questionnaireRepository = questionnaireRepository,
-        _explicitPreferencesRepository = preferencesRepository,
-        _apiClient = apiClient,
-        _appConfig = appConfig {
-    _unregisterSessionClearer = _sessionController?.registerPrivateStateClearer(dispose);
+  }) : _sessionController = sessionController,
+       _isSocialOptedIn = isSocialOptedIn,
+       _accessEvidence = accessEvidence,
+       _accessBoundary = accessBoundary ?? const SocialAccessBoundary(),
+       _communicationBoundary =
+           communicationBoundary ?? const SocialMatchCommunicationBoundary(),
+       _profileManagementRepository = profileManagementRepository,
+       _questionnaireRepository = questionnaireRepository,
+       _explicitPreferencesRepository = preferencesRepository,
+       _apiClient = apiClient,
+       _appConfig = appConfig {
+    _unregisterSessionClearer = _sessionController?.registerPrivateStateClearer(
+      dispose,
+    );
   }
 
   /// Whether this scope has already been permanently disposed.
@@ -98,7 +103,9 @@ class SocialDependenciesScope {
 
   void _checkDisposed() {
     if (_isDisposed) {
-      throw StateError('SocialDependenciesScope has already been disposed and cannot be accessed.');
+      throw StateError(
+        'SocialDependenciesScope has already been disposed and cannot be accessed.',
+      );
     }
   }
 
@@ -114,11 +121,17 @@ class SocialDependenciesScope {
   }
 
   /// Explicit non-production consent-only preview. Does not enable dispatch.
-  bool get contextualConsentPreviewEnabled => !_isDisposed &&
+  bool get contextualConsentPreviewEnabled =>
+      !_isDisposed &&
       const bool.fromEnvironment('ANDRIL_SOCIAL_CONTEXTUAL_CONSENT_PREVIEW') &&
-      const {'development', 'testing', 'staging'}.contains(_appConfig?.environment);
+      const {
+        'development',
+        'testing',
+        'staging',
+      }.contains(_appConfig?.environment);
 
-  bool get contextualMockPreviewEnabled => contextualConsentPreviewEnabled &&
+  bool get contextualMockPreviewEnabled =>
+      contextualConsentPreviewEnabled &&
       const bool.fromEnvironment('ANDRIL_SOCIAL_CONTEXTUAL_MOCK_PREVIEW');
 
   /// Authoritative Social access evidence.
@@ -177,6 +190,19 @@ class SocialDependenciesScope {
     return _communicationBoundary;
   }
 
+  SocialHttp? get socialApi {
+    final api = _apiClient;
+    final session = _sessionController;
+    if (api == null || session == null || !isSocialAuthorized) return null;
+    final evidence = _accessEvidence;
+    return SocialHttp(
+      api,
+      session,
+      isAuthorized: () =>
+          !_isDisposed && _accessEvidence == evidence && isSocialAuthorized,
+    );
+  }
+
   SocialZoneReadRepository? createZoneReadRepository() {
     _checkDisposed();
     final session = _sessionController;
@@ -184,9 +210,10 @@ class SocialDependenciesScope {
     final evidence = _accessEvidence;
     if (session == null || api == null) return null;
     return SocialZoneReadRepository(
-      api: api, session: session,
-      isAuthorized: () => !_isDisposed &&
-          _accessEvidence == evidence && isSocialAuthorized,
+      api: api,
+      session: session,
+      isAuthorized: () =>
+          !_isDisposed && _accessEvidence == evidence && isSocialAuthorized,
     );
   }
 
@@ -195,11 +222,16 @@ class SocialDependenciesScope {
     _checkDisposed();
     final session = _sessionController;
     if (session == null) {
-      throw StateError('Cannot initialize SocialZoneRepository without an authentic SessionController.');
+      throw StateError(
+        'Cannot initialize SocialZoneRepository without an authentic SessionController.',
+      );
     }
+    final api = socialApi;
+    if (api != null) return _zoneRepository ??= LiveSocialZoneRepository(api);
     return _zoneRepository ??= SocialZoneRepository(
       sessionController: session,
-      isDormant: true, // Dormant in production: no fake synthetic zones or synthetic counts
+      isDormant:
+          true, // Dormant in production: no fake synthetic zones or synthetic counts
     );
   }
 
@@ -227,13 +259,15 @@ class SocialDependenciesScope {
   }
 
   /// Creates a scoped [SocialHomeViewModel] instance bound to current authorization.
-  SocialHomeViewModel createHomeViewModel({Future<bool?> Function()? loadUnreadIndicator}) {
+  SocialHomeViewModel createHomeViewModel({
+    Future<bool?> Function()? loadUnreadIndicator,
+  }) {
     _checkDisposed();
     final session = _sessionController;
     final api = _apiClient;
     final evidence = _accessEvidence;
-    bool current() => !_isDisposed &&
-        _accessEvidence == evidence && isSocialAuthorized;
+    bool current() =>
+        !_isDisposed && _accessEvidence == evidence && isSocialAuthorized;
     return SocialHomeViewModel(
       sessionController: session,
       accessEvidence: evidence,
@@ -242,30 +276,39 @@ class SocialDependenciesScope {
       isScopeAuthorized: current,
       authorizationChanges: _notificationAuthorizationChanges,
       loadUnreadIndicator: loadUnreadIndicator,
-      loadOwnDisplayName: api == null || session == null ? null : () async {
-        final owner = session.backendSession;
-        bool admitted() => current() && owner != null &&
-            session.backendSession == owner && session.activeModule == 'social' &&
-            session.isModuleHomeAuthorized('social');
-        if (!admitted()) return null;
-        final profile = await SocialProfileManagementRepository(
-          sessionController: session, apiClient: api,
-        ).getProfile();
-        if (!admitted() || profile is! SocialProfileSuccess) return null;
-        return profile.draft.displayName;
-      },
-      discoveryRepository: api == null || session == null ? null :
-          SocialDiscoveryRepository(
-            api: api,
-            sessionController: session,
-            isBackendActivated: true,
-            isAuthorized: current,
-          ),
+      loadOwnDisplayName: api == null || session == null
+          ? null
+          : () async {
+              final owner = session.backendSession;
+              bool admitted() =>
+                  current() &&
+                  owner != null &&
+                  session.backendSession == owner &&
+                  session.activeModule == 'social' &&
+                  session.isModuleHomeAuthorized('social');
+              if (!admitted()) return null;
+              final profile = await SocialProfileManagementRepository(
+                sessionController: session,
+                apiClient: api,
+              ).getProfile();
+              if (!admitted() || profile is! SocialProfileSuccess) return null;
+              return profile.draft.displayName;
+            },
+      discoveryRepository: api == null || session == null
+          ? null
+          : SocialDiscoveryRepository(
+              api: api,
+              sessionController: session,
+              isBackendActivated: true,
+              isAuthorized: current,
+            ),
     );
   }
 
   /// Creates or retrieves the scoped [SocialNavigationCoordinator] instance.
-  SocialNavigationCoordinator createNavigationCoordinator({ValueChanged<String>? onChatHandoff}) {
+  SocialNavigationCoordinator createNavigationCoordinator({
+    ValueChanged<String>? onChatHandoff,
+  }) {
     _checkDisposed();
     return _navigationCoordinator ??= SocialNavigationCoordinator(
       accessBoundary: _accessBoundary,
@@ -284,9 +327,10 @@ class SocialDependenciesScope {
     final evidence = _accessEvidence;
     if (session == null || api == null) return null;
     return SocialLocationRepository(
-      api: api, session: session,
-      isAuthorized: () => !_isDisposed &&
-          _accessEvidence == evidence && isSocialAuthorized,
+      api: api,
+      session: session,
+      isAuthorized: () =>
+          !_isDisposed && _accessEvidence == evidence && isSocialAuthorized,
     );
   }
 
@@ -318,15 +362,20 @@ class SocialDependenciesScope {
   }
 
   /// Creates a scoped [SocialDiscoveryViewModel].
-  SocialDiscoveryViewModel createDiscoveryViewModel({ISocialDiscoveryRepository? repository}) {
+  SocialDiscoveryViewModel createDiscoveryViewModel({
+    ISocialDiscoveryRepository? repository,
+  }) {
     _checkDisposed();
     return _discoveryViewModel ??= SocialDiscoveryViewModel(
-      repository: repository ?? SocialDiscoveryRepository(
-        isBackendActivated: _apiClient != null && _sessionController != null,
-        api: _apiClient,
-        sessionController: _sessionController,
-        isAuthorized: () => !_isDisposed && isSocialAuthorized,
-      ),
+      repository:
+          repository ??
+          SocialDiscoveryRepository(
+            isBackendActivated:
+                _apiClient != null && _sessionController != null,
+            api: _apiClient,
+            sessionController: _sessionController,
+            isAuthorized: () => !_isDisposed && isSocialAuthorized,
+          ),
       sessionController: _sessionController,
       accessEvidence: _accessEvidence,
       accessBoundary: _accessBoundary,
@@ -335,7 +384,10 @@ class SocialDependenciesScope {
   }
 
   /// M4 handoff receives only a freshly confirmed conversation identifier.
-  Future<String> prepareMatchConversation(String peerProfileId, String matchId) async {
+  Future<String> prepareMatchConversation(
+    String peerProfileId,
+    String matchId,
+  ) async {
     _checkDisposed();
     final session = _sessionController;
     final api = _apiClient;
@@ -345,28 +397,41 @@ class SocialDependenciesScope {
       throw const HandoffFailure(HandoffIssue.unavailable);
     }
     void authorize() {
-      if (_isDisposed || !isSocialAuthorized || _accessEvidence != evidence ||
-          session.backendSession != owner || session.activeModule != 'social' ||
+      if (_isDisposed ||
+          !isSocialAuthorized ||
+          _accessEvidence != evidence ||
+          session.backendSession != owner ||
+          session.activeModule != 'social' ||
           !session.isModuleHomeAuthorized('social')) {
         throw const HandoffFailure(HandoffIssue.forbidden);
       }
     }
-    final id = await api.prepareSocialMatchConversation(owner,
-        matchId: matchId, peerProfileId: peerProfileId, authorizeAccess: authorize);
+
+    final id = await api.prepareSocialMatchConversation(
+      owner,
+      matchId: matchId,
+      peerProfileId: peerProfileId,
+      authorizeAccess: authorize,
+    );
     authorize();
     return id;
   }
 
   /// Creates a scoped [SocialRelationshipViewModel].
-  SocialRelationshipViewModel createRelationshipViewModel({ISocialRelationshipRepository? repository}) {
+  SocialRelationshipViewModel createRelationshipViewModel({
+    ISocialRelationshipRepository? repository,
+  }) {
     _checkDisposed();
     return _relationshipViewModel ??= SocialRelationshipViewModel(
-      repository: repository ?? SocialRelationshipRepository(
-        isBackendActivated: _apiClient != null && _sessionController != null,
-        api: _apiClient,
-        sessionController: _sessionController,
-        isAuthorized: () => !_isDisposed && isSocialAuthorized,
-      ),
+      repository:
+          repository ??
+          SocialRelationshipRepository(
+            isBackendActivated:
+                _apiClient != null && _sessionController != null,
+            api: _apiClient,
+            sessionController: _sessionController,
+            isAuthorized: () => !_isDisposed && isSocialAuthorized,
+          ),
       sessionController: _sessionController,
       accessEvidence: _accessEvidence,
       accessBoundary: _accessBoundary,
@@ -379,7 +444,9 @@ class SocialDependenciesScope {
     _checkDisposed();
     final session = _sessionController;
     if (session == null) {
-      throw StateError('Cannot initialize SocialSearchViewModel without an authentic SessionController.');
+      throw StateError(
+        'Cannot initialize SocialSearchViewModel without an authentic SessionController.',
+      );
     }
     return _searchViewModel ??= SocialSearchViewModel(
       sessionController: session,
@@ -397,10 +464,13 @@ class SocialDependenciesScope {
     _checkDisposed();
     final session = _sessionController;
     if (session == null) {
-      throw StateError('Cannot initialize SocialProfileManagementViewModel without an authentic SessionController.');
+      throw StateError(
+        'Cannot initialize SocialProfileManagementViewModel without an authentic SessionController.',
+      );
     }
     return _profileManagementViewModel ??= SocialProfileManagementViewModel(
-      repository: repository ??
+      repository:
+          repository ??
           _profileManagementRepository ??
           SocialProfileManagementRepository(
             sessionController: session,
@@ -424,8 +494,8 @@ class SocialDependenciesScope {
     return SocialPersonalityEvidenceRepository(
       api: api,
       session: session,
-      isAuthorized: () => !_isDisposed &&
-          _accessEvidence == evidence && isSocialAuthorized,
+      isAuthorized: () =>
+          !_isDisposed && _accessEvidence == evidence && isSocialAuthorized,
     );
   }
 
@@ -439,9 +509,12 @@ class SocialDependenciesScope {
     return PersonalityQuestionnaireRepository(
       sessionController: session,
       apiClient: api,
-      isAuthorized: () => !_isDisposed &&
-          owner != null && session.backendSession == owner &&
-          _accessEvidence == evidence && isSocialAuthorized,
+      isAuthorized: () =>
+          !_isDisposed &&
+          owner != null &&
+          session.backendSession == owner &&
+          _accessEvidence == evidence &&
+          isSocialAuthorized,
     );
   }
 
@@ -452,10 +525,13 @@ class SocialDependenciesScope {
     _checkDisposed();
     final session = _sessionController;
     if (session == null) {
-      throw StateError('Cannot initialize PersonalityQuestionnaireViewModel without an authentic SessionController.');
+      throw StateError(
+        'Cannot initialize PersonalityQuestionnaireViewModel without an authentic SessionController.',
+      );
     }
     return _personalityViewModel ??= PersonalityQuestionnaireViewModel(
-      repository: repository ??
+      repository:
+          repository ??
           _questionnaireRepository ??
           PersonalityQuestionnaireRepository(
             sessionController: session,
@@ -489,9 +565,12 @@ class SocialDependenciesScope {
     _checkDisposed();
     final session = _sessionController;
     if (session == null) {
-      throw StateError('Cannot initialize SocialPreferencesRepository without an authentic SessionController.');
+      throw StateError(
+        'Cannot initialize SocialPreferencesRepository without an authentic SessionController.',
+      );
     }
-    return _preferencesRepository ??= _explicitPreferencesRepository ??
+    return _preferencesRepository ??=
+        _explicitPreferencesRepository ??
         SocialPreferencesRepository(
           sessionController: session,
           apiClient: _apiClient,

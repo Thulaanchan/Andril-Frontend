@@ -12,12 +12,12 @@ import '../shared_core/authentication/data/repositories/supabase_auth_repository
 import '../shared_core/authentication/data/repositories/supabase_onboarding_auth_repository.dart';
 import '../shared_core/authentication/data/repositories/supabase_password_security_repository.dart';
 import '../shared_core/authentication/domain/repositories/onboarding_auth_repository.dart';
+import '../shared_core/onboarding/domain/onboarding_status_repository.dart';
 import '../shared_core/module_activation/data/repositories/api_starter_module_repository.dart';
 import '../shared_core/module_activation/domain/repositories/starter_module_repository.dart';
 import '../shared_core/module_profile_setup/data/repositories/api_module_profile_repository.dart';
 import '../shared_core/module_profile_setup/domain/models/profile_setup_access.dart';
 import '../shared_core/module_profile_setup/domain/repositories/module_profile_repository.dart';
-import '../shared_core/onboarding/domain/onboarding_status_repository.dart';
 import '../shared_core/onboarding/presentation/screens/onboarding_flow_coordinator.dart';
 import '../shared_core/privacy/data/repositories/api_eligibility_repository.dart';
 import '../shared_core/privacy/domain/repositories/eligibility_repository.dart';

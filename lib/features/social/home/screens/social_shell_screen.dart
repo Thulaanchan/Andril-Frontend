@@ -72,15 +72,19 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
         ? widget.initialIndex
         : 0;
 
-    _coordinator = widget.coordinator ??
+    _coordinator =
+        widget.coordinator ??
         widget.scope.createNavigationCoordinator(
           onChatHandoff: widget.onChatHandoff,
         );
 
-    _home = widget.scope.createHomeViewModel(loadUnreadIndicator: widget.loadUnreadIndicator);
+    _home = widget.scope.createHomeViewModel(
+      loadUnreadIndicator: widget.loadUnreadIndicator,
+    );
     _zoneReads = widget.scope.createZoneReadRepository();
     _zoneAuthorizationChanges = Listenable.merge([
-      widget.scope.sessionController, widget.scope.notificationAuthorizationChanges,
+      widget.scope.sessionController,
+      widget.scope.notificationAuthorizationChanges,
     ]);
     _coordinator.addListener(_onCoordinatorStateChanged);
   }
@@ -257,18 +261,20 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
       session: session,
       mockEnabled: scope.contextualMockPreviewEnabled,
       authorizationChanges: _zoneAuthorizationChanges,
-      isAuthorized: () => !scope.isDisposed &&
-          scope.accessEvidence == evidence && scope.isSocialAuthorized,
+      isAuthorized: () =>
+          !scope.isDisposed &&
+          scope.accessEvidence == evidence &&
+          scope.isSocialAuthorized,
     );
   }
 
   int get _stackIndex => switch (_currentIndex) {
-        0 => 0,
-        1 => 1,
-        2 => 2,
-        4 => 3,
-        _ => 0,
-      };
+    0 => 0,
+    1 => 1,
+    2 => 2,
+    4 => 3,
+    _ => 0,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -288,8 +294,7 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
             SocialAccessStatus.optInRequired =>
               AndrilAccessState.consentRequired,
             SocialAccessStatus.unavailable ||
-            SocialAccessStatus.stale =>
-              AndrilAccessState.unavailable,
+            SocialAccessStatus.stale => AndrilAccessState.unavailable,
             _ => AndrilAccessState.denied,
           },
           accentColor: AndrilSocialColors.royalPurple,
@@ -310,16 +315,23 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
                 ? widget.onNotificationsTap
                 : () async {
                     await widget.openNotificationInbox!();
-                    if (mounted && !widget.scope.isDisposed &&
-                        widget.scope.isSocialAuthorized) await _home.refresh();
+                    if (mounted &&
+                        !widget.scope.isDisposed &&
+                        widget.scope.isSocialAuthorized)
+                      await _home.refresh();
                   },
             onExplorePeople: () => _onDestinationSelected(2),
             onSeeAllRecommendations: () => _onDestinationSelected(2),
             onViewProfile: (id) {
-              if (!mounted || widget.scope.isDisposed || !widget.scope.isSocialAuthorized) return;
+              if (!mounted ||
+                  widget.scope.isDisposed ||
+                  !widget.scope.isSocialAuthorized)
+                return;
               final candidate = _home.recommendedCandidate(id);
               if (candidate == null) return;
-              Navigator.of(context).pushNamed(SocialRoutes.memberProfile, arguments: candidate);
+              Navigator.of(
+                context,
+              ).pushNamed(SocialRoutes.memberProfile, arguments: candidate);
             },
             onSearchTap: () =>
                 Navigator.of(context).pushNamed(SocialRoutes.search),
@@ -334,28 +346,43 @@ class _SocialShellScreenState extends State<SocialShellScreen> {
             SocialZoneReadScreen(
               repository: _zoneReads!,
               authorizationChanges: _zoneAuthorizationChanges,
-              onCreateZone: () => Navigator.of(context).pushNamed(SocialRoutes.createZone),
-              onMyZones: () => Navigator.of(context).pushNamed(SocialRoutes.myZones),
+              onCreateZone: () =>
+                  Navigator.of(context).pushNamed(SocialRoutes.createZone),
+              onMyZones: () =>
+                  Navigator.of(context).pushNamed(SocialRoutes.myZones),
             )
           else
-          SocialZonesScreen(
-            viewModel: widget.scope.zonesViewModel,
-            onZoneSelected: (zone) => Navigator.of(context)
-                .pushNamed(SocialRoutes.zoneDetails, arguments: zone),
-            onCreateZone: () =>
-                Navigator.of(context).pushNamed(SocialRoutes.createZone),
-            onMyZones: () =>
-                Navigator.of(context).pushNamed(SocialRoutes.myZones),
-          ),
+            SocialZonesScreen(
+              viewModel: widget.scope.zonesViewModel,
+              onCreateZone: widget.scope.socialApi == null
+                  ? null
+                  : () => Navigator.of(
+                      context,
+                    ).pushNamed(SocialRoutes.createZone),
+              onZoneSelected: widget.scope.socialApi == null
+                  ? null
+                  : (zone) => Navigator.of(
+                      context,
+                    ).pushNamed(SocialRoutes.zoneDetails, arguments: zone),
+              onMyZones: widget.scope.socialApi == null
+                  ? null
+                  : () => Navigator.of(context).pushNamed(SocialRoutes.myZones),
+            ),
 
           // 2: Explore (Candidate Discovery)
           SocialDiscoveryScreen(
             viewModel: widget.scope.createDiscoveryViewModel(),
-            onViewProfileDetails: (candidate) => Navigator.of(context)
-                .pushNamed(SocialRoutes.memberProfile, arguments: candidate),
             onBack: () => _onDestinationSelected(0),
-            onOpenFilters: () =>
-                Navigator.of(context).pushNamed(SocialRoutes.discoveryFilters),
+            onViewProfileDetails: widget.scope.socialApi == null
+                ? null
+                : (candidate) => Navigator.of(
+                    context,
+                  ).pushNamed(SocialRoutes.memberProfile, arguments: candidate),
+            onOpenFilters: () => Navigator.of(context).pushNamed(
+              widget.scope.socialApi == null
+                  ? SocialRoutes.discoveryFilters
+                  : SocialRoutes.preferences,
+            ),
           ),
 
           // 3 in stack (4 in bar): Profile

@@ -82,17 +82,23 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
     this.accessEvidence,
     ISocialAccessBoundary? accessBoundary,
     List<SocialCandidate>? initialCandidates,
-  })  : accessBoundary = accessBoundary ?? const SocialAccessBoundary(),
-        _candidates = initialCandidates != null
-            ? List.unmodifiable(initialCandidates.where(
-                (c) => c.age >= 18 && c.id.trim().isNotEmpty && c.displayName.trim().isNotEmpty,
-              ))
-            : const [] {
+  }) : accessBoundary = accessBoundary ?? const SocialAccessBoundary(),
+       _candidates = initialCandidates != null
+           ? List.unmodifiable(
+               initialCandidates.where(
+                 (c) =>
+                     (c.age ?? 0) >= 18 &&
+                     c.id.trim().isNotEmpty &&
+                     c.displayName.trim().isNotEmpty,
+               ),
+             )
+           : const [] {
     final session = sessionController;
     if (session != null) {
       _boundSubject = _resolveSubject(session);
-      _unregisterSessionClearer =
-          session.registerPrivateStateClearer(_onSessionCleared);
+      _unregisterSessionClearer = session.registerPrivateStateClearer(
+        _onSessionCleared,
+      );
       session.addListener(_onSessionStateChanged);
     }
   }
@@ -115,12 +121,13 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
   /// The candidate currently on top of the discovery card stack.
   SocialCandidate? get currentCandidate =>
       (_currentIndex >= 0 && _currentIndex < _candidates.length)
-          ? _candidates[_currentIndex]
-          : null;
+      ? _candidates[_currentIndex]
+      : null;
 
   /// Number of remaining candidates in the active queue.
-  int get remainingCount =>
-      _candidates.length > _currentIndex ? _candidates.length - _currentIndex : 0;
+  int get remainingCount => _candidates.length > _currentIndex
+      ? _candidates.length - _currentIndex
+      : 0;
 
   /// Whether additional candidates remain in the loaded queue.
   bool get hasMoreCandidates => _currentIndex < _candidates.length;
@@ -166,14 +173,16 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
 
   /// Initializes discovery feed with authoritative session verification.
   Future<void> initialize() async {
-    if (_disposed || _savingFilters || _status == SocialDiscoveryStatus.loading) return;
+    if (_disposed || _savingFilters || _status == SocialDiscoveryStatus.loading)
+      return;
 
     final requestGeneration = ++_activeLifecycleGeneration;
     final requestSubject = _resolveSubject(sessionController);
 
     if (!isAuthorized) {
       _status = SocialDiscoveryStatus.accessDenied;
-      _errorMessage = 'Access to Social Discovery requires signed-in module authorization.';
+      _errorMessage =
+          'Access to Social Discovery requires signed-in module authorization.';
       notifyListeners();
       return;
     }
@@ -208,7 +217,8 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
         _errorMessage = result.errorMessage;
         if (result.failureType == DiscoveryFailureType.unauthorized) {
           _status = SocialDiscoveryStatus.accessDenied;
-        } else if (result.failureType == DiscoveryFailureType.serviceUnavailable) {
+        } else if (result.failureType ==
+            DiscoveryFailureType.serviceUnavailable) {
           _status = SocialDiscoveryStatus.unavailableService;
         } else {
           _status = SocialDiscoveryStatus.error;
@@ -247,9 +257,14 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
     String? expectedCandidate,
     int? expectedGeneration,
   }) async {
-    if ((expectedCandidate != null && currentCandidate?.id != expectedCandidate) ||
-        (expectedGeneration != null && expectedGeneration != _activeLifecycleGeneration) ||
-        (disclose && (!supportsDisclosure || expectedCandidate == null || expectedGeneration == null))) {
+    if ((expectedCandidate != null &&
+            currentCandidate?.id != expectedCandidate) ||
+        (expectedGeneration != null &&
+            expectedGeneration != _activeLifecycleGeneration) ||
+        (disclose &&
+            (!supportsDisclosure ||
+                expectedCandidate == null ||
+                expectedGeneration == null))) {
       return null;
     }
     return _recordDecision(isPositive: true, disclose: disclose);
@@ -278,17 +293,19 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
     DiscoveryResult<SocialInterestResult> result;
     try {
       if (disclose) {
-        result = await (repository as SocialDiscoveryRepository).recordDisclosedInterest(
-          targetProfileId: candidate.id,
-          authorizeDecision: () {
-            if (_disposed || !isAuthorized ||
-                requestGeneration != _activeLifecycleGeneration ||
-                _resolveSubject(sessionController) != requestSubject ||
-                !_isActionInProgress) {
-              throw const HandoffFailure(HandoffIssue.forbidden);
-            }
-          },
-        );
+        result = await (repository as SocialDiscoveryRepository)
+            .recordDisclosedInterest(
+              targetProfileId: candidate.id,
+              authorizeDecision: () {
+                if (_disposed ||
+                    !isAuthorized ||
+                    requestGeneration != _activeLifecycleGeneration ||
+                    _resolveSubject(sessionController) != requestSubject ||
+                    !_isActionInProgress) {
+                  throw const HandoffFailure(HandoffIssue.forbidden);
+                }
+              },
+            );
       } else {
         result = await repository.recordInterest(
           targetProfileId: candidate.id,
@@ -296,7 +313,8 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
         );
       }
     } catch (_) {
-      if (_disposed || requestGeneration != _activeLifecycleGeneration) return null;
+      if (_disposed || requestGeneration != _activeLifecycleGeneration)
+        return null;
       _isActionInProgress = false;
       _status = SocialDiscoveryStatus.error;
       _errorMessage = 'An error occurred while recording decision.';
@@ -338,24 +356,37 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
   /// Save only the full, explicitly selected matching preferences. No
   /// client-only success or cross-module language update.
   Future<bool> saveMatchingFilters(
-    SocialPreferencesModel filters, int minimumDistance, bool discoverable,
+    SocialPreferencesModel filters,
+    int minimumDistance,
+    bool discoverable,
   ) async {
-    if (_disposed || !isAuthorized || !supportsDisclosure ||
-        isActionInProgress || isLoading) return false;
+    if (_disposed ||
+        !isAuthorized ||
+        !supportsDisclosure ||
+        isActionInProgress ||
+        isLoading)
+      return false;
     final generation = ++_activeLifecycleGeneration;
     final owner = sessionController?.backendSession;
     _savingFilters = true;
     notifyListeners();
-    bool current() => !_disposed && isAuthorized &&
-        owner != null && owner == sessionController?.backendSession &&
+    bool current() =>
+        !_disposed &&
+        isAuthorized &&
+        owner != null &&
+        owner == sessionController?.backendSession &&
         generation == _activeLifecycleGeneration;
     try {
-      final result = await (repository as SocialDiscoveryRepository).saveMatchingPreferences(
-        filters, minDistanceKm: minimumDistance, discoverable: discoverable,
-        authorizeSave: () {
-          if (!current()) throw const HandoffFailure(HandoffIssue.forbidden);
-        },
-      );
+      final result = await (repository as SocialDiscoveryRepository)
+          .saveMatchingPreferences(
+            filters,
+            minDistanceKm: minimumDistance,
+            discoverable: discoverable,
+            authorizeSave: () {
+              if (!current())
+                throw const HandoffFailure(HandoffIssue.forbidden);
+            },
+          );
       if (!current()) return false;
       if (!result.isSuccess || result.data == null) return false;
       _activeFilters = result.data;
@@ -363,7 +394,9 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
       _committedDiscoverable = discoverable;
       _savingFilters = false;
       await refresh();
-      return !_disposed && isAuthorized && owner == sessionController?.backendSession;
+      return !_disposed &&
+          isAuthorized &&
+          owner == sessionController?.backendSession;
     } finally {
       if (!_disposed && owner == sessionController?.backendSession) {
         _savingFilters = false;
@@ -442,5 +475,6 @@ class SocialDiscoveryViewModel extends ChangeNotifier {
   }
 
   @override
-  String toString() => 'SocialDiscoveryViewModel(status: ${_status.name}, remaining: $remainingCount)';
+  String toString() =>
+      'SocialDiscoveryViewModel(status: ${_status.name}, remaining: $remainingCount)';
 }

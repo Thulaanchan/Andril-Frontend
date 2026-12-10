@@ -59,11 +59,13 @@ class SocialRelationshipViewModel extends ChangeNotifier {
 
   List<SocialRelationshipListEntry> get receivedMinimalEntries =>
       hasMinimalListAccess && _minimalReceived
-          ? _minimalPage?.items ?? const []
-          : const [];
+      ? _minimalPage?.items ?? const []
+      : const [];
 
   bool get hasNextReceivedPage =>
-      hasMinimalListAccess && _minimalReceived && _minimalPage?.nextCursor != null;
+      hasMinimalListAccess &&
+      _minimalReceived &&
+      _minimalPage?.nextCursor != null;
 
   bool get isReceivedDecisionInProgress =>
       _minimalReceived && _activeOperations.isNotEmpty;
@@ -79,8 +81,8 @@ class SocialRelationshipViewModel extends ChangeNotifier {
 
   List<SocialRelationshipListEntry> minimalEntries({required bool mutual}) =>
       hasMinimalListAccess && !_minimalReceived && _minimalMutual == mutual
-          ? _minimalPage?.items ?? const []
-          : const [];
+      ? _minimalPage?.items ?? const []
+      : const [];
 
   bool hasNextMinimalPage({required bool mutual}) =>
       hasMinimalListAccess &&
@@ -102,7 +104,10 @@ class SocialRelationshipViewModel extends ChangeNotifier {
       return;
     }
     if (next &&
-        (isLoading || !(received ? hasNextReceivedPage : hasNextMinimalPage(mutual: mutual)))) {
+        (isLoading ||
+            !(received
+                ? hasNextReceivedPage
+                : hasNextMinimalPage(mutual: mutual)))) {
       return;
     }
     final cursor = next ? _minimalPage!.nextCursor : null;
@@ -117,8 +122,8 @@ class SocialRelationshipViewModel extends ChangeNotifier {
     final result = received
         ? await source.getReceivedLikesPage(cursor: cursor)
         : mutual
-            ? await source.getMutualConnectionsPage(cursor: cursor)
-            : await source.getSentLikesPage(cursor: cursor);
+        ? await source.getMutualConnectionsPage(cursor: cursor)
+        : await source.getSentLikesPage(cursor: cursor);
     if (_disposed || currentSeq != _operationSeq) return;
     if (!hasMinimalListAccess) {
       _onSessionCleared();
@@ -154,15 +159,15 @@ class SocialRelationshipViewModel extends ChangeNotifier {
     List<SocialRelationship>? initialReceivedLikes,
     List<SocialRelationship>? initialSentLikes,
     List<SocialRelationship>? initialConnections,
-  })  : _receivedLikes = initialReceivedLikes != null
-            ? List.unmodifiable(initialReceivedLikes)
-            : const [],
-        _sentLikes = initialSentLikes != null
-            ? List.unmodifiable(initialSentLikes)
-            : const [],
-        _connections = initialConnections != null
-            ? List.unmodifiable(initialConnections)
-            : const [] {
+  }) : _receivedLikes = initialReceivedLikes != null
+           ? List.unmodifiable(initialReceivedLikes)
+           : const [],
+       _sentLikes = initialSentLikes != null
+           ? List.unmodifiable(initialSentLikes)
+           : const [],
+       _connections = initialConnections != null
+           ? List.unmodifiable(initialConnections)
+           : const [] {
     final session = sessionController;
     if (session != null) {
       try {
@@ -170,8 +175,9 @@ class SocialRelationshipViewModel extends ChangeNotifier {
       } catch (_) {
         _boundSubject = null;
       }
-      _unregisterSessionClearer =
-          session.registerPrivateStateClearer(_onSessionCleared);
+      _unregisterSessionClearer = session.registerPrivateStateClearer(
+        _onSessionCleared,
+      );
       session.addListener(_onSessionStateChanged);
     }
   }
@@ -184,7 +190,8 @@ class SocialRelationshipViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   bool get isLoading => _status == SocialRelationshipViewStatus.loading;
-  bool get isAccessDenied => _status == SocialRelationshipViewStatus.accessDenied;
+  bool get isAccessDenied =>
+      _status == SocialRelationshipViewStatus.accessDenied;
   bool get isServiceUnavailable =>
       _status == SocialRelationshipViewStatus.unavailableService;
 
@@ -221,7 +228,8 @@ class SocialRelationshipViewModel extends ChangeNotifier {
     }
     if (!isAuthorized) {
       _status = SocialRelationshipViewStatus.accessDenied;
-      _errorMessage = 'Social participation requires active opt-in and adult eligibility.';
+      _errorMessage =
+          'Social participation requires active opt-in and adult eligibility.';
       notifyListeners();
       return;
     }
@@ -255,7 +263,8 @@ class SocialRelationshipViewModel extends ChangeNotifier {
     }
     if (!isAuthorized) {
       _status = SocialRelationshipViewStatus.accessDenied;
-      _errorMessage = 'Social participation requires active opt-in and adult eligibility.';
+      _errorMessage =
+          'Social participation requires active opt-in and adult eligibility.';
       notifyListeners();
       return;
     }
@@ -293,7 +302,8 @@ class SocialRelationshipViewModel extends ChangeNotifier {
     }
     if (!isAuthorized) {
       _status = SocialRelationshipViewStatus.accessDenied;
-      _errorMessage = 'Social participation requires active opt-in and adult eligibility.';
+      _errorMessage =
+          'Social participation requires active opt-in and adult eligibility.';
       notifyListeners();
       return;
     }
@@ -327,9 +337,14 @@ class SocialRelationshipViewModel extends ChangeNotifier {
     required String targetProfileId,
     required bool isPositive,
   }) async {
-    if (_disposed || !hasMinimalListAccess || !_minimalReceived ||
-        isLoading || _activeOperations.isNotEmpty ||
-        !receivedMinimalEntries.any((entry) => entry.profileId == targetProfileId)) {
+    if (_disposed ||
+        !hasMinimalListAccess ||
+        !_minimalReceived ||
+        isLoading ||
+        _activeOperations.isNotEmpty ||
+        !receivedMinimalEntries.any(
+          (entry) => entry.profileId == targetProfileId,
+        )) {
       return false;
     }
     final seq = ++_operationSeq;
@@ -356,7 +371,10 @@ class SocialRelationshipViewModel extends ChangeNotifier {
       _activeOperations.remove(targetProfileId);
       if (!_disposed) notifyListeners();
     }
-    if (committed && !_disposed && seq == _operationSeq && hasMinimalListAccess) {
+    if (committed &&
+        !_disposed &&
+        seq == _operationSeq &&
+        hasMinimalListAccess) {
       await loadReceivedLikes(refresh: true);
       return true;
     }
@@ -381,7 +399,8 @@ class SocialRelationshipViewModel extends ChangeNotifier {
         isPositive: isPositive,
       );
 
-      if (_disposed || currentSeq != _operationSeq || !isAuthorized) return false;
+      if (_disposed || currentSeq != _operationSeq || !isAuthorized)
+        return false;
 
       if (result.isSuccess && result.data?.success == true) {
         final opData = result.data!;
@@ -392,8 +411,10 @@ class SocialRelationshipViewModel extends ChangeNotifier {
           _receivedLikes.where((r) => r.targetProfileId != targetProfileId),
         );
 
-        if (isPositive && opData.visibleState == 'Matched' &&
-            opData.matchId != null && opData.matchId!.isNotEmpty) {
+        if (isPositive &&
+            opData.visibleState == 'Matched' &&
+            opData.matchId != null &&
+            opData.matchId!.isNotEmpty) {
           // Interest is already committed. Never retry the write or invent a
           // timestamp/profile if the separate authoritative status read fails.
           final status = await repository.getRelationshipStatus(
@@ -429,7 +450,8 @@ class SocialRelationshipViewModel extends ChangeNotifier {
           }
         }
 
-        if (_receivedLikes.isEmpty && _status == SocialRelationshipViewStatus.ready) {
+        if (_receivedLikes.isEmpty &&
+            _status == SocialRelationshipViewStatus.ready) {
           _status = SocialRelationshipViewStatus.empty;
         }
         return true;
@@ -455,9 +477,12 @@ class SocialRelationshipViewModel extends ChangeNotifier {
 
     final currentSeq = ++_operationSeq;
     try {
-      final result = await repository.revokeMatch(targetProfileId: targetProfileId);
+      final result = await repository.revokeMatch(
+        targetProfileId: targetProfileId,
+      );
 
-      if (_disposed || currentSeq != _operationSeq || !isAuthorized) return false;
+      if (_disposed || currentSeq != _operationSeq || !isAuthorized)
+        return false;
       if (usesMinimalLists && !hasMinimalListAccess) {
         _onSessionCleared();
         return false;
@@ -476,7 +501,8 @@ class SocialRelationshipViewModel extends ChangeNotifier {
           _connections.where((c) => c.targetProfileId != targetProfileId),
         );
         if (usesMinimalLists && _minimalMutual == true) {
-          _status = (_minimalPage?.items.isNotEmpty == true ||
+          _status =
+              (_minimalPage?.items.isNotEmpty == true ||
                   _minimalPage?.nextCursor != null)
               ? SocialRelationshipViewStatus.ready
               : SocialRelationshipViewStatus.empty;
@@ -504,11 +530,13 @@ class SocialRelationshipViewModel extends ChangeNotifier {
         break;
       case DiscoveryFailureType.serviceUnavailable:
         _status = SocialRelationshipViewStatus.unavailableService;
-        _errorMessage = message ?? 'Social relationship service is currently preparing.';
+        _errorMessage =
+            message ?? 'Social relationship service is currently preparing.';
         break;
       default:
         _status = SocialRelationshipViewStatus.error;
-        _errorMessage = message ?? 'An unexpected error occurred. Please try again.';
+        _errorMessage =
+            message ?? 'An unexpected error occurred. Please try again.';
         break;
     }
   }

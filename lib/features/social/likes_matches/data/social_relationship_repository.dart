@@ -51,9 +51,8 @@ abstract class ISocialRelationshipRepository {
   });
 
   /// Retrieves privacy-preserving relationship standing with a target candidate.
-  Future<DiscoveryResult<SocialRelationshipStatusResult>> getRelationshipStatus({
-    required String targetProfileId,
-  });
+  Future<DiscoveryResult<SocialRelationshipStatusResult>>
+  getRelationshipStatus({required String targetProfileId});
 
   /// Records caller directional interest toward a candidate profile (CF-20).
   Future<DiscoveryResult<SocialRelationshipOperationResult>> recordInterest({
@@ -163,25 +162,25 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
   Future<DiscoveryResult<SocialRelationshipListPage>> getSentLikesPage({
     int limit = 20,
     String? cursor,
-  }) =>
-      _getListPage(mutualConnections: false, limit: limit, cursor: cursor);
+  }) => _getListPage(mutualConnections: false, limit: limit, cursor: cursor);
 
   /// Typed cursor page for committed mutual matches. This read does not grant
   /// chat or call permission. The communication boundary remains independent.
   Future<DiscoveryResult<SocialRelationshipListPage>> getMutualConnectionsPage({
     int limit = 20,
     String? cursor,
-  }) =>
-      _getListPage(mutualConnections: true, limit: limit, cursor: cursor);
+  }) => _getListPage(mutualConnections: true, limit: limit, cursor: cursor);
 
   /// Only explicitly disclosed new positive likes are returned by the server.
   Future<DiscoveryResult<SocialRelationshipListPage>> getReceivedLikesPage({
     int limit = 20,
     String? cursor,
-  }) =>
-      _getListPage(
-        mutualConnections: false, receivedLikes: true, limit: limit, cursor: cursor,
-      );
+  }) => _getListPage(
+    mutualConnections: false,
+    receivedLikes: true,
+    limit: limit,
+    cursor: cursor,
+  );
 
   Future<DiscoveryResult<SocialRelationshipListPage>> _getListPage({
     required bool mutualConnections,
@@ -225,8 +224,7 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
         final id = item['profileId'];
         final name = item['displayName'];
         final match = item['matchId'];
-        final rawDate =
-            item[mutualConnections ? 'matchedAtUtc' : 'likedAtUtc'];
+        final rawDate = item[mutualConnections ? 'matchedAtUtc' : 'likedAtUtc'];
         final date = rawDate is String ? DateTime.tryParse(rawDate) : null;
         if (!_validId(id) ||
             !seen.add((id as String).toLowerCase()) ||
@@ -236,16 +234,18 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
             !date.isUtc ||
             (mutualConnections
                 ? !_validId(match) ||
-                    !matches.add((match as String).toLowerCase())
+                      !matches.add((match as String).toLowerCase())
                 : match != null)) {
           _invalid();
         }
-        projected.add(SocialRelationshipListEntry(
-          profileId: id,
-          displayName: name,
-          recordedAtUtc: date,
-          matchId: match as String?,
-        ));
+        projected.add(
+          SocialRelationshipListEntry(
+            profileId: id,
+            displayName: name,
+            recordedAtUtc: date,
+            matchId: match as String?,
+          ),
+        );
       }
       return SocialRelationshipListPage(projected, next as String?);
     });
@@ -265,7 +265,8 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
 
     if (!isBackendActivated) {
       return const DiscoveryResult.failure(
-        errorMessage: 'Received likes service is currently preparing and unavailable.',
+        errorMessage:
+            'Received likes service is currently preparing and unavailable.',
         failureType: DiscoveryFailureType.serviceUnavailable,
       );
     }
@@ -290,7 +291,8 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
 
     if (!isBackendActivated) {
       return const DiscoveryResult.failure(
-        errorMessage: 'Sent likes service is currently preparing and unavailable.',
+        errorMessage:
+            'Sent likes service is currently preparing and unavailable.',
         failureType: DiscoveryFailureType.serviceUnavailable,
       );
     }
@@ -316,7 +318,8 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
 
     if (!isBackendActivated) {
       return const DiscoveryResult.failure(
-        errorMessage: 'Connections service is currently preparing and unavailable.',
+        errorMessage:
+            'Connections service is currently preparing and unavailable.',
         failureType: DiscoveryFailureType.serviceUnavailable,
       );
     }
@@ -328,9 +331,8 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
   }
 
   @override
-  Future<DiscoveryResult<SocialRelationshipStatusResult>> getRelationshipStatus({
-    required String targetProfileId,
-  }) async {
+  Future<DiscoveryResult<SocialRelationshipStatusResult>>
+  getRelationshipStatus({required String targetProfileId}) async {
     if (targetProfileId.trim().isEmpty) {
       return const DiscoveryResult.failure(
         errorMessage: 'Target profile ID must not be empty.',
@@ -384,23 +386,23 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
       api: api,
       sessionController: sessionController,
       isAuthorized: isAuthorized,
-    ).recordInterest(
-      targetProfileId: targetProfileId,
-      isPositive: isPositive,
-    );
+    ).recordInterest(targetProfileId: targetProfileId, isPositive: isPositive);
     final data = result.data;
     if (!result.isSuccess || data == null) {
       return DiscoveryResult.failure(
-        errorMessage: result.errorMessage ?? 'Relationship interest unavailable.',
+        errorMessage:
+            result.errorMessage ?? 'Relationship interest unavailable.',
         failureType: result.failureType ?? DiscoveryFailureType.unknown,
       );
     }
-    return DiscoveryResult.success(SocialRelationshipOperationResult(
-      success: data.success,
-      matchCreated: data.matchCreated,
-      matchId: data.matchId,
-      visibleState: data.visibleState,
-    ));
+    return DiscoveryResult.success(
+      SocialRelationshipOperationResult(
+        success: data.success,
+        matchCreated: data.matchCreated,
+        matchId: data.matchId,
+        visibleState: data.visibleState,
+      ),
+    );
   }
 
   @override
@@ -426,6 +428,36 @@ class SocialRelationshipRepository implements ISocialRelationshipRepository {
         _invalid();
       }
       return SocialRevocationResult(success: true, matchRevoked: revoked);
+    });
+  }
+
+  /// Applies the existing owner-bound Social block/unblock contract.
+  Future<DiscoveryResult<void>> setBlock(
+    String targetProfileId, {
+    required bool blocked,
+  }) {
+    if (!_validId(targetProfileId)) {
+      return Future.value(
+        const DiscoveryResult.failure(
+          errorMessage: 'Invalid target profile identity.',
+          failureType: DiscoveryFailureType.badRequest,
+        ),
+      );
+    }
+    return _execute((client, owner) async {
+      if (blocked) {
+        await client.blockSocialProfile(
+          owner,
+          targetProfileId: targetProfileId,
+          authorizeAccess: () => _authorize(owner),
+        );
+      } else {
+        await client.unblockSocialProfile(
+          owner,
+          targetProfileId: targetProfileId,
+          authorizeAccess: () => _authorize(owner),
+        );
+      }
     });
   }
 }

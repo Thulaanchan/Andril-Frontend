@@ -67,9 +67,9 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
         IconButton(
           icon: const Icon(Icons.refresh_rounded),
           tooltip: 'Refresh',
-          onPressed:
-              vm.isLoading || vm.isReceivedDecisionInProgress
-                  ? null : () => vm.loadReceivedLikes(refresh: true),
+          onPressed: vm.isLoading || vm.isReceivedDecisionInProgress
+              ? null
+              : () => vm.loadReceivedLikes(refresh: true),
         ),
       ],
       body: _buildBody(context, vm),
@@ -82,7 +82,8 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
       return _stateCard(
         icon: Icons.lock_outline_rounded,
         title: 'Access Restricted',
-        message: vm.errorMessage ??
+        message:
+            vm.errorMessage ??
             'Adult eligibility verification and Social opt-in are required.',
         actionLabel: 'Retry',
         onAction: () => vm.loadReceivedLikes(refresh: true),
@@ -92,7 +93,8 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
       return _stateCard(
         icon: Icons.cloud_off_outlined,
         title: 'Service Preparing',
-        message: vm.errorMessage ??
+        message:
+            vm.errorMessage ??
             'The relationship service is currently preparing and unavailable.',
         actionLabel: 'Check Again',
         onAction: () => vm.loadReceivedLikes(refresh: true),
@@ -117,7 +119,10 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           children: [
-            const Text('Received Likes', style: SocialPrototypeTypography.sectionTitle),
+            const Text(
+              'Received Likes',
+              style: SocialPrototypeTypography.sectionTitle,
+            ),
             const SizedBox(height: 12),
             for (final entry in entries)
               Padding(
@@ -129,17 +134,21 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
                       ListTile(
                         leading: const Icon(Icons.person_outline),
                         title: Text(entry.displayName),
-                        subtitle: const Text('Disclosed interest · no chat access'),
+                        subtitle: const Text(
+                          'Disclosed interest · no chat access',
+                        ),
                       ),
                       Row(
                         children: [
                           Expanded(
                             child: OutlinedButton(
                               key: Key('received_pass_' + entry.profileId),
-                              onPressed: vm.isReceivedDecisionInProgress ? null : () =>
-                                  vm.respondToReceivedMinimal(
-                                    targetProfileId: entry.profileId, isPositive: false,
-                                  ),
+                              onPressed: vm.isReceivedDecisionInProgress
+                                  ? null
+                                  : () => vm.respondToReceivedMinimal(
+                                      targetProfileId: entry.profileId,
+                                      isPositive: false,
+                                    ),
                               child: const Text('Pass'),
                             ),
                           ),
@@ -147,10 +156,12 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
                           Expanded(
                             child: FilledButton(
                               key: Key('received_like_' + entry.profileId),
-                              onPressed: vm.isReceivedDecisionInProgress ? null : () =>
-                                  vm.respondToReceivedMinimal(
-                                    targetProfileId: entry.profileId, isPositive: true,
-                                  ),
+                              onPressed: vm.isReceivedDecisionInProgress
+                                  ? null
+                                  : () => vm.respondToReceivedMinimal(
+                                      targetProfileId: entry.profileId,
+                                      isPositive: true,
+                                    ),
                               child: const Text('Like Back'),
                             ),
                           ),
@@ -162,8 +173,13 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
               ),
             if (vm.hasNextReceivedPage)
               OutlinedButton(
-                onPressed: vm.isReceivedDecisionInProgress ? null : () =>
-                    vm.loadMinimalList(mutual: false, received: true, next: true),
+                onPressed: vm.isReceivedDecisionInProgress
+                    ? null
+                    : () => vm.loadMinimalList(
+                        mutual: false,
+                        received: true,
+                        next: true,
+                      ),
                 child: const Text('Next page'),
               ),
           ],
@@ -332,58 +348,55 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
   }
 
   Widget _countPill(int count) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-        decoration: BoxDecoration(
-          color: SocialPrototypeColors.lavenderTint,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          count.toString(),
-          style: const TextStyle(
-            color: SocialPrototypeColors.primaryPurple,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+    decoration: BoxDecoration(
+      color: SocialPrototypeColors.lavenderTint,
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Text(
+      count.toString(),
+      style: const TextStyle(
+        color: SocialPrototypeColors.primaryPurple,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 
   Widget _emptyState() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.favorite_border_rounded,
-                size: 62,
-                color: SocialPrototypeColors.primaryPurple,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'No Likes Yet',
-                style: SocialPrototypeTypography.headline,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'New likes appear here only when the sender explicitly authorizes disclosure.',
-                textAlign: TextAlign.center,
-                style: SocialPrototypeTypography.body,
-              ),
-              if (widget.onExplore != null) ...[
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: widget.onExplore,
-                  child: const Text('Discover People'),
-                ),
-              ],
-              const SizedBox(height: 4),
-              const Text(
-                'Received Likes',
-                style: SocialPrototypeTypography.caption,
-              ),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.favorite_border_rounded,
+            size: 62,
+            color: SocialPrototypeColors.primaryPurple,
           ),
-        ),
-      );
+          const SizedBox(height: 16),
+          const Text('No Likes Yet', style: SocialPrototypeTypography.headline),
+          const SizedBox(height: 8),
+          const Text(
+            'New likes appear here only when the sender explicitly authorizes disclosure.',
+            textAlign: TextAlign.center,
+            style: SocialPrototypeTypography.body,
+          ),
+          if (widget.onExplore != null) ...[
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: widget.onExplore,
+              child: const Text('Discover People'),
+            ),
+          ],
+          const SizedBox(height: 4),
+          const Text(
+            'Received Likes',
+            style: SocialPrototypeTypography.caption,
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _stateCard({
     required IconData icon,
@@ -391,40 +404,32 @@ class _SocialReceivedLikesScreenState extends State<SocialReceivedLikesScreen> {
     required String message,
     required String actionLabel,
     required VoidCallback onAction,
-  }) =>
-      Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: SocialRelationshipPrototypeCard(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 48,
-                  color: SocialPrototypeColors.copperAccent,
-                ),
-                const SizedBox(height: 12),
-                Text(title, style: SocialPrototypeTypography.headline),
-                const SizedBox(height: 8),
-                Text(
-                  message,
-                  textAlign: TextAlign.center,
-                  style: SocialPrototypeTypography.body,
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Received Likes',
-                  style: SocialPrototypeTypography.caption,
-                ),
-              ],
+  }) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: SocialRelationshipPrototypeCard(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: SocialPrototypeColors.copperAccent),
+            const SizedBox(height: 12),
+            Text(title, style: SocialPrototypeTypography.headline),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: SocialPrototypeTypography.body,
             ),
-          ),
+            const SizedBox(height: 16),
+            OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
+            const SizedBox(height: 4),
+            const Text(
+              'Received Likes',
+              style: SocialPrototypeTypography.caption,
+            ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

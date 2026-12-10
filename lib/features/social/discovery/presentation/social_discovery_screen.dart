@@ -74,7 +74,8 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
               : IconButton(
                   tooltip: 'Back',
                   onPressed: widget.onBack,
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded)),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                ),
           subtitle: 'Find compatible people, at your pace.',
           backgroundColor: AndrilSocialColors.cream,
           appBar: AndrilModuleAppBar(
@@ -96,9 +97,7 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
                 ? widget.onOpenFilters
                 : _vm.triggerOpenFilters,
           ),
-          body: SafeArea(
-            child: _buildBody(),
-          ),
+          body: SafeArea(child: _buildBody()),
         );
       },
     );
@@ -111,9 +110,7 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
 
     if (_vm.isLoading) {
       return const Center(
-        child: CircularProgressIndicator(
-          color: AndrilSocialColors.royalPurple,
-        ),
+        child: CircularProgressIndicator(color: AndrilSocialColors.royalPurple),
       );
     }
 
@@ -134,165 +131,242 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
       return _buildEmptyView();
     }
 
-    return Column(children: [
-      Expanded(
+    return Column(
+      children: [
+        Expanded(
           child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Row(children: [
-                      Expanded(
-                          child: Container(
-                              height: 52,
-                              decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                      color:
-                                          SocialPrototypeColors.borderLight)),
-                              child: TextField(
-                                  readOnly: true,
-                                  onTap: () => Navigator.of(context)
-                                      .pushNamed(SocialRoutes.search),
-                                  style: const TextStyle(fontSize: 14),
-                                  decoration: const InputDecoration(
-                                      hintText: 'Search by name or location',
-                                      hintStyle: TextStyle(
-                                          fontSize: 14,
-                                          color: Color(0xFF9E8E85)),
-                                      prefixIcon:
-                                          Icon(Icons.search_rounded, size: 22),
-                                      border: InputBorder.none,
-                                      contentPadding: EdgeInsets.symmetric(
-                                          horizontal: 16, vertical: 14))))),
-                      const SizedBox(width: 12),
-                      Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                  color: SocialPrototypeColors.borderLight)),
-                          child: IconButton(
-                              tooltip: 'Edit filters',
-                              onPressed: _vm.triggerOpenFilters,
-                              icon: const Icon(Icons.tune_rounded,
-                                  color: SocialPrototypeColors.copperAccent))),
-                    ]),
-                    const SizedBox(height: 14),
-                    Container(
-                        height: 48,
-                        padding: const EdgeInsets.all(4),
+                    Expanded(
+                      child: Container(
+                        height: 52,
                         decoration: BoxDecoration(
-                            color: Colors.white,
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: SocialPrototypeColors.borderLight,
+                          ),
+                        ),
+                        child: TextField(
+                          readOnly: true,
+                          onTap: () => Navigator.of(
+                            context,
+                          ).pushNamed(SocialRoutes.search),
+                          style: const TextStyle(fontSize: 14),
+                          decoration: const InputDecoration(
+                            hintText: 'Search by name or location',
+                            hintStyle: TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFF9E8E85),
+                            ),
+                            prefixIcon: Icon(Icons.search_rounded, size: 22),
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: SocialPrototypeColors.borderLight,
+                        ),
+                      ),
+                      child: IconButton(
+                        tooltip: 'Edit filters',
+                        onPressed: _vm.triggerOpenFilters,
+                        icon: const Icon(
+                          Icons.tune_rounded,
+                          color: SocialPrototypeColors.copperAccent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  height: 48,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: SocialPrototypeColors.borderLight,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF260066),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text(
+                            'People',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => Navigator.of(
+                            context,
+                          ).pushNamed(SocialRoutes.connections),
+                          child: const Text(
+                            'My Connections',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Applied Filters (${_vm.activeFilters == null ? 0 : 2 + _vm.activeFilters!.relationshipGoals.length})',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _vm.triggerOpenFilters,
+                      child: const Text(
+                        'Edit Filters >',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: SocialPrototypeColors.copperAccent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_vm.activeFilters != null)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final label in [
+                        '${_vm.activeFilters!.minAge}-${_vm.activeFilters!.maxAge} yrs',
+                        '0-${_vm.activeFilters!.maxDistanceKm} km',
+                        ..._vm.activeFilters!.relationshipGoals,
+                      ])
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFDEEE3),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                                color: SocialPrototypeColors.borderLight)),
-                        child: Row(children: [
-                          Expanded(
-                              child: Container(
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                      color: const Color(0xFF260066),
-                                      borderRadius: BorderRadius.circular(999)),
-                                  child: const Text('People',
-                                      style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.white)))),
-                          Expanded(
-                              child: TextButton(
-                                  onPressed: () => Navigator.of(context)
-                                      .pushNamed(SocialRoutes.connections),
-                                  child: const Text('My Connections',
-                                      style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700))))
-                        ])),
-                    const SizedBox(height: 18),
-                    Row(children: [
-                      Expanded(
+                              color: const Color(0xFFF5D6C1),
+                              width: .8,
+                            ),
+                          ),
                           child: Text(
-                              'Applied Filters (${_vm.activeFilters == null ? 0 : 2 + _vm.activeFilters!.relationshipGoals.length})',
-                              style: const TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.w700))),
-                      TextButton(
-                          onPressed: _vm.triggerOpenFilters,
-                          child: const Text('Edit Filters >',
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  color: SocialPrototypeColors.copperAccent)))
-                    ]),
-                    if (_vm.activeFilters != null)
-                      Wrap(spacing: 8, runSpacing: 8, children: [
-                        for (final label in [
-                          '${_vm.activeFilters!.minAge}-${_vm.activeFilters!.maxAge} yrs',
-                          '0-${_vm.activeFilters!.maxDistanceKm} km',
-                          ..._vm.activeFilters!.relationshipGoals
-                        ])
-                          Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 8),
-                              decoration: BoxDecoration(
-                                  color: const Color(0xFFFDEEE3),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                      color: const Color(0xFFF5D6C1),
-                                      width: .8)),
-                              child: Text(label,
-                                  style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600)))
-                      ]),
-                    const SizedBox(height: 20),
-                    Row(children: [
-                      const Expanded(
-                          child: Text('People for you',
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w700))),
-                      TextButton(
-                          onPressed: _vm.clearFilters,
-                          child: const Text('Clear all',
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  color: SocialPrototypeColors.copperAccent)))
-                    ]),
-                    const SizedBox(height: 12),
-                    GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _vm.candidates.length - _vm.currentIndex,
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount:
-                                MediaQuery.sizeOf(context).width >= 800 ? 3 : 2,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            mainAxisExtent: 246 +
-                                (MediaQuery.textScalerOf(context).scale(14) -
-                                        14) *
-                                    3),
-                        itemBuilder: (context, index) {
-                          final member =
-                              _vm.candidates[index + _vm.currentIndex];
-                          return SocialPrototypeCandidateCard(
-                              name: '${member.displayName}, ${member.age}',
-                              location: member.approximateDistanceKm == null
-                                  ? (member.locationName ?? '')
-                                  : '${member.approximateDistanceKm} km away',
-                              photoUrl: member.primaryPhotoUrl,
-                              onTap: () => _vm.triggerViewDetails(member));
-                        }),
-                  ]))),
-      Wrap(spacing: 8, children: [
-        for (final goal in candidate.sharedConnectionGoals)
-          Chip(label: Text(goal))
-      ]),
-      Padding(
+                            label,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'People for you',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _vm.clearFilters,
+                      child: const Text(
+                        'Clear all',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: SocialPrototypeColors.copperAccent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _vm.candidates.length - _vm.currentIndex,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: MediaQuery.sizeOf(context).width >= 800
+                        ? 3
+                        : 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent:
+                        246 +
+                        (MediaQuery.textScalerOf(context).scale(14) - 14) * 3,
+                  ),
+                  itemBuilder: (context, index) {
+                    final member = _vm.candidates[index + _vm.currentIndex];
+                    return SocialPrototypeCandidateCard(
+                      name: '${member.displayName}, ${member.age}',
+                      location: member.approximateDistanceKm == null
+                          ? (member.locationName ?? '')
+                          : '${member.approximateDistanceKm} km away',
+                      photoUrl: member.primaryPhotoUrl,
+                      onTap: () => _vm.triggerViewDetails(member),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final goal in candidate.sharedConnectionGoals)
+              Chip(label: Text(goal)),
+          ],
+        ),
+        Padding(
           padding: const EdgeInsets.all(12),
-          child: _buildActionButtonsRow(candidate)),
-    ]);
+          child: _buildActionButtonsRow(candidate),
+        ),
+      ],
+    );
   }
 
   Widget _buildActionButtonsRow(SocialCandidate candidate) {
@@ -343,7 +417,9 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
               onPressed: isBusy ? null : () => _vm.triggerOpenFilters(),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(
-                    color: AndrilSocialColors.copper, width: 1.5),
+                  color: AndrilSocialColors.copper,
+                  width: 1.5,
+                ),
                 shape: const CircleBorder(),
                 padding: EdgeInsets.zero,
                 foregroundColor: AndrilSocialColors.copper,
@@ -391,7 +467,7 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
         title: const Text('Like privately or disclose?'),
         content: const Text(
           AndrilApiClient.socialDisclosureNotice +
-          ' Choose whether to disclose this new like. Past likes remain private.',
+              ' Choose whether to disclose this new like. Past likes remain private.',
         ),
         actions: [
           TextButton(
@@ -409,8 +485,12 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
         ],
       ),
     );
-    if (!mounted || disclose == null || !identical(vm, _vm) ||
-        subject == null || subject != vm.sessionController?.backendSession) return;
+    if (!mounted ||
+        disclose == null ||
+        !identical(vm, _vm) ||
+        subject == null ||
+        subject != vm.sessionController?.backendSession)
+      return;
     await vm.like(
       disclose: disclose,
       expectedCandidate: candidate.id,
@@ -421,8 +501,8 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
   Widget _buildEmptyView() {
     final type =
         _vm.candidates.isNotEmpty && _vm.currentIndex >= _vm.candidates.length
-            ? SocialDiscoveryEmptyType.endOfDeck
-            : SocialDiscoveryEmptyType.noCandidates;
+        ? SocialDiscoveryEmptyType.endOfDeck
+        : SocialDiscoveryEmptyType.noCandidates;
 
     return SocialDiscoveryEmptyState(
       type: type,
@@ -458,7 +538,9 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
                   'Social discovery service is currently preparing and unavailable.',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  fontSize: 14, color: SocialPrototypeColors.textPrimary),
+                fontSize: 14,
+                color: SocialPrototypeColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 20),
             ElevatedButton(
@@ -505,7 +587,9 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
               'Signed-in module authorization is required to access Social Discovery.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 14, color: SocialPrototypeColors.textPrimary),
+                fontSize: 14,
+                color: SocialPrototypeColors.textPrimary,
+              ),
             ),
           ],
         ),
@@ -539,7 +623,9 @@ class _SocialDiscoveryScreenState extends State<SocialDiscoveryScreen> {
               _vm.errorMessage ?? 'An error occurred while loading candidates.',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  fontSize: 14, color: SocialPrototypeColors.textPrimary),
+                fontSize: 14,
+                color: SocialPrototypeColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 20),
             ElevatedButton(

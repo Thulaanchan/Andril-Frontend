@@ -22,6 +22,7 @@ class SocialZone {
   final String description;
   final String category;
   final int memberCount;
+  final bool showsMemberCount;
   final ZoneMembershipStatus membershipStatus;
   final String? imageUrl;
   final bool requiresApproval;
@@ -35,6 +36,7 @@ class SocialZone {
     required this.description,
     this.category = 'General',
     this.memberCount = 0,
+    this.showsMemberCount = true,
     this.membershipStatus = ZoneMembershipStatus.notMember,
     this.imageUrl,
     this.requiresApproval = false,
@@ -66,6 +68,7 @@ class SocialZone {
       description: description ?? this.description,
       category: category ?? this.category,
       memberCount: memberCount ?? this.memberCount,
+      showsMemberCount: showsMemberCount,
       membershipStatus: membershipStatus ?? this.membershipStatus,
       imageUrl: imageUrl ?? this.imageUrl,
       requiresApproval: requiresApproval ?? this.requiresApproval,
