@@ -91,6 +91,36 @@ AppConfig _testConfig() => AppConfig.fromValues(
 
 void main() {
   group('HttpHobbiesMapFlightPointsRepository', () {
+    test('does not apply moderation status for another contribution', () async {
+      final session = await _createAuthorizedHobbiesSession();
+      final api = AndrilApiClient(
+        _testConfig(),
+        session,
+        adapter: _TestAdapter(
+          (_) async => _jsonResponse(200, {
+            'contributionId': _attractionId,
+            'moderationStatus': 'Approved',
+          }),
+        ),
+      );
+      addTearDown(session.dispose);
+      addTearDown(api.close);
+      final repo = HttpHobbiesMapFlightPointsRepository(
+        apiClient: api,
+        sessionController: session,
+      );
+      await expectLater(
+        repo.getContributionModerationStatus(_contribId),
+        throwsA(
+          isA<HandoffFailure>().having(
+            (failure) => failure.issue,
+            'issue',
+            HandoffIssue.invalidResponse,
+          ),
+        ),
+      );
+    });
+
     test('rejects Map rows without valid coordinates', () async {
       final session = await _createAuthorizedHobbiesSession();
       var row = <String, Object?>{'longitude': 80.0};

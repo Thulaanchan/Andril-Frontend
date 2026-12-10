@@ -4,7 +4,6 @@ import '../../../../../app/themes/hobbies/hobbies_theme.dart';
 import '../../../presentation/widgets/andril_hobbies_scaffold.dart';
 import '../../domain/entities/hobbies_map_attraction.dart';
 import '../../domain/entities/hobbies_map_contribution.dart';
-import '../../domain/policies/hobbies_map_contribution_policy.dart';
 
 /// Confirmation screen shown after submitting an Andril Map photo (HOB-03 / H32).
 class HobbiesMapUnderReviewScreen extends StatelessWidget {
@@ -23,10 +22,6 @@ class HobbiesMapUnderReviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final int expectedPoints = attraction.isFirstExplorerRewardAvailable
-        ? HobbiesMapContributionPolicy.combinedFirstExplorerFlightPoints
-        : HobbiesMapContributionPolicy.baseApprovalFlightPoints;
-
     return AndrilHobbiesScaffold(
       title: 'Under Review',
       showWave: true,
@@ -81,7 +76,7 @@ class HobbiesMapUnderReviewScreen extends StatelessWidget {
               const SizedBox(height: 14.0),
               Text(
                 'Your photo for "${attraction.name}" awaits admin approval. '
-                'Expected reward if approved: +$expectedPoints Flight Points.',
+                'The server determines reward eligibility after approval.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 13.0,

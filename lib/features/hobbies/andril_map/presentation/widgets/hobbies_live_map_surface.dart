@@ -41,6 +41,7 @@ class _HobbiesLiveMapSurfaceState extends State<HobbiesLiveMapSurface> {
   final Map<String, HobbiesMapAttraction> _markers = {};
   bool _tilesLoaded = false;
   String? _error;
+  String? _tileError;
 
   bool get _canRender =>
       !kIsWeb &&
@@ -124,6 +125,22 @@ class _HobbiesLiveMapSurfaceState extends State<HobbiesLiveMapSurface> {
     }
   }
 
+  Future<void> _recenter() async {
+    final map = _map;
+    final viewport = _initialViewport;
+    if (map == null || viewport == null) return;
+    try {
+      await map.setCamera(
+        mapbox.CameraOptions(center: viewport.center, zoom: viewport.zoom),
+      );
+    } catch (_) {
+      if (!mounted || !identical(map, _map)) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('Unable to recenter the map.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_canRender) {
@@ -173,7 +190,7 @@ class _HobbiesLiveMapSurfaceState extends State<HobbiesLiveMapSurface> {
             if (mounted)
               setState(() {
                 _tilesLoaded = true;
-                _error = null;
+                _tileError = null;
               });
             if (mounted) widget.onTilesLoaded?.call();
           },
@@ -181,19 +198,29 @@ class _HobbiesLiveMapSurfaceState extends State<HobbiesLiveMapSurface> {
             if (mounted)
               setState(() {
                 _tilesLoaded = false;
-                _error =
+                _tileError =
                     'Unable to load map tiles. Check your connection or switch to the list.';
               });
           },
         ),
-        if (!_tilesLoaded && _error == null)
+        if (_tilesLoaded && _initialViewport != null)
+          Positioned(
+            right: 12,
+            bottom: 12,
+            child: IconButton.filledTonal(
+              tooltip: 'Recenter on places',
+              onPressed: _recenter,
+              icon: const Icon(Icons.center_focus_strong),
+            ),
+          ),
+        if (!_tilesLoaded && _error == null && _tileError == null)
           const Center(child: CircularProgressIndicator()),
-        if (_error != null)
+        if (_tileError != null || _error != null)
           Center(
             child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(_error!, textAlign: TextAlign.center),
+                child: Text(_tileError ?? _error!, textAlign: TextAlign.center),
               ),
             ),
           ),

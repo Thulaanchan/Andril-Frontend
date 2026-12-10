@@ -89,8 +89,10 @@ class HttpHobbiesMapFlightPointsRepository {
       session,
       contributionId,
     );
-    final status = json['moderationStatus']?.toString();
-    if (status == null || status.isEmpty) {
+    final status = json['moderationStatus'];
+    if (json['contributionId'] != contributionId ||
+        status is! String ||
+        status.trim().isEmpty) {
       throw const HandoffFailure(HandoffIssue.invalidResponse);
     }
     return status;

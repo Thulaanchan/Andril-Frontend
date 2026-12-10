@@ -134,10 +134,6 @@ class _HobbiesMapContributionFormScreenState
 
   @override
   Widget build(BuildContext context) {
-    final int expectedPoints = widget.attraction.isFirstExplorerRewardAvailable
-        ? HobbiesMapContributionPolicy.combinedFirstExplorerFlightPoints
-        : HobbiesMapContributionPolicy.baseApprovalFlightPoints;
-
     final form = AndrilHobbiesScaffold(
       title: 'Review Contribution',
       showWave: true,
@@ -250,12 +246,9 @@ class _HobbiesMapContributionFormScreenState
                 borderRadius: BorderRadius.circular(12.0),
                 border: Border.all(color: const Color(0xFFA7F3D0)),
               ),
-              child: Text(
-                'Submissions enter Pending Admin Review with 0 FP until approved (+$expectedPoints FP eligible upon approval).',
-                style: const TextStyle(
-                  fontSize: 12.0,
-                  color: HobbiesTheme.textDark,
-                ),
+              child: const Text(
+                'Pending submissions earn 0 Flight Points. After approval, the server determines any reward you qualify for.',
+                style: TextStyle(fontSize: 12.0, color: HobbiesTheme.textDark),
               ),
             ),
             if (_submissionMessage != null) ...<Widget>[
@@ -284,7 +277,7 @@ class _HobbiesMapContributionFormScreenState
                       ? 'Submission unavailable'
                       : _submitting
                       ? 'Submitting…'
-                      : 'Submit for Admin Review (+$expectedPoints FP on Approval)',
+                      : 'Submit for Admin Review',
                 ),
               ),
             ),
