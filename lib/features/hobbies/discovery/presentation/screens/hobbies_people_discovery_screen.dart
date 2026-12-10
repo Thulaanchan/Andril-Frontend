@@ -197,10 +197,7 @@ class _HobbiesPeopleDiscoveryScreenState
       initialFilter: _currentFilter,
       supportsLocation: widget.supportsLocationFilter,
       supportsVerification: widget.supportsVerificationFilter,
-      availableTags: widget.initialPeople
-          ?.expand((p) => p.interests)
-          .toSet()
-          .toList(),
+      availableTags: widget.initialPeople?.expand((person) => person.interests).toSet().toList(),
       onApply: (HobbiesDiscoveryFilter newFilter) {
         setState(() {
           _currentFilter = newFilter;
@@ -231,11 +228,8 @@ class _HobbiesPeopleDiscoveryScreenState
   List<HobbiesDiscoveryPerson> get _filteredPeople {
     final query = _currentFilter.searchQuery.trim().toLowerCase();
     final selectedTags = _currentFilter.selectedTags;
-    final selectedCity = widget.supportsLocationFilter
-        ? _currentFilter.selectedCity
-        : null;
-    final onlyVerified =
-        widget.supportsVerificationFilter && _currentFilter.onlyVerified;
+    final selectedCity = widget.supportsLocationFilter ? _currentFilter.selectedCity : null;
+    final onlyVerified = widget.supportsVerificationFilter && _currentFilter.onlyVerified;
 
     return _allPeople.where((person) {
       // 1. Text Query Matching (Name, Primary Hobby, Interests, City)
@@ -285,162 +279,202 @@ class _HobbiesPeopleDiscoveryScreenState
     final hasActiveFilterCriteria = _currentFilter.hasActiveFilters;
 
     return AndrilHobbiesScaffold(
-      title: 'Discover people',
-      onBack: widget.onBackTap,
-      backButtonKey: const Key('hobbies_discovery_back_button'),
       bottomNavigationBar: HobbiesBottomNavBar(
         currentTab: widget.currentTab,
         onTabSelected: widget.onTabSelected,
         availableTabs: widget.availableNavTabs,
       ),
-      body: NestedScrollView(
-        headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Find people who share your hobbies.'),
+      body: SafeArea(
+        top: true,
+        bottom: false,
+        child: Column(
+          children: [
+            // Top App Bar with Back & Title
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 8.0),
+              child: Row(
+                children: [
+                  Semantics(
+                    label: 'Back to Hobbies Home',
+                    button: true,
+                    child: IconButton(
+                      key: const Key('hobbies_discovery_back_button'),
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: HobbiesTheme.textDark,
+                        size: 24.0,
+                      ),
+                      onPressed:
+                          widget.onBackTap ??
+                          () => Navigator.of(context).maybePop(),
+                      splashRadius: 22.0,
+                    ),
                   ),
-                ),
-                // Search Bar & Filter Trigger
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 4.0,
+                  const SizedBox(width: 8.0),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Discover People',
+                          style: TextStyle(
+                            fontSize: 20.0,
+                            fontWeight: FontWeight.w800,
+                            color: HobbiesTheme.textDark,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        Text(
+                          'Find hobby people who share your interests',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w400,
+                            color: HobbiesTheme.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: HobbiesDiscoverySearchBar(
-                    controller: _searchController,
-                    hintText: widget.supportsLocationFilter
-                        ? 'Search by name or location'
-                        : 'Search hobby people',
-                    onChanged: _onSearchChanged,
-                    onClear: _onClearSearch,
-                    onFilterTap: _openFilterSheet,
-                    activeFiltersCount: _currentFilter.activeFiltersCount,
-                  ),
-                ),
+                ],
+              ),
+            ),
 
-                // Segmented Tab Selector (People | My Connections | Clubs)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 8.0,
+            // Search Bar & Filter Trigger
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 4.0,
+              ),
+              child: HobbiesDiscoverySearchBar(
+                controller: _searchController,
+                hintText: widget.supportsLocationFilter
+                    ? 'Search by name or location'
+                    : 'Search hobby people',
+                onChanged: _onSearchChanged,
+                onClear: _onClearSearch,
+                onFilterTap: _openFilterSheet,
+                activeFiltersCount: _currentFilter.activeFiltersCount,
+              ),
+            ),
+
+            // Segmented Tab Selector (People | My Connections | Clubs)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 8.0,
+              ),
+              child: Container(
+                height: 42.0,
+                padding: const EdgeInsets.all(3.0),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE6FAF4),
+                  borderRadius: BorderRadius.circular(12.0),
+                  border: Border.all(
+                    color: const Color(0xFFCCFBF1),
+                    width: 1.0,
                   ),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.all(3.0),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE6FAF4),
-                      borderRadius: BorderRadius.circular(12.0),
-                      border: Border.all(
-                        color: const Color(0xFFCCFBF1),
-                        width: 1.0,
+                ),
+                child: Row(
+                  children: [
+                    _buildSegmentTab(0, 'People'),
+                    _buildSegmentTab(1, 'Connections'),
+                    _buildSegmentTab(2, 'Clubs & Circles'),
+                  ],
+                ),
+              ),
+            ),
+
+            // Active Filters Banner (Chips for active categories and location)
+            if (hasActiveFilterCriteria)
+              Container(
+                height: 38.0,
+                margin: const EdgeInsets.only(bottom: 6.0),
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  children: [
+                    if (_currentFilter.selectedCity != null)
+                      _buildActiveFilterChip(
+                        label: 'City: ${_currentFilter.selectedCity}',
+                        onDeleted: _clearCity,
+                      ),
+                    ..._currentFilter.selectedTags.map(
+                      (tag) => _buildActiveFilterChip(
+                        label: tag,
+                        onDeleted: () => _removeTag(tag),
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        _buildSegmentTab(0, 'People'),
-                        _buildSegmentTab(1, 'Connections'),
-                        _buildSegmentTab(2, 'Clubs'),
-                      ],
-                    ),
-                  ),
+                    if (_currentFilter.onlyVerified)
+                      _buildActiveFilterChip(
+                        label: 'Verified Only',
+                        onDeleted: () => setState(() {
+                          _currentFilter = _currentFilter.copyWith(
+                            onlyVerified: false,
+                          );
+                        }),
+                      ),
+                  ],
                 ),
+              ),
 
-                // Active Filters Banner (Chips for active categories and location)
-                if (hasActiveFilterCriteria)
-                  Container(
-                    height:
-                        38.0 *
-                        MediaQuery.textScalerOf(context).scale(1).clamp(1, 2),
-                    margin: const EdgeInsets.only(bottom: 6.0),
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      children: [
-                        if (_currentFilter.selectedCity != null)
-                          _buildActiveFilterChip(
-                            label: 'City: ${_currentFilter.selectedCity}',
-                            onDeleted: _clearCity,
-                          ),
-                        ..._currentFilter.selectedTags.map(
-                          (tag) => _buildActiveFilterChip(
-                            label: tag,
-                            onDeleted: () => _removeTag(tag),
+            // Error Banner (if error present)
+            if (widget.errorMessage != null)
+              Container(
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 4.0,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12.0,
+                  vertical: 8.0,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEE2E2),
+                  borderRadius: BorderRadius.circular(10.0),
+                  border: Border.all(color: const Color(0xFFFCA5A5)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: Color(0xFFDC2626),
+                      size: 20.0,
+                    ),
+                    const SizedBox(width: 8.0),
+                    Expanded(
+                      child: Text(
+                        widget.errorMessage!,
+                        style: const TextStyle(
+                          color: Color(0xFF991B1B),
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                    if (widget.onRetry != null)
+                      TextButton(
+                        onPressed: widget.onRetry,
+                        child: const Text(
+                          'Retry',
+                          style: TextStyle(
+                            color: Color(0xFF991B1B),
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        if (_currentFilter.onlyVerified)
-                          _buildActiveFilterChip(
-                            label: 'Verified Only',
-                            onDeleted: () => setState(() {
-                              _currentFilter = _currentFilter.copyWith(
-                                onlyVerified: false,
-                              );
-                            }),
-                          ),
-                      ],
-                    ),
-                  ),
+                      ),
+                  ],
+                ),
+              ),
 
-                // Error Banner (if error present)
-                if (widget.errorMessage != null)
-                  Container(
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 16.0,
-                      vertical: 4.0,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12.0,
-                      vertical: 8.0,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEE2E2),
-                      borderRadius: BorderRadius.circular(10.0),
-                      border: Border.all(color: const Color(0xFFFCA5A5)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.error_outline_rounded,
-                          color: Color(0xFFDC2626),
-                          size: 20.0,
-                        ),
-                        const SizedBox(width: 8.0),
-                        Expanded(
-                          child: Text(
-                            widget.errorMessage!,
-                            style: const TextStyle(
-                              color: Color(0xFF991B1B),
-                              fontSize: 12.5,
-                            ),
-                          ),
-                        ),
-                        if (widget.onRetry != null)
-                          TextButton(
-                            onPressed: widget.onRetry,
-                            child: const Text(
-                              'Retry',
-                              style: TextStyle(
-                                color: Color(0xFF991B1B),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
+            // Main Content Area
+            Expanded(
+              child: widget.isLoading
+                  ? _buildLoadingSkeleton()
+                  : (filtered.isEmpty
+                        ? _buildEmptyState()
+                        : _buildCreatorGrid(filtered)),
             ),
-          ),
-        ],
-        body: widget.isLoading
-            ? _buildLoadingSkeleton()
-            : (filtered.isEmpty
-                  ? _buildEmptyState()
-                  : _buildCreatorGrid(filtered)),
+          ],
+        ),
       ),
     );
   }
@@ -450,13 +484,19 @@ class _HobbiesPeopleDiscoveryScreenState
     return Expanded(
       child: InkWell(
         key: Key('hobbies_discovery_segment_$index'),
-        onTap: index == 1
-            ? widget.onConnectionsTap
-            : index == 2
-            ? widget.onClubsTap
-            : () {
-                setState(() => _selectedSegmentIndex = 0);
-              },
+        onTap: () {
+          if (index == 1 && widget.onConnectionsTap != null) {
+            widget.onConnectionsTap!();
+            return;
+          }
+          if (index == 2 && widget.onClubsTap != null) {
+            widget.onClubsTap!();
+            return;
+          }
+          setState(() {
+            _selectedSegmentIndex = index;
+          });
+        },
         borderRadius: BorderRadius.circular(10.0),
         child: Container(
           alignment: Alignment.center,
@@ -609,69 +649,67 @@ class _HobbiesPeopleDiscoveryScreenState
 
     return Center(
       key: const Key('hobbies_discovery_empty_state'),
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 64.0,
-                height: 64.0,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE6FAF4),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.people_outline_rounded,
-                  color: Color(0xFF0F766E),
-                  size: 32.0,
-                ),
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 64.0,
+              height: 64.0,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE6FAF4),
+                shape: BoxShape.circle,
               ),
+              child: const Icon(
+                Icons.people_outline_rounded,
+                color: Color(0xFF0F766E),
+                size: 32.0,
+              ),
+            ),
+            const SizedBox(height: 16.0),
+            Text(
+              hasDataSupplied
+                  ? 'No Creators Found'
+                  : 'People discovery unavailable',
+              style: const TextStyle(
+                fontSize: 17.0,
+                fontWeight: FontWeight.w700,
+                color: HobbiesTheme.textDark,
+              ),
+            ),
+            const SizedBox(height: 6.0),
+            Text(
+              hasDataSupplied
+                  ? 'Try adjusting your search keywords or clearing active category filters.'
+                  : 'Authorized creator profiles are not currently available. Please check back later.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13.0,
+                color: HobbiesTheme.textSecondary,
+              ),
+            ),
+            if (hasFilter) ...[
               const SizedBox(height: 16.0),
-              Text(
-                hasDataSupplied
-                    ? 'No Creators Found'
-                    : 'People discovery unavailable',
-                style: const TextStyle(
-                  fontSize: 17.0,
-                  fontWeight: FontWeight.w700,
-                  color: HobbiesTheme.textDark,
-                ),
-              ),
-              const SizedBox(height: 6.0),
-              Text(
-                hasDataSupplied
-                    ? 'Try adjusting your search keywords or clearing active category filters.'
-                    : 'Authorized creator profiles are not currently available. Please check back later.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13.0,
-                  color: HobbiesTheme.textSecondary,
-                ),
-              ),
-              if (hasFilter) ...[
-                const SizedBox(height: 16.0),
-                OutlinedButton(
-                  key: const Key('hobbies_discovery_clear_filters_btn'),
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() {
-                      _currentFilter = const HobbiesDiscoveryFilter();
-                    });
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF064E3B),
-                    side: const BorderSide(color: Color(0xFF064E3B)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10.0),
-                    ),
+              OutlinedButton(
+                key: const Key('hobbies_discovery_clear_filters_btn'),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() {
+                    _currentFilter = const HobbiesDiscoveryFilter();
+                  });
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF064E3B),
+                  side: const BorderSide(color: Color(0xFF064E3B)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10.0),
                   ),
-                  child: const Text('Reset All Filters'),
                 ),
-              ],
+                child: const Text('Reset All Filters'),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );

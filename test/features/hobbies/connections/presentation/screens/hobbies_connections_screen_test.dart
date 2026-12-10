@@ -79,7 +79,7 @@ void main() {
         ),
       );
 
-      expect(find.text('My connections'), findsOneWidget);
+      expect(find.text('Connections & Requests'), findsOneWidget);
       expect(
         find.text('Manage your connections and creator invitations'),
         findsOneWidget,
@@ -489,7 +489,7 @@ void main() {
             isNull,
             reason: 'Failed at ${size.width}x${size.height}',
           );
-          expect(find.text('My connections'), findsOneWidget);
+          expect(find.text('Connections & Requests'), findsOneWidget);
         }
 
         tester.view.resetPhysicalSize();

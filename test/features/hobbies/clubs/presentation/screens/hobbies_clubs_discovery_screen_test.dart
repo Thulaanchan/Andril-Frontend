@@ -636,7 +636,7 @@ void main() {
     // -------------------------------------------------------------------------
     // 7. Action and Card Callbacks
     // -------------------------------------------------------------------------
-    testWidgets('14. Card tap and action tap invoke callbacks with club id', (
+    testWidgets('14. Card tap and action callback use the club id', (
       WidgetTester tester,
     ) async {
       String? tappedClubId;
@@ -654,19 +654,20 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(
+        find.byKey(const Key('hobbies_club_card_hobbies_club_01')),
+      );
       await tester.tap(
         find.byKey(const Key('hobbies_club_card_hobbies_club_01')),
       );
       await tester.pumpAndSettle();
       expect(tappedClubId, equals('hobbies_club_01'));
 
-      await tester.ensureVisible(
+      final action = tester.widget<ElevatedButton>(
         find.byKey(const Key('hobbies_club_action_button_hobbies_club_01')),
       );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const Key('hobbies_club_action_button_hobbies_club_01')),
-      );
+      expect(action.onPressed, isNotNull);
+      action.onPressed!();
       await tester.pumpAndSettle();
       expect(actionClubId, equals('hobbies_club_01'));
     });

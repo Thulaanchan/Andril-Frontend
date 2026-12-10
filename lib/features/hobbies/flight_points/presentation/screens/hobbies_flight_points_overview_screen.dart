@@ -176,22 +176,20 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
                       spacing: 12.0,
                       runSpacing: 6.0,
                       children: <Widget>[
-                        if (s.lifetimeEarned != null)
-                          Text(
-                            'Lifetime: ${s.lifetimeEarned} FP',
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12.5,
-                            ),
+                        Text(
+                          'Lifetime: ${s.lifetimeEarned} FP',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12.5,
                           ),
-                        if (s.approvedPlacesCount != null)
-                          Text(
-                            'Approved Places: ${s.approvedPlacesCount}',
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12.5,
-                            ),
+                        ),
+                        Text(
+                          'Approved Places: ${s.approvedPlacesCount}',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12.5,
                           ),
+                        ),
                         if ((s.pendingContributionsCount ?? 0) > 0)
                           Text(
                             'Pending Review: ${s.pendingContributionsCount} (0 FP until approved)',

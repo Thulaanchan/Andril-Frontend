@@ -47,11 +47,11 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
     }
     final HobbiesMapEligibilityResult eligibility =
         HobbiesMapContributionPolicy.evaluateEligibility(
-          distanceMeters: place.distanceMeters,
-          accuracyMeters: gpsAccuracyMeters,
-          isCameraPermissionGranted: isCameraPermissionGranted,
-          isAlreadyRewardedForPlace: isAlreadyRewardedForPlace,
-        );
+      distanceMeters: place.distanceMeters,
+      accuracyMeters: gpsAccuracyMeters,
+      isCameraPermissionGranted: isCameraPermissionGranted,
+      isAlreadyRewardedForPlace: isAlreadyRewardedForPlace,
+    );
 
     if (!eligibility.isCameraPermissionGranted) {
       showDialog<void>(

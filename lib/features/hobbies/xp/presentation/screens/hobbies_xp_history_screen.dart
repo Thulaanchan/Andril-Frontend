@@ -31,70 +31,67 @@ class HobbiesXpHistoryScreen extends StatelessWidget {
       body: !isAvailable
           ? _buildUnavailableState()
           : hobbyTransactions.isEmpty
-              ? const Center(
-                  child: Text(
-                    'No Hobbies XP entries recorded yet.',
-                    style: TextStyle(color: HobbiesTheme.textSecondary),
+          ? const Center(
+              child: Text(
+                'No Hobbies XP entries recorded yet.',
+                style: TextStyle(color: HobbiesTheme.textSecondary),
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: hobbyTransactions.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final tx = hobbyTransactions[index];
+                return HobbiesSurfaceCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
                   ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: hobbyTransactions.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final tx = hobbyTransactions[index];
-                    return HobbiesSurfaceCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
+                  child: Row(
+                    children: <Widget>[
+                      const CircleAvatar(
+                        backgroundColor: Color(0xFFDCFCE7),
+                        child: Icon(
+                          Icons.bolt_rounded,
+                          color: HobbiesColors.primary,
+                        ),
                       ),
-                      child: Row(
-                        children: <Widget>[
-                          const CircleAvatar(
-                            backgroundColor: Color(0xFFDCFCE7),
-                            child: Icon(
-                              Icons.bolt_rounded,
-                              color: HobbiesColors.primary,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              tx.description,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: HobbiesTheme.textDark,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  tx.description,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: HobbiesTheme.textDark,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  tx.recordedAt
-                                      .toIso8601String()
-                                      .split('T')
-                                      .first,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: HobbiesTheme.textSecondary,
-                                  ),
-                                ),
-                              ],
+                            const SizedBox(height: 2),
+                            Text(
+                              tx.recordedAt.toIso8601String().split('T').first,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: HobbiesTheme.textSecondary,
+                              ),
                             ),
-                          ),
-                          Text(
-                            '${tx.xpDelta > 0 ? '+' : ''}${tx.xpDelta} XP',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: HobbiesColors.primary,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    );
-                  },
-                ),
+                      Text(
+                        '${tx.xpDelta > 0 ? '+' : ''}${tx.xpDelta} XP',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: HobbiesColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
     );
   }
 
@@ -133,8 +130,11 @@ class HobbiesXpHistoryScreen extends StatelessWidget {
                 color: const Color(0xFFDEF5E8),
                 borderRadius: BorderRadius.circular(28),
               ),
-              child: const Icon(Icons.workspace_premium_outlined,
-                  color: HobbiesColors.primary, size: 42),
+              child: const Icon(
+                Icons.workspace_premium_outlined,
+                color: HobbiesColors.primary,
+                size: 42,
+              ),
             ),
           ),
           const SizedBox(height: 26),

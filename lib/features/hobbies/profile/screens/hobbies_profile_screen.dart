@@ -403,12 +403,12 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
     );
     _boundGalleryCallback =
         (_effectiveGalleryAccessDenied || _effectiveGalleryUnavailable)
-        ? null
-        : _bindProtectedAction(
-            rawCallback: widget.onGalleryTap,
-            expectedUserId: currentUserId,
-            capturedEpoch: epoch,
-          );
+            ? null
+            : _bindProtectedAction(
+                rawCallback: widget.onGalleryTap,
+                expectedUserId: currentUserId,
+                capturedEpoch: epoch,
+              );
     _boundFlightPointsCallback = _bindProtectedAction(
       rawCallback: widget.onFlightPointsTap,
       expectedUserId: currentUserId,
@@ -486,40 +486,40 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
           child: const Center(
             key: Key('hobbies_profile_access_denied'),
             child: SingleChildScrollView(
-              child: Padding(
-                padding: EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(
-                      Icons.lock_outline_rounded,
-                      size: 52.0,
+            child: Padding(
+              padding: EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 52.0,
+                    color: HobbiesTheme.textSecondary,
+                  ),
+                  SizedBox(height: 12.0),
+                  Text(
+                    'Hobbies Profile Restricted',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 17.0,
+                      fontWeight: FontWeight.w800,
+                      color: HobbiesTheme.textDark,
+                    ),
+                  ),
+                  SizedBox(height: 6.0),
+                  Text(
+                    'Activate Hobbies with an authenticated session and matching Hobbies identity to view this profile.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13.0,
                       color: HobbiesTheme.textSecondary,
+                      height: 1.4,
                     ),
-                    SizedBox(height: 12.0),
-                    Text(
-                      'Hobbies Profile Restricted',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 17.0,
-                        fontWeight: FontWeight.w800,
-                        color: HobbiesTheme.textDark,
-                      ),
-                    ),
-                    SizedBox(height: 6.0),
-                    Text(
-                      'Activate Hobbies with an authenticated session and matching Hobbies identity to view this profile.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13.0,
-                        color: HobbiesTheme.textSecondary,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
+          ),
           ),
         );
 
@@ -530,52 +530,52 @@ class _HobbiesProfileScreenState extends State<HobbiesProfileScreen> {
           child: Center(
             key: const Key('hobbies_profile_error'),
             child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    const Icon(
-                      Icons.error_outline_rounded,
-                      size: 52.0,
-                      color: HobbiesTheme.errorColor,
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    size: 52.0,
+                    color: HobbiesTheme.errorColor,
+                  ),
+                  const SizedBox(height: 12.0),
+                  const Text(
+                    'Unable to Load Profile',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 17.0,
+                      fontWeight: FontWeight.w800,
+                      color: HobbiesTheme.textDark,
                     ),
-                    const SizedBox(height: 12.0),
-                    const Text(
-                      'Unable to Load Profile',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 17.0,
-                        fontWeight: FontWeight.w800,
-                        color: HobbiesTheme.textDark,
+                  ),
+                  const SizedBox(height: 6.0),
+                  Text(
+                    _effectiveErrorMessage ??
+                        'A temporary error occurred while reading your Hobbies profile.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13.0,
+                      color: HobbiesTheme.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                  if (widget.onRetry != null) ...<Widget>[
+                    const SizedBox(height: 16.0),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48.0),
+                      child: ElevatedButton(
+                        key: const Key('hobbies_profile_retry_button'),
+                        onPressed: widget.onRetry,
+                        child: const Text('Try Again'),
                       ),
                     ),
-                    const SizedBox(height: 6.0),
-                    Text(
-                      _effectiveErrorMessage ??
-                          'A temporary error occurred while reading your Hobbies profile.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13.0,
-                        color: HobbiesTheme.textSecondary,
-                        height: 1.4,
-                      ),
-                    ),
-                    if (widget.onRetry != null) ...<Widget>[
-                      const SizedBox(height: 16.0),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48.0),
-                        child: ElevatedButton(
-                          key: const Key('hobbies_profile_retry_button'),
-                          onPressed: widget.onRetry,
-                          child: const Text('Try Again'),
-                        ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
             ),
+          ),
           ),
         );
 

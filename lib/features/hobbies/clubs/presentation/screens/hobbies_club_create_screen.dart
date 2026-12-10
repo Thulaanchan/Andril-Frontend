@@ -395,18 +395,18 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                           runSpacing: 8,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(
+                                padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
                                 vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
+                                ),
+                                decoration: BoxDecoration(
                                 color: Colors.black26,
                                 borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                _selectedCategory,
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                ),
+                                child: Text(
+                                  _selectedCategory,
+                                  style: const TextStyle(
+                                    color: Colors.white,
                                   fontSize: 12,
                                 ),
                               ),
@@ -435,46 +435,46 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                       children: List<Widget>.generate(_bannerGradients.length, (
                         int i,
                       ) {
-                        final bool isSelected = _selectedBannerIndex == i;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: Semantics(
-                            button: true,
-                            selected: isSelected,
-                            label: 'Cover theme ${i + 1}',
-                            child: InkWell(
-                              key: Key('hobbies_club_create_banner_$i'),
-                              onTap: () => setState(() {
-                                _selectedBannerIndex = i;
-                                _isDirty = true;
-                              }),
-                              borderRadius: BorderRadius.circular(10.0),
-                              child: Container(
-                                width: 44.0,
-                                height: 44.0,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: _bannerGradients[i],
+                          final bool isSelected = _selectedBannerIndex == i;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: Semantics(
+                              button: true,
+                              selected: isSelected,
+                              label: 'Cover theme ${i + 1}',
+                              child: InkWell(
+                                key: Key('hobbies_club_create_banner_$i'),
+                                onTap: () => setState(() {
+                                  _selectedBannerIndex = i;
+                                  _isDirty = true;
+                                }),
+                                borderRadius: BorderRadius.circular(10.0),
+                                child: Container(
+                                  width: 44.0,
+                                  height: 44.0,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: _bannerGradients[i],
+                                    ),
+                                    borderRadius: BorderRadius.circular(10.0),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? HobbiesTheme.textDark
+                                          : Colors.transparent,
+                                      width: 2.5,
+                                    ),
                                   ),
-                                  borderRadius: BorderRadius.circular(10.0),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? HobbiesTheme.textDark
-                                        : Colors.transparent,
-                                    width: 2.5,
-                                  ),
+                                  child: isSelected
+                                      ? const Icon(
+                                          Icons.check,
+                                          color: Colors.white,
+                                          size: 20.0,
+                                        )
+                                      : null,
                                 ),
-                                child: isSelected
-                                    ? const Icon(
-                                        Icons.check,
-                                        color: Colors.white,
-                                        size: 20.0,
-                                      )
-                                    : null,
                               ),
                             ),
-                          ),
-                        );
+                          );
                       }),
                     ),
                   ),
@@ -556,9 +556,8 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
                         labelStyle: TextStyle(
                           fontSize: 12.0,
                           fontWeight: FontWeight.w600,
-                          color: isSelected
-                              ? Colors.white
-                              : HobbiesTheme.textDark,
+                          color:
+                              isSelected ? Colors.white : HobbiesTheme.textDark,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10.0),
@@ -1160,8 +1159,7 @@ class _HobbiesClubCreateScreenState extends State<HobbiesClubCreateScreen> {
   }
 
   Widget _buildQuotaReachedState(HobbiesClubCreationQuota? quota) {
-    final String usageText =
-        (quota != null &&
+    final String usageText = (quota != null &&
             quota.createdClubsCount != null &&
             quota.maxCreationLimit != null)
         ? 'Creation Quota: ${quota.createdClubsCount} of ${quota.maxCreationLimit} Clubs Active'

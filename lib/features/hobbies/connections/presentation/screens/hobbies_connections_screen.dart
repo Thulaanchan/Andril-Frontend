@@ -232,35 +232,70 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
   @override
   Widget build(BuildContext context) {
     return AndrilHobbiesScaffold(
-      title: _selectedTabIndex == 0
-          ? 'My connections'
-          : _selectedTabIndex == 1
-          ? 'Connection requests'
-          : 'Sent requests',
-      onBack: widget.onBackTap,
-      backButtonKey: const Key('hobbies_connections_back_button'),
       bottomNavigationBar: HobbiesBottomNavBar(
         currentTab: widget.currentTab,
         onTabSelected: widget.onTabSelected,
         availableTabs: widget.availableNavTabs,
       ),
       body: SafeArea(
-        top: false,
+        top: true,
         bottom: false,
-        child: NestedScrollView(
-          headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Text(
-                  'Manage your connections and creator invitations',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-            ),
+        child: Column(
+          children: <Widget>[
+            _buildHeader(context),
+            Expanded(child: _buildBodyByState(context)),
           ],
-          body: _buildBodyByState(context),
         ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 8.0),
+      child: Row(
+        children: <Widget>[
+          Semantics(
+            label: 'Back to Hobbies Home',
+            button: true,
+            child: IconButton(
+              key: const Key('hobbies_connections_back_button'),
+              icon: const Icon(
+                Icons.arrow_back_rounded,
+                color: HobbiesTheme.textDark,
+                size: 24.0,
+              ),
+              onPressed:
+                  widget.onBackTap ?? () => Navigator.of(context).maybePop(),
+              splashRadius: 22.0,
+            ),
+          ),
+          const SizedBox(width: 8.0),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Connections & Requests',
+                  style: TextStyle(
+                    fontSize: 20.0,
+                    fontWeight: FontWeight.w800,
+                    color: HobbiesTheme.textDark,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                Text(
+                  'Manage your connections and creator invitations',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w400,
+                    color: HobbiesTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -753,12 +788,7 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: Center(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: child,
-                ),
-              ),
+              child: Padding(padding: const EdgeInsets.all(24.0), child: child),
             ),
           ),
         );

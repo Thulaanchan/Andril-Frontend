@@ -328,9 +328,9 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
                 size: 56.0,
                 color: HobbiesTheme.textSecondary,
               ),
-              SizedBox(height: 14.0),
-              Text(
-                'Andril Map Integration Pending',
+              const SizedBox(height: 14.0),
+              const Text(
+                'Andril Map is unavailable',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 18.0,
@@ -338,9 +338,9 @@ class _HobbiesMapBrowseScreenState extends State<HobbiesMapBrowseScreen> {
                   color: HobbiesTheme.textDark,
                 ),
               ),
-              SizedBox(height: 8.0),
-              Text(
-                'Places are currently unavailable. Please try again later.',
+              const SizedBox(height: 8.0),
+              const Text(
+                'Approved places will appear here when the map service is ready. Please try again later.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13.0,

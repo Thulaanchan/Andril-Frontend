@@ -158,28 +158,28 @@ class _HobbiesMapContributionFormScreenState
                   Positioned.fill(
                     child:
                         widget.capturedPhotoRef.contains(Platform.pathSeparator)
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Image.file(
-                              File(widget.capturedPhotoRef),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, error, stackTrace) =>
-                                  const Center(
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Image.file(
+                                  File(widget.capturedPhotoRef),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, error, stackTrace) =>
+                                      const Center(
                                     child: Icon(
                                       Icons.broken_image_outlined,
                                       size: 56,
                                       color: Colors.white54,
                                     ),
                                   ),
-                            ),
-                          )
-                        : const Center(
+                                ),
+                              )
+                            : const Center(
                             child: Icon(
                               Icons.photo_camera_rounded,
                               size: 56,
                               color: Colors.white54,
                             ),
-                          ),
+                              ),
                   ),
                   if (widget.onRetake != null)
                     Positioned(
@@ -275,14 +275,14 @@ class _HobbiesMapContributionFormScreenState
                 key: const Key('hobbies_map_form_submit_btn'),
                 onPressed:
                     (widget.onSubmit == null || _hasSubmitted || _submitting)
-                    ? null
-                    : _handleSubmit,
+                        ? null
+                        : _handleSubmit,
                 child: Text(
                   widget.onSubmit == null
                       ? 'Submission unavailable'
                       : _submitting
-                      ? 'Submitting…'
-                      : 'Submit for Admin Review (+$expectedPoints FP on Approval)',
+                          ? 'Submitting…'
+                          : 'Submit for Admin Review (+$expectedPoints FP on Approval)',
                 ),
               ),
             ),

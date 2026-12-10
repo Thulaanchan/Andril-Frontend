@@ -72,7 +72,7 @@ class _HobbiesAiAssistantSheetState extends State<HobbiesAiAssistantSheet> {
     }
     if (!widget.isAvailable || widget.onSubmitPrompt == null) {
       setState(() {
-        _error = 'Hobbies AI is currently unavailable. Please try again later.';
+        _error = 'Hobbies AI is not available right now.';
       });
       return;
     }
@@ -147,7 +147,7 @@ class _HobbiesAiAssistantSheetState extends State<HobbiesAiAssistantSheet> {
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Text(
-                    'Hobbies AI is currently unavailable. Please try again later.',
+                    'Hobbies AI is not available yet.',
                     style: TextStyle(
                       fontSize: 12.5,
                       color: HobbiesTheme.textSecondary,

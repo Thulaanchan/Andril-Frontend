@@ -73,42 +73,42 @@ class _HobbiesClubDiscussionScreenState
       body: !widget.isMemberAuthorized
           ? const Center(
               child: SingleChildScrollView(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Icon(
-                            Icons.lock_outline_rounded,
-                            size: 40,
-                            color: HobbiesTheme.errorColor,
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          size: 40,
+                          color: HobbiesTheme.errorColor,
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'Members-Only Discussions',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: HobbiesTheme.textDark,
                           ),
-                          SizedBox(height: 12),
-                          Text(
-                            'Members-Only Discussions',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: HobbiesTheme.textDark,
-                            ),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Join and receive club approval before viewing or posting in club discussions.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: HobbiesTheme.textSecondary,
                           ),
-                          SizedBox(height: 8),
-                          Text(
-                            'Join and receive club approval before viewing or posting in club discussions.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: HobbiesTheme.textSecondary,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
                   ),
                 ),
+              ),
               ),
             )
           : Column(

@@ -16,6 +16,7 @@ import '../shared_core/module_activation/data/repositories/api_starter_module_re
 import '../shared_core/module_activation/domain/repositories/starter_module_repository.dart';
 import '../shared_core/module_profile_setup/data/repositories/api_module_profile_repository.dart';
 import '../shared_core/module_profile_setup/domain/models/profile_setup_access.dart';
+import '../shared_core/module_profile_setup/domain/services/module_preferences_navigator.dart';
 import '../shared_core/module_profile_setup/domain/repositories/module_profile_repository.dart';
 import '../shared_core/onboarding/domain/onboarding_status_repository.dart';
 import '../shared_core/onboarding/presentation/screens/onboarding_flow_coordinator.dart';
@@ -25,6 +26,7 @@ import '../shared_core/settings/navigation/settings_navigation.dart';
 import 'bootstrap/authenticated_hobbies_boundary.dart';
 import 'bootstrap/authenticated_learning_boundary.dart';
 import 'bootstrap/authenticated_social_boundary.dart';
+import 'bootstrap/social_onboarding_preferences.dart';
 import 'bootstrap/scaffold_home.dart';
 import 'dependencies/supabase_bootstrap.dart';
 import 'themes/learning/learning_theme.dart';
@@ -162,6 +164,7 @@ class _AndrilAppState extends State<AndrilApp> {
       widget.unauthenticatedHome.runtimeType != OnboardingFlowCoordinator;
 
   Widget _buildOnboarding({
+    required BuildContext context,
     required SessionController session,
     required AccountHandoffController? handoff,
     OnboardingStatus? initialStatus,
@@ -169,13 +172,6 @@ class _AndrilAppState extends State<AndrilApp> {
     if (_hasCustomUnauthenticatedHome) {
       return widget.unauthenticatedHome;
     }
-    if (initialStatus == null &&
-        _authRepository == null &&
-        _eligibilityRepository == null &&
-        _starterModuleRepository == null) {
-      return widget.unauthenticatedHome;
-    }
-
     final account = handoff?.account;
     final status = initialStatus ?? handoff?.status;
     final activeModule = handoff?.activeModule ?? status?.selectedModule;
@@ -209,7 +205,58 @@ class _AndrilAppState extends State<AndrilApp> {
       onAuthSuccess: (_) => handoff?.retry(),
       onOnboardingCompleted: (_) => handoff?.retry(),
       onProfileCreationCompleted: (_) => handoff?.retry(),
+      openModulePreferences: (module, route) => _openModulePreferences(
+        context,
+        session,
+        handoff,
+        setupAccess,
+        module,
+        route,
+      ),
     );
+  }
+
+  Future<bool> _openModulePreferences(
+    BuildContext context,
+    SessionController session,
+    AccountHandoffController? handoff,
+    ProfileSetupAccess? access,
+    String module,
+    String route,
+  ) async {
+    if (!mounted ||
+        !context.mounted ||
+        module != 'social' ||
+        route != ModulePreferencesNavigator.socialPreferencesRoute ||
+        session.phase != SessionPhase.signedIn ||
+        handoff == null ||
+        access == null ||
+        !access.eligibleModules.contains('social') ||
+        handoff.account?.accountId != access.accountId ||
+        !handoff.socialAdultEligible ||
+        !handoff.socialOptedIn) {
+      return false;
+    }
+    final owner = session.backendSession;
+    if (owner == null || access.sessionSubject != session.subject) return false;
+    final completed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        settings: const RouteSettings(
+          name: ModulePreferencesNavigator.socialPreferencesRoute,
+        ),
+        builder: (_) => SocialOnboardingPreferences(
+          session: session,
+          handoff: handoff,
+          appConfig: _runtimeConfig,
+        ),
+      ),
+    );
+    return completed == true &&
+        mounted &&
+        session.backendSession == owner &&
+        handoff.account?.accountId == access.accountId &&
+        handoff.socialAdultEligible &&
+        handoff.socialOptedIn;
   }
 
   Widget _buildAuthenticatedHome(
@@ -240,6 +287,7 @@ class _AndrilAppState extends State<AndrilApp> {
         session: session,
         handoff: handoff,
         onboardingHome: _buildOnboarding(
+          context: context,
           session: session,
           handoff: handoff,
           initialStatus: status,
@@ -253,6 +301,7 @@ class _AndrilAppState extends State<AndrilApp> {
         session: session,
         handoff: handoff,
         onboardingHome: _buildOnboarding(
+          context: context,
           session: session,
           handoff: handoff,
           initialStatus: status,
@@ -269,6 +318,7 @@ class _AndrilAppState extends State<AndrilApp> {
         handoff: handoff,
         appConfig: _runtimeConfig,
         onboardingHome: _buildOnboarding(
+          context: context,
           session: session,
           handoff: handoff,
           initialStatus: status,
@@ -276,6 +326,7 @@ class _AndrilAppState extends State<AndrilApp> {
       );
     }
     return _buildOnboarding(
+      context: context,
       session: session,
       handoff: handoff,
       initialStatus: status,
@@ -339,7 +390,11 @@ class _AndrilAppState extends State<AndrilApp> {
                       handoff != null) {
                     return _buildAuthenticatedHome(context, session, handoff);
                   }
-                  return _buildOnboarding(session: session, handoff: handoff);
+                  return _buildOnboarding(
+                    context: context,
+                    session: session,
+                    handoff: handoff,
+                  );
                 },
               ),
         onGenerateRoute: SettingsRoutes.onGenerateRoute,

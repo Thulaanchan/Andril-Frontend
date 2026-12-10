@@ -42,9 +42,9 @@ void main() {
           ),
         );
 
-        expect(find.text('Discover people'), findsOneWidget);
+        expect(find.text('Discover People'), findsOneWidget);
         expect(
-          find.text('Find people who share your hobbies.'),
+          find.text('Find hobby people who share your interests'),
           findsOneWidget,
         );
         expect(
@@ -56,7 +56,7 @@ void main() {
         expect(
           find.descendant(
             of: find.byKey(const Key('hobbies_discovery_segment_2')),
-            matching: find.text('Clubs'),
+            matching: find.text('Clubs & Circles'),
           ),
           findsOneWidget,
         );
@@ -322,7 +322,7 @@ void main() {
             isNull,
             reason: 'Failed at ${size.width}x${size.height}',
           );
-          expect(find.text('Discover people'), findsOneWidget);
+          expect(find.text('Discover People'), findsOneWidget);
         }
 
         tester.view.resetPhysicalSize();
