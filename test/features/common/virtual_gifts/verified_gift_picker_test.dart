@@ -232,7 +232,8 @@ void main() {
         'module': 'social',
         'kind': 'Gift',
         'coins': 25,
-        'acceptedAt': '2026-12-09T08:00:00Z'
+        'acceptedAt': '2026-12-09T08:00:00Z',
+        'deliveryState': 'pending'
       });
     });
     final result = await h.api.sendVirtualGift(h.session.backendSession!,
@@ -355,12 +356,13 @@ void main() {
       'module': 'social',
       'kind': 'Gift',
       'coins': 17,
-      'acceptedAt': '2026-12-09T08:00:00Z'
+      'acceptedAt': '2026-12-09T08:00:00Z',
+      'deliveryState': 'pending'
     }));
     await t.pumpAndSettle();
     expect(wallets, 2);
     expect(find.text('83'), findsOneWidget);
-    expect(find.text('Gift confirmed: 17 coins.'), findsOneWidget);
+    expect(find.text('Gift transaction confirmed: 17 coins. Delivery is pending.'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
     h.dispose();
   });
