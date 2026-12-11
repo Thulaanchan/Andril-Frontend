@@ -430,7 +430,7 @@ void main() {
             await session.start();
             return session;
           },
-          createHandoff: (s) => handoff = AccountHandoffController(
+          createHandoff: (s, {AppConfig? config}) => handoff = AccountHandoffController(
             s,
             AndrilApiClient(_config(), s, adapter: http),
           ),
@@ -529,7 +529,7 @@ void main() {
               await session.start();
               return session;
             },
-            createHandoff: (s) => handoff = AccountHandoffController(
+            createHandoff: (s, {AppConfig? config}) => handoff = AccountHandoffController(
               s,
               AndrilApiClient(_config(), s, adapter: http),
             ),
@@ -1146,7 +1146,7 @@ void main() {
           await session.start();
           return session;
         },
-        createHandoff: (controller) => handoff = AccountHandoffController(
+        createHandoff: (controller, {AppConfig? config}) => handoff = AccountHandoffController(
           controller,
           AndrilApiClient(_config(), controller, adapter: http),
         ),

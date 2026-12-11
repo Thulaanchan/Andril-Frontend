@@ -50,3 +50,11 @@ sdk/
 !android/gradle/wrapper/gradle-wrapper.jar
 !android/gradlew
 !android/gradlew.bat
+
+# --- ANDRIL Cursor workspace security append (2026-12-10) ---
+!.env.*.example
+**/secrets*.json
+**/*credentials*.json
+*.lic
+*.crt
+*.log

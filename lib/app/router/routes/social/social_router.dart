@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import '../../../../core/network/api_client/andril_api_client.dart';
 import '../../../../features/social/interests_preferences/presentation/social_discovery_languages_host.dart';
 import 'package:flutter/material.dart';
@@ -408,6 +411,16 @@ class SocialRouter {
                     builder: (_) => VerifiedSocialTextChatScreen(
                       api: api, owner: owner, ownProfileId: profile,
                       peerProfileId: entry.profileId, conversationId: id,
+                      realtimeClientBuilder: () =>
+                          GroupChatRouteFactory
+                              .realtimeClientForVerifiedConversation(
+                        apiOrigin: api.apiOrigin,
+                        session: session,
+                        owner: owner,
+                        boundModule: AndrilModuleType.social.name,
+                        trustedSecurityContext:
+                            api.trustedSecurityContext as SecurityContext?,
+                      ),
                       onBuyCoins: () {
                         if (!context.mounted || !current()) return;
                         final route = SettingsRoutes.onGenerateRoute(
@@ -441,7 +454,8 @@ class SocialRouter {
                 relationship: args,
                 communicationBoundary: scope.communicationBoundary,
                 onSendMessage: mutualMatchHandlerBuilder?.call(context) ??
-                    onMutualMatchSendMessage,
+                    onMutualMatchSendMessage ??
+                    productionMutualMatchChatHandler(context),
               ),
             )
           : SocialConnectionsScreen(
@@ -837,6 +851,90 @@ class SocialRouter {
                 module: NotificationModule.social),
       );
 
+  /// Opens verified 1:1 chat for a server-confirmed mutual match (production path).
+  ValueChanged<SocialRelationship> productionMutualMatchChatHandler(
+    BuildContext context,
+  ) {
+    return (SocialRelationship relationship) {
+      unawaited(_openProductionMutualMatchChat(context, relationship));
+    };
+  }
+
+  Future<void> _openProductionMutualMatchChat(
+    BuildContext context,
+    SocialRelationship relationship,
+  ) async {
+    final matchId = relationship.matchEvidence?.matchId;
+    final peerProfileId = relationship.targetProfileId;
+    if (matchId == null ||
+        matchId.isEmpty ||
+        peerProfileId.isEmpty ||
+        scope.isDisposed ||
+        !scope.isSocialAuthorized) {
+      return;
+    }
+    final session = scope.sessionController;
+    final owner = session?.backendSession;
+    final evidence = scope.accessEvidence;
+    final profile = datingProfileId?.call();
+    final api = scope.notificationApiClient;
+    bool current() =>
+        !scope.isDisposed &&
+        scope.isSocialAuthorized &&
+        scope.accessEvidence == evidence &&
+        owner != null &&
+        session?.backendSession == owner &&
+        session?.activeModule == 'social' &&
+        session?.isModuleHomeAuthorized('social') == true &&
+        datingProfileId?.call() == profile &&
+        profile != null &&
+        profile.isNotEmpty &&
+        profile != peerProfileId;
+    if (!current() || session == null || api == null) return;
+    try {
+      final conversationId =
+          await scope.prepareMatchConversation(peerProfileId, matchId);
+      if (!context.mounted || !current()) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => VerifiedSocialTextChatScreen(
+            api: api,
+            owner: owner!,
+            module: AndrilModuleType.social,
+            ownProfileId: profile!,
+            peerProfileId: peerProfileId,
+            conversationId: conversationId,
+            realtimeClientBuilder: () =>
+                GroupChatRouteFactory.realtimeClientForVerifiedConversation(
+              apiOrigin: api.apiOrigin,
+              session: session,
+              owner: owner,
+              boundModule: AndrilModuleType.social.name,
+              trustedSecurityContext:
+                  api.trustedSecurityContext as SecurityContext?,
+            ),
+            onBuyCoins: () {
+              if (!context.mounted || !current()) return;
+              final route = SettingsRoutes.onGenerateRoute(
+                const RouteSettings(name: SettingsRoutes.coinWallet),
+                session: session,
+                apiClient: api,
+              );
+              if (route != null) Navigator.of(context).push(route);
+            },
+            authorizationChanges: Listenable.merge([
+              session,
+              scope.notificationAuthorizationChanges,
+            ]),
+            isAuthorized: current,
+          ),
+        ),
+      );
+    } on HandoffFailure {
+      return;
+    }
+  }
+
   Future<bool?> _readUnreadIndicator() async {
     if (scope.isDisposed || !scope.isSocialAuthorized) return null;
     final factory = notifications ?? _trustedNotifications();
@@ -927,6 +1025,15 @@ class SocialRouter {
           session.activeModule == 'social' &&
           session.isModuleHomeAuthorized('social') &&
           datingProfileId?.call() == profile,
+      realtimeClientBuilder: () =>
+          GroupChatRouteFactory.realtimeClientForVerifiedConversation(
+        apiOrigin: api.apiOrigin,
+        session: session,
+        owner: owner,
+        boundModule: AndrilModuleType.social.name,
+        trustedSecurityContext:
+            api.trustedSecurityContext as SecurityContext?,
+      ),
     );
   }
 }

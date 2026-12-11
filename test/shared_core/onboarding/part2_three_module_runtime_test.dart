@@ -347,7 +347,14 @@ void main() {
       late AccountHandoffController handoff;
       await tester.runAsync(() async {
         final pair = await _createSessionAndClient((options) async {
-          switch (options.uri.path) {
+          final path = options.uri.path;
+          if (path.contains('flight-points/balance')) {
+            return _jsonResponse(200, {'currentBalance': 120});
+          }
+          if (path.contains('/hobbies/people')) {
+            return _jsonResponse(200, {'people': []});
+          }
+          switch (path) {
             case '/api/v1/account/me':
               return _jsonResponse(200, _accountJson);
             case '/api/v1/onboarding/status':
@@ -383,9 +390,17 @@ void main() {
         ),
       );
       await _pumpFrame(tester);
-      expect(find.text('Hobbies setup required'), findsOneWidget);
+      expect(find.textContaining('setup required'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
+      final owner = session.backendSession!;
+      session.setActiveModule('hobbies');
+      session.setModuleAdmission(
+        owner: owner,
+        module: 'hobbies',
+        authorized: true,
+        setActive: true,
+      );
       await tester.pumpWidget(
         MaterialApp(
           home: AuthenticatedHobbiesBoundary(

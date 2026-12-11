@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -23,7 +25,8 @@ import '../../features/learning/circles/data/repositories/learning_circles_repos
 import '../../features/learning/circles/presentation/screens/learning_circles_hub_screen.dart';
 import '../../features/learning/circles/presentation/viewmodels/learning_circles_viewmodel.dart';
 import '../../features/learning/classrooms/presentation/screens/learning_classrooms_screen.dart';
-import '../../features/learning/xp/presentation/screens/learning_xp_screen.dart';
+import '../../features/learning/xp/presentation/screens/learning_xp_container.dart';
+import '../../features/common/ai_chat/presentation/screens/learning_ai_chat_screen.dart';
 import '../../features/learning/connections/data/repositories/learning_connections_repository.dart';
 import '../../features/learning/connections/presentation/screens/learning_connections_screen.dart';
 import '../../features/learning/connections/presentation/viewmodels/learning_connections_viewmodel.dart';
@@ -209,10 +212,33 @@ GoRouter createLearningRouter({
       GoRoute(
         path: '/learning/xp',
         name: 'learning-xp',
-        builder: (context, state) => LearningXpScreen(
+        builder: (context, state) => LearningXpContainer(
+          accessPolicy: accessPolicy,
+          session: dependencies?.sessionController,
+          apiClient: dependencies?.apiClient,
           onBack: () =>
               context.canPop() ? context.pop() : context.go('/learning/home'),
         ),
+      ),
+      GoRoute(
+        path: '/learning/ai/study-planner',
+        name: 'learning-ai-study-planner',
+        builder: (context, state) {
+          final profileId = dependencies?.currentLearningProfileId ?? '';
+          if (!accessPolicy.isAuthenticated ||
+              !accessPolicy.isLearningActivated ||
+              profileId.isEmpty) {
+            return const LearningAiChatScreen(
+              currentUserId: '',
+              ownerLearningProfileId: '',
+              isAccessDenied: true,
+            );
+          }
+          return LearningAiChatScreen(
+            currentUserId: profileId,
+            ownerLearningProfileId: profileId,
+          );
+        },
       ),
       GoRoute(
         path: '/learning/onboarding',
@@ -678,6 +704,15 @@ GoRouter createLearningRouter({
                               accessPolicy.isAuthenticated &&
                               accessPolicy.isLearningActivated &&
                               session.backendSession == owner,
+                          realtimeClientBuilder: () =>
+                              GroupChatRouteFactory.realtimeClientForVerifiedConversation(
+                            apiOrigin: api.apiOrigin,
+                            session: session,
+                            owner: owner,
+                            boundModule: AndrilModuleType.learning.name,
+                            trustedSecurityContext:
+                                api.trustedSecurityContext as SecurityContext?,
+                          ),
                         );
                       }
                       final partnerExtra = state.extra is AndrilModuleProfile

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../shared_core/settings/navigation/settings_navigation.dart';
@@ -62,6 +64,7 @@ import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_owne
 import '../../features/hobbies/gallery/presentation/viewmodels/hobbies_gallery_viewmodel.dart';
 import '../../features/hobbies/gallery/presentation/widgets/hobbies_gallery_binding.dart';
 import '../../features/hobbies/home/screens/hobbies_home_screen.dart';
+import '../../features/hobbies/home/screens/hobbies_home_route_entry.dart';
 import '../../features/hobbies/connections/data/repositories/http_hobbies_community_repository.dart';
 import '../../features/hobbies/interests_goals/presentation/widgets/hobbies_preferences_route_entry.dart';
 import '../../features/hobbies/notifications/domain/entities/hobbies_notification.dart';
@@ -294,18 +297,32 @@ GoRouter createHobbiesRouter({
       GoRoute(
         path: HobbiesRoutes.home,
         name: 'hobbies-home',
-        builder: (BuildContext context, GoRouterState state) =>
-            HobbiesHomeScreen(
+        builder: (BuildContext context, GoRouterState state) {
+          final notificationTap =
+              notificationRoutes != null || notificationsResolver != null
+              ? () => context.push(HobbiesRoutes.notifications)
+              : null;
+          final onPersonTap = (String memberId) =>
+              context.push(HobbiesRoutes.visitorProfileLocation(memberId));
+          final onNavTab = (HobbiesNavTab tab) => _handleHobbiesNavTabSelected(
+            context,
+            tab,
+            currentTab: HobbiesNavTab.home,
+            chatPreview: chatPreview,
+          );
+          final mapRepoBuilder = mapRepositoryBuilder;
+          final communityRepoBuilder = communityRepositoryBuilder;
+          if (mapRepoBuilder != null && communityRepoBuilder != null) {
+            return HobbiesHomeRouteEntry(
+              mapRepositoryBuilder: mapRepoBuilder,
+              communityRepositoryBuilder: communityRepoBuilder,
               useReferenceArtwork: true,
               onSettingsTap: () => SettingsNavigation.open(context),
               onSafetyTap: () => context.push(HobbiesRoutes.safety),
               onIntegrationsTap: () => context.push(HobbiesRoutes.integrations),
               onRecommendationPreferencesTap: () =>
                   context.push(HobbiesRoutes.recommendationPreferences),
-              onNotificationTap:
-                  notificationRoutes != null || notificationsResolver != null
-                  ? () => context.push(HobbiesRoutes.notifications)
-                  : null,
+              onNotificationTap: notificationTap,
               onMapTap: () => context.push(HobbiesRoutes.map),
               onXpTap: () => context.push(HobbiesRoutes.xp),
               onDiaryTap: () => context.push(HobbiesRoutes.diary),
@@ -313,18 +330,34 @@ GoRouter createHobbiesRouter({
               onExploreTap: () => context.go(HobbiesRoutes.peopleDiscovery),
               onSeeAllRecommendationsTap: () =>
                   context.go(HobbiesRoutes.peopleDiscovery),
-              onPersonTap: (String memberId) =>
-                  context.push(HobbiesRoutes.visitorProfileLocation(memberId)),
+              onPersonTap: onPersonTap,
               onConnectionsTap: () => context.go(HobbiesRoutes.connections),
-              onNavTabSelected: (HobbiesNavTab tab) =>
-                  _handleHobbiesNavTabSelected(
-                    context,
-                    tab,
-                    currentTab: HobbiesNavTab.home,
-                    chatPreview: chatPreview,
-                  ),
+              onNavTabSelected: onNavTab,
               availableNavTabs: navTabs,
-            ),
+            );
+          }
+          return HobbiesHomeScreen(
+            useReferenceArtwork: true,
+            state: HobbiesHomeScreenState.unavailable,
+            onSettingsTap: () => SettingsNavigation.open(context),
+            onSafetyTap: () => context.push(HobbiesRoutes.safety),
+            onIntegrationsTap: () => context.push(HobbiesRoutes.integrations),
+            onRecommendationPreferencesTap: () =>
+                context.push(HobbiesRoutes.recommendationPreferences),
+            onNotificationTap: notificationTap,
+            onMapTap: () => context.push(HobbiesRoutes.map),
+            onXpTap: () => context.push(HobbiesRoutes.xp),
+            onDiaryTap: () => context.push(HobbiesRoutes.diary),
+            onGalleryTap: () => context.push(HobbiesRoutes.gallery),
+            onExploreTap: () => context.go(HobbiesRoutes.peopleDiscovery),
+            onSeeAllRecommendationsTap: () =>
+                context.go(HobbiesRoutes.peopleDiscovery),
+            onPersonTap: onPersonTap,
+            onConnectionsTap: () => context.go(HobbiesRoutes.connections),
+            onNavTabSelected: onNavTab,
+            availableNavTabs: navTabs,
+          );
+        },
       ),
       GoRoute(
         path: HobbiesRoutes.peopleDiscovery,
@@ -1446,6 +1479,15 @@ Widget _hobbiesChatEntry(
             session.backendSession == owner &&
             (accessPolicy?.isAuthenticated ?? true) &&
             (accessPolicy?.isHobbiesActivated ?? true),
+        realtimeClientBuilder: () =>
+            GroupChatRouteFactory.realtimeClientForVerifiedConversation(
+          apiOrigin: api.apiOrigin,
+          session: session,
+          owner: owner,
+          boundModule: AndrilModuleType.hobbies.name,
+          trustedSecurityContext:
+              api.trustedSecurityContext as SecurityContext?,
+        ),
       );
     }
   }

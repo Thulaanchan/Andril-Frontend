@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
@@ -60,6 +62,28 @@ class GroupChatRouteFactory {
         title: title,
         realtimeClientBuilder: realtimeClientBuilder,
       );
+
+  /// Product SignalR client for an already authorized group conversation.
+  /// Returns null when the current backend credential is missing so HTTP
+  /// history remains available and no socket is opened anonymously.
+  static SignalRChatHubClient? realtimeClientForVerifiedConversation({
+    required Uri apiOrigin,
+    required SessionController session,
+    required BackendSession owner,
+    required String boundModule,
+    SecurityContext? trustedSecurityContext,
+  }) {
+    final credential = session.credentialFor(owner);
+    final token = credential?.accessToken.trim();
+    if (token == null || token.isEmpty) return null;
+    return SignalRChatHubClient(
+      baseUri: apiOrigin,
+      boundModule: boundModule,
+      useNegotiate: true,
+      trustedSecurityContext: trustedSecurityContext,
+      accessTokenProvider: () => session.credentialFor(owner)?.accessToken,
+    );
+  }
 
   /// Explicit presentation preview for UI review and tests only.
   static Widget previewList({

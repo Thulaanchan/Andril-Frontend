@@ -7,7 +7,7 @@ import '../../domain/entities/hobbies_discovery_person.dart';
 import '../screens/hobbies_people_discovery_screen.dart';
 
 /// Route-owned wrapper connecting [HobbiesPeopleDiscoveryScreen] to
-/// [HttpHobbiesCommunityRepository.discoverPeople] (`/api/v1/hobbies/discovery`).
+/// [HttpHobbiesCommunityRepository.discoverPeople] (`GET /api/v1/hobbies/people`).
 class HobbiesPeopleDiscoveryRouteEntry extends StatefulWidget {
   const HobbiesPeopleDiscoveryRouteEntry({
     super.key,

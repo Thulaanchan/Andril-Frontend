@@ -251,11 +251,11 @@ class _LearningHomeContainerState extends State<LearningHomeContainer> {
         icon: Icons.manage_accounts_rounded,
         onTap: () => context.push('/learning/profile/editor'),
       ),
-      const LearningHomeActionItem(
+      LearningHomeActionItem(
         id: 'action_ai_study_planner',
         title: 'AI Study Planner',
         icon: Icons.auto_awesome_rounded,
-        unavailableReason: 'AI Study Planner is unavailable right now',
+        onTap: () => context.push('/learning/ai/study-planner'),
       ),
     ];
   }

@@ -283,6 +283,11 @@ class AccountHandoffController extends ChangeNotifier {
       }
     } on HandoffFailure catch (error) {
       if (!_isCurrent(owner)) return;
+      if (error.issue == HandoffIssue.reauthenticationRequired) {
+        _api.clearSession();
+        _session.terminateLocalSession();
+        return;
+      }
       _failure = error;
       _retryClock
         ..reset()

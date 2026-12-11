@@ -10,6 +10,7 @@ import 'package:andril_mobile/shared_core/account/account_handoff_controller.dar
 import 'package:andril_mobile/shared_core/module_activation/data/repositories/api_starter_module_repository.dart';
 import 'package:andril_mobile/shared_core/module_activation/presentation/screens/starter_module_selection_screen.dart';
 import 'package:andril_mobile/shared_core/module_profile_setup/presentation/screens/hobbies_welcome_screen.dart';
+import 'package:andril_mobile/shared_core/module_profile_setup/presentation/screens/learning_welcome_screen.dart';
 import 'package:andril_mobile/shared_core/module_profile_setup/presentation/screens/social_welcome_screen.dart';
 import 'package:andril_mobile/shared_core/privacy/data/repositories/api_eligibility_repository.dart';
 import 'package:andril_mobile/shared_core/privacy/domain/entities/gender_type.dart';
@@ -381,6 +382,12 @@ void main() {
         expectedWidget: StarterModuleSelectionScreen,
       ),
       (
+        name: 'resumes learning profile_setup at LearningWelcomeScreen',
+        nextStep: 'profile_setup',
+        selectedModule: 'learning',
+        expectedWidget: LearningWelcomeScreen,
+      ),
+      (
         name: 'resumes hobbies profile_setup at HobbiesWelcomeScreen',
         nextStep: 'profile_setup',
         selectedModule: 'hobbies',
@@ -458,7 +465,7 @@ void main() {
             await session.start();
             return session;
           },
-          createHandoff: (s) => AccountHandoffController(
+          createHandoff: (s, {AppConfig? config}) => AccountHandoffController(
             s,
             AndrilApiClient(_testConfig(), s, adapter: adapter),
           ),

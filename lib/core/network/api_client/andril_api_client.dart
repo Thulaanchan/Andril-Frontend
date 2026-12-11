@@ -270,6 +270,8 @@ class InsufficientGiftBalanceFailure extends HandoffFailure {
 class AndrilApiClient {
   AndrilApiClient(AppConfig config, this._session, {HttpClientAdapter? adapter})
     : _origin = _validateOrigin(config.apiBaseUrl),
+      trustedSecurityContext =
+          backend_tls.createTrustedBackendSecurityContext(config),
       _dio = Dio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 8),
@@ -286,6 +288,12 @@ class AndrilApiClient {
 
   final Uri _origin;
   final Dio _dio;
+
+  /// HTTPS API origin shared by REST calls and SignalR (`/hubs/chat`).
+  Uri get apiOrigin => _origin;
+
+  /// Mirrors REST TLS trust for SignalR negotiate/WebSocket when LAN dev CA is configured.
+  final Object? trustedSecurityContext;
   final SessionController _session;
   ({BackendSession session, String token, Future<void> done})? _refresh;
   bool _closed = false;
@@ -3449,6 +3457,31 @@ class AndrilApiClient {
   );
 
   /// Bounded ordinary Learning people search. Query data is URI encoded by Uri.
+  /// Private Learning XP read (GET /api/learning/xp). No award or client credit route.
+  Future<Map<String, Object?>> requestLearningXp(
+    BackendSession session, {
+    int limit = 50,
+    String? after,
+  }) {
+    if (limit < 1 || limit > 100) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    if (after != null && !_validSocialSafetyUuid(after)) {
+      throw const HandoffFailure(HandoffIssue.badRequest);
+    }
+    return _sendAndInterpret(
+      'GET',
+      '/api/learning/xp',
+      session,
+      isMeEndpoint: false,
+      query: {
+        'limit': '$limit',
+        if (after != null) 'after': after,
+      },
+      headers: const {'Cache-Control': 'no-store'},
+    );
+  }
+
   Future<Map<String, Object?>> requestLearningPeople(
     String query,
     int limit,
