@@ -53,6 +53,7 @@ class _HistoryState extends State<HobbiesFlightPointsHistoryRouteEntry> {
   bool _hasMore = true;
   bool _loading = false;
   Object? _failure;
+  bool _retryRefresh = false;
 
   @override
   void initState() {
@@ -60,20 +61,22 @@ class _HistoryState extends State<HobbiesFlightPointsHistoryRouteEntry> {
     _loadPage();
   }
 
-  Future<void> _loadPage() async {
+  Future<void> _loadPage({bool refresh = false}) async {
     if (_loading) return;
+    final pageOffset = refresh ? 0 : _offset;
     setState(() {
       _loading = true;
       _failure = null;
     });
     try {
       final page = await widget.repositoryBuilder().getFlightPointsHistory(
-        offset: _offset,
+        offset: pageOffset,
         limit: _pageSize,
       );
       if (!mounted) return;
       setState(() {
-        _offset += page.length;
+        if (refresh) _rows.clear();
+        _offset = pageOffset + page.length;
         _hasMore = page.length == _pageSize;
         final ids = _rows.map((row) => row.id).toSet();
         _rows.addAll(page.where((row) => ids.add(row.id)));
@@ -83,6 +86,7 @@ class _HistoryState extends State<HobbiesFlightPointsHistoryRouteEntry> {
       if (!mounted) return;
       setState(() {
         _failure = failure;
+        _retryRefresh = refresh;
         _loading = false;
         if (_isFlightPointsAccessDenied(failure)) _rows.clear();
       });
@@ -94,8 +98,8 @@ class _HistoryState extends State<HobbiesFlightPointsHistoryRouteEntry> {
     final denied = _isFlightPointsAccessDenied(_failure);
     final failed = _failure != null;
     return HobbiesFlightPointsHistoryScreen(
-      transactions: _loading || denied ? null : List.unmodifiable(_rows),
-      state: _loading
+      transactions: denied ? null : List.unmodifiable(_rows),
+      state: _loading && _rows.isEmpty
           ? HobbiesFlightPointsState.loading
           : denied
           ? HobbiesFlightPointsState.accessDenied
@@ -110,7 +114,11 @@ class _HistoryState extends State<HobbiesFlightPointsHistoryRouteEntry> {
           ? 'Unable to load Flight Points history.'
           : 'Unable to load more Flight Points history.',
       onLoadMore: _loading || failed || !_hasMore ? null : _loadPage,
-      onRetry: failed && !denied ? _loadPage : null,
+      isLoadingMore: _loading && _rows.isNotEmpty,
+      onRetry: failed && !denied
+          ? () => _loadPage(refresh: _retryRefresh)
+          : null,
+      onRefresh: _loading || denied ? null : () => _loadPage(refresh: true),
     );
   }
 }
@@ -132,6 +140,8 @@ class _HobbiesFlightPointsRouteEntryState
     setState(() {
       _state = HobbiesFlightPointsState.loading;
       _errorMessage = null;
+      _summary = null;
+      _recent = null;
     });
     final builder = widget.repositoryBuilder;
     if (builder == null) {
@@ -174,6 +184,7 @@ class _HobbiesFlightPointsRouteEntryState
       onExploreMapTap: widget.onExploreMapTap,
       onViewHistoryTap: widget.onViewHistoryTap,
       onRetry: _load,
+      onRefresh: _state == HobbiesFlightPointsState.ready ? _load : null,
     );
   }
 }

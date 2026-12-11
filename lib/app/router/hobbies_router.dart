@@ -54,6 +54,7 @@ import '../../features/hobbies/discovery/domain/entities/hobbies_discovery_perso
 import '../../features/hobbies/discovery/presentation/screens/hobbies_people_discovery_screen.dart';
 import '../../features/hobbies/discovery/presentation/screens/hobbies_recommendation_preferences_screen.dart';
 import '../../features/hobbies/discovery/presentation/screens/hobbies_visitor_profile_screen.dart';
+import '../../features/hobbies/discovery/presentation/widgets/hobbies_visitor_profile_route_entry.dart';
 import '../../features/hobbies/discovery/presentation/widgets/hobbies_people_discovery_route_entry.dart';
 import '../../features/hobbies/flight_points/domain/entities/hobbies_flight_point_transaction.dart';
 import '../../features/hobbies/flight_points/presentation/screens/hobbies_flight_points_history_screen.dart';
@@ -410,23 +411,46 @@ GoRouter createHobbiesRouter({
               state: HobbiesVisitorProfileState.accessDenied,
             ),
             builder: (BuildContext ctx) {
+              void back() {
+                if (ctx.canPop()) {
+                  ctx.pop();
+                } else {
+                  ctx.go(HobbiesRoutes.peopleDiscovery);
+                }
+              }
+
               if (memberId.isEmpty) {
-                return const HobbiesVisitorProfileScreen(
+                return HobbiesVisitorProfileScreen(
                   state: HobbiesVisitorProfileState.unavailable,
+                  onBackTap: back,
+                );
+              }
+              final owner = currentHobbiesUserIdResolver?.call();
+              if (visitorProfileResolver == null &&
+                  communityRepositoryBuilder != null &&
+                  owner != null &&
+                  owner.isNotEmpty &&
+                  owner != memberId) {
+                return HobbiesVisitorProfileRouteEntry(
+                  key: ValueKey((owner, memberId)),
+                  memberId: memberId,
+                  repositoryBuilder: communityRepositoryBuilder,
+                  onBackTap: back,
+                  onConnectionsTap: () => ctx.push(HobbiesRoutes.connections),
                 );
               }
               final HobbiesDiscoveryPerson? person = visitorProfileResolver
                   ?.call(memberId);
-              if (person == null) {
-                return const HobbiesVisitorProfileScreen(
+              if (person == null || person.id != memberId) {
+                return HobbiesVisitorProfileScreen(
                   state: HobbiesVisitorProfileState.unavailable,
+                  onBackTap: back,
                 );
               }
               return HobbiesVisitorProfileScreen(
                 person: person,
                 state: HobbiesVisitorProfileState.ready,
-                onBackTap: () =>
-                    ctx.canPop() ? ctx.pop() : ctx.go(HobbiesRoutes.home),
+                onBackTap: back,
               );
             },
           );
@@ -703,6 +727,7 @@ GoRouter createHobbiesRouter({
               if (clubsRepositoryBuilder != null &&
                   clubDetailsResolver == null) {
                 return HobbiesClubDetailsRouteEntry(
+                  key: ValueKey((currentHobbiesUserIdResolver?.call(), clubId)),
                   clubId: clubId,
                   repositoryBuilder: clubsRepositoryBuilder,
                   onBackTap: () => handleBack(ctx),

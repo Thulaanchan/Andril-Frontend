@@ -225,11 +225,7 @@ class HobbiesMapPlaceCard extends StatelessWidget {
               child: ElevatedButton(
                 key: Key('hobbies_map_place_details_btn_${attraction.id}'),
                 onPressed: onViewDetails,
-                child: Text(
-                  attraction.isFirstExplorerRewardAvailable
-                      ? 'View Details (+15 FP Possible on Approval)'
-                      : 'View Details (+5 FP on Approval)',
-                ),
+                child: const Text('View Details'),
               ),
             ),
           ],

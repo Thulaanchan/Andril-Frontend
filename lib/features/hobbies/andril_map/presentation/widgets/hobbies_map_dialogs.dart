@@ -301,7 +301,8 @@ class HobbiesMapContributionGuideDialog extends StatelessWidget {
           _GuideRuleRow(
             icon: Icons.admin_panel_settings_outlined,
             text:
-                'Admin approval is mandatory before public display or Flight Points (+5 FP, +10 First Explorer).',
+                'Admin approval is required before public display or rewards. '
+                'Eligible users can earn +5 once per attraction. The first committed eligible approval at an attraction can earn an independent +10 First Explorer reward. Pending submissions earn 0 and do not reserve the bonus.',
           ),
         ],
       ),
@@ -429,7 +430,7 @@ class HobbiesMapContributionDetailDialog extends StatelessWidget {
             Text(
               contribution.isApproved
                   ? 'Flight Points Awarded: +${contribution.awardedFlightPoints} FP'
-                      '${contribution.isFirstExplorer ? ' (Includes First Explorer Bonus)' : ''}'
+                        '${contribution.isFirstExplorer ? ' (Includes First Explorer Bonus)' : ''}'
                   : 'Flight Points Awarded: 0 FP',
               style: TextStyle(
                 fontSize: 12.5,
