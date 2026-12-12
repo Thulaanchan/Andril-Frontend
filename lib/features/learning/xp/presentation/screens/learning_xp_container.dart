@@ -99,6 +99,7 @@ class _LearningXpContainerState extends State<LearningXpContainer> {
   Widget build(BuildContext context) => LearningXpScreen(
         state: _state,
         snapshot: _snapshot,
+        errorMessage: _errorMessage,
         onBack: widget.onBack,
         onRetry: _load,
       );

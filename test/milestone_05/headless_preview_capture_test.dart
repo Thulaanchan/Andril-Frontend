@@ -85,7 +85,7 @@ void main() {
           learningGoals: ['Ship Milestone 5'],
           skillsToLearn: ['Architecture'],
           skillsToShare: ['Testing'],
-          preferences: LearningPreferences(availability: 'Evenings'),
+          preferences: const LearningPreferences(availability: 'Evenings'),
           isActivated: true,
         ),
         onSaveProfile: (_) async => false,
@@ -114,7 +114,7 @@ void main() {
     await cap(
       tester,
       'learning_classrooms.png',
-      LearningClassroomsScreen(viewModel: null, embedded: false),
+      const LearningClassroomsScreen(viewModel: null, embedded: false),
     );
     await cap(
       tester,

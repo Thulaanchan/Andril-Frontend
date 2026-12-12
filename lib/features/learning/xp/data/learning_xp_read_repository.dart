@@ -47,7 +47,7 @@ class LearningXpReadRepository {
             outcome: LearningXpLoadOutcome.unavailable,
           );
         default:
-          return LearningXpLoadResult(
+          return const LearningXpLoadResult(
             outcome: LearningXpLoadOutcome.error,
             message: 'Unexpected XP response.',
           );

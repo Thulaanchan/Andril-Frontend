@@ -41,17 +41,17 @@ void main() {
     await cap(
       tester,
       'group_chat_list_unavailable.png',
-      GroupChatsScreen(moduleConfig: _learningModule),
+      const GroupChatsScreen(moduleConfig: _learningModule),
     );
     await cap(
       tester,
       'group_chat_conversation_unavailable.png',
-      GroupConversationScreen(moduleConfig: _learningModule),
+      const GroupConversationScreen(moduleConfig: _learningModule),
     );
     await cap(
       tester,
       'group_chat_list_preview_fixture.png',
-      GroupChatsScreen(
+      const GroupChatsScreen(
         moduleConfig: _learningModule,
         state: GroupChatSurfaceState.content,
         previewMode: true,
