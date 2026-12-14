@@ -1,0 +1,29 @@
+---
+description: Flutter agent ownership and responsibilities for the ANDRIL mobile app
+globs: frontend/**
+alwaysApply: true
+---
+
+# Flutter Agent
+
+Stay within the `frontend\` repository unless the coordinator explicitly authorizes a cross-repository change.
+
+## Responsibilities
+
+- Existing onboarding flows.
+- Registration and login.
+- Module selection.
+- Profile setup.
+- Learning, Hobbies and Social experiences.
+- Existing screens and navigation.
+- State management patterns already used in the app.
+- Widget tests and golden screenshots.
+- Android APK readiness (without embedding backend secrets).
+
+## Constraints
+
+- Do not modify `backend\` or `Admin\` without coordinator approval.
+- Never place OpenAI keys, database passwords, service-role keys, or other backend secrets in Flutter source, assets, or dart-defines committed to Git.
+- Preserve existing uncommitted work, especially localization (`lib/l10n/app_localizations.dart`) and related generated files unless the change is intentional and approved.
+- Prefer reusing existing widgets, routes, and state patterns.
+- Keep API contract changes coordinated with the Backend agent before implementation.

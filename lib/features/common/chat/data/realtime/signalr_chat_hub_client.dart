@@ -25,8 +25,10 @@ class SignalRChatHubClient {
     this.realtimeEnabled = true,
     this.useNegotiate = false,
     this.boundModule,
+    SecurityContext? trustedSecurityContext,
   })  : _baseUri = baseUri,
-        _hubWebSocketUri = _toHubWebSocketUri(baseUri);
+        _hubWebSocketUri = _toHubWebSocketUri(baseUri),
+        _trustedSecurityContext = trustedSecurityContext;
 
   static const String _recordSeparator = '\u001e';
 
@@ -36,8 +38,10 @@ class SignalRChatHubClient {
   final bool realtimeEnabled;
   final bool useNegotiate;
   final String? boundModule;
+  final SecurityContext? _trustedSecurityContext;
 
   WebSocket? _socket;
+  HttpClient? _socketHttpClient;
   StreamSubscription<Object?>? _socketSub;
   final StreamController<SignalRHubEvent> _events =
       StreamController<SignalRHubEvent>.broadcast();
@@ -80,7 +84,7 @@ class SignalRChatHubClient {
       path: '$basePath/hubs/chat/negotiate',
       queryParameters: const {'negotiateVersion': '1'},
     );
-    final httpClient = HttpClient();
+    final httpClient = HttpClient(context: _trustedSecurityContext);
     try {
       final request = await httpClient.postUrl(negotiateUri);
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
@@ -128,13 +132,22 @@ class SignalRChatHubClient {
         ? _toHubWebSocketUri(_baseUri, connectionToken: connectionToken)
         : _hubWebSocketUri;
 
-    final socket = await WebSocket.connect(
-      connectUri.toString(),
-      headers: <String, Object>{
-        'Authorization': 'Bearer $token',
-      },
-    );
-    _socket = socket;
+    _socketHttpClient?.close(force: true);
+    _socketHttpClient = HttpClient(context: _trustedSecurityContext);
+    try {
+      _socket = await WebSocket.connect(
+        connectUri.toString(),
+        headers: <String, Object>{
+          'Authorization': 'Bearer $token',
+        },
+        customClient: _socketHttpClient,
+      );
+    } catch (error) {
+      _socketHttpClient?.close(force: true);
+      _socketHttpClient = null;
+      rethrow;
+    }
+    final socket = _socket!;
     _handshakeCompleted = false;
     final handshake = Completer<void>();
     _handshakeCompleter = handshake;
@@ -320,6 +333,8 @@ class SignalRChatHubClient {
     _socketSub = null;
     await _socket?.close();
     _socket = null;
+    _socketHttpClient?.close(force: true);
+    _socketHttpClient = null;
     _handshakeCompleted = false;
     _failPending(StateError('SignalR client disposed.'));
     if (!_events.isClosed) {

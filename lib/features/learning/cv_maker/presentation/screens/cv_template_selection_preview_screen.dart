@@ -419,6 +419,7 @@ class CvTemplateSelectionPreviewScreen extends StatefulWidget {
 
   /// Service responsible for compiling and exporting the CV as a PDF.
   final ICvPdfExportService exportService;
+  final bool enablePdfExport;
 
   /// Optional callback invoked when a PDF is exported successfully.
   final ValueChanged<CvPdfExportResult>? onExportPdf;
@@ -435,6 +436,7 @@ class CvTemplateSelectionPreviewScreen extends StatefulWidget {
     this.initialPreviewMode = false,
     this.appBar,
     this.exportService = const CvPdfExportService(),
+    this.enablePdfExport = true,
     this.onExportPdf,
     this.currentUserId,
   });
@@ -1959,7 +1961,7 @@ class _CvTemplateSelectionPreviewScreenState
           height: 48.0,
           child: OutlinedButton.icon(
             key: const Key('export_pdf_button'),
-            onPressed: _handleExportPdf,
+            onPressed: widget.enablePdfExport ? _handleExportPdf : null,
             icon: const Icon(Icons.picture_as_pdf_outlined, size: 18.0),
             label: const Text(
               'Export PDF',

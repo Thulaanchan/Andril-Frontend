@@ -37,6 +37,7 @@ class AndrilHobbiesScaffold extends StatelessWidget {
 
   /// Optional bottom navigation bar displayed at the bottom of the scaffold.
   final Widget? bottomNavigationBar;
+  final bool showBackButton;
   final VoidCallback? onBack;
   final Key? backButtonKey;
   final Key? headerKey;
@@ -50,12 +51,14 @@ class AndrilHobbiesScaffold extends StatelessWidget {
     this.actions,
     this.waveHeight = TealWavePainter.defaultWaveHeight,
     this.bottomNavigationBar,
+    this.showBackButton = true,
     this.onBack,
     this.backButtonKey,
     this.headerKey,
   });
 
   Widget? _backButton(BuildContext context) {
+    if (!showBackButton) return null;
     final navigator = Navigator.of(context);
     final router = GoRouter.maybeOf(context);
     final path = router?.routeInformationProvider.value.uri.path;
@@ -109,6 +112,7 @@ class AndrilHobbiesScaffold extends StatelessWidget {
             bottomNavigationBar: bottomNavigationBar,
             appBar: hasAppBar
                 ? AppBar(
+                    automaticallyImplyLeading: showBackButton,
                     leading: _backButton(themedContext),
                     title: LayoutBuilder(
                       builder: (context, constraints) => Semantics(

@@ -51,7 +51,10 @@ class AndrilApp extends StatefulWidget {
 
   final RouterConfig<Object>? routerConfig;
   final Future<SessionController> Function() initialize;
-  final AccountHandoffController? Function(SessionController) createHandoff;
+  final AccountHandoffController? Function(
+    SessionController session, {
+    AppConfig? config,
+  }) createHandoff;
   final Widget unauthenticatedHome;
   final bool composeAuthenticatedLearning;
 
@@ -83,14 +86,17 @@ class _AndrilAppState extends State<AndrilApp> {
         controller.dispose();
         return;
       }
+      final runtime = supabaseRuntimeClientsFor(controller);
       final AccountHandoffController? handoff;
       try {
-        handoff = widget.createHandoff(controller);
+        handoff = widget.createHandoff(
+          controller,
+          config: runtime?.config,
+        );
       } catch (_) {
         controller.dispose();
         rethrow;
       }
-      final runtime = supabaseRuntimeClientsFor(controller);
       OnboardingAuthRepository? authRepo;
       EligibilityRepository? eligibilityRepo;
       StarterModuleRepository? starterRepo;
@@ -367,11 +373,15 @@ class _AndrilAppState extends State<AndrilApp> {
   }
 }
 
-AccountHandoffController? _createAccountHandoff(SessionController session) {
+AccountHandoffController? _createAccountHandoff(
+  SessionController session, {
+  AppConfig? config,
+}) {
   if (!session.supportsBackend) return null;
+  final resolved = config ?? AppConfig.fromEnvironment();
   return AccountHandoffController(
     session,
-    AndrilApiClient(AppConfig.fromEnvironment(), session),
+    AndrilApiClient(resolved, session),
     loadExtendedModuleBindings: true,
     synchronizeTrustedSession: true,
   );

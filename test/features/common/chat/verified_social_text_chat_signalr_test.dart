@@ -204,4 +204,121 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     session.dispose();
   });
+
+  testWidgets(
+      'VerifiedSocialTextChatScreen keeps HTTP history when realtime client is omitted',
+      (tester) async {
+    final session = SessionController(_SessionSource());
+    await session.start();
+    session.setModuleAdmission(
+      owner: session.backendSession!,
+      module: 'social',
+      authorized: true,
+      setActive: true,
+    );
+
+    final api = AndrilApiClient(
+      AppConfig.fromValues(
+        environment: 'testing',
+        supabaseUrl: 'https://synthetic.supabase.co',
+        publicKey: 'sb_publishable_synthetic',
+        apiBaseUrl: 'https://api.example.invalid',
+      ),
+      session,
+      adapter: _TestAdapter((_) async => _jsonResponse(200, [
+            {
+              'messageId': _msg1Id,
+              'conversationId': _convId,
+              'senderProfileId': _peerId,
+              'text': 'HTTP only message',
+              'createdAtUtc': '2026-12-01T12:00:00Z',
+            },
+          ])),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VerifiedSocialTextChatScreen(
+          api: api,
+          owner: session.backendSession!,
+          ownProfileId: _ownId,
+          peerProfileId: _peerId,
+          conversationId: _convId,
+          authorizationChanges: session,
+          isAuthorized: () =>
+              session.activeModule == 'social' &&
+              session.isModuleHomeAuthorized('social'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('HTTP only message'), findsOneWidget);
+
+    session.dispose();
+  });
+
+  testWidgets(
+      'VerifiedSocialTextChatScreen survives SignalR connect failure and keeps HTTP history',
+      (tester) async {
+    final session = SessionController(_SessionSource());
+    await session.start();
+    session.setModuleAdmission(
+      owner: session.backendSession!,
+      module: 'social',
+      authorized: true,
+      setActive: true,
+    );
+
+    final api = AndrilApiClient(
+      AppConfig.fromValues(
+        environment: 'testing',
+        supabaseUrl: 'https://synthetic.supabase.co',
+        publicKey: 'sb_publishable_synthetic',
+        apiBaseUrl: 'https://api.example.invalid',
+      ),
+      session,
+      adapter: _TestAdapter((_) async => _jsonResponse(200, [
+            {
+              'messageId': _msg1Id,
+              'conversationId': _convId,
+              'senderProfileId': _peerId,
+              'text': 'Still on HTTP',
+              'createdAtUtc': '2026-12-01T12:00:00Z',
+            },
+          ])),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VerifiedSocialTextChatScreen(
+          api: api,
+          owner: session.backendSession!,
+          ownProfileId: _ownId,
+          peerProfileId: _peerId,
+          conversationId: _convId,
+          authorizationChanges: session,
+          isAuthorized: () =>
+              session.activeModule == 'social' &&
+              session.isModuleHomeAuthorized('social'),
+          realtimeClientBuilder: () => _FailingHubClient(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Still on HTTP'), findsOneWidget);
+
+    session.dispose();
+  });
+}
+
+class _FailingHubClient extends SignalRChatHubClient {
+  _FailingHubClient()
+      : super(
+          baseUri: Uri.parse('https://api.example.invalid'),
+          accessTokenProvider: () => 'jwt-abc',
+          boundModule: 'social',
+        );
+
+  @override
+  Future<void> connect() => Future<void>.error(StateError('synthetic socket failure'));
 }

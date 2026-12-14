@@ -157,6 +157,7 @@ class OnboardingFlowCoordinator extends StatefulWidget {
       case 'select_starter':
         return 9;
       case 'profile_setup':
+      case 'onboarding_complete':
         final mod = status.selectedModule?.toLowerCase();
         if (status.progress.privateProfileComplete) {
           switch (mod) {

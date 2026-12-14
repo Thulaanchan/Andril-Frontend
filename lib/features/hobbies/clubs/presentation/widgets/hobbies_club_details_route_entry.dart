@@ -30,6 +30,14 @@ class _HobbiesClubDetailsRouteEntryState
   HobbiesClubDetailsState _state = HobbiesClubDetailsState.loading;
   HobbiesClub? _club;
   String? _errorMessage;
+  bool _updatingMembership = false;
+
+  bool _accessDenied(HandoffFailure failure) => const {
+    HandoffIssue.forbidden,
+    HandoffIssue.reauthenticationRequired,
+    HandoffIssue.verificationRequired,
+    HandoffIssue.sessionChanged,
+  }.contains(failure.issue);
 
   @override
   void initState() {
@@ -47,6 +55,7 @@ class _HobbiesClubDetailsRouteEntryState
     }
     setState(() {
       _state = HobbiesClubDetailsState.loading;
+      _club = null;
       _errorMessage = null;
     });
     try {
@@ -78,9 +87,11 @@ class _HobbiesClubDetailsRouteEntryState
           isPrivate: isPrivate,
           isClosed: false,
           membershipStatus: membershipStatus,
-          canJoin: !isPrivate &&
+          canJoin:
+              !isPrivate &&
               membershipStatus == HobbiesClubMembershipStatus.notMember,
-          canRequestJoin: isPrivate &&
+          canRequestJoin:
+              isPrivate &&
               membershipStatus == HobbiesClubMembershipStatus.notMember,
         );
         _state = HobbiesClubDetailsState.ready;
@@ -88,9 +99,7 @@ class _HobbiesClubDetailsRouteEntryState
     } on HandoffFailure catch (err) {
       if (!mounted) return;
       setState(() {
-        _state = err.issue == HandoffIssue.forbidden ||
-                err.issue == HandoffIssue.reauthenticationRequired ||
-                err.issue == HandoffIssue.verificationRequired
+        _state = _accessDenied(err)
             ? HobbiesClubDetailsState.accessDenied
             : HobbiesClubDetailsState.error;
         _errorMessage = 'Unable to load club details right now.';
@@ -105,19 +114,29 @@ class _HobbiesClubDetailsRouteEntryState
   }
 
   Future<void> _runMembershipOp(SharedGroupOperation operation) async {
+    if (_updatingMembership) return;
+    setState(() => _updatingMembership = true);
     try {
       final repo = widget.repositoryBuilder();
       await repo.execute(operation, groupId: widget.clubId);
       if (!mounted) return;
       await _load();
-    } catch (_) {
+    } catch (failure) {
       if (!mounted) return;
       setState(() {
-        _state = HobbiesClubDetailsState.error;
+        _club = null;
+        _state = failure is HandoffFailure && _accessDenied(failure)
+            ? HobbiesClubDetailsState.accessDenied
+            : HobbiesClubDetailsState.error;
         _errorMessage = 'Unable to update club membership right now.';
       });
+    } finally {
+      if (mounted) setState(() => _updatingMembership = false);
     }
   }
+
+  VoidCallback? _membershipAction(SharedGroupOperation operation) =>
+      _updatingMembership ? null : () => _runMembershipOp(operation);
 
   @override
   Widget build(BuildContext context) {
@@ -127,12 +146,10 @@ class _HobbiesClubDetailsRouteEntryState
       errorMessage: _errorMessage,
       onBackTap: widget.onBackTap,
       onRetry: _load,
-      onJoinClubTap: () => _runMembershipOp(SharedGroupOperation.requestJoin),
-      onRequestJoinTap: () =>
-          _runMembershipOp(SharedGroupOperation.requestJoin),
-      onCancelRequestTap: () =>
-          _runMembershipOp(SharedGroupOperation.cancelJoin),
-      onLeaveClubTap: () => _runMembershipOp(SharedGroupOperation.leave),
+      onJoinClubTap: _membershipAction(SharedGroupOperation.requestJoin),
+      onRequestJoinTap: _membershipAction(SharedGroupOperation.requestJoin),
+      onCancelRequestTap: _membershipAction(SharedGroupOperation.cancelJoin),
+      onLeaveClubTap: _membershipAction(SharedGroupOperation.leave),
     );
   }
 }

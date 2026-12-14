@@ -485,12 +485,14 @@ class _TopicGapExplanationScreenState extends State<TopicGapExplanationScreen> {
                             Icon(Icons.lock_outline,
                                 size: 12, color: Color(0xFF475569)),
                             SizedBox(width: 4.0),
-                            Text(
-                              'Learning only • Private',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF475569),
+                            Flexible(
+                              child: Text(
+                                'Learning only • Private',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF475569),
+                                ),
                               ),
                             ),
                           ],

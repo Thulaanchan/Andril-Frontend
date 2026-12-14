@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:andril_mobile/app/andril_app.dart';
+import 'package:andril_mobile/core/constants/app_config.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:andril_mobile/shared_core/language_selection/domain/models/app_language.dart';
 import 'package:andril_mobile/shared_core/settings/localization/settings_localizations.dart';
@@ -365,7 +366,7 @@ void main() {
       (tester) async {
     await tester.pumpWidget(AndrilApp(
         initialize: () async => sessions,
-        createHandoff: (_) => null,
+        createHandoff: (_, {AppConfig? config}) => null,
         unauthenticatedHome: Builder(
             builder: (context) => Scaffold(
                 body: TextButton(

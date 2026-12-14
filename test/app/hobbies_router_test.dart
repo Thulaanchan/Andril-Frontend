@@ -1,6 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:andril_mobile/core/constants/app_config.dart';
+import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
+import 'package:andril_mobile/core/security/session/session_controller.dart';
+import 'package:andril_mobile/features/hobbies/andril_map/data/repositories/http_hobbies_map_flight_points_repository.dart';
+import 'package:andril_mobile/features/hobbies/connections/data/repositories/http_hobbies_community_repository.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +36,101 @@ import 'package:andril_mobile/features/hobbies/presentation/screens/hobbies_gall
 import 'package:andril_mobile/features/hobbies/presentation/widgets/hobbies_bottom_nav_bar.dart';
 import 'package:andril_mobile/features/hobbies/profile/domain/entities/hobbies_profile.dart';
 import 'package:andril_mobile/features/hobbies/profile/screens/hobbies_profile_screen.dart';
+
+import '../shared_core/authentication/foundation_fakes.dart';
+
+class _HobbiesRouterSessionSource extends FakeSessionSource
+    implements BackendSessionSource {
+  _HobbiesRouterSessionSource()
+      : super(
+          restored: const SessionEvent(
+            SessionEventKind.initial,
+            subject: 'hobbies-router-subject',
+          ),
+        );
+
+  @override
+  BackendCredential? get backendCredential => const BackendCredential(
+        'hobbies-router-subject',
+        'controlled.router.jwt',
+        emailConfirmed: true,
+      );
+
+  @override
+  Future<void> refreshBackendCredential(BackendCredential rejected) async {}
+}
+
+class _HobbiesRouterHttpAdapter implements HttpClientAdapter {
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (options.path.contains('flight-points/balance')) {
+      return ResponseBody.fromString(
+        jsonEncode({'netBalance': 42}),
+        200,
+        headers: const {'content-type': ['application/json']},
+      );
+    }
+    if (options.path.contains('/hobbies/people')) {
+      return ResponseBody.fromString(
+        jsonEncode({'people': []}),
+        200,
+        headers: const {'content-type': ['application/json']},
+      );
+    }
+    return ResponseBody.fromString('{"title":"Not Found"}', 404);
+  }
+}
+
+Future<({
+  SessionController session,
+  AndrilApiClient api,
+  HttpHobbiesMapFlightPointsRepository Function() mapRepo,
+  HttpHobbiesCommunityRepository Function() communityRepo,
+  void Function() dispose,
+})> _hobbiesHomeRepositoryBuilders() async {
+  final session = SessionController(_HobbiesRouterSessionSource());
+  await session.start();
+  session.setModuleAdmission(
+    owner: session.backendSession!,
+    module: 'hobbies',
+    authorized: true,
+    setActive: true,
+  );
+  session.setActiveModule('hobbies');
+  final api = AndrilApiClient(
+    AppConfig.fromValues(
+      environment: 'development',
+      supabaseUrl: 'https://synthetic.supabase.co',
+      publicKey: 'sb_publishable_synthetic',
+      apiBaseUrl: 'https://andril.invalid:8443/',
+    ),
+    session,
+    adapter: _HobbiesRouterHttpAdapter(),
+  );
+  return (
+    session: session,
+    api: api,
+    mapRepo: () => HttpHobbiesMapFlightPointsRepository(
+      sessionController: session,
+      apiClient: api,
+    ),
+    communityRepo: () => HttpHobbiesCommunityRepository(
+      sessionController: session,
+      apiClient: api,
+    ),
+    dispose: () {
+      api.close();
+      session.dispose();
+    },
+  );
+}
 
 /// Test access policy implementation for verifying static route guards.
 class _TestHobbiesAccessPolicy implements HobbiesAccessPolicy {
@@ -1487,18 +1590,25 @@ void main() {
     testWidgets(
         '34. Home Recommended People See all navigates to HobbiesRoutes.peopleDiscovery',
         (WidgetTester tester) async {
+      final homeSupport = await _hobbiesHomeRepositoryBuilders();
+      addTearDown(homeSupport.dispose);
       final router = createHobbiesRouter(
         accessPolicy: authorizedPolicy,
         initialLocation: HobbiesRoutes.home,
+        mapRepositoryBuilder: homeSupport.mapRepo,
+        communityRepositoryBuilder: homeSupport.communityRepo,
       );
 
       await tester.pumpWidget(_buildHobbiesRouterApp(router));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
 
       expect(find.byType(HobbiesHomeScreen), findsOneWidget);
 
       final seeAllRecBtn =
           find.byKey(const Key('hobbies_recommended_people_see_all'));
+      expect(seeAllRecBtn, findsOneWidget);
       await tester.ensureVisible(seeAllRecBtn);
       await tester.pumpAndSettle();
       expect(seeAllRecBtn, findsOneWidget);

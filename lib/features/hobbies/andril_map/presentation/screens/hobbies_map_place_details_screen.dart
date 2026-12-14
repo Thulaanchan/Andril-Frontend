@@ -113,9 +113,6 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
     }
 
     final bool inRange = place.isWithin100mProximity;
-    final int expectedPoints = place.isFirstExplorerRewardAvailable
-        ? HobbiesMapContributionPolicy.combinedFirstExplorerFlightPoints
-        : HobbiesMapContributionPolicy.baseApprovalFlightPoints;
 
     return AndrilHobbiesScaffold(
       title: 'Place Details',
@@ -220,7 +217,7 @@ class HobbiesMapPlaceDetailsScreen extends StatelessWidget {
                   label: Text(
                     onStartLiveCapture == null
                         ? 'Contribution unavailable'
-                        : 'Contribute Photo (+$expectedPoints FP on Approval)',
+                        : 'Contribute Photo',
                   ),
                 ),
               ),

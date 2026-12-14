@@ -66,7 +66,7 @@ class HobbiesConnectionsScreen extends StatefulWidget {
   final ValueChanged<String>? onConnectionTap;
 
   /// Callback when user activates chat for a connection.
-  final ValueChanged<String>? onChatTap;
+  final ValueChanged<HobbiesConnection>? onChatTap;
 
   /// Callback when user accepts an incoming connection request.
   final ValueChanged<String>? onAcceptRequestTap;
@@ -489,7 +489,7 @@ class _HobbiesConnectionsScreenState extends State<HobbiesConnectionsScreen> {
             child: FilledButton.icon(
               key: Key('hobbies_connection_chat_btn_${conn.id}'),
               onPressed: isChatEnabled
-                  ? () => widget.onChatTap!(conn.userId)
+                  ? () => widget.onChatTap!(conn)
                   : null,
               icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14.0),
               label: const Text(

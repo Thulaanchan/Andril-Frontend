@@ -1,9 +1,11 @@
+import '../../../../../shared_core/settings/navigation/settings_navigation.dart';
 import 'dart:async';
+import 'dart:io';
+import '../../../../common/chat/presentation/navigation/group_chat_route_factory.dart';
 
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
 import 'package:flutter/material.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../../common/chat/domain/module_config.dart';
 import '../../../../common/chat/presentation/screens/verified_social_text_chat_screen.dart';
@@ -131,7 +133,7 @@ class _HobbiesConnectionsRouteEntryState
     }
   }
 
-  Future<void> _openChat(String peerProfileId) async {
+  Future<void> _openChat(HobbiesConnection connection) async {
     final api = widget.apiClient;
     final controller = widget.sessionController;
     final ownProfileId = widget.moduleProfileId?.call();
@@ -147,20 +149,24 @@ class _HobbiesConnectionsRouteEntryState
         widget.moduleProfileId?.call() == ownProfileId &&
         ownProfileId != null &&
         ownProfileId.isNotEmpty;
-    if (api == null || owner == null || ownProfileId == null || !authorized()) {
+    if (api == null ||
+        controller == null ||
+        owner == null ||
+        ownProfileId == null ||
+        !authorized()) {
       return;
     }
     void authorize() {
       if (!authorized()) throw const HandoffFailure(HandoffIssue.forbidden);
     }
 
-    final conversationId = const Uuid().v4();
+    final conversationId = connection.id;
     try {
       final result = await api.createDirectChatConversation(
         owner,
         module: NotificationModuleWireValue.hobbies,
         conversationId: conversationId,
-        peerProfileId: peerProfileId,
+        peerProfileId: connection.userId,
         authorizeAccess: authorize,
       );
       authorize();
@@ -172,12 +178,31 @@ class _HobbiesConnectionsRouteEntryState
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => VerifiedSocialTextChatScreen(
+            onBuyCoins: () {
+              if (!authorized()) return;
+              final route = SettingsRoutes.onGenerateRoute(
+                const RouteSettings(name: SettingsRoutes.coinWallet),
+                session: controller,
+                apiClient: api,
+              );
+              if (route != null) Navigator.of(context).push(route);
+            },
             api: api,
             owner: owner,
             module: AndrilModuleType.hobbies,
             ownProfileId: ownProfileId,
-            peerProfileId: peerProfileId,
+            peerProfileId: connection.userId,
             conversationId: conversationId,
+            realtimeClientBuilder: () => authorized()
+                ? GroupChatRouteFactory.realtimeClientForVerifiedConversation(
+                    apiOrigin: api.apiOrigin,
+                    session: controller,
+                    owner: owner,
+                    boundModule: 'hobbies',
+                    trustedSecurityContext:
+                        api.trustedSecurityContext as SecurityContext?,
+                  )
+                : null,
             authorizationChanges: changes,
             isAuthorized: authorized,
           ),
@@ -218,7 +243,7 @@ class _HobbiesConnectionsRouteEntryState
       initialRequests: _requests,
       state: _state,
       onRetry: _load,
-      onChatTap: (peerProfileId) => unawaited(_openChat(peerProfileId)),
+      onChatTap: (connection) => unawaited(_openChat(connection)),
       onBackTap: widget.onBackTap,
       onTabSelected: widget.onTabSelected,
       availableNavTabs: widget.availableNavTabs,

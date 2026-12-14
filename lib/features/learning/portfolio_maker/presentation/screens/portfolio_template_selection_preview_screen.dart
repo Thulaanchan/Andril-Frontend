@@ -104,6 +104,8 @@ class PortfolioTemplateSelectionPreviewScreen extends StatefulWidget {
 
   /// Optional callback invoked when template selection changes.
   final ValueChanged<PortfolioTemplate>? onTemplateChanged;
+  final ValueChanged<LearningPortfolio>? onImportToCv;
+  final bool enablePdfExport;
 
   /// Whether to open directly in live preview mode. Defaults to false.
   final bool initialPreviewMode;
@@ -126,6 +128,8 @@ class PortfolioTemplateSelectionPreviewScreen extends StatefulWidget {
     this.onContinue,
     this.onSaveDraft,
     this.onTemplateChanged,
+    this.onImportToCv,
+    this.enablePdfExport = true,
     this.initialPreviewMode = false,
     this.currentUserId = 'current_user_default',
     this.isLoading = false,
@@ -256,6 +260,10 @@ class _PortfolioTemplateSelectionPreviewScreenState
   void _handleImportToCv() {
     if (!_validatePortfolioTitle()) return;
     final updated = _buildUpdatedPortfolio();
+    if (widget.onImportToCv case final importProjects?) {
+      importProjects(updated);
+      return;
+    }
     PortfolioCvImportSheet.show(
       context,
       portfolio: updated,
@@ -764,7 +772,7 @@ class _PortfolioTemplateSelectionPreviewScreenState
                     borderRadius: BorderRadius.circular(10.0),
                   ),
                 ),
-                onPressed: _handleExportPdf,
+                onPressed: widget.enablePdfExport ? _handleExportPdf : null,
               ),
               ElevatedButton.icon(
                 key: const Key('edit_portfolio_from_preview_button'),

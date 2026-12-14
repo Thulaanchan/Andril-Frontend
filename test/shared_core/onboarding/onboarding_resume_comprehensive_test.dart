@@ -253,6 +253,16 @@ void main() {
       );
     });
 
+    test('onboarding_complete learning incomplete profile maps to Step 10', () {
+      final status = _buildStatus(
+        nextStep: 'onboarding_complete',
+        selectedModule: 'learning',
+        privateProfileComplete: false,
+        onboardingComplete: true,
+      );
+      expect(OnboardingFlowCoordinator.stepFromOnboardingStatus(status), equals(10));
+    });
+
     // Scenario 20: Unknown nextStep falls back safely to Step 8
     test('Scenario 20: Unknown or unexpected nextStep falls back safely to Step 8', () {
       final status = _buildStatus(nextStep: 'unknown_future_step');

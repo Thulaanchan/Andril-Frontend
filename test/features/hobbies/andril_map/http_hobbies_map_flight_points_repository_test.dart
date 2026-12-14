@@ -90,7 +90,145 @@ AppConfig _testConfig() => AppConfig.fromValues(
 );
 
 void main() {
+  test(
+    'Map media uses owner-scoped upload, verification and cleanup',
+    () async {
+      final session = await _createAuthorizedHobbiesSession();
+      final owner = session.backendSession!;
+      final calls = <String>[];
+      const photos = '/api/v1/hobbies/map/capture-sessions/$_captureId/photos';
+      final jpeg = Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]);
+      final api = AndrilApiClient(
+        _testConfig(),
+        session,
+        adapter: _TestAdapter((request) async {
+          final path = request.uri.path;
+          calls.add('${request.method} $path');
+          expect(request.uri.queryParameters, {'attractionId': _attractionId});
+          if (path == photos) {
+            expect(request.contentType, 'image/jpeg');
+            expect(request.data, orderedEquals(jpeg));
+            return _jsonResponse(200, {
+              'mediaId': _contribId,
+              'captureChallenge': _attractionId,
+              'uploadExpiresAtUtc': '2026-12-10T12:00:00Z',
+            });
+          }
+          return _jsonResponse(204, null);
+        }),
+      );
+      addTearDown(session.dispose);
+      addTearDown(api.close);
+      final receipt = await api.uploadHobbiesMapCapturePhoto(
+        owner,
+        captureSessionId: _captureId,
+        attractionId: _attractionId,
+        jpeg: jpeg,
+      );
+      expect(receipt.mediaId, _contribId);
+      await api.completeHobbiesMapCapturePhoto(
+        owner,
+        captureSessionId: _captureId,
+        attractionId: _attractionId,
+        mediaId: receipt.mediaId,
+      );
+      await api.deleteUncommittedHobbiesMapCapturePhoto(
+        owner,
+        captureSessionId: _captureId,
+        attractionId: _attractionId,
+        mediaId: receipt.mediaId,
+      );
+      session.setModuleAdmission(
+        owner: owner,
+        module: 'hobbies',
+        authorized: false,
+        setActive: false,
+      );
+      await expectLater(
+        api.uploadHobbiesMapCapturePhoto(
+          owner,
+          captureSessionId: _captureId,
+          attractionId: _attractionId,
+          jpeg: jpeg,
+        ),
+        throwsA(isA<HandoffFailure>()),
+      );
+      expect(calls, [
+        'POST $photos',
+        'POST $photos/$_contribId/complete',
+        'DELETE $photos/$_contribId',
+      ]);
+    },
+  );
+
   group('HttpHobbiesMapFlightPointsRepository', () {
+    test('does not apply moderation status for another contribution', () async {
+      final session = await _createAuthorizedHobbiesSession();
+      final api = AndrilApiClient(
+        _testConfig(),
+        session,
+        adapter: _TestAdapter(
+          (_) async => _jsonResponse(200, {
+            'contributionId': _attractionId,
+            'moderationStatus': 'Approved',
+          }),
+        ),
+      );
+      addTearDown(session.dispose);
+      addTearDown(api.close);
+      final repo = HttpHobbiesMapFlightPointsRepository(
+        apiClient: api,
+        sessionController: session,
+      );
+      await expectLater(
+        repo.getContributionModerationStatus(_contribId),
+        throwsA(
+          isA<HandoffFailure>().having(
+            (failure) => failure.issue,
+            'issue',
+            HandoffIssue.invalidResponse,
+          ),
+        ),
+      );
+    });
+
+    test('rejects Map rows without valid coordinates', () async {
+      final session = await _createAuthorizedHobbiesSession();
+      var row = <String, Object?>{'longitude': 80.0};
+      final api = AndrilApiClient(
+        _testConfig(),
+        session,
+        adapter: _TestAdapter(
+          (_) async => _jsonResponse(200, [
+            {'attractionId': _attractionId, 'name': 'Lighthouse', ...row},
+          ]),
+        ),
+      );
+      addTearDown(session.dispose);
+      addTearDown(api.close);
+      final repo = HttpHobbiesMapFlightPointsRepository(
+        apiClient: api,
+        sessionController: session,
+      );
+      for (final invalid in [
+        {'longitude': 80.0},
+        {'latitude': 91.0, 'longitude': 80.0},
+        {'latitude': 6.0, 'longitude': 181.0},
+      ]) {
+        row = invalid;
+        await expectLater(
+          repo.discoverAttractions(),
+          throwsA(
+            isA<HandoffFailure>().having(
+              (failure) => failure.issue,
+              'issue',
+              HandoffIssue.invalidResponse,
+            ),
+          ),
+        );
+      }
+    });
+
     test(
       'executes capture session, attraction discovery, contribution, and status',
       () async {
@@ -124,6 +262,17 @@ void main() {
               ]);
             }
             if (options.uri.path == '/api/v1/hobbies/map/contributions') {
+              final body = options.data;
+              expect(body is String ? jsonDecode(body) : body, {
+                'attractionId': _attractionId,
+                'captureSessionId': _captureId,
+                'latitude': 7.2936,
+                'longitude': 80.6413,
+                'accuracyMeters': 10.0,
+                'capturedAtUtc': '2026-12-01T10:01:00.000Z',
+                'privatePhotoStorageObjectKey': 'fixture-private-reference',
+                'description': 'Morning mist',
+              });
               return _jsonResponse(200, {
                 'outcome': 'Created',
                 'contributionId': _contribId,
@@ -158,6 +307,8 @@ void main() {
           longitude: 80.6413,
           accuracyMeters: 10.0,
           capturedAtUtc: DateTime.utc(2026, 12, 1, 10, 1),
+          privatePhotoStorageObjectKey: 'fixture-private-reference',
+          description: 'Morning mist',
         );
         expect(submitted['contributionId'], _contribId);
 

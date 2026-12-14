@@ -274,12 +274,11 @@ void main() {
       expect(titles, contains('Edit Profile'));
       expect(titles, contains('AI Study Planner'));
 
-      // Verify AI planner is explicitly disconnected
+      // AI planner navigates to disconnected presentation screen (AND-12).
       final aiAction =
           actions.firstWhere((a) => a.id == 'action_ai_study_planner');
-      expect(aiAction.isAvailable, isFalse);
-      expect(aiAction.unavailableReason,
-          'AI Study Planner is unavailable right now');
+      expect(aiAction.isAvailable, isTrue);
+      expect(aiAction.onTap, isNotNull);
     });
 
     testWidgets('6. Error state renders message and retry button reloads data',

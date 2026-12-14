@@ -32,6 +32,7 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
   final VoidCallback? onExploreMapTap;
   final VoidCallback? onViewHistoryTap;
   final VoidCallback? onRetry;
+  final VoidCallback? onRefresh;
 
   const HobbiesFlightPointsOverviewScreen({
     super.key,
@@ -42,12 +43,22 @@ class HobbiesFlightPointsOverviewScreen extends StatelessWidget {
     this.onExploreMapTap,
     this.onViewHistoryTap,
     this.onRetry,
+    this.onRefresh,
   });
 
   @override
   Widget build(BuildContext context) {
     return AndrilHobbiesScaffold(
       title: 'Flight Points',
+      actions: onRefresh == null
+          ? null
+          : [
+              IconButton(
+                tooltip: 'Refresh Flight Points',
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
       showWave: true,
       body: _buildBody(context),
     );

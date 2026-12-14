@@ -223,24 +223,31 @@ void main() {
   ) async {
     final result = Completer<bool>();
     var attempts = 0;
+    var retakes = 0;
+    final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
-      MaterialApp(
-        home: HobbiesMapContributionFormScreen(
-          attraction: _place,
-          capturedPhotoRef: 'synthetic-live-reference',
-          elapsedSeconds: 20,
-          gpsAccuracyMeters: 10,
-          onSubmit: (_) {
-            attempts++;
-            return result.future;
-          },
+      MaterialApp(navigatorKey: navigator, home: const Scaffold()),
+    );
+    unawaited(
+      navigator.currentState!.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => HobbiesMapContributionFormScreen(
+            attraction: _place,
+            capturedPhotoRef: 'synthetic-live-reference',
+            elapsedSeconds: 20,
+            gpsAccuracyMeters: 10,
+            onRetake: () => retakes++,
+            onSubmit: (_) {
+              attempts++;
+              return result.future;
+            },
+          ),
         ),
       ),
     );
-    await tester.enterText(
-      find.byKey(const Key('hobbies_map_form_caption_field')),
-      'A quiet view',
-    );
+    await tester.pumpAndSettle();
+    final caption = find.byKey(const Key('hobbies_map_form_caption_field'));
+    await tester.enterText(caption, 'A quiet view');
     final submit = find.byKey(const Key('hobbies_map_form_submit_btn'));
     await tester.ensureVisible(submit);
     await tester.tap(submit);
@@ -248,10 +255,26 @@ void main() {
     await tester.tap(submit);
     await tester.pump();
     expect(attempts, 1);
+    final retake = find.byKey(const Key('hobbies_map_form_retake_btn'));
+    await tester.ensureVisible(retake);
+    await tester.tap(retake);
+    await tester.pump();
+    expect(retakes, 0);
+    expect(tester.widget<TextField>(caption).readOnly, isTrue);
+    expect(find.byType(BackButton), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(caption, findsOneWidget);
     expect(find.textContaining('accepted for admin review'), findsNothing);
     result.complete(true);
     await tester.pump();
     expect(find.textContaining('accepted for admin review'), findsOneWidget);
+    expect(tester.widget<ElevatedButton>(retake).onPressed, isNotNull);
+    expect(tester.widget<TextField>(caption).readOnly, isFalse);
+    expect(find.byType(BackButton), findsOneWidget);
     expect(attempts, 1);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(caption, findsNothing);
   });
 }

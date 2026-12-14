@@ -32,12 +32,14 @@ class LearningXpScreen extends StatelessWidget {
     super.key,
     this.state = LearningXpState.unavailable,
     this.snapshot,
+    this.errorMessage,
     this.onBack,
     this.onRetry,
   });
 
   final LearningXpState state;
   final LearningXpSnapshot? snapshot;
+  final String? errorMessage;
   final VoidCallback? onBack;
   final VoidCallback? onRetry;
 
@@ -90,7 +92,7 @@ class LearningXpScreen extends StatelessWidget {
                       key: const Key('learning_xp_error'),
                       icon: Icons.error_outline_rounded,
                       title: 'Unable to load Learning XP',
-                      body:
+                      body: errorMessage ??
                           'Your progress could not be loaded. Try again when the service is available.',
                       action: onRetry,
                     )

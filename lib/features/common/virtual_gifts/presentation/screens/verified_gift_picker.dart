@@ -32,11 +32,19 @@ class VerifiedGiftPicker extends StatefulWidget {
 }
 
 class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
+  // Session-owned uncertain writes survive sheet dismissal. Never generate a
+  // replacement key for a submission whose settlement is still unknown.
+  static final _uncertain = Expando<Map<String, String>>();
+  String get _scope =>
+      '${widget.owner.epoch}/${widget.module.type.name}/${widget.recipientProfile}';
+  Map<String, String> get _pending =>
+      _uncertain[widget.api] ??= <String, String>{};
   int? _balance;
   bool _empty = false;
   List<AndrilGift> _gifts = [];
   bool _busy = true, _denied = false, _unconfirmed = false, _confirming = false;
   String? _message;
+  String? _receiptReference;
   int _epoch = 0;
   final Map<String, String> _requests = {};
   NotificationModuleWireValue get _wire =>
@@ -49,6 +57,7 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
   @override
   void initState() {
     super.initState();
+    _unconfirmed = _pending.containsKey(_scope);
     widget.changes.addListener(_changed);
     _load();
   }
@@ -61,6 +70,7 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
       _balance = null;
       _gifts = [];
       _requests.clear();
+      _receiptReference = null;
       _busy = false;
     });
   }
@@ -81,6 +91,7 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
       _gifts = [];
       _balance = null;
       _requests.clear();
+      _receiptReference = null;
       _busy = false;
     }
   }
@@ -134,6 +145,10 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
         _balance = coins;
         _gifts = gifts;
         _busy = false;
+        if (_unconfirmed) {
+          _message =
+              'Gift result is not confirmed. Check wallet history before another gift.';
+        }
       });
     } catch (error) {
       _fail(e, error);
@@ -197,6 +212,7 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
     }
     setState(() => _busy = true);
     final key = _requests.putIfAbsent(gift.id, () => const Uuid().v4());
+    _pending[_scope] = key;
     _unconfirmed = true;
     try {
       final receipt = await widget.api.sendVirtualGift(
@@ -209,6 +225,8 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
       );
       if (!_accept(e)) return;
       _unconfirmed = false;
+      _pending.remove(_scope);
+      _receiptReference = 'Transaction ${receipt['id']} · Request $key';
       _requests.remove(gift.id);
       // No local coin deduction or sticker/receipt fabrication.
       await _load();
@@ -217,7 +235,8 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
           'pending' => 'Delivery is pending.',
           'delivering' => 'Delivery is in progress.',
           'delivered' => 'Gift delivered.',
-          'retryable_failure' => 'Delivery will be retried.',
+          'retryable_failure' =>
+            'Delivery failed and may be retried by the service.',
           'reconciliation_required' =>
             'Delivery status requires reconciliation.',
           _ => 'Delivery status is unavailable.',
@@ -230,6 +249,7 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
     } catch (error) {
       if (error is InsufficientGiftBalanceFailure && _accept(e)) {
         _unconfirmed = false;
+        _pending.remove(_scope);
         await _load();
         if (mounted && _current)
           setState(
@@ -271,6 +291,11 @@ class _VerifiedGiftPickerState extends State<VerifiedGiftPicker> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (_receiptReference != null)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: SelectableText(_receiptReference!),
+            ),
           if (_message != null)
             Padding(
               padding: const EdgeInsets.all(12),
