@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:andril_mobile/shared_core/settings/screens/coin_wallet_screen.dart';
 import 'dart:typed_data';
 
 import 'package:andril_mobile/core/constants/app_config.dart';
@@ -162,6 +163,23 @@ void main() {
     );
     expect(chat.conversationId, _connId);
     expect(chat.peerProfileId, _peerId);
+    expect(chat.realtimeClientBuilder, isNotNull);
+    final realtime = chat.realtimeClientBuilder!();
+    expect(realtime?.boundModule, 'hobbies');
+    await realtime?.dispose();
+    expect(chat.onBuyCoins, isNotNull);
+    chat.onBuyCoins!();
+    await tester.pumpAndSettle();
+    expect(find.byType(CoinWalletScreen), findsOneWidget);
+    session.setModuleAdmission(
+      owner: session.backendSession!,
+      module: 'hobbies',
+      authorized: false,
+    );
+    expect(chat.realtimeClientBuilder!(), isNull);
+    chat.onBuyCoins!();
+    await tester.pumpAndSettle();
+    expect(find.byType(CoinWalletScreen), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
 
     api.close();

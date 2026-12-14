@@ -1,4 +1,7 @@
+import '../../../../../shared_core/settings/navigation/settings_navigation.dart';
 import 'dart:async';
+import 'dart:io';
+import '../../../../common/chat/presentation/navigation/group_chat_route_factory.dart';
 
 import 'package:andril_mobile/core/network/api_client/andril_api_client.dart';
 import 'package:andril_mobile/core/security/session/session_controller.dart';
@@ -146,7 +149,11 @@ class _HobbiesConnectionsRouteEntryState
         widget.moduleProfileId?.call() == ownProfileId &&
         ownProfileId != null &&
         ownProfileId.isNotEmpty;
-    if (api == null || owner == null || ownProfileId == null || !authorized()) {
+    if (api == null ||
+        controller == null ||
+        owner == null ||
+        ownProfileId == null ||
+        !authorized()) {
       return;
     }
     void authorize() {
@@ -171,12 +178,31 @@ class _HobbiesConnectionsRouteEntryState
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => VerifiedSocialTextChatScreen(
+            onBuyCoins: () {
+              if (!authorized()) return;
+              final route = SettingsRoutes.onGenerateRoute(
+                const RouteSettings(name: SettingsRoutes.coinWallet),
+                session: controller,
+                apiClient: api,
+              );
+              if (route != null) Navigator.of(context).push(route);
+            },
             api: api,
             owner: owner,
             module: AndrilModuleType.hobbies,
             ownProfileId: ownProfileId,
             peerProfileId: connection.userId,
             conversationId: conversationId,
+            realtimeClientBuilder: () => authorized()
+                ? GroupChatRouteFactory.realtimeClientForVerifiedConversation(
+                    apiOrigin: api.apiOrigin,
+                    session: controller,
+                    owner: owner,
+                    boundModule: 'hobbies',
+                    trustedSecurityContext:
+                        api.trustedSecurityContext as SecurityContext?,
+                  )
+                : null,
             authorizationChanges: changes,
             isAuthorized: authorized,
           ),

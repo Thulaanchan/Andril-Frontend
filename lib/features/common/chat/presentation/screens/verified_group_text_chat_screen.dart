@@ -52,16 +52,18 @@ class _VerifiedGroupTextChatScreenState
   bool _busy = false;
   bool _denied = false;
   bool _ready = false;
+  bool _olderAvailable = true;
   String? _error;
+  ({String id, String text})? _pendingSend;
   int _generation = 0;
   SignalRChatHubClient? _realtime;
   StreamSubscription<SignalRHubEvent>? _realtimeSub;
 
   NotificationModuleWireValue get _wireModule => switch (widget.module) {
-        AndrilModuleType.learning => NotificationModuleWireValue.learning,
-        AndrilModuleType.hobbies => NotificationModuleWireValue.hobbies,
-        AndrilModuleType.social => NotificationModuleWireValue.social,
-      };
+    AndrilModuleType.learning => NotificationModuleWireValue.learning,
+    AndrilModuleType.hobbies => NotificationModuleWireValue.hobbies,
+    AndrilModuleType.social => NotificationModuleWireValue.social,
+  };
 
   bool get _current {
     try {
@@ -97,6 +99,7 @@ class _VerifiedGroupTextChatScreenState
       if (event.target == 'ConversationAccessRevoked') {
         _generation++;
         _draft.clear();
+        _pendingSend = null;
         _disposeRealtime();
         setState(() {
           _denied = true;
@@ -131,10 +134,29 @@ class _VerifiedGroupTextChatScreenState
     }
   }
 
+  @override
+  void didUpdateWidget(covariant VerifiedGroupTextChatScreen old) {
+    super.didUpdateWidget(old);
+    if (old.authorizationChanges != widget.authorizationChanges) {
+      old.authorizationChanges.removeListener(_changed);
+      widget.authorizationChanges.addListener(_changed);
+    }
+    if (old.api != widget.api ||
+        old.owner != widget.owner ||
+        old.module != widget.module ||
+        old.ownProfileId != widget.ownProfileId ||
+        old.conversationId != widget.conversationId ||
+        old.groupId != widget.groupId) {
+      _denied = true;
+    }
+    _changed();
+  }
+
   void _changed() {
     if (mounted && !_current) {
       _generation++;
       _draft.clear();
+      _pendingSend = null;
       _disposeRealtime();
       setState(() {
         _denied = true;
@@ -158,6 +180,7 @@ class _VerifiedGroupTextChatScreenState
     if (_denial(error)) {
       _generation++;
       _draft.clear();
+      _pendingSend = null;
       _disposeRealtime();
       setState(() {
         _denied = true;
@@ -172,7 +195,7 @@ class _VerifiedGroupTextChatScreenState
       _ready = false;
       _busy = false;
       _error = writing
-          ? 'Message result not confirmed. Refresh history before sending again.'
+          ? 'Message result not confirmed. Refresh history, then retry the same message.'
           : 'Group conversation unavailable. Refresh to try again.';
     });
   }
@@ -204,11 +227,17 @@ class _VerifiedGroupTextChatScreenState
     }
   }
 
-  Future<void> _loadHistory({int? ticketOverride}) async {
+  Future<void> _loadHistory({int? ticketOverride, bool older = false}) async {
     if (!_current) {
       _changed();
       return;
     }
+    if (ticketOverride == null && _busy) return;
+    if (older && (_messages.isEmpty || !_olderAvailable)) return;
+    final previous = older
+        ? _messages
+        : const <({CanonicalChatMessage message, bool own})>[];
+    final before = older ? previous.first.message.createdAtUtc : null;
     final ticket = ticketOverride ?? ++_generation;
     if (ticketOverride == null) {
       setState(() {
@@ -222,11 +251,14 @@ class _VerifiedGroupTextChatScreenState
         widget.owner,
         module: _wireModule,
         conversationId: widget.conversationId,
+        beforeUtc: before,
         authorizeAccess: _authorize,
       );
       final own = canonicalChatId(widget.ownProfileId);
-      final messages = <({CanonicalChatMessage message, bool own})>[];
-      final ids = <String>{};
+      final messages = <({CanonicalChatMessage message, bool own})>[
+        ...previous,
+      ];
+      final ids = <String>{for (final item in previous) item.message.messageId};
       for (final raw in items) {
         if (raw is! Map ||
             raw['messageId'] is! String ||
@@ -253,11 +285,23 @@ class _VerifiedGroupTextChatScreenState
         ));
       }
       if (!_accept(ticket)) return;
+      final pending = _pendingSend;
+      if (pending != null &&
+          messages.any(
+            (item) =>
+                item.own &&
+                item.message.messageId == pending.id &&
+                item.message.text == pending.text,
+          )) {
+        _pendingSend = null;
+        _draft.clear();
+      }
       messages.sort(
         (a, b) => a.message.createdAtUtc.compareTo(b.message.createdAtUtc),
       );
       setState(() {
         _messages = List.unmodifiable(messages);
+        _olderAvailable = items.isNotEmpty;
         _busy = false;
         _ready = true;
       });
@@ -268,9 +312,12 @@ class _VerifiedGroupTextChatScreenState
 
   Future<void> _send() async {
     if (!_current || !_ready || _busy || _draft.text.trim().isEmpty) return;
-    final text = _draft.text;
+    final submission = _pendingSend ??= (
+      id: const Uuid().v4(),
+      text: _draft.text,
+    );
     final ticket = ++_generation;
-    final id = const Uuid().v4();
+    final id = submission.id;
     setState(() {
       _busy = true;
       _ready = false;
@@ -282,15 +329,16 @@ class _VerifiedGroupTextChatScreenState
         module: _wireModule,
         conversationId: widget.conversationId,
         messageId: id,
-        text: text,
+        text: submission.text,
         authorizeAccess: _authorize,
       );
       if (!_accept(ticket)) return;
       _draft.clear();
+      _pendingSend = null;
       setState(() => _busy = false);
       await _loadHistory();
     } catch (error) {
-      if (_accept(ticket)) _draft.clear();
+      // Preserve the exact message ID and text for an explicit retry.
       _fail(ticket, error, writing: true);
     }
   }
@@ -330,6 +378,13 @@ class _VerifiedGroupTextChatScreenState
             if (_error != null)
               Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
             if (_busy) const LinearProgressIndicator(),
+            if (_messages.isNotEmpty)
+              TextButton(
+                onPressed: _ready && !_busy && _olderAvailable
+                    ? () => _loadHistory(older: true)
+                    : null,
+                child: const Text('Load older messages'),
+              ),
             Expanded(
               child: _messages.isEmpty
                   ? Center(child: Text(_ready ? 'No recent messages' : ''))
@@ -360,7 +415,7 @@ class _VerifiedGroupTextChatScreenState
                     child: TextField(
                       key: const ValueKey('group-chat-composer'),
                       controller: _draft,
-                      enabled: _ready && !_busy,
+                      enabled: _ready && !_busy && _pendingSend == null,
                       decoration: const InputDecoration(labelText: 'Message'),
                       minLines: 1,
                       maxLines: 4,
@@ -369,7 +424,9 @@ class _VerifiedGroupTextChatScreenState
                   IconButton(
                     key: const ValueKey('group-chat-send'),
                     onPressed: _ready && !_busy ? _send : null,
-                    tooltip: 'Send message',
+                    tooltip: _pendingSend == null
+                        ? 'Send message'
+                        : 'Retry message',
                     icon: const Icon(Icons.send),
                   ),
                 ],

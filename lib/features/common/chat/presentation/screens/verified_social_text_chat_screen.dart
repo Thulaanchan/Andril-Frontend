@@ -53,7 +53,9 @@ class _VerifiedSocialTextChatScreenState
   ]);
   List<({CanonicalChatMessage message, bool own})> _messages = const [];
   bool _busy = false, _denied = false, _ready = false;
+  bool _olderAvailable = true;
   String? _error;
+  ({String id, String text})? _pendingSend;
   int _generation = 0;
   SignalRChatHubClient? _realtime;
   StreamSubscription<SignalRHubEvent>? _realtimeSub;
@@ -208,6 +210,7 @@ class _VerifiedSocialTextChatScreenState
     if (!mounted || _denied) return;
     _generation++;
     _draft.clear();
+    _pendingSend = null;
     unawaited(_disposeRealtime());
     setState(() {
       _denied = true;
@@ -241,17 +244,22 @@ class _VerifiedSocialTextChatScreenState
       _ready = false;
       _busy = false;
       _error = writing
-          ? 'Message result not confirmed. Refresh history before sending again.'
+          ? 'Message result not confirmed. Refresh history, then retry the same message.'
           : 'Conversation history unavailable. Refresh to try again.';
     });
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool older = false}) async {
     if (!_current) {
       _changed();
       return;
     }
     if (_busy) return;
+    if (older && (_messages.isEmpty || !_olderAvailable)) return;
+    final previous = older
+        ? _messages
+        : const <({CanonicalChatMessage message, bool own})>[];
+    final before = older ? previous.first.message.createdAtUtc : null;
     final ticket = ++_generation;
     setState(() {
       _busy = true;
@@ -264,10 +272,13 @@ class _VerifiedSocialTextChatScreenState
         widget.owner,
         module: _wire,
         conversationId: widget.conversationId,
+        beforeUtc: before,
         authorizeAccess: _authorize,
       );
-      final messages = <({CanonicalChatMessage message, bool own})>[];
-      final ids = <String>{};
+      final messages = <({CanonicalChatMessage message, bool own})>[
+        ...previous,
+      ];
+      final ids = <String>{for (final item in previous) item.message.messageId};
       final own = canonicalChatId(widget.ownProfileId);
       final peer = canonicalChatId(widget.peerProfileId);
       for (final raw in items) {
@@ -295,11 +306,23 @@ class _VerifiedSocialTextChatScreenState
         messages.add((message: message, own: sender == own));
       }
       if (!_accept(ticket)) return;
+      final pending = _pendingSend;
+      if (pending != null &&
+          messages.any(
+            (item) =>
+                item.own &&
+                item.message.messageId == pending.id &&
+                item.message.text == pending.text,
+          )) {
+        _pendingSend = null;
+        _draft.clear();
+      }
       messages.sort(
         (a, b) => a.message.createdAtUtc.compareTo(b.message.createdAtUtc),
       );
       setState(() {
         _messages = List.unmodifiable(messages);
+        _olderAvailable = items.isNotEmpty;
         _busy = false;
         _ready = true;
       });
@@ -310,9 +333,12 @@ class _VerifiedSocialTextChatScreenState
 
   Future<void> _send() async {
     if (!_current || !_ready || _busy || _draft.text.trim().isEmpty) return;
-    final text = _draft.text;
+    final submission = _pendingSend ??= (
+      id: const Uuid().v4(),
+      text: _draft.text,
+    );
     final ticket = ++_generation;
-    final id = const Uuid().v4();
+    final id = submission.id;
     setState(() {
       _busy = true;
       _ready = false;
@@ -324,17 +350,18 @@ class _VerifiedSocialTextChatScreenState
         module: _wire,
         conversationId: widget.conversationId,
         messageId: id,
-        text: text,
+        text: submission.text,
         authorizeAccess: _authorize,
       );
       if (!_accept(ticket)) return;
       _draft.clear();
+      _pendingSend = null;
       setState(() {
         _busy = false;
       });
       await _load();
     } catch (error) {
-      if (_accept(ticket)) _draft.clear();
+      // Preserve the exact message ID and text for an explicit retry.
       _fail(ticket, error, writing: true);
     }
   }
@@ -493,13 +520,18 @@ class _VerifiedSocialTextChatScreenState
           children: [
             const Padding(
               padding: EdgeInsets.all(12),
-              child: Text(
-                'Recent 50 messages • refresh to retrieve new messages',
-              ),
+              child: Text('Conversation history • refresh for recent messages'),
             ),
             if (_error != null)
               Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
             if (_busy) const LinearProgressIndicator(),
+            if (_messages.isNotEmpty)
+              TextButton(
+                onPressed: _ready && !_busy && _olderAvailable
+                    ? () => _load(older: true)
+                    : null,
+                child: const Text('Load older messages'),
+              ),
             Expanded(
               child: _messages.isEmpty
                   ? Center(child: Text(_ready ? 'No recent messages' : ''))
@@ -550,7 +582,7 @@ class _VerifiedSocialTextChatScreenState
                   Expanded(
                     child: TextField(
                       controller: _draft,
-                      enabled: _ready && !_busy,
+                      enabled: _ready && !_busy && _pendingSend == null,
                       decoration: const InputDecoration(labelText: 'Message'),
                       minLines: 1,
                       maxLines: 4,
@@ -558,7 +590,9 @@ class _VerifiedSocialTextChatScreenState
                   ),
                   IconButton(
                     onPressed: _ready && !_busy ? _send : null,
-                    tooltip: 'Send message',
+                    tooltip: _pendingSend == null
+                        ? 'Send message'
+                        : 'Retry message',
                     icon: const Icon(Icons.send),
                   ),
                 ],
