@@ -4965,6 +4965,66 @@ class AndrilApiClient {
     return Map.unmodifiable(raw);
   }
 
+  /// Read-only correspondence for a confirmed sent gift in recent module history.
+  /// Absence from this bounded page never resolves an uncertain settlement.
+  Future<String?> readSentGiftDeliveryState(
+    BackendSession session, {
+    required NotificationModuleWireValue module,
+    required String transactionId,
+    required String recipientProfile,
+    required int coins,
+    required VoidCallback authorizeAccess,
+  }) async {
+    void authorize() =>
+        _authorizeModuleScope(session, module.value, authorizeAccess);
+    authorize();
+    _validateNotificationId(transactionId);
+    _validateNotificationId(recipientProfile);
+    if (coins < 1) throw const HandoffFailure(HandoffIssue.badRequest);
+    final sent = await _send(
+      'GET',
+      '/api/v1/economy/modules/${module.value}/transactions',
+      session,
+      query: const {'limit': '100', 'offset': '0'},
+      headers: const {'Cache-Control': 'no-store'},
+      authorize: authorize,
+    );
+    authorize();
+    final raw = _interpretNotificationJson(sent.response, expectList: true);
+    if (raw is! List || raw.length > 100) {
+      throw const HandoffFailure(HandoffIssue.invalidResponse);
+    }
+    final ids = <String>{};
+    String? state;
+    for (final row in raw) {
+      if (row is! Map<String, dynamic> ||
+          row['id'] is! String ||
+          !ids.add(row['id'] as String)) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+      _validateNotificationId(row['id'] as String);
+      if (row['id'] != transactionId) continue;
+      if (row['module'] != module.value ||
+          row['kind'] != 'Gift' ||
+          row['sent'] != true ||
+          row['recipientProfile'] != recipientProfile ||
+          row['coins'] != coins ||
+          row['at'] is! String ||
+          DateTime.tryParse(row['at'] as String)?.isUtc != true ||
+          !const {
+            'pending',
+            'delivering',
+            'delivered',
+            'retryable_failure',
+            'reconciliation_required',
+          }.contains(row['deliveryState'])) {
+        throw const HandoffFailure(HandoffIssue.invalidResponse);
+      }
+      state = row['deliveryState'] as String;
+    }
+    return state;
+  }
+
   /// Reads the caller's coin wallet balance (`GET /api/v1/economy/wallet`).
   Future<Map<String, Object?>> getEconomyWallet(BackendSession session) async {
     return _sendAndInterpret(

@@ -130,6 +130,155 @@ ResponseBody _problemResponse(
   },
 );
 void main() {
+  Map<String, Object?> historyRow() => {
+    'id': request,
+    'module': 'social',
+    'kind': 'Gift',
+    'coins': 17,
+    'sent': true,
+    'recipientProfile': peer,
+    'at': '2026-12-09T08:00:00Z',
+    'deliveryState': 'delivered',
+  };
+  for (final mismatch in [
+    'module',
+    'kind',
+    'coins',
+    'sent',
+    'recipientProfile',
+    'deliveryState',
+    'duplicate',
+  ]) {
+    test(
+      'confirmed gift status rejects mismatched history $mismatch',
+      () async {
+        final row = historyRow();
+        if (mismatch != 'duplicate') row[mismatch] = 'wrong';
+        final h = await Harness.create(
+          (_) async =>
+              _jsonResponse(200, mismatch == 'duplicate' ? [row, row] : [row]),
+        );
+        await expectLater(
+          h.api.readSentGiftDeliveryState(
+            h.session.backendSession!,
+            module: NotificationModuleWireValue.social,
+            transactionId: request,
+            recipientProfile: peer,
+            coins: 17,
+            authorizeAccess: () {},
+          ),
+          throwsA(isA<HandoffFailure>()),
+        );
+        h.dispose();
+      },
+    );
+  }
+  test('gift status is read-only, bounded and current-module scoped', () async {
+    var calls = 0;
+    final h = await Harness.create((o) async {
+      calls++;
+      expect(o.method, 'GET');
+      expect(o.uri.path, '/api/v1/economy/modules/social/transactions');
+      expect(o.uri.queryParameters, {'limit': '100', 'offset': '0'});
+      return _jsonResponse(200, [historyRow()]);
+    });
+    expect(
+      await h.api.readSentGiftDeliveryState(
+        h.session.backendSession!,
+        module: NotificationModuleWireValue.social,
+        transactionId: request,
+        recipientProfile: peer,
+        coins: 17,
+        authorizeAccess: () {},
+      ),
+      'delivered',
+    );
+    await expectLater(
+      h.api.readSentGiftDeliveryState(
+        h.session.backendSession!,
+        module: NotificationModuleWireValue.learning,
+        transactionId: request,
+        recipientProfile: peer,
+        coins: 17,
+        authorizeAccess: () {},
+      ),
+      throwsA(isA<HandoffFailure>()),
+    );
+    expect(calls, 1);
+    h.dispose();
+  });
+  test('absent recent gift does not invent a delivery result', () async {
+    final h = await Harness.create((_) async => _jsonResponse(200, []));
+    expect(
+      await h.api.readSentGiftDeliveryState(
+        h.session.backendSession!,
+        module: NotificationModuleWireValue.social,
+        transactionId: request,
+        recipientProfile: peer,
+        coins: 17,
+        authorizeAccess: () {},
+      ),
+      isNull,
+    );
+    h.dispose();
+  });
+  testWidgets(
+    'confirmed gift refresh displays server delivery without another debit',
+    (t) async {
+      var posts = 0;
+      var reads = 0;
+      final id = AndrilModuleConfig.social.giftCatalog.first.id;
+      final pendingRead = Completer<ResponseBody>();
+      final h = await Harness.create((o) async {
+        if (o.method == 'POST') {
+          posts++;
+          return _jsonResponse(200, {
+            'id': request,
+            'module': 'social',
+            'kind': 'Gift',
+            'coins': 17,
+            'acceptedAt': '2026-12-09T08:00:00Z',
+            'deliveryState': 'pending',
+          });
+        }
+        if (o.uri.path.endsWith('/transactions')) {
+          reads++;
+          return reads == 1
+              ? _jsonResponse(200, [historyRow()])
+              : pendingRead.future;
+        }
+        return _jsonResponse(
+          200,
+          o.uri.path.endsWith('/catalog')
+              ? [gift(id, cost: 17)]
+              : {'coins': 100},
+        );
+      });
+      await t.pumpWidget(h.screen());
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('gift_tile_0')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Send gift'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Refresh delivery status'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Gift delivered.'), findsOneWidget);
+      expect(posts, 1);
+      await t.tap(find.text('Refresh delivery status'));
+      await t.pump();
+      h.signal.value = false;
+      pendingRead.complete(_jsonResponse(200, [historyRow()]));
+      await t.pumpAndSettle();
+      expect(
+        find.text('Gifts are unavailable for this conversation.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Gift delivered.'), findsNothing);
+      expect(posts, 1);
+      await t.pumpWidget(const SizedBox.shrink());
+      h.dispose();
+    },
+  );
   for (final invalidState in [
     'retryablefailure',
     'reconciliationrequired',
